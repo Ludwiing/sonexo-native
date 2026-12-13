@@ -1,0 +1,156 @@
+/* Acciones del mapa */
+.nav {
+  gap: 6px;
+}
+
+#compare .ic {
+  color: var(--accent);
+}
+
+#mix {
+  color: #fff1f1;
+  background: #3b1922;
+  border-color: #923044;
+}
+
+#mix .ic {
+  color: #ff7180;
+}
+
+#mix:hover {
+  background: #6c1e31;
+}
+
+.mapNav,
+.mixActions,
+.exportBtns,
+.picked,
+.scoreCard,
+.motionPref {
+  display: flex;
+  align-items: center;
+}
+
+.mapNav {
+  gap: 10px;
+}
+
+.motionPref {
+  margin: 16px 0 20px;
+  gap: 9px;
+  font-size: .94rem;
+  cursor: pointer;
+}
+
+.motionPref input {
+  accent-color: var(--red);
+  height: 19px;
+  width: 19px;
+  margin: 0;
+}
+
+.originTag {
+  position: absolute;
+  top: -11px;
+  border-radius: 16px;
+  line-height: 18px;
+  padding: 0 8px;
+  color: white;
+  background: #57162a;
+  border: 1px solid var(--accent);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.far .originTag {
+  display: none;
+}
+
+.node.on .why {
+  display: none;
+}
+
+.node .unit:has(.coverPlay:hover) .why {
+  display: none;
+}
+
+#plane:not(.discMap):not(.far) .node.on .why {
+  display: block;
+}
+
+.coverPlay {
+  position: absolute;
+  right: 3px;
+  top: calc(var(--s) - 34px);
+  width: 31px;
+  height: 31px;
+  opacity: 0;
+  pointer-events: none !important;
+  box-shadow: 0 2px 9px #0007;
+}
+
+.unit:hover .coverPlay,
+.unit:focus-within .coverPlay,
+.coverPlay[aria-pressed=true] {
+  opacity: 1;
+  pointer-events: auto !important;
+}
+
+.discMap .coverPlay {
+  top: calc(var(--s) - 25px);
+  width: 24px;
+  height: 24px;
+  right: 1px;
+}
+
+.far .coverPlay,
+.far .trackPoint .sample {
+  display: none;
+}
+
+.discMap.slimDisc .focus-actions .sample,
+.discMap.compactDisc .focus-actions .sample {
+  width: 30px;
+  height: 30px;
+}
+
+.loopButton {
+  background: #ffffff0b;
+  border: 1px solid #fff2;
+  color: white;
+}
+
+.loopButton .ic {
+  width: 23px;
+  height: 23px;
+}
+
+.loopButton[aria-pressed=true] {
+  border-color: #ff5a70;
+  color: #ff7d8c;
+  background: #481b26;
+}
+
+#player {
+  width: min(570px, 96vw);
+  gap: 7px;
+}
+
+#player .icon:not(.sample) {
+  height: 32px;
+  width: 32px;
+}
+
+.playing {
+  overflow: hidden;
+  padding-inline: 4px;
+}
+
+#seek {
+  padding: 0;
+  cursor: pointer;
+}
+
+.playing small {
+  font-size: 13px;
+}

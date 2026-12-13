@@ -1,0 +1,175 @@
+/* La sesión de Spotify cambia el acento de la interfaz. Las carátulas
+   y la señal dorada de la mejor coincidencia conservan su identidad. */
+:root[data-music="spotify"] {
+  --spotify-green: #1ed760;
+  --spotify-ink: #07190f;
+  --spotify-panel: #133321;
+  --spotify-edge: #2b7449;
+  --accent: #54e98b;
+  --red: var(--spotify-green);
+  --fill: linear-gradient(145deg, #43eb7f, #17c65a);
+}
+
+[data-music="spotify"] .logo img {
+  content: url("./sonexo-green.svg");
+  filter: drop-shadow(0 0 9px #1ed76029);
+}
+
+[data-music="spotify"] .search:focus-within {
+  border-color: var(--spotify-green);
+  background: #1d2621;
+  box-shadow: 0 0 0 3px #1ed7601a;
+}
+
+/* Botones de color vivo con tipografía oscura. */
+[data-music="spotify"] .segmented button[aria-pressed="true"],
+[data-music="spotify"] #explore3d[aria-pressed="true"],
+[data-music="spotify"] .primary,
+[data-music="spotify"] .icon.sample,
+[data-music="spotify"] .trackPoint.on .indexDisc,
+[data-music="spotify"] .trackPoint.path .indexDisc {
+  color: var(--spotify-ink);
+}
+
+[data-music="spotify"] .segmented button[aria-pressed="true"] {
+  box-shadow: 0 2px 10px #1ed76030;
+}
+
+[data-music="spotify"] .primary:hover,
+[data-music="spotify"] .icon.sample:hover,
+[data-music="spotify"] .icon.sample[aria-pressed="true"] {
+  background: #69ef98;
+}
+
+[data-music="spotify"] .focus-actions .chip,
+[data-music="spotify"] .focus-actions .fav,
+[data-music="spotify"] .center #centerLoop {
+  border-color: #3e4d44;
+  background-color: #222b26;
+}
+
+[data-music="spotify"] .focus-actions .chip:hover {
+  background-color: #304038;
+}
+
+[data-music="spotify"] #mix,
+[data-music="spotify"] #tune.adjusted,
+[data-music="spotify"] .fav[aria-pressed="true"],
+[data-music="spotify"] .focus-actions .fav[aria-pressed="true"],
+[data-music="spotify"] .loopButton[aria-pressed="true"],
+[data-music="spotify"] .center #centerLoop[aria-pressed="true"] {
+  border-color: var(--spotify-edge);
+  color: var(--accent);
+  background: var(--spotify-panel);
+}
+
+[data-music="spotify"] #mix {
+  color: #ecfff3;
+}
+
+[data-music="spotify"] #mix .ic {
+  color: var(--accent);
+}
+
+[data-music="spotify"] #mix:hover {
+  background: #1e5033;
+}
+
+/* Se mantiene oscuro el espacio de fondo en ambos temas. */
+[data-music="spotify"] main {
+  --ambient: #24533d29;
+}
+
+[data-music="spotify"] .signalLight:not(.goldenLight) {
+  color: #2bea70;
+  background: #e3ffed;
+}
+
+[data-music="spotify"] .wire:not(.best) .route.lit {
+  stroke: #84ffb3;
+}
+
+[data-music="spotify"] #plane .branch:not(.muted):not(.near) {
+  stroke: #a8d4b8;
+}
+
+[data-music="spotify"] .center .art {
+  box-shadow:
+    0 0 0 4px #141a16,
+    0 0 0 6px var(--spotify-green),
+    0 0 42px #1ed76038,
+    0 0 100px #11aa4a23,
+    0 15px 36px #000a;
+}
+
+@media (max-width: 680px) {
+  [data-music="spotify"] .center .art {
+    box-shadow: 0 0 0 3px #141a16, 0 0 0 4.5px var(--spotify-green), 0 0 48px #1ed76036;
+  }
+}
+
+[data-music="spotify"] #plane.deep .center .art {
+  box-shadow: 0 0 0 6px #101216, 0 0 0 11px var(--accent), 0 0 56px #1ed76035;
+}
+
+[data-music="spotify"] #plane.far .band .mixedTrack .art:after {
+  border-color: #54e98b80;
+}
+
+[data-music="spotify"] .indexDisc {
+  border-color: #32df75e0;
+  background-color: #11291d;
+  box-shadow: 0 0 0 4px #0e1013, 0 0 20px #1ed76026;
+}
+
+[data-music="spotify"] .originTag {
+  background: #0d4d2c;
+}
+
+[data-music="spotify"] #trace,
+[data-music="spotify"] .why {
+  border-color: #54e98b66;
+  background: #112419fc;
+}
+
+[data-music="spotify"] .why {
+  color: #beffd5;
+}
+
+/* Reproductor, listas y comparador. */
+[data-music="spotify"] #player {
+  background: #19211dfc;
+  border-color: #799d8655;
+}
+
+[data-music="spotify"] .playing small {
+  color: #cadbd1;
+}
+
+[data-music="spotify"] #exportResult:not(:empty) {
+  background: #1e2821;
+}
+
+[data-music="spotify"] .smallLink {
+  text-decoration-color: #54e98b55;
+}
+
+[data-music="spotify"] .smallLink:hover {
+  color: #ceffde;
+  text-decoration-color: currentColor;
+}
+
+[data-music="spotify"] .scoreCard {
+  background: linear-gradient(120deg, #104326, #19271f);
+}
+
+[data-music="spotify"] #lastMix {
+  background: #1ed76012;
+}
+
+[data-music="spotify"] .scoreCard b,
+[data-music="spotify"] .criterion b,
+[data-music="spotify"] .detailRow .whyText,
+[data-music="spotify"] #lastMix {
+  color: #8bf5af;
+}
