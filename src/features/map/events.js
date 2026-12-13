@@ -39,7 +39,18 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
 // desplazamiento, el zoom del navegador y la selección de texto habituales.
 (()=>{
  const points=new Map(),rotateControl=$('rotateMap');
- let rotating=false,dragging=false,held,blockedUntil=0,gesture=null,twist=0;
+ let rotating=false,dragging=false,held,blockedUntil=0,gesture=null,twist=0,gestureRect;
+ function bounds(){
+  // El escenario no cambia de tamaño al transformar su contenido. Medir
+  // una sola vez evita forzar layout entre dos actualizaciones de los dedos.
+  return points.size||gesture ? (gestureRect??=stage.getBoundingClientRect()) : stage.getBoundingClientRect();
+ }
+ function settle(){
+  if(points.size||gesture)return;
+  gestureRect=null;
+  setQuickMap(false);
+ }
+ window.addEventListener('resize',()=>{gestureRect=null});
  function clearHighlight(){
   const focus=document.activeElement;
   if(focus&&stage.contains(focus))focus.blur();
@@ -75,6 +86,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  });
  function startDrag(){
   clearTimeout(held);
+  if(points.values().next().value.touch)setQuickMap(true);
   if(!dragging){
    dragging=true;cancelClick();clearHighlight();stage.classList.add('drag');
   }
@@ -97,10 +109,11 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
    if(Math.abs(twist)<.12)return;
    angle=twist-Math.sign(twist)*.12;twist=null;
   }else angle=delta;
-  explorer3d.orbit(angle*Math.max(300,Math.min(stage.clientWidth,stage.clientHeight))/Math.PI,0);
+  const rect=bounds();
+  explorer3d.orbit(angle*Math.max(300,Math.min(rect.width,rect.height))/Math.PI,0);
  }
  function zoomAt(factor,x,y){
-  const rect=stage.getBoundingClientRect();
+  const rect=bounds();
   magnifyBy(factor,Number.isFinite(x)?x-rect.left-rect.width/2:0,Number.isFinite(y)?y-rect.top-rect.height/2:0);
  }
  stage.addEventListener('pointerdown',ev=>{
@@ -116,7 +129,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   const node=tap&&ev.target.closest('.coverlink')?.closest('.node');
   const cover=node&&node.querySelector('.art')?(+node.dataset.i<0?cur:graph.records[+node.dataset.i]?.v):null;
   const repeat=tap&&beginCoverPress(cover);
-  points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin});
+  points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch:ev.pointerType==='touch'});
   if(gesture)gesture.pointer=true;
   if(points.size>1||spin||ev.button===1){
    ev.preventDefault();twist=0;startDrag();return;
@@ -141,7 +154,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   tx+=dx;ty+=dy;
   if(before.d>24&&after.d>24)turn(after.angle-before.angle);
   if(before.d>8&&after.d>8&&before.d!==after.d)zoomAt(after.d/before.d,after.x,after.y);
-  else setTransform();
+  else scheduleMapTransform();
  });
  function endPointer(ev){
   const press=points.get(ev.pointerId);if(!press)return;
@@ -153,6 +166,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
    if(dragging||blockedUntil)blockedUntil=performance.now()+450;
    if(gesture?.pointer)endGesture();
    dragging=false;stage.classList.remove('drag');
+   settle();
   }
  }
  window.addEventListener('pointerup',endPointer);
@@ -168,6 +182,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  function endGesture(){
   gesture=null;stage.classList.remove('gesturing');
   blockedUntil=performance.now()+450;
+  settle();
  }
  function safariGesture(ev){
   if(ev.type!=='gesturestart'&&!gesture)return;
@@ -176,6 +191,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
    twist=0;clearTimeout(held);cancelClick();clearHighlight();
    stage.classList.add('gesturing');
    gesture={scale:1,rotation:0,pointer:points.size>0};
+   if(graph?.w<=900)setQuickMap(true);
   }
   if(ev.type==='gestureend'){endGesture();return}
   if(gesture.pointer||points.size)return;
@@ -203,7 +219,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
    lastScroll=now;
    if(ev.shiftKey&&!x)tx-=y*unit;
    else {tx-=x*unit;ty-=y*unit}
-   setTransform();return;
+   scheduleMapTransform();return;
   }
   const sensitivity=pinch&&pixels ? .01 : .0029;
   if(y)zoomAt(Math.exp(-limit(y*unit,-140,140)*sensitivity),ev.clientX,ev.clientY);

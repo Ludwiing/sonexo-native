@@ -621,6 +621,30 @@ body:has(#player:not([hidden])) #details {
   pointer-events: none;
 }
 
+/* El gesto conserva las carátulas y todos los enlaces. Los rótulos
+   secundarios y los destellos vuelven al soltar el último dedo. */
+#stage.quickMap #plane .band .node:not(.best) .label,
+#stage.quickMap .signalLight,
+#stage.quickMap .joint,
+#stage.quickMap .band .substitute::before {
+  display: none;
+}
+
+#stage.quickMap #plane .band .art,
+#stage.quickMap #plane .band .indexDisc {
+  transition: none;
+  box-shadow: none;
+}
+
+#stage.quickMap #plane .band .best .art {
+  outline: 2px solid var(--gold);
+}
+
+#stage.quickMap .band .art img { transition: none }
+#stage.quickMap .signalLight { animation-play-state: paused }
+#plane.enter .instantBand .unit,
+#plane.enter .instantBand .route { animation: none !important }
+
 .band .coverlink,
 .band .label {
   touch-action: none;

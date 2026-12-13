@@ -84,14 +84,32 @@ function projectPoint(net,p,level){
  return {x:net.w/2+(p.x-net.w/2)*z,y:net.h/2+(p.y-net.h/2)*z,s:p.s*z};
 }
 function relationId(from,to){
- return [keyOf(from),keyOf(to)].sort().join('\n');
+ const a=keyOf(from),b=keyOf(to);
+ return a<b?a+'\n'+b:b+'\n'+a;
+}
+// Las pistas externas se enriquecen al abrir un álbum o buscar más música.
+// Mantener sus perfiles entre niveles mientras no cambien los metadatos.
+const discoveredItems=new WeakMap();
+function branchItem(a,t){
+ if(a.i!=null)return item(a,t);
+ let entry=discoveredItems.get(a);
+ if(!entry||entry.tracks!==a.tracks||entry.length!==a.tracks.length||entry.tags!==a.tags||
+    entry.topics!==a.topics||entry.genres!==a.profileGenres){
+  entry={tracks:a.tracks,length:a.tracks.length,tags:a.tags,topics:a.topics,genres:a.profileGenres,items:new Map()};
+  discoveredItems.set(a,entry);
+ }
+ let v=entry.items.get(t);
+ if(!v||v.artist!==(a.artists?.[clean(t)]||a.artist)){
+  v=item(a,t);entry.items.set(t,v);
+ }
+ return v;
 }
 // Solo se reutilizan títulos que ya salieron del área visible. Se anteponen
 // títulos inéditos y enlaces distintos a los recorridos, incluso sin red.
 function expandPool(net,depth){
  const pool={songs:[],discs:[]},seen=new Set(),songsOnly=net.root.t||net.disc;
  const add=(a,t='')=>{
-  const v=item(a,t),key=keyOf(v),last=net.shown.get(key);
+  const v=branchItem(a,t),key=keyOf(v),last=net.shown.get(key);
   if(last>=depth-retained-2||seen.has(key))return;
   seen.add(key);
   (t?pool.songs:pool.discs).push({v,key,last});
@@ -103,25 +121,31 @@ function expandPool(net,depth){
  }
  return pool;
 }
-function branchOptions(net,origin,pool,depth){
+const branchChoices=7;
+function branchOptions(net,origin,pool,depth,capacity){
  const parent=origin.v,options=[];
  function score(candidate){
   const {v,key,last}=candidate;
-  if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===keyOf(v))return;
-  const m=match(parent,v);
-  if(!m.linked)return;
+  if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===key)return;
+  const affinity=linkedScore(parent,v);
+  if(!affinity)return;
   const link=last==null?null:relationId(parent,v),prev=link&&net.links.get(link);
   const freshness=last==null?100:Math.min(12,(depth-last)*.18);
   const novelty=prev==null?20:0;
   const single=!v.t&&/ - (single|ep)$/i.test(v.title);
-  const rank=freshness+novelty+Math.min(18,m.score)+(v.t?0:(!parent.t?19:2))-(single?13:0);
-  options.push({key,m,rank});
+  const rank=freshness+novelty+Math.min(18,affinity)+(v.t?0:(!parent.t?19:2))-(single?13:0);
+  // Insertar después de los empates conserva el orden del catálogo.
+  if(options.length===capacity&&rank<=options[capacity-1].rank)return;
+  let pos=options.length;
+  while(pos>0&&options[pos-1].rank<rank)pos--;
+  options.splice(pos,0,{key,v,rank});
+  if(options.length>capacity)options.pop();
  }
  if(!parent.t)for(const a of pool.discs)score(a);
  // Si se agotan los discos afines, la rama continúa con pistas reales.
- if(parent.t||options.filter(o=>o.rank>100).length<4)for(const s of pool.songs)score(s);
+ if(parent.t||options.length<4||options[3].rank<=100)for(const s of pool.songs)score(s);
  if(parent.t&&!net.root.t&&!net.disc)for(const a of pool.discs)score(a);
- return options.sort((a,b)=>b.rank-a.rank);
+ return options;
 }
 function extendChart(net){
  initLayers(net);
@@ -135,6 +159,9 @@ function extendChart(net){
  const added=[],artists=new Map(),taken=new Set();
  const previous=net.bands.slice(-2).flat().map(i=>projectPoint(net,records[i],depth));
  const spots=branchSlots(w,h,depth);
+ // En la última posición ya se tomaron, a lo sumo, spots.length−1
+ // títulos. Conservar siete alternativas más alcanza para cualquier origen.
+ const capacity=spots.length-1+branchChoices;
  for(const spot of spots){
   const dist=p=>Math.hypot((spot.x-p.x)/w,(spot.y-p.y)/h);
   // Las posiciones vecinas toman distintas bifurcaciones si hay espacio.
@@ -142,14 +169,14 @@ function extendChart(net){
   let best=null,high=-Infinity;
   for(const {o,d} of candidates){
    if(best&&d>best.d+.16)break;
-   o.options??=branchOptions(net,records[o.i],pool,depth);
+   o.options??=branchOptions(net,records[o.i],pool,depth,capacity);
    let checked=0;
    for(const opt of o.options){
     if(taken.has(opt.key))continue;
-    const artist=opt.m.v.a.artist;
+    const artist=opt.v.a.artist;
     const rank=opt.rank-d*38-(artists.get(artist)||0)*4;
     if(rank>high){best={o,d,opt,artist};high=rank}
-    if(++checked===7)break;
+    if(++checked===branchChoices)break;
    }
   }
   if(!best)continue;
@@ -159,10 +186,10 @@ function extendChart(net){
   if(space<Math.min(21,spot.s*.53)&&added.length)continue;
   spot.s=limit(Math.floor(space),Math.min(23,spot.s),spot.s);
   artists.set(artist,(artists.get(artist)||0)+1);
-  taken.add(opt.key);net.shown.set(opt.key,depth);net.links.set(relationId(records[o.i].v,opt.m.v),depth);
+  taken.add(opt.key);net.shown.set(opt.key,depth);net.links.set(relationId(records[o.i].v,opt.v),depth);
   o.uses++;
   added.push(records.length);
-  records.push({...spot,...opt.m,parent:o.i});
+  records.push({...spot,...match(records[o.i].v,opt.v),parent:o.i});
   previous.push(spot);
  }
  if(!added.length)return added;

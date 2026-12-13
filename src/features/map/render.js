@@ -35,9 +35,9 @@ function describeBranch(i,btn){
 function addBranch(depth,indices,animate=true){
  if(!indices.length)return;
  const group=document.createElement('div');
- group.className='band';
+ group.className=quickMap?'band instantBand':'band';
  group.dataset.depth=depth;
- if(depth&&animate)group.classList.add('newBand');
+ if(depth&&animate&&!quickMap)group.classList.add('newBand');
  group.innerHTML=indices.map(i=>{
   const p=graph.records[i],parent=graph.records[p.parent];
   if(p.number)return trackButton(p,i);
@@ -46,7 +46,7 @@ function addBranch(depth,indices,animate=true){
   return kind?html.replace('class="node ','class="node '+kind+' '):html;
  }).join('');
  nodes.append(group);
- $('wires').insertAdjacentHTML('beforeend','<g data-depth="'+depth+'" class="'+(depth&&animate?'newBand':'')+'">'+routes(graph,indices)+'</g>');
+ $('wires').insertAdjacentHTML('beforeend','<g data-depth="'+depth+'" class="'+(quickMap?'instantBand':depth&&animate?'newBand':'')+'">'+routes(graph,indices)+'</g>');
  graph.mounted.set(depth,{group,lines:$('wires').lastElementChild,collapsed:false});
  loadArt(group);
  for(const node of group.children){
@@ -64,6 +64,7 @@ function addBranch(depth,indices,animate=true){
    btn.insertAdjacentHTML('beforeend','<span class="originTag">Origen</span>');
   }
   const highlight=on=>{
+   if(!on&&!node.classList.contains('on'))return;
    node.classList.toggle('on',on);
    lightPath(on?+node.dataset.i:-1);
    if(on&&(zoom<.966||depth||graph.disc))describeBranch(+node.dataset.i,btn);
@@ -102,7 +103,7 @@ function overviewLabels(level,first,depth){
   const el=p.el;if(!el)continue;
   let tagWidth=0,above=false;
   if(o.s>=(p.number?19:w<681?27:24)){
-   const width=Math.ceil(measure.measureText(p.v.title).width)+10;
+   const width=p.titleWidth??=Math.ceil(measure.measureText(p.v.title).width)+10;
    const max=Math.min(width,p.l*(p.number?1.25:1),2*Math.min(o.x+tx-4,w-o.x-tx-4));
    for(const k of [1,-1]){
     const y=o.y+k*(o.s/2+14);
@@ -156,7 +157,7 @@ function showBranches(){
  graph.restoreDepth=-1;
  // Al agotarse una consulta, no se dibujan capas vacías.
  while(graph.depth<depth){
-  if(!extendChart(graph)){
+  if(graph.awaiting||!extendChart(graph).length){
    depth=graph.depth;
    if(level>depth+.3){
     level=depth;
@@ -166,6 +167,13 @@ function showBranches(){
      discoverMore(graph,depth,true);
     }
    }
+   break;
+  }
+  // Un pellizco brusco puede pedir varias capas antes del próximo cuadro.
+  // Dar oportunidad al navegador de dibujar entre ampliaciones del catálogo.
+  if(quickMap&&graph.depth<depth){
+   depth=graph.depth;
+   scheduleMapTransform();
    break;
   }
  }
@@ -192,20 +200,24 @@ function showBranches(){
   }
   visibleDepth=depth;
   showLeader(depth);
-  refreshMotion();
-  lightPath(-1);
+  if(quickMap)graph.deferredMotion=true;
+  else lightPath(-1);
   if(depth)discoverMore(graph,depth);
  }
+ if(!quickMap&&(changed||graph.deferredMotion)){
+  graph.deferredMotion=false;
+  refreshMotion();
+ }
  const base=Math.max(0,level);
- for(const [d,{group,lines}] of graph.mounted){
+ if(!quickMap||!explorer3d.enabled)for(const [d,{group,lines}] of graph.mounted){
   const z=layerScale(d,base);
   if(!explorer3d.enabled)group.style.transform='scale('+z+')';
-  group.style.setProperty('--bandInverse',1/z);
+  if(!quickMap||d===graph.records[graph.leader]?.depth)group.style.setProperty('--bandInverse',1/z);
   group.classList.toggle('tiny',z<.42);
   if(!explorer3d.enabled)lines.setAttribute('transform','translate('+graph.w/2*(1-z)+' '+graph.h/2*(1-z)+') scale('+z+')');
  }
  const labelKey=[Math.round(level*25),Math.round(tx/6),Math.round(ty/6)].join('|');
- if(!explorer3d.enabled&&far&&(changed||graph.labelKey!==labelKey)){
+ if(!quickMap&&!explorer3d.enabled&&far&&(changed||graph.labelKey!==labelKey)){
   graph.labelKey=labelKey;
   overviewLabels(base,first,depth);
  }
