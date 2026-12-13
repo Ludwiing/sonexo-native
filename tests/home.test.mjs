@@ -1,10 +1,11 @@
+import {spanishModule} from './localized-module.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {engineFiles} from '../build.mjs';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 function openHome(history=[]) {
- const app=Function('SEED','matchMedia','localStorage','go','fetch','location','renderId',
+ const app=spanishModule('SEED','matchMedia','localStorage','go','fetch','location','renderId',
   [...engineFiles.map(read),read('shared/ui.js'),'const ic=()=>"";',read('data/seasonal.js'),read('features/charts/global.js'),
    'startChart();return {topSong,first:related(topSong)[0],chartBadge};'].join('\n'));
  return app(JSON.parse(read('data/catalog.json')),()=>({matches:false}),{

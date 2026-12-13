@@ -21,6 +21,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
     'assets/sonexo.css', 'assets/sonexo.js', 'assets/sonexo-squircle.svg',
+    'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg',
     'assets/sonexo-green.svg', 'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
   const dir = new URL('../src/', import.meta.url);
@@ -50,7 +51,7 @@ test('Los iconos de inicio tienen la resolución anunciada y fondo opaco', () =>
 
 test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{
  const output=compile();
- assert.equal(output['assets/nebula-soft.webp'].toString('ascii',8,12),'WEBP');
+ for(const file of ['nebula-soft.webp','nebula-mist.webp'])assert.equal(output['assets/'+file].toString('ascii',8,12),'WEBP');
  assert.equal(output['assets/nebula.webp'],undefined);
  assert.doesNotMatch(output['assets/sonexo.css'],/nebula\.webp/);
  const motion=readFileSync(new URL('../src/features/motion/motion.js',import.meta.url),'utf8');
@@ -69,22 +70,41 @@ test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir
  plane.classList.contains=()=>false;orient(0,0,1);assert.equal(background.deep,false);
 });
 
-test('El isotipo es el mismo en la cabecera, la pestaña, Spotify y la ruta anterior', () => {
+test('La onda es blanca en la cabecera y transparente en la pestaña, también con Spotify', () => {
   const files = compile();
   const html = files['index.html'];
   const icon = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)[1];
   const [,logo,spotify] = html.match(/id="home"[^>]*>\s*<img src="([^"]+)" data-spotify="([^"]+)"/);
-  assert.equal(logo,icon);
+  assert.notEqual(logo,icon);
   const original = files['assets/sonexo-squircle.svg'];
-  assert.equal(files[checkedPath(logo, files)],original);
+  assert.equal(files[checkedPath(icon, files)],original);
+  const header = files[checkedPath(logo,files)];
+  assert.match(header,/xlink:href="#plate" fill="#ffffff"/);
+  assert.doesNotMatch(original, /fill="#ffffff"/);
+  assert.equal(header.replace('\n  <use xlink:href="#plate" fill="#ffffff"/>',''),original);
   assert.equal(files['assets/sonexo.svg'],original);
   const green = files[checkedPath(spotify, files)];
   const geometry = svg => svg.replace(/#[0-9a-f]{6}/gi, '');
-  assert.equal(geometry(green),geometry(original));
+  assert.equal(geometry(green),geometry(header));
+  assert.equal(geometry(files['assets/sonexo-green.svg']),geometry(original));
   assert.match(green,/#1ed760/);
   assert.doesNotMatch(files['assets/sonexo.css'], /content:\s*url\([^)]*sonexo/);
   const ico = files['favicon.ico'];
   assert.equal(ico.readUInt16LE(2),1);
   assert.equal(ico.readUInt16LE(4),4);
   assert.deepEqual([0,1,2,3].map(i=>ico[6+16*i]),[16,32,48,64]);
+});
+
+test('El símbolo de GitHub conserva la red simétrica y el nombre en blanco en ambos temas',()=>{
+ const source=file=>readFileSync(new URL('../src/assets/'+file,import.meta.url),'utf8');
+ const icon=source('sonexo-squircle.svg');
+ const wave=icon.match(/<path d="([^"]+)" stroke="black"/)[1];
+ for(const theme of ['light','dark']){
+  const logo=source('sonexo-readme-'+theme+'.svg');
+  assert.ok(logo.includes(wave));
+  assert.match(logo,/rotate\(180 165 165\)/);
+  assert.match(logo,/r="36" stroke="#ffffff" stroke-width="20"/);
+  assert.match(logo,/<path fill="#ffffff" stroke="#ffffff"/);
+  assert.doesNotMatch(logo,/gradient/i);
+ }
 });

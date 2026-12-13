@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -10,7 +11,7 @@ const source=[...engineFiles,'features/player/next-in-loop.js','features/player/
 // el audio. Así podemos simular errores sin esperar a un servicio musical.
 function session(){
  const catalog=JSON.parse(read('data/catalog.json'));
- return Function('SEED','matchMedia','localStorage',source+`
+ return spanishModule('SEED','matchMedia','localStorage',source+`
   let cur=item(SEED[0],SEED[0].tracks[0]),graph,currentSample=null,queue=[],queueId='',position=-1;
   const alerts=[];
   function notify(text){alerts.push(text)}

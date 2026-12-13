@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import {engineFiles} from '../build.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -6,11 +7,11 @@ import test from 'node:test';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const catalog=JSON.parse(read('data/catalog.json'));
 const storage=new Map();
-const api=Function('SEED','matchMedia','localStorage','samples',[
+const api=spanishModule('SEED','matchMedia','localStorage','samples',[
  ...engineFiles.map(read),
  ...['features/compare/vocabulary.js','features/player/next-in-loop.js',
      'features/map/origin.js','features/playlist/mix.js'].map(read),
- 'return {item,related,match,keyOf,weights,lyricalThemes,musicalGenres,wordAffinity,previousNode,keepOrigin,nextInLoop,makeMix,exportData,mixText,storeMix,savedMix}'
+ 'return {item,related,match,keyOf,weights,defaultWeights,initialWeights,qualifies,lyricalThemes,musicalGenres,wordAffinity,previousNode,keepOrigin,nextInLoop,makeMix,exportData,mixText,storeMix,savedMix}'
 ].join('\n'))(catalog,()=>({matches:true}),{
  getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)
 },new Map());
@@ -179,11 +180,84 @@ test('La estrella necesita dos dimensiones activas, aunque haya varios motivos o
 
 test('Affinity Loop prefiere una conexión con dos criterios y no repite el origen',()=>{
  const picks=related(seed,8);
- const one={...picks[0],score:24,criteria:['genre']};
- const multi={...picks[1],score:16,criteria:['genre','tempo']};
+ const one={...picks[1],score:24,criteria:['genre'],starEligible:false};
+ const multi=picks[0];
+ assert(api.qualifies(multi));
  const origin={...picks[2],score:23,origin:true,criteria:['style','genre','tempo']};
  assert.equal(nextInLoop(seed,new Set(),new Set(),[one,multi,origin]),multi.v);
  const visited=new Set(related(seed,1000).map(p=>keyOf(p.v)));
  visited.delete(keyOf(one.v));
  assert.equal(nextInLoop(seed,visited,new Set(),[one,multi,origin]),one.v);
+});
+
+test('Se actualiza solo el ajuste predeterminado anterior, también en el almacenamiento',()=>{
+ const prior={style:75,genre:55,tempo:42,lyrics:35,era:23,chords:24,progression:36,structure:22};
+ const key='sonexo.v1.weights';
+ try{
+  storage.set(key,JSON.stringify(prior));
+  const updated=api.initialWeights();
+  assert.deepEqual(updated,{style:95,genre:90,tempo:60,lyrics:20,era:8,chords:30,progression:75,structure:18});
+  assert.deepEqual(JSON.parse(storage.get(key)),updated);
+  updated.style=0;
+  assert.equal(api.defaultWeights.style,95);
+  for(const custom of [{...prior,style:74},{...prior,lyrics:0},{tempo:0},{...prior,other:1}]){
+   storage.set(key,JSON.stringify(custom));
+   assert.deepEqual(api.initialWeights(),{...api.defaultWeights,...custom});
+   assert.deepEqual(JSON.parse(storage.get(key)),custom);
+  }
+ }finally{storage.delete(key)}
+});
+
+test('El umbral de la estrella es 50 % antes de redondear y solo cuentan dimensiones activas',()=>{
+ const before={...weights};
+ const a={...seed,bpm:105,features:{who:'one',tags:[],genre:['pop'],themes:['amor']}};
+ const b={...song(6,2),bpm:105,features:{who:'two',tags:[],genre:['pop'],themes:['fiesta']}};
+ try{
+  for(const k in weights)weights[k]=0;
+  Object.assign(weights,{genre:50,tempo:50,lyrics:100});
+  const half=match(a,b,true);
+  assert.equal(half.score,12);
+  assert(api.qualifies(half));
+  weights.genre=49;
+  const low=match(a,b,true);
+  assert.equal(low.percent,50);
+  assert(low.score<12&&!api.qualifies(low));
+  weights.lyrics=0;weights.tempo=0;weights.era=80;
+  const period=match(a,b,true);
+  assert.deepEqual(period.criteria,['genre','era']);
+  assert(period.linked&&period.percent>90&&!api.qualifies(period));
+  weights.era=0;
+  const only=match(a,b,true);
+  assert(only.percent===100&&!api.qualifies(only));
+ }finally{Object.assign(weights,before)}
+});
+
+test('Una pista necesita evidencia propia y el estilo pierde fiabilidad al faltar solo una de las fichas',()=>{
+ const before={...weights};
+ const features={who:'A',tags:['sintetizador'],genre:['rock'],themes:[]};
+ const a={...song(0,0),bpm:0,features,profile:['bajo']};
+ const b={...song(1,0),bpm:0,features:{...features,who:'B'},profile:[]};
+ const bare=match(a,b,true);
+ assert(bare.percent>=50&&!api.qualifies(bare));
+ assert.equal(bare.values.style,.65*.9);
+ const withProfile=match(a,{...b,profile:['bajo']},true);
+ assert(api.qualifies(withProfile));
+ assert(withProfile.percent>bare.percent);
+ const withPulse=match({...a,bpm:109},{...b,bpm:110},true);
+ assert(api.qualifies(withPulse));
+ try{
+  for(const k in weights)weights[k]=['style','genre'].includes(k)?100:0;
+  assert(api.qualifies(match(a,b)));
+ }finally{Object.assign(weights,before)}
+});
+
+test('Las primeras recomendaciones combinan criterios de pista, estilo o género sin inflar la puntuación',()=>{
+ for(const [a,t,title] of [[0,0,'Kids'],[0,6,'Is It True'],[5,0,'Blue Boy'],[26,4,'In My Place'],[29,3,'Trouble'],[10,0,'You'],[16,1,'Promise']]){
+  const v=song(a,t),best=related(v)[0];
+  assert.equal(best.v.title,title);
+  assert(api.qualifies(best));
+  assert(best.score>=12);
+  assert.equal(best.score,match(v,best.v,true).score);
+  assert(best.criteria.filter(k=>k!=='era').length>=2);
+ }
 });

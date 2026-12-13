@@ -1,10 +1,11 @@
+import {spanishModule} from './localized-module.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash, webcrypto} from 'node:crypto';
 
 const source=readFileSync(new URL('../src/services/spotify-playback.js', import.meta.url),'utf8');
-const create=Function('services','window','location','history','sessionStorage','fetch','crypto',source+'\nreturn spotifyPlayback;');
+const create=spanishModule('services','window','location','history','sessionStorage','fetch','crypto',source+'\nreturn spotifyPlayback;');
 const id='c'.repeat(32);
 const song={title:'Saoko',artist:'Rosalía',a:{title:'Motomami'}};
 function setup() {

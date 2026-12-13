@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -69,7 +70,7 @@ test('La estrella, el color y la descripción pasan del origen al siguiente tema
  const badge={setAttribute(){}},wires=[el(),el()];
  const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
  const graph={leaders:[0],records:['Origen','Nueva'].map((title,i)=>({v:{title,artist:'Test'},origin:i===0,el:el(),score:12,criteria:['genre','tempo']}))};
- const show=Function('graph','$','ic','retained','qualifies',fn+';return showLeader')(graph,$,()=>'',6,p=>p?.criteria.length>=2);
+ const show=spanishModule('graph','$','ic','retained','qualifies',fn+';return showLeader')(graph,$,()=>'',6,p=>p?.criteria.length>=2);
  for(const i of [undefined,1,0,-1,undefined,1]){
   if(i===-1)graph.records[1].criteria=['genre'];
   graph.loopIndex=i;show(0);
@@ -116,7 +117,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
   performance:{now:()=>now},requestAnimationFrame:cb=>{frame=cb;return 1},cancelAnimationFrame:()=>{frame=null},
   streaming:{setLoopGain:f=>levels.push(f)},isRunning:()=>running
  };
- const controller=Function(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
+ const controller=spanishModule(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
  controller.sync();controller.seek(.95,30);
  assert.equal(Number(plane.style['--loop-out']),.5);
  now+=250;frame(now);

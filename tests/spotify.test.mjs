@@ -1,9 +1,10 @@
+import {spanishModule} from './localized-module.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const code=readFileSync(new URL('../src/services/spotify.js', import.meta.url), 'utf8');
-const create=Function('fetch','crypto','location','sessionStorage','history',code+'\nreturn spotifyExport');
+const create=spanishModule('fetch','crypto','location','sessionStorage','history',code+'\nreturn spotifyExport');
 const client='a'.repeat(32),scope='playlist-modify-private',origin='https://sonexo.example/';
 const song={artist:'Rosalía',title:'Saoko',album:'Motomami'};
 const list={title:'Sonexo · Prueba',tracks:[song,song,{artist:'Otro',title:'Sin coincidencia'}]};

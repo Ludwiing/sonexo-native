@@ -1,10 +1,11 @@
+import {spanishModule} from './localized-module.mjs';
 import {engineFiles} from '../build.mjs';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const source=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
-const open=Function('SEED','localStorage','matchMedia',[
+const open=spanishModule('SEED','localStorage','matchMedia',[
  ...engineFiles.map(source),source('data/seasonal.js'),
  'for(const a of seasonalTracks)addAlbum(a);',
  'return {harmony,item,match,albums,related,get weights(){return weights}}'

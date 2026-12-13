@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -30,7 +31,7 @@ function setup(refresh){
  const window={MusicKit:{configure:async()=>calls.push('configured'),getInstance:()=>music,PlaybackStates:{playing:2,paused:3,ended:5,completed:10}}};
  const callbacks={playing:()=>events.push('play'),pause:()=>events.push('pause'),ended:()=>events.push('end'),error:msg=>events.push(msg),progress:x=>events.push(x)};
  const services={appleToken:'dev'};
- const build=()=>Function('window','localStorage','services','samples','clean','refreshAppleService',scripts+'\nreturn {api:applePlayback,exporter:appleExport}')(window,localStorage,services,samples,x=>x.toLowerCase(),refresh);
+ const build=()=>spanishModule('window','localStorage','services','samples','clean','refreshAppleService',scripts+'\nreturn {api:applePlayback,exporter:appleExport}')(window,localStorage,services,samples,x=>x.toLowerCase(),refresh);
  return {...build(),build,music,services,calls,callbacks,listeners,events,store};
 }
 {
@@ -193,8 +194,8 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
 const accountSource=readFileSync(new URL('../src/features/account/account.js',import.meta.url),'utf8');
 function accountUI({configured=false,server=false,id='11'}={}){
  const shown=[],calls=[],nodes=new Map();
- const brand={src:'./assets/sonexo-squircle.svg?v=red',dataset:{spotify:'./assets/sonexo-green.svg?v=green'}};
- const icon={href:brand.src};
+ const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
+ const icon={href:'./assets/sonexo-squircle.svg?v=red',dataset:{spotify:'./assets/sonexo-green.svg?v=green'}};
  const make=()=>({setAttribute(){},removeAttribute(){},toggleAttribute(){},classList:{toggle(){}}});
  const $=name=>nodes.get(name);
  nodes.set('musicAccount',make());nodes.set('prevAudio',make());
@@ -219,7 +220,7 @@ function accountUI({configured=false,server=false,id='11'}={}){
    if(body.includes('data-service="apple"'))nodes.set('apple',{...make(),dataset:{service:'apple'}});
   }
  };
- const {open,select}=Function(...Object.keys(env),accountSource+
+ const {open,select}=spanishModule(...Object.keys(env),accountSource+
   '\nlet panelVersion=0; function showPanel(t,i,body){mount(body);return ++panelVersion} return {open:accountPanel, select:selectService};')(...Object.values(env));
  return {open,$,shown,calls,select,brand,icon};
 }
@@ -243,12 +244,13 @@ test('Al conectar Apple Music desde un fragmento activo se reinicia la canción 
  }
 });
 
-test('Alternar servicios mantiene el mismo isotipo con su URL versionada en cabecera y pestaña',()=>{
+test('Alternar servicios conserva las variantes distintas para cabecera y pestaña',()=>{
  const {select,brand,icon}=accountUI();
- const standard=brand.src;
+ const standard=brand.src,standardIcon=icon.href;
  for(const service of ['spotify','apple','spotify','']){
   select(service);
   assert.equal(brand.src,service==='spotify'?brand.dataset.spotify:standard);
-  assert.equal(icon.href,brand.src);
+  assert.equal(icon.href,service==='spotify'?icon.dataset.spotify:standardIcon);
+  assert.notEqual(icon.href,brand.src);
  }
 });

@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const source=readFileSync(new URL('../src/services/apple-export.js',import.meta.url),'utf8');
@@ -24,7 +25,7 @@ function setup({catalog=[],search=()=>[],deny=false,postStatus=201,postURL}={}){
   }else throw Error('Ruta inesperada');
   return {status,ok:status<300,json:async()=>result};
  };
- const api=Function('window','fetch',source+'\nreturn appleExport')(window,fetch);
+ const api=spanishModule('window','fetch',source+'\nreturn appleExport')(window,fetch);
  const run=(list=playlist,token='developer')=>api.start(list,token,e=>events.push(e));
  return {api,run,calls,events,config,auth:()=>auth};
 }

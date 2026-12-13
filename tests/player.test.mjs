@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -70,7 +71,7 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
   validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music'},serviceName:'apple',
   currentService:()=>connected?provider:null,pendingService,appleSessionProblem
  };
- const api=Function(...Object.keys(env),source+`
+ const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
  return {playQueue,playSample,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};

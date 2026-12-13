@@ -1,8 +1,9 @@
+import {spanishModule} from './localized-module.mjs';
 import {engineFiles} from '../build.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
-const makeEngine=Function('SEED','matchMedia','limit','innerHeight',
+const makeEngine=spanishModule('SEED','matchMedia','limit','innerHeight',
  engineFiles.map(source).join('\n')+
  '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}');
 const catalog=JSON.parse(source('data/catalog.json'));
@@ -15,8 +16,12 @@ function checkStrength(net,depth){
  const rows=ids.map(i=>net.records[i]);
  const eligible=rows.filter(p=>!p.number&&p.linked!==false&&p.score>0).sort((a,b)=>a.score-b.score);
  const winner=net.records[net.leaders[depth]];
- const qualified=eligible.filter(p=>p.criteria.length>=2);
+ const qualified=eligible.filter(p=>p.starEligible);
  assert.equal(winner?.score,qualified.at(-1)?.score);
+ if(winner){
+  assert(winner.score>=12);
+  assert(winner.criteria.filter(k=>k!=='era').length>=2);
+ }
  assert(rows.every(p=>!p.number||p.strength===undefined));
  for(const [i,p] of eligible.entries()){
   assert(p.strength>=0&&p.strength<=1);
@@ -27,15 +32,31 @@ function checkStrength(net,depth){
  assert.equal(weights.length,ids.length);
  if(winner)assert.equal(weights[rows.indexOf(winner)],Math.max(...qualified.map(p=>weights[rows.indexOf(p)])));
 }
-const multi={s:48,criteria:['genre','tempo']};
-const mock={records:[{s:48,number:1},{s:48,score:1,criteria:['genre']},{...multi,score:9},{...multi,score:9},{...multi,score:12,linked:false},
- {s:48,score:24,criteria:['style'],reasons:['synth','bass','mismo artista']}]};
+const multi={s:48,criteria:['genre','tempo'],starEligible:true};
+const mock={records:[{s:48,number:1},{s:48,score:1,criteria:['genre'],starEligible:false},{...multi,score:16},{...multi,score:16},{...multi,score:20,linked:false},
+ {s:48,score:24,criteria:['style'],starEligible:false,reasons:['synth','bass','mismo artista']}]};
 assert.equal(weightBand(mock,[0,1,2,3,4,5]),2);
 assert.equal(weightBand(mock,[1,5]),-1);
 assert.equal(weightBand(mock,[0,1,2,3,4]),2);
 assert.equal(weightBand(mock,[0]),-1);
 assert.equal(weightBand(mock,[]),-1);
 assert(mock.records[1].s<mock.records[2].s);
+// Una puntuación externa de 0 a 1 o de cientos de escuchas no sustituye
+// al umbral local de 50 %. La comparación parte del padre real de la rama.
+{
+ const track=(a,i)=>item(catalog[a],catalog[a].tracks[i]);
+ const root=track(10,0),parent=track(5,0),hit=track(6,1),weak=track(29,1);
+ assert(!match(root,hit).starEligible);
+ assert(match(parent,hit).starEligible);
+ assert(!match(parent,weak).starEligible);
+ const net={root,records:[{v:parent,number:1},{v:hit,s:55,parent:0,score:.82},
+  {v:weak,s:55,parent:0,score:760,criteria:['genre','tempo']}]};
+ assert.equal(weightBand(net,[0,1,2]),1);
+ assert.deepEqual(net.records[1].criteria,match(parent,hit).criteria);
+ assert.equal(net.records[1].score,.82);
+ assert.equal(net.records[2].score,760);
+ assert.equal(net.records[2].starEligible,false);
+}
 function check(net,indices){
  const {records}=net;
  for(const i of indices){
@@ -71,7 +92,7 @@ function check(net,indices){
 }
 // El porcentaje corresponde al enlace, no a su intensidad relativa entre vecinos.
 {
- const {branchDetails,branchPosition}=Function('criterionLabels','match','cap','limit',
+ const {branchDetails,branchPosition}=spanishModule('criterionLabels','match','cap','limit',
   source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(criterionLabels,match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
  const root=item(catalog[0],catalog[0].tracks[6]),direct=related(root);
  const net=chartRoot(geometry(1363,858,direct.length),root,direct,1363,858);
@@ -121,8 +142,8 @@ for(const album of catalog){
   if(!album.i){
    const hit=net.records[net.leaders[0]];
    assert.equal(hit.v.title,'Glimmer');
-   assert.equal(net.records[hit.parent].v.title,'The Less I Know the Better');
-   assert.equal(hit.score,Math.max(...list.map(t=>related(t.v)[0].score)));
+   assert.equal(net.records[hit.parent].v.title,'Gossip');
+   assert.equal(hit.score,Math.max(...list.flatMap(t=>related(t.v).filter(m=>m.starEligible).map(m=>m.score))));
   }
   check(net,net.records.map((_,i)=>i));
   assert.equal(net.records.length,list.length+links.size);

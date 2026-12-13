@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -39,7 +40,7 @@ function setup({fetch=async()=>response(null),store=new Map()}={}){
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
  };
- const {api,youtubeId}=Function(...Object.keys(env),scripts+'\nreturn {api:youtubePlayback,youtubeId}')(...Object.values(env));
+ const {api,youtubeId}=spanishModule(...Object.keys(env),scripts+'\nreturn {api:youtubePlayback,youtubeId}')(...Object.values(env));
  return {api,youtubeId,$,window,document,listeners,overlay,players,events,callbacks,requests,timers,scriptsAdded};
 }
 

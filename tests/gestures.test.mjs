@@ -1,9 +1,10 @@
+import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const mapSource=name=>readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8');
-function setup(enabled=true,withViewport=false){
+function setup(enabled=true,withViewport=false,configure){
  const buttons={},rotations=[],pinches=[],actions=[],timers=new Map();
  const frames=new Map(),renders=[];
  let now=1,resizeMap;
@@ -39,11 +40,14 @@ function setup(enabled=true,withViewport=false){
   prefix=mapSource('network')+'\n'+mapSource('viewport')+'\n'+
    'graph=net;visibleDepth=1;function showBranches(){renders.push({quickMap,level,zoom})}function notify(){}';
  }
- const position=Function(...Object.keys(ctx),prefix+'\n'+code+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
+ const fixture=configure?.(ctx,element);
+ const position=spanishModule(...Object.keys(ctx),prefix+'\n'+code+'\n'+(fixture?.script||'')+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
  const resize=(w,h)=>{ctx.app.clientWidth=w;ctx.app.clientHeight=h;resizeMap()};
  function send(type,data={}){
-  const ev={type,target:blank,preventDefault(){this.prevented=true},stopImmediatePropagation(){this.blocked=true},...data};
+  const ev={type,target:blank,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true},stopImmediatePropagation(){this.blocked=true},...data};
   window.handlers[type]?.(ev);
+  if(!ev.blocked)ctx.document.handlers[type]?.(ev);
+  if(ev.stopped||!stage.contains(ev.target))return ev;
   if(!ev.blocked)stage.handlers[type]?.(ev);
   if(!ev.blocked)nodes.handlers[type]?.(ev);
   return ev;
@@ -51,7 +55,7 @@ function setup(enabled=true,withViewport=false){
  const fire=(type,x,y,n=1,pointerType='touch',button=0,target=blank)=>send(type,{target,clientX:x,clientY:y,pointerId:n,pointerType,button});
  const wait=ms=>{now+=ms;for(const [fn,t] of timers)if(t<=now){timers.delete(fn);fn()}};
  function paint(){for(const fn of [...frames.values()]){frames.delete(fn);fn()}}
- return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint,resize};
+ return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint,resize,...fixture};
 }
 test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle sin perder el último cambio',()=>{
  const {fire,stage,frames,renders,paint}=setup(false,true);
@@ -92,7 +96,7 @@ test('Un catálogo agotado deja de buscar capas en el mismo cuadro y solicita da
   plane:el,explorer3d:{enabled:true},loopMotion:{release(){}},layerScale:()=>1,limit:(v,a,b)=>Math.max(a,Math.min(v,b)),
   extendChart:()=>{assert.equal(++attempts,1);return []},
   discoverMore:(g,n,needed)=>{assert.equal(g,net);assert.equal(n,0);assert(needed);requests++}};
- const run=Function(...Object.keys(ctx),mapSource('render')+'\nshowBranches();return level');
+ const run=spanishModule(...Object.keys(ctx),mapSource('render')+'\nshowBranches();return level');
  assert.equal(run(...Object.values(ctx)),0);
  assert.equal(run(...Object.values(ctx)),0);
  assert.equal(requests,1);assert(net.awaiting);
@@ -247,7 +251,7 @@ test('El trackpad permite girar en ambos ejes y la rueda pulsada desplaza en cua
 });
 
 test('Al desplazarse por una órbita exterior el zoom conserva la rama, en 2D sigue el límite anterior',()=>{
- const depth=Function('matchMedia','explorer3d','graph','tx','ty','level','visibleDepth',
+ const depth=spanishModule('matchMedia','explorer3d','graph','tx','ty','level','visibleDepth',
   mapSource('network')+'\n'+mapSource('render')+'\nreturn cameraDepth()');
  for(const [w,h] of [[390,722],[1366,800]]){
   const d=(x,y,level,visible=0,enabled=true)=>depth(()=>({}),{enabled},{w,h},x*w,y*h,level,visible);
@@ -267,4 +271,163 @@ test('La altura del reproductor no descarta la cámara en 3D',()=>{
  resize(393,650);
  assert.deepEqual(position(),[-30,65]);
  assert.deepEqual(renders.at(-1),{animate:false,depth:1});
+});
+
+// La misma portada emite pointerup, pointerleave y después un clic de
+// compatibilidad. En iOS este último puede llegar sin pointerType.
+function listeningMap(enabled=true){
+ const map=setup(enabled,false,(ctx,element)=>{
+  const {$,nodes,graph,document,app}=ctx;
+  const song=(id,title)=>({id,title,t:title,artist:'Grupo '+id,a:{title:'Disco '+id}});
+  const current=song('A','Origen'),first=song('B','Amanecer'),second=song('C','Ocaso');
+  const visits=[],playback=[current];
+  const covers=[first,second].map((v,i)=>{
+   const node=Object.assign(element(),{isConnected:true,inside:true,dataset:{i:String(i)}});
+   const art=Object.assign(element(),{inside:true});
+   const play=Object.assign(element(),{inside:true,dataset:{sample:v.id}});
+   const btn=Object.assign(element(),{inside:true,matches:()=>false});
+   node.closest=s=>s==='.node'?node:null;
+   btn.closest=art.closest=s=>s==='.coverlink'?btn:node.closest(s);
+   play.closest=s=>s.includes('[data-sample]')?play:node.closest(s);
+   node.querySelector=s=>s==='.art'?art:s==='[data-sample]'?play:btn;
+   return {node,art,btn,play,v};
+  });
+  graph.records=covers.map(({v},i)=>({v,parent:-1,depth:0,reasons:['Pop'],criteria:['genre','tempo'],percent:82+i}));
+  graph.root=current;graph.mounted=new Map();
+  nodes.append=()=>{};
+  nodes.querySelectorAll=s=>s==='.node.on'?covers.map(c=>c.node).filter(el=>el.classList.contains('on')):[];
+  app.querySelector=()=>null;
+  document.createElement=()=>({...element(),dataset:{},children:covers.map(c=>c.node)});
+  $('wires').insertAdjacentHTML=()=>{};
+  Object.assign($('trace'),{offsetWidth:150,offsetHeight:110});
+  $('player').hidden=false;
+  $('player').getBoundingClientRect=()=>({left:0,top:571,width:390,height:72,right:390,bottom:643});
+  Object.assign(ctx,{cur:current,currentSample:current,isRunning:()=>true,
+   playSample:v=>playback.push(v),stopSample:()=>assert.fail('No debe interrumpir el audio'),
+   go:v=>visits.push(v),picture:()=>'',sampleButton:()=>'',routes:()=>'',loadArt(){},
+   quickMap:false,esc:s=>s,cap:s=>s,criterionLabels:{tempo:'Ritmo',genre:'Género'},
+   match:(a,b)=>({percent:graph.records.find(p=>p.v===b).percent})});
+  // Se montan los manejadores de las portadas y la delegación de reproducción reales.
+  const player=mapSource('../player/player');
+  const script=mapSource('render')+'\naddBranch(0,[0,1],false);\n'+player.slice(player.indexOf("document.addEventListener('click'"));
+  return {script,graph,app,visits,playback,current,covers,trace:$('trace')};
+ });
+ const {send,fire,wait}=map;
+ function tap(cover,{kind='touch',id=1,clickType=kind,delay=40}={}){
+  const target=cover.art||cover;
+  cover.node?.onpointerenter({pointerType:kind,buttons:0});
+  fire('pointerdown',80,205,id,kind,0,target);
+  wait(delay);
+  fire('pointerup',80,205,id,kind,0,target);
+  if(kind==='touch')cover.node?.onpointerleave({pointerType:kind});
+  return send('click',{target,detail:1,pointerType:clickType});
+ }
+ return {...map,tap};
+}
+
+test('El primer toque conserva la ficha y la reproducción, incluso tras el clic sintético de Safari',()=>{
+ for(const enabled of [false,true]){
+  const {tap,covers:[a],wait,trace,visits,actions,playback,current}=listeningMap(enabled);
+  tap(a,{clickType:''});wait(2500);
+  assert.equal(trace.hidden,false);
+  for(const text of ['Amanecer','Grupo B','Disco B','82% de afinidad','2 criterios'])assert(trace.innerHTML.includes(text),text);
+  assert.deepEqual(visits,[]);assert.deepEqual(actions,[]);
+  assert.deepEqual(playback,[current]);
+  tap(a,{id:7});wait(800);
+  assert.deepEqual(visits,[a.v]);assert.deepEqual(playback,[current]);
+ }
+});
+
+test('Un toque en otra rama cambia la ficha y el doble toque rápido centra solo esa canción',()=>{
+ const {tap,send,wait,covers:[a,b],trace,visits,actions,playback,current}=listeningMap();
+ tap(a);wait(80);tap(b);
+ assert.equal(trace.hidden,false);assert.match(trace.innerHTML,/Ocaso/);
+ assert.doesNotMatch(trace.innerHTML,/Amanecer/);assert.deepEqual(visits,[]);
+ wait(85);tap(b);
+ send('dblclick',{target:b.art,detail:2,pointerType:'touch'});
+ wait(600);
+ assert.deepEqual(visits,[b.v]);assert.deepEqual(actions,[]);assert.deepEqual(playback,[current]);
+});
+
+test('La ficha táctil evita la portada, las acciones centrales, el video y el reproductor en móvil',()=>{
+ const {tap,$,covers:[a],app,trace}=listeningMap();
+ const rect=(top,left,width,height)=>({top,left,width,height,bottom:top+height,right:left+width});
+ const area=rect(58,0,390,720),button=rect(489,174,42,44);
+ const controls=rect(379,28,334,44),video=rect(586,18,354,120),player=rect(708,0,390,70);
+ app.getBoundingClientRect=()=>area;
+ app.querySelector=()=>({getBoundingClientRect:()=>controls});
+ a.btn.getBoundingClientRect=()=>button;
+ Object.assign($('youtubeDock'),{hidden:false,getBoundingClientRect:()=>video});
+ $('player').getBoundingClientRect=()=>player;
+ Object.assign(trace,{offsetWidth:268,offsetHeight:132});
+ tap(a);
+ assert.match($('live').textContent,/82% de afinidad.*otra vez/i);
+ const t=rect(parseFloat(trace.style.top)+area.top,parseFloat(trace.style.left),trace.offsetWidth,trace.offsetHeight);
+ assert(t.top>=area.top&&t.left>=area.left&&t.bottom<=area.bottom&&t.right<=area.right);
+ for(const r of [button,controls,video,player])assert(t.bottom<=r.top||t.top>=r.bottom||t.right<=r.left||t.left>=r.right);
+});
+
+test('Arrastrar, girar, pellizcar, cancelar o tocar fuera descarta la selección táctil',()=>{
+ for(const gesture of ['pan','rotate','pinch','cancel','blank','outside']){
+  const {tap,fire,send,wait,$,covers:[a],trace,visits,actions,playback,current}=listeningMap();
+  if(gesture==='rotate')$('rotateMap').onclick();
+  tap(a);assert.equal(trace.hidden,false,gesture);
+  if(gesture==='blank'||gesture==='outside'){
+   tap({inside:gesture==='blank',closest:()=>null});
+  }else{
+   fire('pointerdown',80,205,1,'touch',0,a.art);
+   if(gesture==='pinch')fire('pointerdown',250,205,2);
+   if(gesture!=='cancel')fire('pointermove',135,212);
+   if(gesture==='pinch')fire('pointerup',250,205,2);
+   fire(gesture==='cancel'?'pointercancel':'pointerup',135,212);
+   send('click',{target:a.art,detail:1});
+  }
+  assert.equal(trace.hidden,true,gesture);
+  wait(650);tap(a);wait(550);
+  assert.equal(trace.hidden,false,gesture);assert.deepEqual(visits,[],gesture);
+  assert.deepEqual(actions,[]);assert.deepEqual(playback,[current]);
+ }
+});
+
+test('El botón de una canción afín se reproduce al primer toque sin centrarla',()=>{
+ const {tap,wait,covers:[a],visits,playback,current}=listeningMap(false);
+ tap(a);wait(90);tap(a.play);wait(600);
+ assert.deepEqual(playback,[current,a.v]);assert.deepEqual(visits,[]);
+});
+
+test('La pulsación larga sigue mostrando datos y una portada retirada no confirma otra canción',()=>{
+ const {tap,fire,send,wait,covers:[a,b],graph,trace,visits}=listeningMap();
+ tap(a,{delay:620});wait(600);
+ assert.equal(trace.hidden,false);assert.deepEqual(visits,[]);
+ tap(a);assert.deepEqual(visits,[a.v]);
+ tap(b);
+ fire('pointerdown',80,205,1,'touch',0,b.art);
+ b.node.isConnected=false;
+ graph.records[1]=graph.records[0];
+ fire('pointerup',80,205);
+ send('click',{target:b.art,detail:1});
+ wait(600);
+ assert.deepEqual(visits,[a.v]);
+});
+
+test('Las pistas numeradas del álbum se abren con un toque y sus sugerencias requieren dos',()=>{
+ const {tap,wait,covers:[a,b],graph,trace,visits}=listeningMap(false);
+ graph.disc=true;graph.records[0].number=1;graph.records[1].parent=0;
+ // La pista numerada usa un disco con índice en lugar de una portada.
+ a.node.querySelector=s=>s==='.art'?null:a.btn;
+ tap(a.btn);assert.deepEqual(visits,[a.v]);
+ tap(b);wait(600);assert.equal(trace.hidden,false);
+ assert.deepEqual(visits,[a.v]);assert.match(trace.innerHTML,/Amanecer/);
+ tap(b);assert.deepEqual(visits,[a.v,b.v]);
+});
+
+test('El ratón conserva la ficha al pasar y centra con un clic. El teclado responde sin espera',()=>{
+ const {tap,send,wait,covers:[a,b],trace,visits}=listeningMap();
+ a.node.onpointerenter({pointerType:'mouse',buttons:0});
+ assert.equal(trace.hidden,false);assert.match(trace.innerHTML,/82% de afinidad/);
+ a.node.onpointerleave({pointerType:'mouse'});assert.equal(trace.hidden,true);
+ tap(a,{kind:'mouse'});wait(600);
+ assert.deepEqual(visits,[a.v]);
+ send('click',{target:b.btn,detail:0});
+ assert.deepEqual(visits,[a.v,b.v]);
 });

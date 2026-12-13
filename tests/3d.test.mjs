@@ -1,3 +1,4 @@
+import {spanishModule} from './localized-module.mjs';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -66,14 +67,14 @@ for(const [depth,ids] of graph.bands.entries()){
 }
 const noop=()=>{},toggle=attrs(),light={...attrs(),dataset:{routeIndex:'2'}};
 const elements={explore3d:toggle,plane:attrs(),nodes:{querySelectorAll:()=>[light]}};
-let frame;
+let frame,scheduled=0;
 const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}],item:v=>v,app:{...attrs(),clientWidth:800,clientHeight:600},
  $:id=>elements[id]??=attrs(),motion:{enabled:true,move:noop},
- matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{frame=fn;return 1},
+ matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{scheduled++;frame=fn;return scheduled},
  cancelAnimationFrame:noop,cancelClick:noop,refreshMotion:noop,notify:noop};
 const mapCode=['network','viewport','render'].map(name=>
  readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8')).join('\n');
-const {view,travel,setQuickMap,replace,pan}=Function(...Object.keys(ctx),mapCode+'\n'+code+
+const {view,travel,setQuickMap,replace,pan}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
  '\ngraph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()}}')(...Object.values(ctx));
 function checkProjection(){
  for(const {group,lines} of graph.mounted.values()){
@@ -307,4 +308,59 @@ test('La orientación del fondo sigue al mapa y se restablece al volver a 2D',()
  assert.deepEqual(angles.at(-1),[yaw,pitch,layerScale(0,2.1)]);
  toggle.onclick();
  assert.deepEqual(angles.at(-1),[0,0,1]);
+});
+
+test('Un cuadro agrupa ráfagas del trackpad, incluso con escala y giro simultáneos',()=>{
+ travel(2);
+ const before=scheduled;
+ for(let i=1;i<=80;i++)travel(2+i*.002,0,0,true);
+ assert.equal(scheduled,before+1);
+ checkFlat(2);
+ frame();checkFlat(2.16);
+ toggle.onclick();
+ const d=edges[0].path.attrs.d;
+ for(let i=1;i<=80;i++){
+  view.orbit(.45,.38);
+  travel(2.16+i*.002,0,0,true);
+ }
+ assert.equal(scheduled,before+2);
+ assert.equal(edges[0].path.attrs.d,d);
+ frame();checkProjection();
+ assert.notEqual(edges[0].path.attrs.d,d);
+ toggle.onclick();checkFlat(2.16+80*.002);
+});
+
+test('Desplazar el plano no reescribe las matrices SVG de las capas visibles',()=>{
+ travel(2);
+ const layers=Array.from(graph.mounted.values(),v=>v.lines);
+ const original=layers.map(el=>el.setAttribute);
+ let writes=0;
+ layers.forEach(el=>el.setAttribute=()=>writes++);
+ try{
+  for(let i=1;i<=36;i++)pan(i*2,i/2);
+  pan(0,0);
+  assert.equal(writes,0);
+  checkFlat(2);
+ }finally{
+  layers.forEach((el,i)=>el.setAttribute=original[i]);
+ }
+});
+
+test('Durante el arrastre táctil en 3D no se miden títulos ni se reconstruyen órbitas al desplazar',()=>{
+ travel(2);toggle.onclick();
+ const layers=Array.from(graph.mounted.values(),v=>v.lines);
+ const original=layers.map(el=>el.setAttribute);
+ let writes=0;
+ layers.forEach(el=>el.setAttribute=()=>writes++);
+ try{
+  setQuickMap(true);
+  for(let i=1;i<=36;i++)pan(i*2,i/2);
+  assert.equal(writes,0);
+  checkProjection();
+ }finally{
+  layers.forEach((el,i)=>el.setAttribute=original[i]);
+  setQuickMap(false);
+  pan(0,0);
+  toggle.onclick();
+ }
 });
