@@ -1,0 +1,84 @@
+/* El fondo permanece detrás de los vínculos y se desplaza a menor velocidad. */
+.soundscape, .signalLight {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+.soundscape {
+  inset: -36px;
+  z-index: -1;
+  contain: strict;
+  color: #bfcce0;
+  overflow: hidden;
+}
+.soundscape svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: .75;
+}
+.flowing .soundscape svg {
+  animation: distantLight 26s ease-in-out infinite alternate;
+}
+.audible .soundscape { color: #e1e5f2 }
+@keyframes distantLight {
+  from { opacity: .59; transform: translate3d(-.6%, -.4%, 0) }
+  to { opacity: .87; transform: translate3d(.6%, .4%, 0) }
+}
+
+/* Un máximo de cinco pulsos simultáneos, incluso en mapas muy extensos. */
+.signalLight {
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 5px;
+  offset-anchor: center;
+  offset-rotate: auto;
+  border-radius: 50%;
+  color: #ff3658;
+  background: #ffe1dc;
+  box-shadow: 0 0 4px 1px currentColor, 0 0 12px 3px currentColor;
+  opacity: 0;
+  animation: flowAlong linear infinite;
+}
+
+.goldenLight {
+  color: #ffba40;
+  background: #fff9dc;
+}
+
+@keyframes flowAlong {
+  0% {
+    offset-distance: 0;
+    opacity: 0;
+  }
+
+  13% {
+    opacity: 0;
+  }
+
+  27%,
+  47% {
+    opacity: .92;
+  }
+
+  63% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@media (max-width:680px) {
+  .signalLight { width:6px; height:4px }
+}
+main:not(.flowing) #plane * { animation:none !important }
+main:not(.flowing) .soundscape { transform:none !important }
+.sleeping .soundscape svg, .sleeping .signalLight, #stage.drag .signalLight {
+  animation-play-state: paused;
+}
