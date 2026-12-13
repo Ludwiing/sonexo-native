@@ -1,0 +1,66 @@
+/* El video y los controles de YouTube permanecen completos y visibles.
+   Los botones de Sonexo están en una franja independiente. */
+#youtubeDock {
+  position: fixed;
+  right: 2.45%;
+  bottom: 96px;
+  width: clamp(356px, 28vw, 480px);
+  z-index: 12;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #ffffff23;
+  background: #121318;
+  box-shadow: 0 10px 40px #0008;
+}
+#youtubeDock.opposite { right: auto; left: 2.45% }
+#youtubeDock .videoTools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 5px 0 13px;
+}
+#youtubeDock .videoTools a { font-size: 14px; color: white; font-weight: 650; text-decoration: none }
+#youtubeReplace { margin-left: auto; color: var(--accent); padding: 7px; font-size: 13px }
+#youtubeDock .icon { height: 34px; width: 34px; }
+#youtubeFrame iframe { display: block; width: 100%; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; border: none }
+#youtubeForm { margin: 14px 0 }
+#youtubeForm label { display: block; font-weight: 600 }
+#youtubeForm input {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 16px;
+  background: #090a0e;
+  margin: 9px 0 6px;
+  padding: 12px;
+  width: 100%;
+}
+#youtubeForm .primary { margin: 10px 0 }
+#youtubeForm .actions { margin: 4px 0 10px; gap: 12px; flex-wrap: wrap }
+#youtubeForm .actions a { color: var(--accent) }
+#youtubeForm .note { margin-top: 4px }
+@media (max-width: 1200px) { #youtubeDock { bottom: 145px } }
+@media (max-width: 980px), (max-height: 610px) {
+  #youtubeDock { width: min(328px, 96vw); max-width: 96vw; bottom: 133px }
+}
+@media (max-width: 680px) and (min-height: 690px) {
+  #youtubeDock, #youtubeDock.opposite {
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: min(100%, 358px);
+    align-self: center;
+    margin: 0 auto max(76px, calc(69px + env(safe-area-inset-bottom)));
+  }
+  body:has(#youtubeDock:not([hidden])) main { margin-bottom: 0 }
+  #youtubeMove { display: none }
+}
+@media (max-height: 689px) {
+  #youtubeDock { bottom: min(132px, calc(100dvh - 246px)); right: 4px }
+  #youtubeDock.opposite { left: 4px; right: auto }
+}
+@media (max-height: 689px) and (max-width: 590px) {
+  #youtubeDock { bottom: 77px }
+  #youtubeDock.opposite { top: 4px; bottom: auto; left: 4px }
+}

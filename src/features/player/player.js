@@ -19,7 +19,7 @@ function syncPlayer(){
  if(!loopOn)cancelPreviewPlan();
  const running=isRunning();
  app.classList.toggle('audible',running);
- const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&currentSample?.t&&
+ const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&serviceName!=='youtube'&&currentSample?.t&&
   !services.appleServer&&!services.appleToken&&!services.spotifyId;
  const link=$('storeLink');
  if(directApple){
@@ -160,8 +160,9 @@ async function playAt(index,dir=1,previewOnly=false){
  function fullUnavailable(message){
   if(token!==sampleRequest)return;
   resetAudio();loadingSample=false;
-  fullProblem=message||'Apple Music no pudo reproducir la canción completa.';
-  $('storeLink').hidden=true;$('by').textContent='Apple Music · Pulsa ▶ para reintentar';
+  const source=names[serviceName]||'Apple Music';
+  fullProblem=message||source+' no pudo reproducir la canción completa.';
+  $('storeLink').hidden=true;$('by').textContent=source+' · Pulsa ▶ para reintentar';
   syncPlayer();
   if(overlay.hidden)accountPanel();
   else notify(fullProblem,5200);
@@ -178,6 +179,7 @@ async function playAt(index,dir=1,previewOnly=false){
   if(!previewOnly&&!provider&&typeof appleSessionProblem==='function'&&appleSessionProblem())
    return fullUnavailable(appleSessionProblem());
   if(provider){
+   if(serviceName==='youtube'&&!overlay.hidden)dismiss();
    streaming=provider;
    $('by').textContent='Conectando con '+names[serviceName]+'…';
    const valid=()=>token===sampleRequest && streaming===provider;
@@ -189,6 +191,10 @@ async function playAt(index,dir=1,previewOnly=false){
    };
    try{
     await provider.play(v,{
+     ready(message){
+      if(!valid()||streamPlaying)return;
+      loadingSample=false;$('by').textContent=message;syncPlayer();
+     },
      playing(){
       if(!valid())return;
       streamPlaying=true;loadingSample=false;
