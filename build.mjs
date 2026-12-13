@@ -116,6 +116,12 @@ export function compile() {
   new Script(js, {filename: 'sonexo.js'});
   return {
     'index.html': source('index.html'),
+    'manifest.webmanifest': source('manifest.webmanifest'),
+    'assets/sonexo-squircle.svg': source('assets/sonexo-squircle.svg'),
+    ...Object.fromEntries(['apple-touch-icon', 'sonexo-192', 'sonexo-512', 'sonexo-maskable'].map(name => {
+      const path = 'assets/' + name + '.png';
+      return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
+    })),
     'assets/sonexo.svg': source('assets/sonexo.svg'),
     'assets/sonexo-green.svg': source('assets/sonexo-green.svg'),
     'assets/sonexo.css': bundle(styles),

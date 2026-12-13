@@ -13,9 +13,13 @@ Necesitas Node.js 20.1 o posterior y npm. El servidor y las pruebas usan la bibl
 | `npm start` | Abre el servidor en [127.0.0.1:3000](http://127.0.0.1:3000/). Usa Ctrl+C para detenerlo. |
 | `npm run dev` | Vuelve a leer las fuentes al recargar la página. Reinicia si cambias el servidor o el script de compilación. |
 | `npm test` | Comprueba el mapa, el cálculo de afinidad, el ranking, las interacciones y la reproducción. Simula los servicios que necesitan cuenta. |
-| `npm run build` | Crea el HTML, los estilos, JavaScript y los dos logos en `dist/`. |
+| `npm run build` | Crea el HTML, los estilos, JavaScript y los recursos de identidad e instalación en `dist/`. |
 
 Puedes cambiar el puerto con la variable de entorno `PORT`. Para conservar la actualización del ranking usa el servidor Node o Vercel. La salida estática por sí sola contiene una edición de respaldo.
+
+## Añadir Sonexo a la pantalla de inicio
+
+En Safari para iPhone o iPad, abre https://www.sonexo.app, pulsa Compartir y elige **Añadir a pantalla de inicio**. Deja activa la opción de abrir como app web si aparece. En Android, usa **Añadir a pantalla de inicio** o **Instalar aplicación** desde el menú de Chrome. Los accesos ya creados pueden conservar el icono anterior. Añade el nuevo y verifica que funcione antes de retirar el anterior. La aplicación requiere conexión.
 
 ## Cómo explorar
 
