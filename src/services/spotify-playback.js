@@ -194,8 +194,34 @@ const spotifyPlayback = (() => {
   return target.ready;
  }
  const position = track => track.at + (track.playing ? Date.now() - track.time : 0);
+ // Guardar el nivel real del dispositivo al empezar cada fundido. El SDK
+ // responde de forma asíncrona: no encolar ajustes de cuadros ya superados.
+ function setLoopGain(factor) {
+  const d = device;
+  if ((!current && factor !== 1) || !d?.player?.getVolume || !d.player.setVolume || !Number.isFinite(factor)) return;
+  d.gain = Math.min(1, Math.max(0, factor));
+  if (d.adjusting || (d.gain === 1 && d.originalVolume == null)) return d?.adjusting;
+  d.adjusting = (async () => {
+   try {
+    while (device === d) {
+     if (d.originalVolume == null) {
+      const value = await d.player.getVolume();
+      if (device !== d || !Number.isFinite(value) || d.gain === 1) break;
+      d.originalVolume = Math.min(1, Math.max(0, value));
+     }
+     const gain = d.gain;
+     await d.player.setVolume(d.originalVolume * gain);
+     if (gain === 1) d.originalVolume = null;
+     if (gain === d.gain) break;
+    }
+   } catch {
+    // Algunos clientes, incluido iOS, solo admiten el control físico.
+   } finally { d.adjusting = null; }
+  })();
+  return d.adjusting;
+ }
  function tick(track) {
-  if (current === track && track.duration) track.callbacks.progress?.(Math.min(1, position(track) / track.duration));
+  if (current === track && track.duration) track.callbacks.progress?.(Math.min(1, position(track) / track.duration), track.duration / 1000);
  }
  function update(state) {
   const t = current;
@@ -207,7 +233,7 @@ const spotifyPlayback = (() => {
   if (nearEnd && (!same || (state.paused && (state.position === 0 || state.position >= t.duration - 100)))) {
    finish();
    if (!state.paused) silence();
-   t.callbacks.progress?.(1);
+   t.callbacks.progress?.(1, t.duration / 1000);
    t.callbacks.ended?.();
    return;
   }
@@ -229,6 +255,7 @@ const spotifyPlayback = (() => {
   tick(t);
  }
  function finish() {
+  setLoopGain(1);
   const t = current;
   current = null;
   if (!t) return;
@@ -290,7 +317,7 @@ const spotifyPlayback = (() => {
   remove(pendingKey);
  }
  return {
-  connect,resume,play,stop,disconnect,
+  connect,resume,play,stop,disconnect,setLoopGain,
   pause:() => control('pause'),
   resumeAudio:() => control('resume'),
   seek:fraction => control('seek',Math.round((current?.duration || 0) * Math.min(1,Math.max(0,Number(fraction) || 0)))),

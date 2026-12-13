@@ -2,6 +2,7 @@
 const applePlayback=(()=>{
  const marker='sonexo.v1.applePlayback';
  const unavailable='Apple Music no pudo reproducir la canción completa. Revisa tu suscripción y la compatibilidad del navegador.';
+ const preview='Apple Music solo ofrece una muestra de esta canción. Comprueba tu suscripción y los permisos de reproducción del navegador.';
  const denied='Vuelve a autorizar Apple Music y comprueba tu suscripción.';
  let session=null,current=null,revision=0,queueChange=Promise.resolve();
  function remember(on){
@@ -17,9 +18,10 @@ const applePlayback=(()=>{
   return !!session&&session.music.isAuthorized!==false;
  }
  async function open(prompt){
+  if(services.appleServer&&!services.appleToken&&typeof refreshAppleService==='function')await refreshAppleService();
   const token=services.appleToken;
   if(!token)throw Error('Falta configurar MusicKit en Sonexo.');
-  if(connected())return true;
+  if(connected()&&session.token===token)return true;
   const id=++revision;
   let music;
   try{
@@ -27,33 +29,43 @@ const applePlayback=(()=>{
    music=kit.then?await kit:kit;
   }catch{throw Error('No se pudo iniciar MusicKit. Revisa la conexión y la configuración de Apple Music.')}
   if(id!==revision)return false;
+  let authorized;
   if(prompt){
-   try{await music.authorize()}
+   try{authorized=await music.authorize()}
    catch{throw Error('No se completó la autorización de Apple Music. Permite la ventana de acceso y vuelve a intentarlo.')}
   }
   if(id!==revision)return false;
-  if(music.isAuthorized===false||(!music.isAuthorized&&!music.musicUserToken)){
+  if(music.isAuthorized===false||(!music.isAuthorized&&!music.musicUserToken&&!authorized)){
    remember(false);
    if(prompt)throw Error(denied);
    return false;
   }
+  if(music.isPreviewOnly===true)throw Error(preview);
+  let timeout;
   try{
    // La región del suscriptor puede diferir de la de la búsqueda de iTunes.
-   const {data}=await music.api.music('v1/me/storefront');
+   const {data}=await Promise.race([
+    music.api.music('v1/me/storefront'),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('storefront')),12000)})
+   ]);
    const region=data?.data?.[0]?.id;
    if(!/^[a-z]{2}$/.test(region))throw Error();
    if(id!==revision)return false;
-   session={music,region,cache:new Map()};
+   session={music,region,token,cache:new Map()};
    remember(true);
    return true;
   }catch(e){
    if(id!==revision)return false;
-   if([401,403].includes(e?.status??e?.response?.status))remember(false);
-   throw Error(denied);
-  }
+   if([401,403].includes(e?.status??e?.response?.status)){
+    remember(false);
+    throw Error(denied);
+   }
+   throw Error('No se pudo verificar tu tienda de Apple Music. Comprueba la conexión e inténtalo otra vez.');
+  }finally{clearTimeout(timeout)}
  }
  async function resume(){
   if(connected())return true;
+  if(services.appleServer&&typeof refreshAppleService==='function'&&!await refreshAppleService())return false;
   if(!services.appleToken)return false;
   try{if(localStorage.getItem(marker)!=='1')return false}catch{return false}
   return open(false);
@@ -74,8 +86,13 @@ const applePlayback=(()=>{
   const base='v1/catalog/'+region+'/';
   let song;
   if(/^\d+$/.test(appleId)){
-   const {data}=await music.api.music(base+'songs',{ids:String(appleId)});
-   song=appleExport.matchTrack(track,data?.data||[]);
+   try{
+    const {data}=await music.api.music(base+'songs',{ids:String(appleId)});
+    song=appleExport.matchTrack(track,data?.data||[]);
+   }catch(e){
+    // El ID de otra tienda puede no existir en el catálogo del suscriptor.
+    if((e?.status??e?.response?.status)!==404)throw e;
+   }
   }
   if(current!==run)return;
   if(!song){
@@ -97,11 +114,26 @@ const applePlayback=(()=>{
   const {music}=run;
   // Algunos entornos permiten escuchar solo una muestra aun después de autorizar.
   return music.isAuthorized===false||music.isPreviewOnly===true||music.nowPlayingItem?.isPreview===true||
-   (run.duration>45&&duration(run)<run.duration*.75);
+   (run.duration>40&&duration(run)<=91&&duration(run)<run.duration*.8);
+ }
+ // MusicKit controla su propio audio protegido. Solo ajustar el volumen que
+ // expone el SDK y respetar cambios de volumen realizados durante el fundido.
+ function setLoopGain(factor){
+  const run=current;
+  if(!run||!Number.isFinite(factor))return;
+  try{
+   const volume=run.music.volume;
+   if(!Number.isFinite(volume))return;
+   if(run.baseVolume==null||Math.abs(volume-run.lastVolume)>.001)run.baseVolume=volume;
+   const next=clamp(run.baseVolume*clamp(factor));
+   if(next!==volume)run.music.volume=next;
+   run.lastVolume=run.music.volume;
+  }catch{/* Algunos navegadores solo permiten ajustar el volumen físico. */}
  }
  function stop(){
   const run=current;
   if(!run)return;
+  setLoopGain(1);
   current=null;
   run.cancel();
   for(const [event,fn] of run.listeners)run.music.removeEventListener(event,fn);
@@ -133,27 +165,41 @@ const applePlayback=(()=>{
   on('playbackStateDidChange',stateChange);
   on('playbackTimeDidChange',e=>{
    if(!run.started)return;
-   if(isPreview(run))return run.fail();
+   if(isPreview(run))return run.fail(preview);
    const t=e?.currentPlaybackTime??music.currentPlaybackTime,d=duration(run);
-   if(Number.isFinite(t)&&d>0)callbacks.progress(run.fraction=clamp(t/d));
+   if(Number.isFinite(t)&&d>0)callbacks.progress(run.fraction=clamp(t/d),d);
   });
   on('playbackError',()=>run.fail());
  }
  async function play(v,callbacks){
   stop();
   if(!connected())throw Error(denied);
-  const account=session,{music}=account;
+  let account=session,{music}=account;
   const run=current={music,callbacks,listeners:[],fraction:0};
   const interrupted=new Promise((_,reject)=>{
    run.cancel=()=>reject(Error('Se canceló la reproducción en Apple Music.'));
-   run.fail=()=>{
+   run.fail=(reason=unavailable)=>{
     if(current!==run)return;
-    if(!run.started)return reject(Error(unavailable));
-    stop();callbacks.error(unavailable);
+    if(music.isAuthorized===false){session=null;remember(false);reason=denied}
+    if(!run.started)return reject(Error(reason));
+    stop();callbacks.error(reason);
    };
   });
   let timer;
   async function launch(){
+   // En una sesión larga, renovar la firma entre pistas sin tocar la cola
+   // mientras MusicKit todavía esté reproduciendo la pista anterior.
+   if(services.appleServer&&typeof refreshAppleService==='function'){
+    const ready=await refreshAppleService();
+    if(current!==run)return;
+    if(!ready)throw Error('No se pudo renovar la conexión con Apple Music. Vuelve a intentarlo.');
+    if(account.token!==services.appleToken){
+     if(!await open(false))throw Error(denied);
+     if(current!==run)return;
+     account=session;
+     run.music=music=account.music;
+    }
+   }
    let song;
    try{song=await resolveSong(account,v,run)}
    catch(e){
@@ -165,7 +211,10 @@ const applePlayback=(()=>{
    }
    if(current!==run)return;
    if(!song)throw Error('No se encontró esta canción en el catálogo de Apple Music de tu región.');
+   if(!connected())throw Error(denied);
+   if(music.isPreviewOnly===true)throw Error(preview);
    run.duration=Number(song.attributes.durationInMillis)/1000;
+   run.url=song.attributes.url;
    try{
     // MusicKit comparte una única cola. Un salto rápido no debe dejar que
     // una respuesta anterior reemplace la canción que acaba de elegirse.
@@ -183,7 +232,7 @@ const applePlayback=(()=>{
     const started=new Promise(resolve=>ready=resolve);
     run.signal=playing=>{
      if(current!==run||run.playing===playing)return;
-     if(playing&&isPreview(run))return run.fail();
+     if(playing&&isPreview(run))return run.fail(preview);
      run.playing=playing;
      if(playing){run.started=true;ready();callbacks.playing()}
      else callbacks.pause();
@@ -194,7 +243,14 @@ const applePlayback=(()=>{
     if(music.isPlaying!==false)run.signal(true);
     await started;
     return true;
-   }catch{throw Error(unavailable)}
+   }catch(e){
+    if([401,403].includes(e?.status??e?.response?.status)||music.isAuthorized===false){
+     if(current===run){session=null;remember(false)}
+     throw Error(denied);
+    }
+    if(e?.name==='NotAllowedError')throw Error('El navegador detuvo Apple Music. Pulsa reproducir de nuevo para escuchar la canción completa.');
+    throw Error(unavailable);
+   }
   }
   try{
    timer=setTimeout(run.fail,25000);
@@ -217,5 +273,6 @@ const applePlayback=(()=>{
    if(d>0&&Number.isFinite(fraction))return run.music.seekToTime(clamp(fraction)*d);
   });
  }
- return {connect:()=>open(true),resume,play,pause,resumeAudio,seek,stop,disconnect,get connected(){return connected()}};
+ return {connect:()=>open(true),resume,play,pause,resumeAudio,seek,stop,disconnect,setLoopGain,
+  allowPreviewFallback:false,get url(){return current?.url},get region(){return session?.region},get connected(){return connected()}};
 })();
