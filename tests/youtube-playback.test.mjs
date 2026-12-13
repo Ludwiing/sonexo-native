@@ -167,3 +167,34 @@ test('Las búsquedas y los eventos de una pista anterior no interrumpen la sigui
  api.stop();
  assert.equal(timers.size,0);
 });
+
+test('Un video que carga sin avanzar ofrece una salida, sin confundir la espera con una pausa',async()=>{
+ const {api,callbacks,players,timers,events}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.state(3);
+ const [alarm]=timers;
+ p.state(3);
+ assert.equal(timers.size,1);
+ assert(timers.has(alarm));
+ alarm();
+ assert.equal(events.at(-1)[0],'error');
+ assert.match(events.at(-1)[1],/directamente en YouTube/);
+ assert.equal(api.link(track),watch(video));
+ api.stop();
+});
+
+test('Los bloqueos de autoplay, el inicio de la canción y las pausas cancelan la espera de YouTube',async()=>{
+ const {api,callbacks,players,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.events.onAutoplayBlocked();
+ assert.equal(timers.size,0);
+ api.resumeAudio();
+ assert.equal(timers.size,1);
+ p.state(1);p.state(2);
+ assert.equal(timers.size,0);
+ p.state(3);api.pause();
+ assert.equal(timers.size,0);
+ api.stop();
+});

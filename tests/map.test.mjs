@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const makeEngine=Function('SEED','matchMedia','limit','innerHeight',
  engineFiles.map(source).join('\n')+
- '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand}');
+ '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}');
 const catalog=JSON.parse(source('data/catalog.json'));
-const {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand}=
+const {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}=
  makeEngine(catalog,()=>({matches:true}),(x,a,b)=>Math.min(b,Math.max(x,a)),936);
 const sizes=[[1363,858],[1280,640],[904,822],[393,739],[375,555],[820,340]];
 let tracks=0,tips=0;
@@ -71,8 +71,8 @@ function check(net,indices){
 }
 // El porcentaje corresponde al enlace, no a su intensidad relativa entre vecinos.
 {
- const {branchDetails,branchPosition}=Function('match','cap','limit',
-  source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
+ const {branchDetails,branchPosition}=Function('criterionLabels','match','cap','limit',
+  source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(criterionLabels,match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
  const root=item(catalog[0],catalog[0].tracks[6]),direct=related(root);
  const net=chartRoot(geometry(1363,858,direct.length),root,direct,1363,858);
  initLayers(net);
@@ -82,6 +82,7 @@ function check(net,indices){
   assert.equal(tip.affinity,match(source,p.v,true).percent+'% de afinidad');
   assert.equal(tip.album,'Álbum · '+p.v.a.title);
   if(p.parent>=0)assert(tip.context.includes(source.title));
+  if(p.criteria.length)assert(tip.context.includes(p.criteria.length+' criterio'));
  }
  const p=net.records[0];
  p.score=450;
