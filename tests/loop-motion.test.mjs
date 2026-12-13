@@ -1,0 +1,141 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+const read=name=>readFileSync(new URL('../src/features/'+name+'.js',import.meta.url),'utf8');
+const source=read('player/loop-motion');
+const {loopPose,loopEdge,loopEnvelope}=Function(source+';return {loopPose,loopEdge,loopEnvelope}')();
+const from={x:600,y:350,s:90},to={x:300,y:250,s:170};
+const end=d=>d.match(/[-\d.]+/g).map(Number).slice(-2);
+const start=d=>d.match(/[-\d.]+/g).map(Number).slice(0,2);
+
+test('El volumen y la portada comparten un fundido de tres segundos al terminar la canción',()=>{
+ for(const duration of [15,30,90,240,600]){
+  const at=remaining=>1-remaining/duration;
+  let last=1;
+  for(let k=180;k>=0;k--){
+   const f=at(k/60),audio=loopEnvelope(f,duration),visual=loopPose(f,from,to,duration);
+   assert.equal(visual.outgoing,audio.gain);
+   assert(audio.gain>=0&&audio.gain<=last);
+   last=audio.gain;
+  }
+  assert.equal(loopEnvelope(at(4),duration).gain,1);
+  assert(Math.abs(loopEnvelope(at(1.5),duration).gain-.5)<1e-9);
+  assert.equal(loopEnvelope(1,duration).gain,0);
+  assert.equal(loopEnvelope(0,duration,true).gain,0);
+  assert.equal(loopEnvelope(1/duration,duration,true).gain,1);
+ }
+ assert.equal(loopEnvelope(.5,1,true).gain,1);
+ assert.equal(loopEnvelope(1,NaN).gain,0);
+});
+
+test('La portada avanza con el reloj, se puede rebobinar y ocupa el centro justo al acabar',()=>{
+ let last=-1;
+ for(let i=0;i<=100;i++){
+  const p=loopPose(i/100,from,to);
+  assert(p.travel>last);last=p.travel;
+  assert(p.scale>=1&&p.scale<=to.s/from.s);
+  assert(p.outgoing>=0&&p.outgoing<=1);
+ }
+ const final=loopPose(1,from,to);
+ assert.equal(final.x+from.x,to.x);assert.equal(final.y+from.y,to.y);
+ assert.equal(final.outgoing,0);assert.equal(final.scale,to.s/from.s);
+ assert.deepEqual(loopPose(-1,from,to),loopPose(0,from,to));
+ assert.deepEqual(loopPose(2,from,to),final);
+});
+
+test('Los dos extremos, los hijos y los enlaces laterales siguen la portada en 2D y 3D',()=>{
+ for(const f of [0,.25,.7,.92,1,.32]){
+  const pose=loopPose(f,from,to);
+  const x=600+pose.x,y=350+pose.y;
+  const close=(a,b)=>a.every((value,i)=>Math.abs(value-b[i])<.01);
+  for(const path of ['M300 250C350 255 550 345 600 350','M300 250 Q432 320 600 350']){
+   const d=loopEdge(path,false,true)(pose);
+   assert(close(end(d),[x,y]));assert.deepEqual(start(d),[300,250]);
+  }
+  const branch=loopEdge('M600 350 Q700 400 800 450',true,false)(pose);
+  assert(close(start(branch),[x,y]));assert.deepEqual(end(branch),[800,450]);
+  const child=loopEdge('M519 323C550 450 610 440 650 450',true,false,.73)(pose);
+  assert(close(start(child),[300+(x-300)*.73,250+(y-250)*.73]));
+ }
+});
+test('La estrella, el color y la descripción pasan del origen al siguiente tema y se restauran al salir',()=>{
+ const render=read('map/render');
+ const fn=render.slice(render.indexOf('function showLeader('),render.indexOf('function showBranches('));
+ function el(){
+  const bag=new Set(),btn={label:'Tema',dataset:{},getAttribute(){return this.label},setAttribute(k,v){this.label=v},insertAdjacentHTML(){}};
+  return {classList:{add:k=>bag.add(k),remove:k=>bag.delete(k),contains:k=>bag.has(k)},btn,
+   querySelector:sel=>sel==='.winner'?{remove(){}}:btn};
+ }
+ const badge={setAttribute(){}},wires=[el(),el()];
+ const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
+ const graph={leaders:[0],records:['Origen','Nueva'].map((title,i)=>({v:{title,artist:'Test'},origin:i===0,el:el()}))};
+ const show=Function('graph','$','ic','retained',fn+';return showLeader')(graph,$,()=>'',6);
+ for(const i of [undefined,1,-1,undefined]){
+  graph.loopIndex=i;show(0);
+  const chosen=i??0;
+  assert.equal(badge.hidden,chosen===-1);
+  assert.equal(graph.leader,chosen);
+  for(const [j,p] of graph.records.entries()){
+   assert.equal(wires[j].classList.contains('best'),chosen===j);
+   assert.equal(p.el.classList.contains('best'),chosen===j);
+  }
+  if(chosen===1)assert.match(badge.title,/Siguiente en Affinity Loop · Nueva/);
+ }
+});
+
+test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',()=>{
+ function element(){
+  const classes=new Set();
+  return {
+   classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),
+    toggle:(k,val)=>val?classes.add(k):classes.delete(k)},
+   style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}
+  };
+ }
+ const plane=element(),centerEl=element(),el=element(),wire=element();
+ const route={
+  d:'M300 250C350 255 550 345 600 350',hasAttribute:()=>false,parentNode:{dataset:{line:0}},
+  getAttribute(){return this.d},setAttribute(_,d){this.d=d}
+ };
+ const original=route.d;
+ wire.querySelector=()=>route;
+ const lines={querySelector:()=>wire,querySelectorAll:()=>[route]};
+ const group={querySelector:()=>null},levels=[];
+ const seed={id:'origen',t:'Una'},next={id:'destino',title:'Otra',artist:'Otro'};
+ const graph={
+  centerEl,center:to,bands:[[0]],loopIndex:0,records:[{...from,v:next,parent:-1,el}],
+  mounted:new Map([[0,{lines,group}]])
+ };
+ let now=10,frame,running=true;
+ const env={
+  graph,plane,loopOn:true,loopSeed:seed,cur:seed,currentSample:seed,
+  $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
+  motion:{enabled:true},explorer3d:{enabled:false},document:{hidden:false},
+  zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
+  performance:{now:()=>now},requestAnimationFrame:cb=>{frame=cb;return 1},cancelAnimationFrame:()=>{frame=null},
+  streaming:{setLoopGain:f=>levels.push(f)},isRunning:()=>running
+ };
+ const controller=Function(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
+ controller.sync();controller.seek(.95,30);
+ assert.equal(Number(plane.style['--loop-out']),.5);
+ now+=250;frame(now);
+ assert(levels.at(-1)<.5&&levels.at(-1)>.3);
+ assert(Math.abs(levels.at(-1)-Number(plane.style['--loop-out']))<.0001);
+ running=false;controller.sync();
+ const frozen=route.d;
+ now+=1200;controller.project();
+ assert.equal(route.d,frozen);
+ env.motion.enabled=false;controller.project();
+ assert.equal(route.d,original);assert.equal(plane.style['--loop-out'],undefined);
+ assert(levels.at(-1)<.5);
+ env.motion.enabled=true;controller.seek(.5,30);
+ assert.equal(levels.at(-1),1);assert.notEqual(route.d,original);
+ controller.finish();
+ assert.equal(plane.style['--loop-out'],'0.0000');
+ assert.deepEqual(end(route.d),[to.x,to.y]);
+ controller.resetTrack();controller.project();
+ assert.deepEqual(end(route.d),[to.x,to.y]);
+ controller.stop();
+ assert.equal(route.d,original);assert(!el.classList.contains('loopIncoming'));
+ assert(!plane.classList.contains('loopFading'));assert.equal(levels.at(-1),1);
+});

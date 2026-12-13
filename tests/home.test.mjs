@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {engineFiles} from '../build.mjs';
+const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
+function openHome(history=[]) {
+ const app=Function('SEED','matchMedia','localStorage','go','fetch','location','renderId',
+  [...engineFiles.map(read),read('shared/ui.js'),'const ic=()=>"";',read('data/seasonal.js'),read('features/charts/global.js'),
+   'startChart();return {topSong,first:related(topSong)[0],chartBadge};'].join('\n'));
+ return app(JSON.parse(read('data/catalog.json')),()=>({matches:false}),{
+  getItem:key=>key.endsWith('.recent')?JSON.stringify(history):null
+ },()=>{},()=>Promise.reject(Error('offline')),{hostname:'127.0.0.1'},1);
+}
+test('La portada global conserva fecha, etiquetas y afinidad al recuperar ediciones anteriores',()=>{
+ const a=openHome();
+ const older={...a.topSong.a, tags:['pop'],topics:[],complete:true,tracks:['Last Christmas','Otro título']};
+ const b=openHome([{a:older.id,t:'Last Christmas',extra:older}]);
+ assert.equal(b.topSong.title,'Last Christmas');
+ assert.equal(b.first.v.title,a.first.v.title);
+ assert.equal(b.first.score,a.first.score);
+ assert.ok(b.first.reasons.includes('música navideña'));
+ assert.ok(b.topSong.a.tracks.includes('Otro título'));
+ assert.match(b.chartBadge(b.topSong),/Spotify.*Kworb.*2026/);
+ assert.equal(b.chartBadge(b.first.v),'');
+});
