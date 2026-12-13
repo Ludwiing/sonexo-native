@@ -22,12 +22,32 @@ const motion=(()=>{
  background.innerHTML='<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" focusable="false">'+
    '<path d="'+threads.join(' ')+'" fill="none" stroke="currentColor" stroke-width=".65" opacity=".095"/>'+
    '<g fill="currentColor">'+dots.join('')+'</g></svg>';
+ const sky=document.createElement('div');
+ sky.className='sky';
+ const stars=background.firstElementChild;
+ background.prepend(sky);
  app.prepend(background);
+ // El fondo lejano recorre menos distancia que las portadas. Usar senos
+ // evita saltos al completar una vuelta y mantiene los márgenes acotados.
+ function orient(yaw,pitch,zoom){
+  const orbiting=plane.classList.contains('spaceView');
+  background.classList.toggle('deep',orbiting);
+  if(!orbiting||!active()){
+   sky.style.transform=stars.style.transform='';
+   return;
+  }
+  const x=Math.sin(yaw),y=Math.sin(pitch),z=1-Math.cos(yaw);
+  const depth=limit(Math.log2(Math.max(.05,zoom)),-2,1.5);
+  const turn=(angle,dx,dy,k)=>'translate3d('+dx.toFixed(2)+'%,'+dy.toFixed(2)+'%,0) rotate('+angle.toFixed(2)+'deg) scale('+k.toFixed(3)+')';
+  sky.style.transform=turn(7*x+2*y,3.7*x,4*y+1.6*z,1.035+.018*depth);
+  stars.style.transform=turn(13*x+3*y,6*x,6*y+2*z,1.1+.04*depth);
+ }
  let allowed=!read('stillMap',false);
  const pulses=[];
  const active=()=>allowed&&!reduced.matches;
  function paint(){
   app.classList.toggle('flowing',active());
+  if(!active())sky.style.transform=stars.style.transform='';
   while(pulses.length)pulses.pop().remove();
   if(!active()||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")'))return;
   // La luz sigue la geometría exacta de la rama. Se monta en la misma capa que
@@ -63,6 +83,7 @@ const motion=(()=>{
  audio.addEventListener('pause',playing);
  audio.addEventListener('ended',playing);
  return {
+  orient,
   get enabled(){return active()},
   move(x,y){
    background.style.transform='translate3d('+Math.round(limit(x*.045,-34,34))+'px,'+Math.round(limit(y*.045,-22,22))+'px,0)';

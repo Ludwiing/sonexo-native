@@ -11,19 +11,56 @@
   color: #bfcce0;
   overflow: hidden;
 }
+/* El plano desenfocado está prerenderizado. El nítido solo se carga
+   al entrar en 3D. Ambos y las estrellas se mueven sin recalcular filtros. */
+.sky, .sky::before, .sky::after, .soundscape svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sky { inset: -7%; }
+.sky::before, .sky::after {
+  content: "";
+  background: center / 100% 100% no-repeat;
+  transition: opacity .68s ease;
+}
+.sky::before { background-image: url("./nebula-soft.webp"); opacity: .53 }
+.sky::after { opacity: 0 }
+.deep .sky::before { opacity: .14 }
+.deep .sky::after { background-image: url("./nebula.webp"); opacity: .86 }
 .soundscape svg {
   width: 100%;
   height: 100%;
   display: block;
-  opacity: .75;
+  opacity: .68;
 }
-.flowing .soundscape svg {
-  animation: distantLight 26s ease-in-out infinite alternate;
+.flowing .soundscape svg { animation: distantLight 26s ease-in-out infinite alternate }
+.flowing .sky::before, .flowing .deep .sky::after {
+  animation: skyDrift 42s ease-in-out infinite alternate;
 }
+.sleeping .sky::before, .sleeping .sky::after { animation-play-state: paused !important }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
-  from { opacity: .59; transform: translate3d(-.6%, -.4%, 0) }
-  to { opacity: .87; transform: translate3d(.6%, .4%, 0) }
+  from { opacity: .58; translate: -.6% -.4% }
+  to { opacity: .91; translate: .6% .4% }
+}
+@keyframes skyDrift {
+  from { transform: translate3d(-1%, -.7%, 0) scale(1.01) }
+  to { transform: translate3d(1.4%, 1.1%, 0) scale(1.055) }
+}
+/* En vertical se conserva la galaxia entera girando la textura. */
+@media (max-aspect-ratio: 4/5) {
+  .soundscape { container-type: size }
+  .sky::before, .sky::after {
+    inset: 50% auto auto 50%;
+    width: 114cqh;
+    height: 114cqw;
+    translate: -50% -50%;
+    rotate: -90deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky::before, .sky::after { transition: none }
 }
 
 /* Un máximo de cinco pulsos simultáneos, incluso en mapas muy extensos. */
