@@ -1,9 +1,9 @@
 function collection(which){
  const bookmarks=which==='saved',src=bookmarks?saved:recent;
- const body=src.length?src.map((v,i)=>'<div class="book">'+row(v,i)+(bookmarks?'<button class="icon" aria-label="Quitar '+esc(v.title)+' de guardados" data-remove="'+i+'">'+ic('x')+'</button>':'')+'</div>').join(''):
- '<div class="empty">'+(bookmarks?'Aquí aparecerán los álbumes y canciones que guardes con el marcador del centro del mapa.':'El historial se llena al explorar mapas de canciones y álbumes.')+'</div>';
+ const body=src.length?src.map((v,i)=>'<div class="book">'+row(v,i)+(bookmarks?'<button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(v.title)+tr(' de guardados',' from Saved')+'" data-remove="'+i+'">'+ic('x')+'</button>':'')+'</div>').join(''):
+ '<div class="empty">'+(bookmarks?tr('Aquí aparecerán los álbumes y canciones que guardes con el marcador del centro del mapa.','Albums and songs you save with the bookmark at the center of the map will appear here.'):tr('El historial se llena al explorar mapas de canciones y álbumes.','Your history will appear here as you explore song and album maps.'))+'</div>';
  const mix=bookmarks&&savedMix();
- showPanel(bookmarks?'Guardados':'Historial',bookmarks?'bookmark':'history',(mix?'<button class="result" id="lastMix">'+ic('mix')+'<span class="desc"><b>'+esc(mix.title)+'</b><small>Última playlist · '+mix.tracks.length+' canciones</small></span></button>':'')+(mix&&!src.length?'':body));
+ showPanel(bookmarks?tr('Guardados','Saved'):tr('Historial','History'),bookmarks?'bookmark':'history',(mix?'<button class="result" id="lastMix">'+ic('mix')+'<span class="desc"><b>'+esc(mix.title)+'</b><small>'+tr('Última playlist','Latest playlist')+' · '+mixCount(mix.tracks.length)+'</small></span></button>':'')+(mix&&!src.length?'':body));
  if(mix)$('lastMix').onclick=()=>showMix(mix);
  panel.querySelectorAll('[data-num]').forEach(el=>{
   const v=src[+el.dataset.num];
