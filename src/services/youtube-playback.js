@@ -68,15 +68,23 @@ const youtubePlayback=(()=>{
   const run=current;
   current=null;
   if(!run)return;
-  clearInterval(run.timer);clearTimeout(run.watchdog);clearTimeout(run.lookup);
+  clearInterval(run.timer);clearStall(run);clearTimeout(run.watchdog);clearTimeout(run.lookup);
   run.abort.abort();
   try{run.player?.destroy()}catch{}
   $('youtubeFrame').replaceChildren();
   $('youtubeDock').hidden=true;
  }
- function pause(){current?.player?.pauseVideo?.()}
+ function clearStall(run){
+  if(!run)return;
+  clearTimeout(run.stall);run.stall=null;
+ }
+ function pause(){clearStall(current);current?.player?.pauseVideo?.()}
  function visible(){return !document.hidden&&overlay.hidden&&!$('youtubeDock').hidden}
- function resumeAudio(){if(visible())current?.player?.playVideo?.()}
+ function resumeAudio(){
+  if(!visible()||!current?.player?.playVideo)return;
+  current.monitor();
+  current.player.playVideo();
+ }
  function seek(f){
   const p=current?.player,d=p?.getDuration?.();
   if(d>0&&Number.isFinite(f))p.seekTo(limit(f,0,1)*d,true);
@@ -100,11 +108,20 @@ const youtubePlayback=(()=>{
   frame.allowFullscreen=true;
   const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',origin:location.origin,controls:'1'});
   frame.src='https://www.youtube-nocookie.com/embed/'+id+'?'+opts;
-  $('youtubeFrame').replaceChildren(frame);
   dock.hidden=false;
+  $('youtubeFrame').replaceChildren(frame);
   $('youtubeOpen').href=watch(id);
   const fail=message=>{if(alive())cb.error(message)};
   const prompt=()=>{if(alive())cb.ready?.('Pulsa ▶ en el video de YouTube')};
+  // El iframe puede estar listo y mostrar la duración aunque el video no
+  // consiga arrancar. No reiniciar el plazo en cada evento de buffering.
+  run.monitor=()=>{
+   if(!visible()||run.stall!=null)return;
+   run.stall=setTimeout(()=>{
+    run.stall=null;
+    if(alive()&&visible())fail('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.');
+   },20000);
+  };
   function progress(){
    if(!alive())return;
    const d=run.player.getDuration(),t=run.player.getCurrentTime();
@@ -116,12 +133,14 @@ const youtubePlayback=(()=>{
     if(!alive())return;
     clearTimeout(run.watchdog);
     prompt();
-    if(visible())e.target.playVideo();
+    if(visible()){run.monitor();e.target.playVideo()}
    },
-   onAutoplayBlocked:prompt,
+   onAutoplayBlocked(){clearStall(run);prompt()},
    onStateChange(e){
     if(!alive())return;
     clearInterval(run.timer);
+    if(e.data===3)run.monitor();
+    if(e.data===0||e.data===1||e.data===2)clearStall(run);
     if(e.data===1){
      if(!visible()){pause();return}
      cb.playing();progress();
