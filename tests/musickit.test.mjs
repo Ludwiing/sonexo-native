@@ -33,7 +33,7 @@ test('El paquete del navegador no incluye la clave privada ni el token fijo si h
   process.env={...process.env,...env,SONEXO_MUSICKIT_WEB_TOKEN:'test.token.fake'};
   const output=compile();
   assert.match(output['assets/sonexo.js'],/"appleServer":true/);
-  for(const file of Object.values(output))assert.doesNotMatch(file,/PRIVATE KEY|SONEXO_MUSICKIT_PRIVATE_KEY|test\.token\.fake/);
+  for(const file of Object.values(output))assert.doesNotMatch(file.toString(),/PRIVATE KEY|SONEXO_MUSICKIT_PRIVATE_KEY|test\.token\.fake/);
  }finally{process.env=prev}
 });
 test('MusicKit agrupa las consultas simultáneas, reintenta y solo conserva tokens vigentes',async()=>{
