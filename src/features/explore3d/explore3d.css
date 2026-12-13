@@ -75,9 +75,10 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
   overscroll-behavior: contain;
 }
 
+/* En reposo las portadas mantienen la ficha. El gesto bloquea los clics
+   en events.js desde que se pulsa el botón del ratón. */
+#stage.rotating .coverlink { cursor: grab }
 #stage.drag #nodes *,
-#stage.gesturing #nodes *,
-#stage.rotating .coverlink,
-#stage.rotating .coverlink * {
+#stage.gesturing #nodes * {
   pointer-events: none !important;
 }
