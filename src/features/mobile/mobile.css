@@ -12,7 +12,26 @@
 .mobileMenu button span { flex: 1; text-align: left; color: var(--ink) }
 .mobileMenu button .ic:last-child { width: 16px; color: var(--muted) }
 .mobileMenu button:active { background: #ffffff0a }
-.mobileMenu button:nth-child(4) { border-top: 1px solid #ffffff12; border-radius: 0 }
+.mobileMenu [data-action="saved"] { border-top: 1px solid #ffffff12; border-radius: 0 }
+
+#shuffleAffinity { white-space: nowrap }
+#shuffleAffinity .ic { color: var(--accent) }
+#shuffleAffinity[aria-busy=true] { opacity: .6 }
+@media (max-width: 1020px) {
+  #shuffleAffinity span { display: none }
+  .map-bar .side-tools #shuffleAffinity { width: 40px; height: 40px; padding: 0 }
+}
+/* Al abrirse ambos botones del historial el menú móvil sigue ofreciendo
+   la misma acción, con nombre completo y una zona táctil amplia. */
+@media (max-width: 425px) {
+  .map-bar:has(.pager:not([hidden]) #next:enabled) #shuffleAffinity { display: none }
+}
+@media (max-width: 388px) {
+  .map-bar:has(.pager:not([hidden])) #shuffleAffinity { display: none }
+}
+@media (max-width: 340px) {
+  .map-bar #shuffleAffinity { display: none }
+}
 
 @media (max-width: 680px) {
   header {

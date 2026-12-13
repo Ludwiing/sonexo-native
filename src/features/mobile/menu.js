@@ -10,7 +10,8 @@ $('cancelFind').onclick=()=>{
 $('mobileMore').onclick=()=>{
  const items=[
   ['compare','compare','Comparar'],['mix','mix','Playlist similar'],
-  ['lucky','shuffle','Sorpréndeme'],['saved','bookmark','Guardados'],
+  ...(cur.t?[['shuffleAffinity','shuffle','Shuffle Affinity']]:[]),
+  ['lucky','sparkles','Sorpréndeme'],['saved','bookmark','Guardados'],
   ['history','history','Historial'],['help','help','Cómo funciona Sonexo']
  ];
  showPanel('Sonexo','music','<div class="mobileMenu">'+items.map(([id,icon,label])=>
