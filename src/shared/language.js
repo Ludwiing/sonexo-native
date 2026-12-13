@@ -1,0 +1,92 @@
+// Los datos del catálogo y los identificadores siempre conservan su idioma.
+function resolveLanguage(preference,device) {
+ if(preference==='en'||preference==='es')return preference;
+ for(const code of [...(device.languages||[]),device.language]){
+  const lang=String(code||'').toLowerCase().split(/[-_]/)[0];
+  if(lang==='en'||lang==='es')return lang;
+ }
+ return 'es';
+}
+const supportedModes=['auto','es','en'];
+let languageMode=read('language','auto');
+if(!supportedModes.includes(languageMode))languageMode='auto';
+let language=resolveLanguage(languageMode,navigator);
+function tr(es,en){return language==='en'?en:es}
+
+const interfaceText={
+ 'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
+ 'Buscar canción, artista o álbum':'Search for a song, artist or album',
+ 'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',
+ 'Buscar música':'Search music','Comparar':'Compare','Comparar canciones o álbumes':'Compare songs or albums',
+ 'Guardados':'Saved','Historial':'History','Ayuda':'Help','Cómo funciona Sonexo':'How Sonexo works',
+ 'Tu música · Elegir servicio':'Your music · Choose a service','Más opciones':'More options',
+ 'Idioma':'Language','Idioma del dispositivo':'Device language',
+ 'Mapa musical interactivo':'Interactive music map','Tipo de mapa':'Map type',
+ 'Álbumes':'Albums','Canciones':'Songs','Géneros':'Genres','Artistas':'Artists',
+ 'Mapa anterior':'Previous map','Mapa siguiente':'Next map','Explorar en 3D':'Explore in 3D',
+ 'Shuffle Affinity · Buscar otras canciones afines sin cambiar la central':'Shuffle Affinity · Find new matches for the same song',
+ 'Restaurar afinidad':'Restore affinity','Generar playlist similar':'Create a similar playlist',
+ 'Playlist similar':'Similar playlist','Ajustar afinidad':'Adjust affinity','Sorpréndeme':'Surprise me',
+ 'Por ahora faltan datos para vincular esta selección con otros títulos.':'There isn’t enough data yet to find connections for this selection.',
+ 'Alejar':'Zoom out','Acercar':'Zoom in','Restablecer zoom':'Reset zoom','Centrar mapa':'Center map',
+ 'Girar al arrastrar':'Drag to rotate','Girar':'Rotate','Mayor afinidad':'Best match','Pantalla completa':'Full screen',
+ 'Video de YouTube':'YouTube video','Otro video':'Change video','Mover video':'Move video','Cerrar video':'Close video',
+ 'Reproductor de Sonexo':'Sonexo player','Fragmento anterior':'Previous preview','Reproducir':'Play',
+ 'Fragmento siguiente':'Next preview','Posición del fragmento':'Preview position',
+ 'Escuchar más y conectar mi cuenta':'Listen more and connect my account','Escuchar más':'Listen more',
+ 'Activar Affinity Loop':'Enable Affinity Loop','Cerrar reproductor':'Close player'
+};
+
+// Registrar una sola vez el marcado inicial, antes de insertar portadas o
+// resultados. No se observa el DOM ni se recorre el mapa durante los gestos.
+function staticLabels(root){
+ const bindings=[];
+ function bind(node,field,value){
+  if(!Object.hasOwn(interfaceText,value))return;
+  const en=interfaceText[value];
+  if(field)bindings.push(()=>node.setAttribute(field,tr(value,en)));
+  else bindings.push(()=>{node.nodeValue=tr(value,en)});
+ }
+ for(const el of root.querySelectorAll('*')){
+  for(const field of ['aria-label','title','placeholder'])bind(el,field,el.getAttribute(field));
+  for(const child of el.childNodes)if(child.nodeType===3)bind(child,null,child.nodeValue);
+ }
+ return ()=>{
+  document.documentElement.lang=language;
+  for(const apply of bindings)apply();
+  $('languageCode').textContent=language.toUpperCase();
+  $('language').value=languageMode;
+ };
+}
+const applyLanguage=staticLabels(document.body);
+applyLanguage();
+
+function setLanguage(mode){
+ if(!supportedModes.includes(mode))return;
+ if(mode!==languageMode){
+  languageMode=mode;
+  save('language',mode);
+ }
+ const next=resolveLanguage(mode,navigator);
+ if(language===next)return;
+ language=next;
+ applyLanguage();
+ $('toast').hidden=true;
+ if(!results.hidden)closeSearch();
+ if(graph)draw(false,visibleDepth,graph);
+ syncServiceLabels();
+ refreshPlayerLanguage();
+}
+$('language').onchange=e=>setLanguage(e.target.value);
+window.addEventListener('languagechange',()=>{
+ if(languageMode!=='auto')return;
+ // No destruir una ficha, una comparación o una playlist a medio editar.
+ if(overlay.hidden)setLanguage('auto');
+ else pendingLanguage=true;
+});
+let pendingLanguage=false;
+function resumeLanguage(){
+ if(!pendingLanguage)return;
+ pendingLanguage=false;
+ if(languageMode==='auto')setLanguage('auto');
+}

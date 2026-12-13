@@ -2,13 +2,13 @@ let noteTimer;
 function notify(message,ms=2800){clearTimeout(noteTimer);$('toast').textContent=message;$('toast').hidden=false;noteTimer=setTimeout(()=>$('toast').hidden=true,ms)}
 function sourceName(v){return v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
 function row(v,idx,search=false){
- return '<button '+(search?'role="option" id="opt'+idx+'" aria-selected="false" ':'')+'class="result" data-num="'+idx+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+' · '+(v.t?'Canción':'Álbum')+(v.a.year?' · '+v.a.year:'')+(v.a.origin?' · '+sourceName(v):'')+'</small></span>'+ic(v.t?'music':'disc')+'</button>'
+ return '<button '+(search?'role="option" id="opt'+idx+'" aria-selected="false" ':'')+'class="result" data-num="'+idx+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+' · '+(v.t?tr('Canción','Song'):tr('Álbum','Album'))+(v.a.year?' · '+v.a.year:'')+(v.a.origin?' · '+sourceName(v):'')+'</small></span>'+ic(v.t?'music':'disc')+'</button>'
 }
 const isSaved=v=>saved.some(z=>z.id===v.id);
-function fav(v){const on=isSaved(v),name=on?'Quitar de guardados':'Guardar '+(v.t?'canción':'álbum');return '<button class="icon fav" title="'+name+'" aria-label="'+name+'" aria-pressed="'+on+'">'+ic('bookmark')+'</button>'}
+function fav(v){const on=isSaved(v),name=on?tr('Quitar de guardados','Remove from saved'):tr('Guardar ','Save ')+(v.t?tr('canción','song'):tr('álbum','album'));return '<button class="icon fav" title="'+name+'" aria-label="'+name+'" aria-pressed="'+on+'">'+ic('bookmark')+'</button>'}
 function toggleSave(v){
  const was=isSaved(v);saved=was?saved.filter(z=>z.id!==v.id):[v,...saved];
  const ok=save('saved',saved.map(pack));
  if(cur.id===v.id)document.querySelectorAll('.center .fav').forEach(btn=>btn.outerHTML=fav(v));
- notify((was?'Quitado de guardados':v.t?'Canción guardada':'Álbum guardado')+(ok?'':' en esta sesión'));
+ notify((was?tr('Quitado de guardados','Removed from saved'):v.t?tr('Canción guardada','Song saved'):tr('Álbum guardado','Album saved'))+(ok?'':tr(' en esta sesión',' for this session')));
 }

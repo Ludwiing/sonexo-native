@@ -1,5 +1,8 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ artists:'<circle cx="10" cy="8" r="3.7"/><path d="M3 20v-1a7 5.5 0 0 1 14 0v1M17 5a3.5 3.5 0 0 1 0 6.5M19 15q3 1 3 5"/>',
+ genres:'<path d="M4 9v6m4-10v14m4-16v18m4-14v10m4-7v4"/>',
+ restore:'<path d="M3 5v5h5M3 10a9 9 0 1 1 2 8"/>',
  youtube:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/>',
  sparkles:'<path d="M10 4c.9 6.2 2.6 8 8 9-5.4 1-7.1 2.8-8 9-.9-6.2-2.6-8-8-9 5.4-1 7.1-2.8 8-9ZM18 2v6m-3-3h6"/>',
  more:'<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/></g>',
