@@ -1,0 +1,167 @@
+.phoneOnly { display: none }
+.mobileMenu { padding: 0 5px max(8px,env(safe-area-inset-bottom)) }
+.mobileMenu button {
+  min-height: 52px;
+  width: 100%;
+  gap: 15px;
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 16px;
+  color: var(--accent);
+}
+.mobileMenu button span { flex: 1; text-align: left; color: var(--ink) }
+.mobileMenu button .ic:last-child { width: 16px; color: var(--muted) }
+.mobileMenu button:active { background: #ffffff0a }
+.mobileMenu button:nth-child(4) { border-top: 1px solid #ffffff12; border-radius: 0 }
+
+@media (max-width: 680px) {
+  header {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-rows: 46px;
+    padding: max(7px,env(safe-area-inset-top)) 14px 7px;
+    height: auto;
+    gap: 0;
+    background: var(--bg);
+    border-color: #ffffff10;
+  }
+  .logo { gap: 8px; padding: 0; letter-spacing: -1px; font-size: 23px }
+  .logo img { width: 41px; margin-top: 0 }
+  .logo small { font-size: 10px; letter-spacing: -.1px }
+  .nav { gap: 4px }
+  .nav .icon, .phoneOnly { display: inline-flex; width: 40px; height: 40px; padding: 0 }
+  .nav .icon .ic { height: 21px; width: 21px }
+  #musicAccount:not(.connected) { background: transparent; border: 0 }
+  #mobileSearch { color: white }
+  #mobileMore { background: #ffffff0c }
+  .nav :is(#saved,#history,#compare,#help), .map-bar :is(#lucky,#mix) { display: none }
+  #searchZone { grid-area: 1 / 1 / 2 / 3; display: none }
+  header.finding :is(.logo,.nav) { display: none }
+  header.finding #searchZone { display: flex; gap: 6px; align-items: center }
+  header.finding .search { flex: 1; min-width: 0 }
+  #results { top: calc(100% + 12px); left: 0; max-height: min(64dvh,560px) }
+  .map-bar { left: 14px; right: 14px; top: 9px; gap: 7px }
+  .map-bar .segmented {
+    background: #191a20;
+    border-color: #ffffff10;
+    padding: 3px;
+    gap: 0;
+  }
+  .map-bar .segmented button {
+    height: 32px;
+    font-size: 13px;
+    letter-spacing: -.15px;
+    padding: 0 12px;
+  }
+  .map-bar .pager { background: transparent; border: none; gap: 0; box-shadow: none; padding: 0 }
+  .map-bar .pager .icon { width: 32px; height: 38px; color: #e6e5ec }
+  .map-bar .pager .icon:disabled { display: none }
+  .map-bar .side-tools { gap: 7px }
+  .map-bar .side-tools #explore3d, .map-bar .side-tools #tune { width: 40px; height: 40px; font-weight: 625 }
+  .map-bar .side-tools #tune { background: #191a20; border-color: #ffffff10 }
+  .map-bar .side-tools #explore3d:not([aria-pressed=true]) { background: #191a20; border-color: #ffffff10 }
+  .bottom { left: 14px; right: 14px; bottom: max(10px,env(safe-area-inset-bottom)) }
+  .zoom { padding: 0; background: #191a20; border-color: #ffffff10 }
+  .zoom .icon { width: 34px; height: 37px }
+  .zoom #zoomVal { min-width: 40px; height: 37px }
+  .zoom .ic { width: 16px; height: 16px }
+  .zoom i { margin-inline: 0 }
+  #bestMatch { height: 38px; padding: 0 12px; font-size: 12px; letter-spacing: -.16px; gap: 5px }
+  #rotateMap { height: 38px; width: 38px }
+  #plane:not(.far) .band .node .label strong { font-size: 12.5px; font-weight: 580 }
+  #plane:not(.far) .band .node .label span { font-size: 11.5px; color: #bab9c4 }
+  .center .label { margin-top: 14px }
+  .center .label strong { letter-spacing: -.5px; line-height: 1.16 }
+  .center .label span { font-size: 13px; margin-top: 5px }
+  .center .focus-actions { gap: 7px; margin-top: 11px }
+  #plane:not(.discMap) .focus-actions :is(.chip,.icon) { height: 37px }
+  #plane:not(.discMap) .focus-actions .icon { width: 37px }
+  .band .node .coverPlay {
+    background: #111217e8;
+    color: white;
+    box-shadow: 0 1px 6px #0008;
+    border: 1px solid #ffffff30;
+    right: -5px;
+    width: 26px;
+    height: 26px;
+    top: calc(var(--s) - 22px);
+  }
+  .band .node .coverPlay .ic { width: 13px; height: 13px }
+  .band .node .coverPlay[aria-pressed=true] { background: var(--fill) }
+  #plane .band .best .art { box-shadow: 0 0 0 2px #111, 0 0 0 3.5px var(--gold) }
+  .originTag { font-size: 10px; line-height: 16px; padding-inline: 6px; top: -10px }
+  .winner { width: 21px; top: -9px; right: -9px }
+  #panel {
+    width: 100%;
+    max-height: 92dvh;
+    top: auto;
+    border-radius: 23px 23px 0 0;
+    border-top: 1px solid #ffffff24;
+    background: #16171d;
+    animation: phonePanel .22s var(--ease);
+  }
+  .panelHead { padding: 12px 16px 12px 20px }
+  .panelHead h2 { font-size: 18px }
+  .panelHead .icon { border-radius: 50% }
+  .scroll { padding: 10px 14px max(24px,env(safe-area-inset-bottom)) }
+  #panel:has(.compareBox,.prefs,.accountPanel) { height: 88dvh }
+  #panel:has(.mobileMenu) .scroll { padding-bottom: max(10px,env(safe-area-inset-bottom)) }
+  body:has(#backdrop:not([hidden])) #player { z-index: 18 }
+  body:has(#player:not([hidden])) #details { padding-bottom: max(24px,env(safe-area-inset-bottom)) }
+  #player {
+    width: calc(100% - 22px);
+    padding: 8px 9px;
+    border: 1px solid #ffffff1c;
+    background: #1c1d24fa;
+    bottom: max(7px,env(safe-area-inset-bottom));
+    box-shadow: 0 8px 30px #0006;
+    gap: 3px;
+    border-radius: 19px;
+  }
+  #player .playing { padding: 0 4px; gap: 1px }
+  #player .playing small { color: #c8c7cf; font-size: 11px }
+  #player .playing b { font-size: 14px }
+  #player #seek { height: 13px; margin: 2px 0 0 }
+  #player #listenMore { font-weight: 560; max-width: 49px; font-size: 11px }
+  #player .icon:not(.sample) { width: 32px; height: 36px }
+  body:has(#player:not([hidden])) main { margin-bottom: 73px }
+  body:has(#player:not([hidden])) #toast { bottom: 130px }
+  #toast { max-width: 93vw; min-width: min(250px,82vw); font-size: 13px }
+}
+@keyframes phonePanel {
+  from { transform: translateY(22px); opacity: .6 }
+}
+@media (max-width:390px) {
+  .map-bar:has(.pager:not([hidden])) .segmented button { padding-inline: 8px }
+  .map-bar { gap: 3px }
+  .map-bar .side-tools { gap: 4px }
+  .map-bar .pager .icon { width: 28px }
+}
+@media (max-width:365px) {
+  .map-bar, .bottom { left: 9px; right: 9px }
+  .map-bar .segmented button { font-size: 12px; padding-inline: 7px !important }
+  .map-bar .side-tools #tune, .map-bar .side-tools #explore3d { width: 35px; height: 35px }
+  .map-bar .pager .icon { width: 24px }
+  .mapNav .zoom #fit, .mapNav .zoom i { display: none }
+  #player .icon:not(.sample) { width: 28px }
+}
+@media (prefers-reduced-motion:reduce) {
+  #panel { animation:none }
+}
+
+@media (max-width:680px) and (orientation:portrait) {
+  main { container-type: size }
+  @container (max-height: 654px) {
+    #plane:not(.far):has(.chartBadge) .band .node.up .label span { display: none }
+    #plane:not(.far) .chartBadge {
+      bottom: calc(100% - 7px);
+      background: #201d23;
+      padding-block: 4px;
+      z-index: 2;
+    }
+  }
+  @container (max-height: 526px) {
+    #plane:not(.far) .band .node .label span { display: none }
+    .center .label { margin-top: 10px }
+    .center .focus-actions { margin-top: 7px }
+  }
+}
