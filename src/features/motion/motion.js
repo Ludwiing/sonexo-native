@@ -1,31 +1,53 @@
-// Un campo tenue e irregular, generado una sola vez. Cada capa comparte
-// la misma transformación y no necesita un bucle de dibujo.
+// Agrupar el polvo por brillo permite mover el fondo completo con dos
+// transformaciones, sin un elemento ni un cálculo por partícula y fotograma.
+function starField(random){
+ const path=(d,w,alpha,color='currentColor')=>'<path d="'+d.join('')+'" stroke="'+color+'" stroke-width="'+w+'" opacity="'+alpha+'"/>';
+ const specks=[[],[],[],[]],dust=[[],[],[]],glints=[];
+ const point=(x,y)=>'M'+x+' '+y+'h.01';
+ for(let i=0;i<470;i++){
+  const x=Math.round(random()*1600),y=Math.round(random()*960);
+  const mid=Math.hypot((x-800)/650,(y-480)/420)<.75;
+  const k=random()**2*(mid?2:3.25);
+  specks[Math.floor(k)].push(point(x,y));
+  if(k>3.07)glints.push(point(x,y));
+ }
+ for(let i=0;i<1050;i++){
+  const x=Math.round(random()*1600);
+  const spread=(random()+random()+random()-1.5)*230;
+  const y=Math.round((i%3?790:430)-.29*x+spread+44*Math.sin(x/230));
+  if(y>0&&y<960)dust[i%3].push(point(x,y));
+ }
+ return '<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" focusable="false" fill="none" stroke-linecap="round">'+
+  path(specks[0],.95,.24)+path(specks[1],1.25,.38)+path(specks[2],1.6,.53)+path(specks[3],2.1,.74)+
+  '<g class="cosmicDust">'+path(dust[0],.78,.3,'#c0d6ff')+path(dust[1],1,.26,'#d6ccff')+
+  path(dust[2],1.2,.25,'#ffe0da')+path(glints,6,.09)+path(glints,12,.04)+'</g></svg>';
+}
+
 const motion=(()=>{
  const background=document.createElement('div');
  background.className='soundscape';
  background.setAttribute('aria-hidden','true');
  let seed=4137;
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- const points=[],dots=[],threads=[];
- for(let i=0;i<330;i++){
-  const x=Math.round(random()*1600),y=Math.round(random()*960);
-  const central=Math.hypot((x-800)/650,(y-480)/420)<.8;
-  const radius=random()>.91?1.28:.46+random()*.43;
-  const opacity=(.1+random()*.32)*(central?.48:1);
-  dots.push('<circle cx="'+x+'" cy="'+y+'" r="'+radius.toFixed(2)+'" opacity="'+opacity.toFixed(2)+'"/>');
-  if(!central && radius>.78){
-   const last=points.find(p=>p.count<2 && Math.hypot(x-p.x,y-p.y)<111);
-   if(last){threads.push('M'+x+' '+y+'L'+last.x+' '+last.y);last.count++}
-   points.push({x,y,count:last?1:0});
-  }
- }
- background.innerHTML='<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" focusable="false">'+
-   '<path d="'+threads.join(' ')+'" fill="none" stroke="currentColor" stroke-width=".65" opacity=".095"/>'+
-   '<g fill="currentColor">'+dots.join('')+'</g></svg>';
+ background.innerHTML=starField(random);
  const sky=document.createElement('div');
  sky.className='sky';
  const stars=background.firstElementChild;
  background.prepend(sky);
+ // Una sola estela detrás de las portadas. Cambia de rumbo en la fase
+ // invisible de cada ciclo, sin temporizadores ni animación en JavaScript.
+ const meteor=document.createElement('i');
+ meteor.className='shootingStar';
+ function nextMeteor(){
+  const right=random()>.5;
+  const angle=16+Math.floor(random()*20);
+  meteor.style.left=Math.round((right?8:64)+random()*28)+'%';
+  meteor.style.top=Math.round(8+random()*58)+'%';
+  meteor.style.setProperty('--course',(right?angle:180-angle)+'deg');
+ }
+ nextMeteor();
+ meteor.addEventListener('animationiteration',nextMeteor);
+ background.append(meteor);
  app.prepend(background);
  // El fondo lejano recorre menos distancia que las portadas. Usar senos
  // evita saltos al completar una vuelta y mantiene los márgenes acotados.
@@ -39,8 +61,8 @@ const motion=(()=>{
   const x=Math.sin(yaw),y=Math.sin(pitch),z=1-Math.cos(yaw);
   const depth=limit(Math.log2(Math.max(.05,zoom)),-2,1.5);
   const turn=(angle,dx,dy,k)=>'translate3d('+dx.toFixed(2)+'%,'+dy.toFixed(2)+'%,0) rotate('+angle.toFixed(2)+'deg) scale('+k.toFixed(3)+')';
-  sky.style.transform=turn(7*x+2*y,3.7*x,4*y+1.6*z,1.035+.018*depth);
-  stars.style.transform=turn(13*x+3*y,6*x,6*y+2*z,1.1+.04*depth);
+  sky.style.transform=turn(6*x+2*y,3.5*x,3*y+1.4*z,1.04+.018*depth);
+  stars.style.transform=turn(10*x+3*y,5*x,4*y+1.8*z,1.13+.03*depth);
  }
  let allowed=!read('stillMap',false);
  const pulses=[];

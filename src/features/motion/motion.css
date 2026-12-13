@@ -11,8 +11,8 @@
   color: #bfcce0;
   overflow: hidden;
 }
-/* El plano desenfocado está prerenderizado. El nítido solo se carga
-   al entrar en 3D. Ambos y las estrellas se mueven sin recalcular filtros. */
+/* En 2D hay una bruma desenfocada. En 3D solo se iluminan las
+   partículas y los gradientes difusos, sin una galaxia dibujada. */
 .sky, .sky::before, .sky::after, .soundscape svg {
   position: absolute;
   inset: 0;
@@ -25,39 +25,85 @@
   transition: opacity .68s ease;
 }
 .sky::before { background-image: url("./nebula-soft.webp"); opacity: .53 }
-.sky::after { opacity: 0 }
-.deep .sky::before { opacity: .14 }
-.deep .sky::after { background-image: url("./nebula.webp"); opacity: .86 }
-.soundscape svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: .68;
+.sky::after {
+  background-image:
+    radial-gradient(ellipse 37% 24% at 26% 73%, #455ba833, transparent 100%),
+    radial-gradient(ellipse 31% 22% at 71% 46%, #9e45641a, transparent 100%),
+    radial-gradient(ellipse 33% 23% at 74% 17%, #3e51962b, transparent 100%),
+    linear-gradient(158deg, transparent 38%, #999afa09 49%, #afa2ff0e 55%, transparent 65%);
+  opacity: 0;
 }
+.deep .sky::before { opacity: 0 }
+.deep .sky::after { opacity: 1 }
+.cosmicDust { display: none }
+.deep .cosmicDust { display: inline }
+.soundscape svg {
+  inset: -9%;
+  width: 118%;
+  height: 118%;
+  display: block;
+  opacity: .56;
+}
+.soundscape.deep { color: #cedaff; --starlight: .95 }
+.soundscape.deep svg { opacity: .82 }
 .flowing .soundscape svg { animation: distantLight 26s ease-in-out infinite alternate }
-.flowing .sky::before, .flowing .deep .sky::after {
+.flowing .soundscape:not(.deep) .sky::before, .flowing .deep .sky::after {
   animation: skyDrift 42s ease-in-out infinite alternate;
 }
-.sleeping .sky::before, .sleeping .sky::after { animation-play-state: paused !important }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
-  from { opacity: .58; translate: -.6% -.4% }
-  to { opacity: .91; translate: .6% .4% }
+  from { opacity: calc(var(--starlight, .64) * .74); translate: -.6% -.4% }
+  to { opacity: var(--starlight, .64); translate: .6% .4% }
 }
 @keyframes skyDrift {
   from { transform: translate3d(-1%, -.7%, 0) scale(1.01) }
   to { transform: translate3d(1.4%, 1.1%, 0) scale(1.055) }
 }
-/* En vertical se conserva la galaxia entera girando la textura. */
+/* Solo gira la textura de 2D. Las partículas mantienen su tamaño. */
 @media (max-aspect-ratio: 4/5) {
   .soundscape { container-type: size }
-  .sky::before, .sky::after {
+  .sky::before {
     inset: 50% auto auto 50%;
     width: 114cqh;
     height: 114cqw;
     translate: -50% -50%;
     rotate: -90deg;
   }
+}
+.shootingStar {
+  position: absolute;
+  width: clamp(72px, 10vw, 152px);
+  height: 1.5px;
+  transform-origin: 100% 50%;
+  margin-left: clamp(-152px, -10vw, -72px);
+  background: linear-gradient(to right, transparent, #9caee335 50%, #c4d6ffbf 95%, white);
+  opacity: 0;
+}
+.shootingStar::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -.75px;
+  width: 3px;
+  height: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 4px 1px #d6e4ff, 0 0 11px 3px #819dff85;
+}
+/* Un paso dura alrededor de 1.2 s. El resto del ciclo está en reposo. */
+@keyframes meteorFlight {
+  0% { opacity: 0; transform: rotate(var(--course)) translateX(0) scaleX(.08) }
+  2.8% { opacity: var(--starlight, .55); transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
+  6% { opacity: .36; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
+  9.5%, 100% { opacity: 0; transform: rotate(var(--course)) translateX(354%) scaleX(.18) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flowing .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
+}
+.sleeping .soundscape .shootingStar,
+.sleeping .soundscape .sky::before, .sleeping .soundscape .sky::after,
+main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
+  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
   .sky::before, .sky::after { transition: none }
