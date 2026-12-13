@@ -1,0 +1,37 @@
+.groupBrowser { padding: 0 4px }
+.groupBase,.groupTools,.groupTools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.groupBase { padding: 2px 7px 14px; gap: 14px }
+.groupBase .art { width: 64px; border-radius: 9px }
+.groupBase .desc b { font-size: 1.12rem }
+.groupTools { padding: 2px 4px; gap: 8px }
+.groupTools label,.groupTools select {
+  min-height: 42px;
+  border: 1px solid #ffffff1d;
+  background: #ffffff0a;
+  color: var(--ink);
+  font: inherit;
+  border-radius: 14px;
+  padding: 0 12px;
+}
+.groupTools label { flex: 1; min-width: 0; color: var(--muted); gap: 8px }
+.groupTools label:focus-within { border-color: var(--accent) }
+.groupTools input { width: 100%; min-width: 0; background: none; border: none; font-size: 16px; color: var(--ink); outline: none }
+.groupTools select { font-size: 14px; color-scheme: dark; cursor: pointer }
+.groupTools select option { background-color: #18191d }
+.groupMeta { color: #b6b6c2; padding: 13px 7px 9px; line-height: 1.4; font-size: .83rem }
+.groupChoice .art { width: 44px; flex-shrink: 0 }
+.groupValue { display: grid; text-align: right; gap: 3px; font-variant-numeric: tabular-nums }
+.groupValue b { color: var(--accent); font-size: .94rem }
+.groupValue small { color: #b8b9c7; font-size: .76rem }
+.groupChoice > .ic { margin: 0; width: 15px }
+#moreGroups { width: 100%; min-height: 44px }
+@media (max-width:480px) {
+  .groupBrowser { padding: 0 }
+  .groupChoice { padding: 9px 3px; gap: 9px }
+  .groupTools select { padding-inline: 6px; max-width: 35% }
+  .groupBase .art { width: 55px }
+}

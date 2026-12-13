@@ -2,9 +2,9 @@ function box(v,j,x,y,size,width,reasons=[],via=''){
  const center=j<0,txt=v.title+' · '+v.artist;
  const shownTempo=center&&mode==='sound'?active[0]?.seedBpm:v.bpm;
  const note=center&&v.t&&shownTempo?' · '+shownTempo+' BPM':center&&!v.t&&v.a.year?' · '+v.a.year:'';
- const info=[via?'Vía '+via:'',...reasons.slice(0,via?1:2).map(cap)].filter(Boolean).join(' · ');
+ const info=[via?tr('Vía ','Via ')+via:'',...reasons.slice(0,via?1:2).map(musicTerm).map(cap)].filter(Boolean).join(' · ');
  return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+(center?chartBadge(v):'')+'<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a)+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
- (center?'<div class="focus-actions">'+sampleButton(v)+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+'<button class="chip" id="seeTracks">'+ic(v.t?'disc':'list')+(v.t?'Ver álbum':mode==='tracks'?'Ver lista':'Ver canciones')+'</button>'+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
+ (center?'<div class="focus-actions">'+sampleButton(v)+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+'<button class="chip" id="seeTracks">'+ic(v.t?'disc':'list')+(v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs'))+'</button>'+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
 }
 function lightPath(i){
  const chain=new Set();
@@ -29,15 +29,15 @@ function branchDetails(net,i){
  // Las pistas numeradas pertenecen al álbum, no son recomendaciones.
  // ListenBrainz puede devolver solo un orden, usar el comparador local.
  const percent=p.number?null:acoustic?Math.round(100*p.score):match(source,v,true).percent;
- const affinity=p.number?'Pista '+p.number:percent===null?'Sin datos de afinidad':
-  percent+'% de afinidad'+(acoustic?' acústica':'');
+ const affinity=p.number?tr('Pista ','Track ')+p.number:percent===null?tr('Sin datos de afinidad','No affinity data'):
+  percent+(acoustic?tr('% de afinidad acústica','% acoustic affinity'):tr('% de afinidad','% affinity'));
  const count=p.criteria?.length;
- const reasons=count?[count===1?'1 criterio en común':count+' criterios en común']:
-  p.reasons.slice(0,p.parent>=0?1:2).map(cap);
- if(count&&p.parent<0)reasons.push(p.criteria.slice(0,2).map(k=>criterionLabels[k].toLowerCase()).join(' y ')+(count>2?'…':''));
- if(p.parent>=0)reasons.unshift('Con «'+source.title+'»');
+ const reasons=count?[count===1?tr('1 criterio en común','1 shared criterion'):count+tr(' criterios en común',' shared criteria')]:
+  p.reasons.slice(0,p.parent>=0?1:2).map(musicTerm).map(cap);
+ if(count&&p.parent<0)reasons.push(p.criteria.slice(0,2).map(k=>criterionLabels[k].toLowerCase()).join(tr(' y ',' and '))+(count>2?'…':''));
+ if(p.parent>=0)reasons.unshift(tr('Con «','With “')+source.title+tr('»','”'));
  const context=reasons.join(' · ');
- return {affinity,context,album:v.t&&v.a.title?'Álbum · '+v.a.title:''};
+ return {affinity,context,album:v.t&&v.a.title?tr('Álbum · ','Album · ')+v.a.title:''};
 }
 function branchPosition(rect,area,width,height,controls=[]){
  const pad=9,gap=15;
@@ -50,19 +50,38 @@ function branchPosition(rect,area,width,height,controls=[]){
  const clear=([a,b])=>controls.every(c=>Math.abs(a+width/2-c.x)>c.a+width/2||
   Math.abs(b+height/2-c.y)>c.b+height/2);
  const valid=choices.filter(fits);
- return valid.find(clear)||valid[0]||[x,limit(top>area.height/2?choices[0][1]:choices[1][1],pad,area.height-height-pad)];
+ const nearby=valid.find(clear);
+ if(nearby)return nearby;
+ // En un móvil el reproductor y la barra de acciones pueden dejar hueco
+ // para una ficha solo en el extremo opuesto de la pantalla.
+ const xs=[x,pad,area.width-pad-width],ys=[pad,area.height-pad-height];
+ for(const c of controls)ys.push(c.y+c.b+5,c.y-c.b-5-height);
+ for(const b of ys)for(const a of xs){
+  if(a<left+rect.width&&a+width>left&&b<top+rect.height&&b+height>top)continue;
+  if(fits([a,b])&&clear([a,b]))return [a,b];
+ }
+ return valid[0]||[x,limit(top>area.height/2?choices[0][1]:choices[1][1],pad,area.height-height-pad)];
 }
-function describeBranch(i,btn){
+function describeBranch(i,btn,touch=false){
  const p=graph.records[i],trace=$('trace');
  const {affinity,album,context}=branchDetails(graph,i);
+ const hint=touch?tr('Toca otra vez para centrar la canción','Tap again to center this song'):'';
  trace.classList.toggle('bestTrace',graph.leader===i);
  trace.innerHTML='<strong>'+esc(p.v.title)+'</strong><span>'+esc(p.v.artist)+'</span>'+
   (album?'<span>'+esc(album)+'</span>':'')+'<small><b>'+esc(affinity)+'</b>'+
-  (context?'<span>'+esc(context)+'</span>':'')+'</small>';
+  (context?'<span>'+esc(context)+'</span>':'')+(hint?'<span>'+hint+'</span>':'')+'</small>';
  btn.setAttribute('aria-description',[album,affinity,context].filter(Boolean).join(' · '));
  trace.hidden=false;
- const [x,y]=branchPosition(btn.getBoundingClientRect(),app.getBoundingClientRect(),
-  trace.offsetWidth,trace.offsetHeight,graph.controls);
+ const area=app.getBoundingClientRect(),controls=[...(graph.controls||[])];
+ if(touch){
+  $('live').textContent=[p.v.title,p.v.artist,album,affinity,context,hint].filter(Boolean).join('. ');
+  for(const el of [app.querySelector('.focus-actions'),$('player'),$('youtubeDock')]){
+   if(!el||el.hidden)continue;
+   const r=el.getBoundingClientRect();
+   if(r.width&&r.height)controls.push({x:r.left-area.left+r.width/2,y:r.top-area.top+r.height/2,a:r.width/2,b:r.height/2});
+  }
+ }
+ const [x,y]=branchPosition(btn.getBoundingClientRect(),area,trace.offsetWidth,trace.offsetHeight,controls);
  trace.style.left=x+'px';trace.style.top=y+'px';
 }
 function addBranch(depth,indices,animate=true){
@@ -94,7 +113,7 @@ function addBranch(depth,indices,animate=true){
   if(play)play.sampleItem=record.v;
   if(record.origin){
    node.classList.add('via');
-   btn.insertAdjacentHTML('beforeend','<span class="originTag">Origen</span>');
+   btn.insertAdjacentHTML('beforeend','<span class="originTag">'+tr('Origen','Origin')+'</span>');
   }
   const highlight=on=>{
    if(!on&&!node.classList.contains('on'))return;
@@ -104,7 +123,8 @@ function addBranch(depth,indices,animate=true){
    else $('trace').hidden=true;
   };
   node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)highlight(true)};
-  node.onpointerleave=()=>highlight(false);
+  // El dedo sale del nodo al levantarse, incluso tras una pulsación válida.
+  node.onpointerleave=e=>{if(e.pointerType!=='touch')highlight(false)};
   btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(true)};
   btn.onblur=()=>highlight(false);
   btn.onkeydown=e=>{
@@ -181,12 +201,12 @@ function showLeader(depth){
  if(!p)return;
  const btn=p.el.querySelector('.coverlink');
  btn.dataset.originalLabel=btn.getAttribute('aria-label');
- const label=guided?'Siguiente en Affinity Loop':band?'Mayor afinidad del nivel':'Mayor afinidad';
+ const label=guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):band?tr('Mayor afinidad del nivel','Best match at this level'):tr('Mayor afinidad','Best match');
  btn.setAttribute('aria-label',btn.dataset.originalLabel+' · '+label);
  p.el.classList.add('best');
  btn.insertAdjacentHTML('beforeend','<span aria-hidden="true" class="winner">'+ic('star')+'</span>');
  $('wires').querySelector('[data-line="'+i+'"]').classList.add('best');
- if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=guided?'Siguiente más afín':'Mayor afinidad';
+ if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
 }
@@ -203,16 +223,17 @@ function cameraDepth(){
  const ring=distance=>Math.floor(level-levelFor(distance)+.56);
  return Math.max(target,ring(radius+.66),Math.min(previous,ring(radius+1.8)));
 }
-function showBranches(){
- loopMotion.release();
+function showBranches(continuous=false){
  let depth=cameraDepth();
  graph.restoreDepth=-1;
  // Al agotarse una consulta, no se dibujan capas vacías.
  while(graph.depth<depth){
   if(graph.awaiting||!extendChart(graph).length){
    depth=graph.depth;
-   if(level>depth+.3){
-    level=depth;
+   // Si la siguiente canción tiene pocos datos, conservar la escala
+   // recibida sin inventar capas. Limitar solo las nuevas ampliaciones.
+   if(level>depth+.3&&level>(graph.inheritedLevel||0)){
+    level=Math.max(depth,graph.inheritedLevel||0);
     zoom=layerScale(0,Math.min(level,retained+1));
     if(!graph.awaiting){
      graph.awaiting=true;
@@ -223,21 +244,30 @@ function showBranches(){
   }
   // Un pellizco brusco puede pedir varias capas antes del próximo cuadro.
   // Dar oportunidad al navegador de dibujar entre ampliaciones del catálogo.
-  if(quickMap&&graph.depth<depth){
+  if((quickMap||continuous)&&graph.depth<depth){
    depth=graph.depth;
-   scheduleMapTransform();
+   scheduleMapTransform(true);
    break;
   }
  }
  const first=Math.max(0,depth-retained),changed=visibleDepth!==depth;
  const far=level>.4||depth>0&&!explorer3d.enabled;
- plane.classList.toggle('wide',zoom<.966);
- plane.classList.toggle('distant',zoom<.66);
- plane.classList.toggle('far',far);
- plane.classList.toggle('deep',level>2.6);
- const c=graph.center,cz=limit(zoom,.32,1),center=graph.centerEl;
- center.style.top=graph.h/2+(c.y-graph.h/2)*Math.min(1,zoom)+'px';
- center.style.transform='translate(-50%,-50%) scale('+cz+')';
+ // Al mover solamente el plano, la posición relativa de todas las ramas
+ // se conserva. No tocar sus matrices SVG ni reiniciar el recorrido activo.
+ const reproject=changed||graph.appliedLevel!==level||graph.applied3d!==explorer3d.enabled||graph.appliedQuick!==quickMap;
+ if(reproject){
+  graph.appliedLevel=level;
+  graph.applied3d=explorer3d.enabled;
+  graph.appliedQuick=quickMap;
+  loopMotion.release();
+  plane.classList.toggle('wide',zoom<.966);
+  plane.classList.toggle('distant',zoom<.66);
+  plane.classList.toggle('far',far);
+  plane.classList.toggle('deep',level>2.6);
+  const c=graph.center,cz=limit(zoom,.32,1),center=graph.centerEl;
+  center.style.top=graph.h/2+(c.y-graph.h/2)*Math.min(1,zoom)+'px';
+  center.style.transform='translate(-50%,-50%) scale('+cz+')';
+ }
  if(changed){
   for(const d of graph.mounted.keys())if(d<first||d>depth)unmount(d);
   for(let d=first;d<=depth;d++){
@@ -261,27 +291,35 @@ function showBranches(){
   refreshMotion();
  }
  const base=Math.max(0,level);
- if(!quickMap||!explorer3d.enabled)for(const [d,{group,lines}] of graph.mounted){
+ if(reproject&&(!quickMap||!explorer3d.enabled))for(const [d,{group,lines}] of graph.mounted){
   const z=layerScale(d,base);
   if(!explorer3d.enabled)group.style.transform='scale('+z+')';
   if(!quickMap||d===graph.records[graph.leader]?.depth)group.style.setProperty('--bandInverse',1/z);
   group.classList.toggle('tiny',z<.42);
   if(!explorer3d.enabled)lines.setAttribute('transform','translate('+graph.w/2*(1-z)+' '+graph.h/2*(1-z)+') scale('+z+')');
  }
- const labelKey=[Math.round(level*25),Math.round(tx/6),Math.round(ty/6)].join('|');
- if(!quickMap&&!explorer3d.enabled&&far&&(changed||graph.labelKey!==labelKey)){
-  graph.labelKey=labelKey;
-  overviewLabels(base,first,depth);
+ if(!quickMap&&!explorer3d.enabled&&far){
+  const labelKey=[Math.round(level*25),Math.round(tx/6),Math.round(ty/6)].join('|');
+  if(changed||graph.labelKey!==labelKey){
+   graph.labelKey=labelKey;
+   overviewLabels(base,first,depth);
+  }
  }
- if(!explorer3d.enabled)loopMotion.project();
+ if(reproject&&!explorer3d.enabled)loopMotion.project();
  if(!changed)return;
  const records=graph.bands.slice(first,depth+1).flat().map(i=>graph.records[i]);
- const count=records.length,songs=records.filter(p=>p.v.t).length,discs=count-songs+(!cur.t?1:0);
+ const count=records.length,songs=records.filter(p=>p.v.t).length+Number(!!cur.t),discs=count+1-songs;
  const sources=mode==='community'?'ListenBrainz':mode==='sound'?'AcousticBrainz':'';
- const summary=first?(graph.bands[depth].at(-1)+1).toLocaleString('es-DO')+' conexiones exploradas':[discs&&(!graph.disc||discs>1)?discs+(discs===1?' álbum':' álbumes'):'',songs||cur.t?(songs+(cur.t?1:0))+' canciones':''].filter(Boolean).join(' · ');
- $('hint').innerHTML=graph.disc&&!depth?ic('music')+graph.trackCount+' pistas<i></i>Elige una canción para explorar':depth?ic('map')+summary
-  :sources?ic('disc')+sources:ic('mouse')+(cur.t?'Clic para explorar':'Doble clic para ver canciones')+'<i></i>Aléjate para descubrir más';
- $('live').textContent='Mapa de '+cur.title+' de '+cur.artist+'. '+count+' conexiones visibles. Nivel '+depth+'.';
+ const summary=first?(graph.bands[depth].at(-1)+1).toLocaleString(tr('es-DO','en-US'))+tr(' conexiones exploradas',' connections explored'):[
+  discs&&(!graph.disc||discs>1)?discs+(discs===1?tr(' álbum',' album'):tr(' álbumes',' albums')):'',
+  songs?songs+(songs===1?tr(' canción',' song'):tr(' canciones',' songs')):''
+ ].filter(Boolean).join(' · ');
+ $('hint').innerHTML=graph.disc&&!depth?ic('music')+graph.trackCount+(graph.trackCount===1?tr(' pista',' track'):tr(' pistas',' tracks'))+
+  '<i></i>'+tr('Elige una canción para explorar','Pick a song to explore'):depth?ic('map')+summary:
+  sources?ic('disc')+sources:ic('mouse')+(cur.t?tr('Clic para explorar','Click to explore'):tr('Doble clic para ver canciones','Double-click to view songs'))+
+  '<i></i>'+tr('Aléjate para descubrir más','Zoom out to discover more');
+ $('live').textContent=tr('Mapa de ','Map of ')+cur.title+tr(' de ',' by ')+cur.artist+'. '+count+
+  (count===1?tr(' conexión visible. ',' visible connection. '):tr(' conexiones visibles. ',' visible connections. '))+tr('Nivel ','Level ')+depth+'.';
 }
 function draw(animate=true,depth=-1,stored=null){
  loopMotion.release();
@@ -289,6 +327,10 @@ function draw(animate=true,depth=-1,stored=null){
  let g;
  if(stored){
   graph=stored;g=graph.g;
+  // Cambiar de idioma reutiliza la red visible. Sus elementos se volverán
+  // a crear en el idioma nuevo sin alterar la cámara ni los vecinos.
+  for(const depth of graph.mounted.keys())unmount(depth);
+  graph.labelKey=null;
  }else if(disc){
   suggestionCache??=songBranches(active,cur.a);
   graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
@@ -296,6 +338,7 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
+ graph.inheritedLevel=cur.t?Math.max(0,level):0;
  plane.classList.toggle('discMap',disc);
  plane.classList.toggle('slimDisc',!!graph.slim);
  plane.classList.toggle('tightDisc',!!graph.tight);
@@ -313,11 +356,14 @@ function draw(animate=true,depth=-1,stored=null){
  if(depth<=retained)addBranch(0,graph.bands[0],animate);
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
  syncPlayer();
- $('albums').setAttribute('aria-pressed',String(!cur.t&&!disc));$('songs').setAttribute('aria-pressed',String(!!cur.t||disc));
+ syncMapTabs(disc);
+ syncFullscreenLabel();
+ syncRotationLabel(stage.classList.contains('rotating'));
+ explorer3d.syncLabel();
  $('pager').hidden=trail.length<2;$('prev').disabled=at<=0;$('next').disabled=at>=trail.length-1;
  $('shuffleAffinity').hidden=!cur.t;
  $('tune').classList.toggle('adjusted',mode==='community'||mode==='sound');
- $('tune').title=mode==='sound'?'Perfiles acústicos de AcousticBrainz':mode==='community'?'Escuchas en común de ListenBrainz':'Ajustar afinidad';
+ $('tune').title=mode==='sound'?tr('Perfiles acústicos de AcousticBrainz','Acoustic profiles from AcousticBrainz'):mode==='community'?tr('Escuchas en común de ListenBrainz','Shared listening on ListenBrainz'):tr('Ajustar afinidad','Adjust affinity');
  document.title=cur.id===topSong?.id?'Sonexo — Everything sounds connected.':cur.title+' · '+cur.artist+' — Sonexo';
  $('noMatch').hidden=active.length>0;
  const top=app.getBoundingClientRect().top;

@@ -6,10 +6,18 @@ const savedGraphs=new Set();
 
 // Cada señal modifica la cámara de inmediato. En los gestos continuos basta
 // proyectar el último estado del cuadro, incluso al girar y ampliar a la vez.
-let quickMap=false,mapFrame=0;
-function scheduleMapTransform(continuous=false){
- if(!quickMap&&!(continuous&&explorer3d.enabled)){setTransform();return}
- if(!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;setTransform()});
+let quickMap=false,mapFrame=0,movePending=false;
+let inverseTarget,inverseValue;
+function scheduleMapTransform(continuous=false,orbitOnly=false){
+ if(!quickMap&&!continuous){setTransform();return}
+ // El ratón y el trackpad también pueden enviar varios eventos en un
+ // cuadro. Al combinar giro, nueva escala y paneo solo se proyecta una vez.
+ if(!orbitOnly)movePending=true;
+ if(!mapFrame)mapFrame=requestAnimationFrame(()=>{
+  mapFrame=0;
+  if(movePending)setTransform(true);
+  else explorer3d.render();
+ });
 }
 function setQuickMap(active){
  if(quickMap===active)return;
@@ -23,38 +31,44 @@ function setQuickMap(active){
 
 const maxMagnification=()=>explorer3d.enabled?4:2.4;
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
-function setTransform(){
+function setTransform(continuous=false){
  if(mapFrame){cancelAnimationFrame(mapFrame);mapFrame=0}
+ movePending=false;
  if(!explorer3d.enabled){
   const w=graph?.w||app.clientWidth,h=graph?.h||app.clientHeight;
   const reach=.54*layerScale(Math.max(0,Math.min(visibleDepth,level+2)),level);
   tx=limit(tx,-w*reach,w*reach);ty=limit(ty,-h*reach,h*reach);
  }
- $('trace').hidden=true;
+ const trace=$('trace');
+ if(!trace.hidden)trace.hidden=true;
  level=Math.max(levelFor(maxMagnification()),level);
  zoom=layerScale(0,Math.min(level,retained+1));
  const close=Math.max(1,zoom);
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+close+')';
  // Esta propiedad se hereda en toda la malla. Durante el pellizco solo la
  // necesita el título central, el resto de los rótulos espera al final.
- if(quickMap&&graph)graph.centerEl.style.setProperty('--inverse',1/Math.max(.32,zoom));
- else{
-  graph?.centerEl?.style.removeProperty('--inverse');
-  plane.style.setProperty('--inverse',1/Math.max(.32,zoom));
+ const target=quickMap&&graph?graph.centerEl:plane,inverse=1/Math.max(.32,zoom);
+ if(target!==inverseTarget||inverse!==inverseValue){
+  if(inverseTarget&&inverseTarget!==target&&inverseTarget!==plane)inverseTarget.style.removeProperty('--inverse');
+  target.style.setProperty('--inverse',inverse);
+  inverseTarget=target;inverseValue=inverse;
  }
  if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
- if(graph){showBranches();explorer3d.render()}
+ if(graph){showBranches(continuous);explorer3d.render()}
  const badge=$('zoomVal');
- const caption=level<7.5?Math.round(zoom*100)+'%':'N '+Math.round(level);
+ const caption=level<7.5?Math.round(zoom*100)+'%':tr('N ','L ')+Math.round(level);
  if(badge.textContent!==caption)badge.textContent=caption;
- badge.title=(level>=7.5?'Nivel '+Math.round(level)+' · ':'')+'Restablecer zoom';
- $('in').disabled=zoom>=maxMagnification()-1e-5;
+ const title=(level>=7.5?tr('Nivel ','Level ')+Math.round(level)+' · ':'')+tr('Restablecer zoom','Reset zoom');
+ if(badge.title!==title)badge.title=title;
+ const button=$('in'),atLimit=zoom>=maxMagnification()-1e-5;
+ if(button.disabled!==atLimit)button.disabled=atLimit;
 }
 function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;
  cancelClick();
  const old=level;
  level=Math.abs(next)<1e-6?0:Math.max(levelFor(maxMagnification()),next);
+ if(graph?.inheritedLevel&&level<old)graph.inheritedLevel=Math.max(0,Math.min(level,graph.inheritedLevel));
  const ratio=layerScale(old,level);
  tx=x-(x-tx)*ratio;ty=y-(y-ty)*ratio;
  if(!explorer3d.enabled&&level>old&&level>1){
@@ -71,4 +85,4 @@ function zoomStep(direction){
  if(direction>0)travel(level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15));
  else travel(level<0?Math.min(0,levelFor(Math.max(1,zoom-.15))):Math.floor(level+.001)+1);
 }
-function fit(){cancelClick();if(graph)graph.awaiting=false;level=ty=tx=0;explorer3d.reset();setTransform()}
+function fit(){cancelClick();if(graph){graph.awaiting=false;graph.inheritedLevel=0}level=ty=tx=0;explorer3d.reset();setTransform()}

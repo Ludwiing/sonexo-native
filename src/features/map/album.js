@@ -83,7 +83,7 @@ function albumLayout(w,h,tracks,relatedByTrack,root){
 }
 function trackButton(p,i){
  const v=p.v,number=String(p.number).padStart(2,'0');
- return '<div class="node trackPoint" data-i="'+i+'" style="--s:'+p.s+'px;--lw:'+p.l+'px;left:'+p.x+'px;top:'+p.y+'px;--delay:'+(Math.min(i,16)*21)+'ms"><div class="unit"><button class="coverlink" aria-label="'+esc('Pista '+number+' · '+v.title+' · '+v.artist)+'"><span class="indexDisc">'+number+'</span><span class="label"><strong>'+esc(v.title)+'</strong></span></button>'+sampleButton(v)+'</div></div>';
+ return '<div class="node trackPoint" data-i="'+i+'" style="--s:'+p.s+'px;--lw:'+p.l+'px;left:'+p.x+'px;top:'+p.y+'px;--delay:'+(Math.min(i,16)*21)+'ms"><div class="unit"><button class="coverlink" aria-label="'+esc(tr('Pista ','Track ')+number+' · '+v.title+' · '+v.artist)+'"><span class="indexDisc">'+number+'</span><span class="label"><strong>'+esc(v.title)+'</strong></span></button>'+sampleButton(v)+'</div></div>';
 }
 let suggestionCache;
 async function expandAlbum(v){
@@ -92,7 +92,7 @@ async function expandAlbum(v){
  if(!a.complete){
   const id=++renderId;opening={a,id};
   closeSearch(true);dismiss();$('query').blur();
-  notify('Buscando las canciones de '+a.title+'…',9000);
+  notify(tr('Buscando las canciones de ','Finding tracks on ')+a.title+'…',9000);
   try{
    await fetchTracks(a);
    if(id!==renderId)return;
@@ -101,11 +101,11 @@ async function expandAlbum(v){
    if(id!==renderId)return;
    $('toast').hidden=true;
    if(!a.tracks.length){openRecord(v,'failed');return}
-   notify('Solo se pudieron cargar algunas pistas. Puedes reintentar desde la lista.',4000);
+   notify(tr('Solo se pudieron cargar algunas pistas. Puedes reintentar desde la lista.','Only some tracks loaded. Try again from the track list.'),4000);
   }finally{
    if(opening?.id===id)opening=null;
   }
  }
- if(!a.tracks.length){notify('No hay canciones disponibles para esta edición.');return}
+ if(!a.tracks.length){notify(tr('No hay canciones disponibles para esta edición.','No tracks are available for this edition.'));return}
  go(item(a),true,null,true);
 }

@@ -15,12 +15,12 @@ function discoverMore(net,depth,needed=false){
   $('toast').hidden=true;
   if(found){
    if(!net.disc&&!active.length){active=related(cur);draw(false)}
-   if(extendChart(graph).length){travel(depth+1);return}
+   if(extendChart(graph).length){travel(Math.max(level,depth+1));return}
   }
-  notify('Faltan datos para ampliar esta rama. Prueba con otro criterio de afinidad.');
+  notify(tr('Faltan datos para ampliar esta rama. Prueba con otro criterio de afinidad.','Not enough data to extend this branch. Try another affinity criterion.'));
  }
  if(!artist||navigator.onLine===false){finish(false);return}
- if(needed)notify('Buscando nuevas conexiones…',12000);
+ if(needed)notify(tr('Buscando nuevas conexiones…','Finding new connections…'),12000);
  async function load(){
   if(dead()||discoveryBusy||discoveredArtists.has(clean(artist))){finish(false);return}
   discoveryBusy=true;

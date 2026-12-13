@@ -39,7 +39,11 @@ function weightBand(net,ids){
  for(const p of scores){
   // ListenBrainz y AcousticBrainz aportan una puntuación propia. Comprobar
   // los criterios locales frente al origen real de esta rama antes de premiarla.
-  if(!p.criteria)p.criteria=match(net.records[p.parent]?.v||net.root,p.v).criteria;
+  if(typeof p.starEligible!=='boolean'){
+   const local=match(net.records[p.parent]?.v||net.root,p.v);
+   p.criteria=local.criteria;
+   p.starEligible=local.starEligible;
+  }
   if(qualifies(p)&&(!leader||p.score>leader.score))leader=p;
   const strength=max===min?1:(p.score-min)/(max-min);
   p.strength=strength;

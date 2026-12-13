@@ -21,10 +21,10 @@ nodes.addEventListener('dblclick',ev=>{
  if(i===-1&&graph.disc)return;
  if(node.querySelector('.art'))doubleCover(ev,i===-1?cur:graph.records[i]?.v);
 });
-$('home').onclick=()=>go(topSong);
+$('home').onclick=()=>go(topSong,true,null,false,null,true);
 $('prev').onclick=()=>navigate(-1);$('next').onclick=()=>navigate(1);
-$('albums').onclick=()=>cur.t||graph.disc?go(item(cur.a)):fit();
-$('songs').onclick=()=>cur.t||graph.disc?fit():expandAlbum(cur);
+$('albums').onclick=()=>cur.t||graph.disc||mode==='genres'||mode==='artists'?go(item(cur.a)):fit();
+$('songs').onclick=()=>cur.t&&(mode==='genres'||mode==='artists')?go(cur):cur.t||graph.disc?fit():expandAlbum(cur);
 $('lucky').onclick=()=>{
  let choices=SEED.filter(a=>a!==cur.a),a=choices[Math.floor(Math.random()*choices.length)];
  if(graph.disc){expandAlbum(item(a));return}
@@ -33,13 +33,51 @@ $('lucky').onclick=()=>{
 $('in').onclick=()=>zoomStep(1);$('out').onclick=()=>zoomStep(-1);
 $('fit').onclick=fit;$('zoomVal').onclick=fit;
 if(!document.fullscreenEnabled)$('full').hidden=true;
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Pantalla completa no disponible en esta ventana.')}};
-document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(document.fullscreenElement?'shrink':'full');$('full').title=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa';$('full').setAttribute('aria-label',$('full').title)});
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify(tr('Pantalla completa no disponible en esta ventana.','Full screen is unavailable in this window.'))}};
+function syncFullscreenLabel(){
+ const button=$('full');
+ button.title=document.fullscreenElement?tr('Salir de pantalla completa','Exit full screen'):tr('Pantalla completa','Full screen');
+ button.setAttribute('aria-label',button.title);
+}
+document.addEventListener('fullscreenchange',()=>{
+ $('full').innerHTML=ic(document.fullscreenElement?'shrink':'full');
+ syncFullscreenLabel();
+});
+function syncRotationLabel(active){
+ const button=$('rotateMap');
+ button.title=active?tr('Volver a desplazar al arrastrar','Switch back to dragging to pan'):tr('Girar al arrastrar','Drag to rotate');
+ button.setAttribute('aria-label',button.title);
+}
 // Los gestos pertenecen al mapa. Los paneles y la búsqueda conservan el
 // desplazamiento, el zoom del navegador y la selección de texto habituales.
 (()=>{
  const points=new Map(),rotateControl=$('rotateMap');
  let rotating=false,dragging=false,held,blockedUntil=0,gesture=null,twist=0,gestureRect;
+ // Solo una portada táctil queda abierta. Se guarda el elemento del mapa,
+ // no el ID de la canción, para no confirmar una rama que ya se redibujó.
+ let touchBranch=null;
+ function dismissBranch(){
+  if(!touchBranch)return;
+  touchBranch.classList.remove('on');
+  touchBranch=null;
+  $('trace').hidden=true;
+  lightPath(-1);
+ }
+ function previewBranch(node){
+  if(!node.isConnected)return;
+  const i=+node.dataset.i;
+  touchBranch=node;
+  node.classList.add('on');
+  lightPath(i);
+  describeBranch(i,node.querySelector('.coverlink'),true);
+ }
+ window.addEventListener('pointerdown',ev=>{
+  if(touchBranch&&!stage.contains(ev.target))dismissBranch();
+ },true);
+ window.addEventListener('pointerover',ev=>{
+  if(ev.pointerType==='mouse')dismissBranch();
+ },true);
+ window.addEventListener('keydown',dismissBranch,true);
  function bounds(){
   // El escenario no cambia de tamaño al transformar su contenido. Medir
   // una sola vez evita forzar layout entre dos actualizaciones de los dedos.
@@ -52,6 +90,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  }
  window.addEventListener('resize',()=>{gestureRect=null});
  function clearHighlight(){
+  dismissBranch();
   const focus=document.activeElement;
   if(focus&&stage.contains(focus))focus.blur();
   const on=nodes.querySelectorAll('.node.on');
@@ -63,13 +102,12 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   cancelClick();clearTimeout(held);clearHighlight();
   stage.classList.toggle('rotating',active);
   rotateControl.setAttribute('aria-pressed',String(active));
-  rotateControl.title=active?'Volver a desplazar al arrastrar':'Girar al arrastrar';
-  rotateControl.setAttribute('aria-label',rotateControl.title);
+  syncRotationLabel(active);
  }
  $('explore3d').addEventListener('click',()=>setRotation(false));
  rotateControl.onclick=()=>{
   setRotation(!rotating);
-  notify(rotating?'Arrastra para girar la red.':'Arrastra para mover el mapa.',2000);
+  notify(rotating?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
  // El clic sintético tras un gesto puede llegar a un botón que acaba de
  // pasar por debajo del dedo. Interceptarlo antes del reproductor delegado.
@@ -117,30 +155,39 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   magnifyBy(factor,Number.isFinite(x)?x-rect.left-rect.width/2:0,Number.isFinite(y)?y-rect.top-rect.height/2:0);
  }
  stage.addEventListener('pointerdown',ev=>{
-  const mouse=ev.pointerType==='mouse';
+  const mouse=ev.pointerType==='mouse',touch=ev.pointerType==='touch';
   const right=explorer3d.enabled&&mouse&&(ev.button===2||ev.ctrlKey);
   if(ev.button!==0&&!right&&ev.button!==1)return;
   if(!points.size)blockedUntil=0;
   clearTimeout(held);
-  if(!$('trace').hidden){$('trace').hidden=true;lightPath(-1)}
   const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge');
   // El modo se elige al pulsar y dura todo el arrastre. Mayús invierte
   // el botón izquierdo y la rueda pulsada siempre desplaza la cámara.
   const spin=right||explorer3d.enabled&&!control&&ev.button===0&&
     (mouse&&ev.shiftKey?!rotating:rotating);
-  const tap=!spin&&!control&&!points.size&&ev.button===0;
+  const tap=(!spin||touch)&&!control&&!points.size&&ev.button===0;
   const node=tap&&ev.target.closest('.coverlink')?.closest('.node');
   const cover=node&&node.querySelector('.art')?(+node.dataset.i<0?cur:graph.records[+node.dataset.i]?.v):null;
-  const repeat=tap&&beginCoverPress(cover);
-  points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch:ev.pointerType==='touch'});
+  // En Girar, esperar a que el dedo se desplace antes de orbitar si
+  // empezó sobre una canción. El botón de reproducción actúa de inmediato.
+  const song=touch&&cover?.t&&+node.dataset.i>=0&&!graph.records[+node.dataset.i].number?node:null;
+  const confirm=song&&song===touchBranch&&!$('trace').hidden;
+  if(!confirm){
+   dismissBranch();
+   if(!$('trace').hidden){$('trace').hidden=true;lightPath(-1)}
+  }
+  const repeat=tap&&!spin&&!song&&beginCoverPress(cover);
+  points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch,song,confirm});
   if(gesture)gesture.pointer=true;
-  if(points.size>1||spin||ev.button===1){
+  if(points.size>1||spin&&!song||ev.button===1){
    ev.preventDefault();twist=0;startDrag();return;
   }
+  if(song){cancelClick();ev.preventDefault()}
   if(node&&!mouse&&+node.dataset.i>=0){
    held=setTimeout(()=>{
     if(!node.isConnected)return;
     cancelClick();blockedUntil=Infinity;
+    if(song){previewBranch(song);return}
     const i=+node.dataset.i;
     lightPath(i);describeBranch(i,node.querySelector('button'));
    },420);
@@ -162,7 +209,20 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  function endPointer(ev){
   const press=points.get(ev.pointerId);if(!press)return;
   clearTimeout(held);points.delete(ev.pointerId);
-  if(ev.type!=='pointerup'){cancelClick();blockedUntil=Infinity}
+  if(ev.type!=='pointerup'){cancelClick();dismissBranch();blockedUntil=Infinity}
+  if(press.song&&!dragging&&!gesture&&!blockedUntil){
+   // Resolver aquí protege también frente a los click/dblclick sintéticos
+   // de Safari, que no siempre incluyen el tipo de puntero.
+   blockedUntil=Infinity;
+   const node=press.song;
+   if(node.isConnected&&Math.hypot(ev.clientX-press.x,ev.clientY-press.y)<6){
+    if(press.confirm&&touchBranch===node&&!$('trace').hidden){
+     const v=graph.records[+node.dataset.i].v,start=node.querySelector('.art').getBoundingClientRect();
+     dismissBranch();
+     go(v,true,start);
+    }else previewBranch(node);
+   }else dismissBranch();
+  }
   // En pantallas táctiles la segunda pulsación puede no emitir dblclick.
   if(!dragging&&!blockedUntil&&finishCoverPress(press.repeat))blockedUntil=Infinity;
   if(!points.size){
@@ -176,7 +236,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  window.addEventListener('pointercancel',endPointer);
  stage.addEventListener('lostpointercapture',ev=>{if(ev.target===stage)endPointer(ev)});
  window.addEventListener('blur',()=>{
-  clearTimeout(held);points.clear();cancelClick();endGesture();
+  clearTimeout(held);points.clear();cancelClick();dismissBranch();endGesture();
   dragging=false;stage.classList.remove('drag');blockedUntil=0;
  });
 
@@ -213,7 +273,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
  stage.addEventListener('wheel',ev=>{
   ev.preventDefault();
   if(gesture||points.size>1)return;
-  clearTimeout(held);cancelClick();
+  clearTimeout(held);cancelClick();dismissBranch();
   const now=performance.now(),y=ev.deltaY,x=ev.deltaX||0,abs=Math.abs(y);
   const pinch=ev.ctrlKey||ev.metaKey,pixels=ev.deltaMode===0;
   const notch=abs>=40&&(ev.wheelDeltaY?ev.wheelDeltaY%120===0:Number.isInteger(abs));
@@ -241,7 +301,7 @@ new ResizeObserver(()=>{
  if(!w||!h)return;
  if(lastSize&&lastSize!==size){
   cancelClick();
-  if(explorer3d.enabled&&graph){
+  if(graph){
    // El reproductor y las barras de Safari pueden cambiar la altura en
    // mitad de una exploración. Conservar el punto de vista relativo.
    tx*=w/graph.w;ty*=h/graph.h;draw(false,visibleDepth);
@@ -251,11 +311,11 @@ new ResizeObserver(()=>{
 }).observe(app);
 async function compareSound(){
  const id=++renderId,v=cur,dead=()=>id!==renderId;
- notify('Consultando grabaciones y perfiles acústicos…',24000);
+ notify(tr('Consultando grabaciones y perfiles acústicos…','Looking up recordings and acoustic profiles…'),24000);
  try{
   const candidates=await neighbors(v,dead);if(dead())return;
   const compared=await acousticComparison(v,candidates,dead);if(dead())return;
   if(!compared.length)throw Error('no profiles');
-  active=keepOrigin(v,compared.slice(0,8),trail[at]?.origin,true);mode='sound';fit();draw();notify('Afinidad acústica según AcousticBrainz');
- }catch{if(!dead())notify('Sin perfiles acústicos comparables disponibles. Se mantiene tu mapa.',4000)}
+  active=keepOrigin(v,compared.slice(0,8),trail[at]?.origin,true);mode='sound';fit();draw();notify(tr('Afinidad acústica según AcousticBrainz','Acoustic affinity from AcousticBrainz'));
+ }catch{if(!dead())notify(tr('Sin perfiles acústicos comparables disponibles. Se mantiene tu mapa.','No comparable acoustic profiles available. Your map is unchanged.'),4000)}
 }
