@@ -1,0 +1,37 @@
+import {createServer} from 'node:http';
+import chart from './api/chart.js';
+import preview from './api/preview.js';
+import musicKit from './api/musickit.js';
+import {compile} from './build.mjs';
+
+const port = Number(process.env.PORT || 3000);
+const dev = process.argv.includes('--dev');
+const types = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml',
+};
+let files = compile();
+
+const server = createServer((req, res) => {
+  const path = req.url.split('?')[0];
+  if (path === '/api/chart') return chart(req, res);
+  if (path === '/api/preview') return preview(req, res);
+  if (path === '/api/musickit') return musicKit(req, res);
+  if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
+  const file = path === '/' ? 'index.html' : path.slice(1);
+  if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
+  if (dev && file === 'index.html') {
+    try { files = compile(); }
+    catch (error) {
+      console.error(error);
+      return res.writeHead(500, {'Content-Type':'text/plain; charset=utf-8'}).end(error.message);
+    }
+  }
+  const type = types[file.split('.').pop()];
+  res.writeHead(200, {'Content-Type': type, 'Cache-Control':'no-store'});
+  res.end(files[file]);
+});
+server.listen(port, '127.0.0.1', () =>
+  console.log('Sonexo en http://127.0.0.1:' + server.address().port));

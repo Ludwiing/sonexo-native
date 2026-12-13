@@ -1,0 +1,136 @@
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {Script} from 'node:vm';
+
+const source = file => readFileSync(new URL('./src/' + file, import.meta.url), 'utf8');
+
+// El motor se comparte con las pruebas y se evalúa antes de crear la interfaz.
+export const engineFiles = [
+  'data/themes.js',
+  'core/catalog.js',
+  'core/storage.js',
+  'core/versions.js',
+  'data/holiday-harmony.js',
+  'data/rock-harmony.js',
+  'data/pop-harmony.js',
+  'data/latin-harmony.js',
+  'core/harmony.js',
+  'core/affinity.js',
+  'features/map/network.js',
+  'features/map/layout.js',
+  'features/map/album.js',
+];
+
+const scripts = [
+  ...engineFiles,
+  'shared/icons.js',
+  'shared/ui.js',
+  'shared/artwork.js',
+  'shared/rows.js',
+  'services/itunes.js',
+  'services/catalog.js',
+  'services/recommendations.js',
+  'features/map/discovery.js',
+  'features/map/interactions.js',
+  'features/player/previews.js',
+  'features/player/next-in-loop.js',
+  'features/player/affinity-loop.js',
+  'features/player/loop-motion.js',
+  'features/player/player.js',
+  'data/seasonal.js',
+  'features/charts/global.js',
+  'features/map/viewport.js',
+  'features/map/render.js',
+  'features/map/history.js',
+  'features/map/origin.js',
+  'features/map/navigation.js',
+  'features/map/events.js',
+  'shared/panel.js',
+  'features/library/album.js',
+  'features/library/collection.js',
+  'features/settings/affinity.js',
+  'features/settings/guide.js',
+  'services/spotify.js',
+  'services/musickit.js',
+  'services/apple-export.js',
+  'services/apple-playback.js',
+  'services/spotify-playback.js',
+  'features/account/account.js',
+  'features/playlist/mix.js',
+  'features/playlist/transfer.js',
+  'features/playlist/playlist.js',
+  'features/compare/vocabulary.js',
+  'features/compare/composition.js',
+  'features/compare/compare.js',
+  'features/motion/motion.js',
+  'features/explore3d/explore3d.js',
+  'features/search/local.js',
+  'features/search/search.js',
+  'features/mobile/menu.js',
+  'main.js',
+];
+
+const styles = [
+  'styles/base.css',
+  'features/map/network.css',
+  'styles/controls.css',
+  'features/playlist/playlist.css',
+  'features/compare/compare.css',
+  'styles/responsive.css',
+  'features/player/loop-motion.css',
+  'features/motion/motion.css',
+  'features/explore3d/explore3d.css',
+  'features/account/account.css',
+  'features/charts/global.css',
+  'features/mobile/mobile.css',
+  'styles/spotify.css',
+];
+
+// Todo lo que se incluya aquí será público en el navegador.
+function serviceConfig() {
+  const spotifyId = process.env.SONEXO_SPOTIFY_CLIENT_ID || '';
+  const appleToken = process.env.SONEXO_MUSICKIT_WEB_TOKEN || '';
+  if (spotifyId && !/^[a-zA-Z0-9]{32}$/.test(spotifyId))
+    throw Error('ID público de Spotify incorrecto');
+  if (appleToken && !/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$/.test(appleToken))
+    throw Error('Se requiere un JWT web de MusicKit');
+  const appleServer = Boolean(process.env.SONEXO_MUSICKIT_TEAM_ID &&
+    process.env.SONEXO_MUSICKIT_KEY_ID && process.env.SONEXO_MUSICKIT_PRIVATE_KEY);
+  return {spotifyId, appleToken:appleServer?'':appleToken, appleServer};
+}
+
+export function compile() {
+  const catalog = JSON.parse(source('data/catalog.json'));
+  if (!catalog.every(a => a.title && a.artist && a.tracks?.length && a.tags?.length &&
+    (!a.tempos || a.tempos.length === a.tracks.length))) {
+    throw Error('Metadatos de álbum incompletos');
+  }
+  const bundle = files => files.map(file => '/* ' + file + ' */\n' + source(file)).join('\n');
+  const js = [
+    "(() => {\n'use strict';",
+    'const SEED = ' + JSON.stringify(catalog) + ';',
+    'const services = ' + JSON.stringify(serviceConfig()) + ';',
+    bundle(scripts),
+    '})();',
+  ].join('\n');
+  new Script(js, {filename: 'sonexo.js'});
+  return {
+    'index.html': source('index.html'),
+    'assets/sonexo.svg': source('assets/sonexo.svg'),
+    'assets/sonexo-green.svg': source('assets/sonexo-green.svg'),
+    'assets/sonexo.css': bundle(styles),
+    'assets/sonexo.js': js,
+  };
+}
+
+export function build() {
+  const files = compile();
+  const dist = new URL('./dist/', import.meta.url);
+  mkdirSync(new URL('assets/', dist), {recursive: true});
+  for (const [file, content] of Object.entries(files)) {
+    writeFileSync(new URL(file, dist), content);
+  }
+  console.log('Sonexo · ' + Object.keys(files).length + ' archivos en ' + fileURLToPath(dist));
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) build();

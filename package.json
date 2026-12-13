@@ -1,0 +1,16 @@
+{
+  "name": "sonexo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.1"
+  },
+  "scripts": {
+    "dev": "node server.mjs --dev",
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "description": "Mapa de afinidad musical y exploración en 3D. Proyecto asistido por IA con GPT-6.3 Astra."
+}
