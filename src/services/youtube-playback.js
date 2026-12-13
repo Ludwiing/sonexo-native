@@ -54,7 +54,7 @@ const youtubePlayback=(()=>{
     if(window.onYouTubeIframeAPIReady===ready)window.onYouTubeIframeAPIReady=previous;
     tag.onerror=null;
    }
-   function fail(){clear();tag.remove();reject(Error('No se pudo cargar YouTube. Puedes abrir el video directamente.'))}
+   function fail(){clear();tag.remove();reject(Error(tr('No se pudo cargar YouTube. Puedes abrir el video directamente.','Could not load YouTube. You can open the video directly.')))}
    function ready(){clear();resolve(window.YT);previous?.()}
    const timer=setTimeout(fail,12000);
    window.onYouTubeIframeAPIReady=ready;
@@ -97,12 +97,12 @@ const youtubePlayback=(()=>{
   const id=await find(v,run.abort.signal);
   clearTimeout(run.lookup);
   if(!alive())return;
-  if(!id)throw Error('No encontré un video confirmado. Búscalo en YouTube y pega su enlace para reproducirlo aquí.');
+  if(!id)throw Error(tr('No encontré un video confirmado. Búscalo en YouTube y pega su enlace para reproducirlo aquí.','No verified video found. Search YouTube and paste the link to play it here.'));
   run.id=id;
   const yt=await load();
   if(!alive())return;
   const dock=$('youtubeDock'),frame=document.createElement('iframe');
-  frame.title=v.title+' · '+v.artist+' en YouTube';
+  frame.title=v.title+' · '+v.artist+tr(' en YouTube',' on YouTube');
   frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
   frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.allowFullscreen=true;
@@ -112,14 +112,14 @@ const youtubePlayback=(()=>{
   $('youtubeFrame').replaceChildren(frame);
   $('youtubeOpen').href=watch(id);
   const fail=message=>{if(alive())cb.error(message)};
-  const prompt=()=>{if(alive())cb.ready?.('Pulsa ▶ en el video de YouTube')};
+  const prompt=()=>{if(alive())cb.ready?.('Pulsa ▶ en el video de YouTube','Press ▶ on the YouTube video')};
   // El iframe puede estar listo y mostrar la duración aunque el video no
   // consiga arrancar. No reiniciar el plazo en cada evento de buffering.
   run.monitor=()=>{
    if(!visible()||run.stall!=null)return;
    run.stall=setTimeout(()=>{
     run.stall=null;
-    if(alive()&&visible())fail('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.');
+    if(alive()&&visible())fail(tr('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.','The video stalled. Open it on YouTube, try again or choose a different link.'));
    },20000);
   };
   function progress(){
@@ -127,7 +127,7 @@ const youtubePlayback=(()=>{
    const d=run.player.getDuration(),t=run.player.getCurrentTime();
    if(d>0&&Number.isFinite(t))cb.progress(limit(t/d,0,1),d);
   }
-  run.watchdog=setTimeout(()=>fail('YouTube no respondió. Puedes abrir el video o seleccionar otro enlace.'),14000);
+  run.watchdog=setTimeout(()=>fail(tr('YouTube no respondió. Puedes abrir el video o seleccionar otro enlace.','YouTube did not respond. You can open the video or select another link.')),14000);
   run.player=new yt.Player(frame,{events:{
    onReady(e){
     if(!alive())return;
@@ -149,8 +149,8 @@ const youtubePlayback=(()=>{
     else if(e.data===2||e.data===3){cb.pause()}
    },
    onError(e){
-    fail(e.data===101||e.data===150?'El canal solo permite ver este video en YouTube. Puedes abrirlo allí o elegir otro.':
-     'No se pudo reproducir este video aquí. Abre YouTube o elige otro enlace.');
+    fail(e.data===101||e.data===150?tr('El canal solo permite ver este video en YouTube. Puedes abrirlo allí o elegir otro.','The channel only allows playback on YouTube. Open it there or choose another video.'):
+     tr('No se pudo reproducir este video aquí. Abre YouTube o elige otro enlace.','This video cannot play here. Open YouTube or choose another link.'));
    }
   }});
  }

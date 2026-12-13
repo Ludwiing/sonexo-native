@@ -1,9 +1,9 @@
 // MusicKit v3 conserva la autorización. Sonexo solo recuerda la elección del servicio.
 const applePlayback=(()=>{
  const marker='sonexo.v1.applePlayback';
- const unavailable='Apple Music no pudo reproducir la canción completa. Revisa tu suscripción y la compatibilidad del navegador.';
- const preview='Apple Music solo ofrece una muestra de esta canción. Comprueba tu suscripción y los permisos de reproducción del navegador.';
- const denied='Vuelve a autorizar Apple Music y comprueba tu suscripción.';
+ const unavailable=()=>tr('Apple Music no pudo reproducir la canción completa. Revisa tu suscripción y la compatibilidad del navegador.','Apple Music could not play the full song. Check your subscription and browser compatibility.');
+ const preview=()=>tr('Apple Music solo ofrece una muestra de esta canción. Comprueba tu suscripción y los permisos de reproducción del navegador.','Only a preview is available for this song on Apple Music. Check your subscription and browser playback permissions.');
+ const denied=()=>tr('Vuelve a autorizar Apple Music y comprueba tu suscripción.','Authorize Apple Music again and check your subscription.');
  let session=null,current=null,revision=0,queueChange=Promise.resolve();
  function remember(on){
   try{if(on)localStorage.setItem(marker,'1');else localStorage.removeItem(marker)}catch{}
@@ -20,27 +20,27 @@ const applePlayback=(()=>{
  async function open(prompt){
   if(services.appleServer&&!services.appleToken&&typeof refreshAppleService==='function')await refreshAppleService();
   const token=services.appleToken;
-  if(!token)throw Error('Falta configurar MusicKit en Sonexo.');
+  if(!token)throw Error(tr('Falta configurar MusicKit en Sonexo.','MusicKit is not configured in Sonexo.'));
   if(connected()&&session.token===token)return true;
   const id=++revision;
   let music;
   try{
    const kit=appleExport.instance(token);
    music=kit.then?await kit:kit;
-  }catch{throw Error('No se pudo iniciar MusicKit. Revisa la conexión y la configuración de Apple Music.')}
+  }catch{throw Error(tr('No se pudo iniciar MusicKit. Revisa la conexión y la configuración de Apple Music.','Could not start MusicKit. Check your connection and Apple Music settings.'))}
   if(id!==revision)return false;
   let authorized;
   if(prompt){
    try{authorized=await music.authorize()}
-   catch{throw Error('No se completó la autorización de Apple Music. Permite la ventana de acceso y vuelve a intentarlo.')}
+   catch{throw Error(tr('No se completó la autorización de Apple Music. Permite la ventana de acceso y vuelve a intentarlo.','Apple Music authorization was not completed. Allow the sign-in window and try again.'))}
   }
   if(id!==revision)return false;
   if(music.isAuthorized===false||(!music.isAuthorized&&!music.musicUserToken&&!authorized)){
    remember(false);
-   if(prompt)throw Error(denied);
+   if(prompt)throw Error(denied());
    return false;
   }
-  if(music.isPreviewOnly===true)throw Error(preview);
+  if(music.isPreviewOnly===true)throw Error(preview());
   let timeout;
   try{
    // La región del suscriptor puede diferir de la de la búsqueda de iTunes.
@@ -58,9 +58,9 @@ const applePlayback=(()=>{
    if(id!==revision)return false;
    if([401,403].includes(e?.status??e?.response?.status)){
     remember(false);
-    throw Error(denied);
+    throw Error(denied());
    }
-   throw Error('No se pudo verificar tu tienda de Apple Music. Comprueba la conexión e inténtalo otra vez.');
+   throw Error(tr('No se pudo verificar tu tienda de Apple Music. Comprueba la conexión e inténtalo otra vez.','Could not verify your Apple Music region. Check your connection and try again.'));
   }finally{clearTimeout(timeout)}
  }
  async function resume(){
@@ -75,7 +75,7 @@ const applePlayback=(()=>{
   reset();
   if(music){
    try{await music.unauthorize()}
-   catch{throw Error('Se cerró la sesión en Sonexo. No se pudo confirmar la revocación del permiso en Apple Music.')}
+   catch{throw Error(tr('Se cerró la sesión en Sonexo. No se pudo confirmar la revocación del permiso en Apple Music.','Signed out of Sonexo. We could not confirm whether Apple Music access was revoked.'))}
   }
  }
  async function resolveSong(account,v,run){
@@ -165,7 +165,7 @@ const applePlayback=(()=>{
   on('playbackStateDidChange',stateChange);
   on('playbackTimeDidChange',e=>{
    if(!run.started)return;
-   if(isPreview(run))return run.fail(preview);
+   if(isPreview(run))return run.fail(preview());
    const t=e?.currentPlaybackTime??music.currentPlaybackTime,d=duration(run);
    if(Number.isFinite(t)&&d>0)callbacks.progress(run.fraction=clamp(t/d),d);
   });
@@ -173,14 +173,14 @@ const applePlayback=(()=>{
  }
  async function play(v,callbacks){
   stop();
-  if(!connected())throw Error(denied);
+  if(!connected())throw Error(denied());
   let account=session,{music}=account;
   const run=current={music,callbacks,listeners:[],fraction:0};
   const interrupted=new Promise((_,reject)=>{
-   run.cancel=()=>reject(Error('Se canceló la reproducción en Apple Music.'));
-   run.fail=(reason=unavailable)=>{
+   run.cancel=()=>reject(Error(tr('Se canceló la reproducción en Apple Music.','Apple Music playback was canceled.')));
+   run.fail=(reason=unavailable())=>{
     if(current!==run)return;
-    if(music.isAuthorized===false){session=null;remember(false);reason=denied}
+    if(music.isAuthorized===false){session=null;remember(false);reason=denied()}
     if(!run.started)return reject(Error(reason));
     stop();callbacks.error(reason);
    };
@@ -192,9 +192,9 @@ const applePlayback=(()=>{
    if(services.appleServer&&typeof refreshAppleService==='function'){
     const ready=await refreshAppleService();
     if(current!==run)return;
-    if(!ready)throw Error('No se pudo renovar la conexión con Apple Music. Vuelve a intentarlo.');
+    if(!ready)throw Error(tr('No se pudo renovar la conexión con Apple Music. Vuelve a intentarlo.','Could not reconnect to Apple Music. Try again.'));
     if(account.token!==services.appleToken){
-     if(!await open(false))throw Error(denied);
+     if(!await open(false))throw Error(denied());
      if(current!==run)return;
      account=session;
      run.music=music=account.music;
@@ -205,14 +205,14 @@ const applePlayback=(()=>{
    catch(e){
     if([401,403].includes(e?.status??e?.response?.status)){
      if(current===run){session=null;remember(false)}
-     throw Error(denied);
+     throw Error(denied());
     }
-    throw Error('No se pudo consultar el catálogo de Apple Music.');
+    throw Error(tr('No se pudo consultar el catálogo de Apple Music.','Could not search the Apple Music catalog.'));
    }
    if(current!==run)return;
-   if(!song)throw Error('No se encontró esta canción en el catálogo de Apple Music de tu región.');
-   if(!connected())throw Error(denied);
-   if(music.isPreviewOnly===true)throw Error(preview);
+   if(!song)throw Error(tr('No se encontró esta canción en el catálogo de Apple Music de tu región.','This song was not found on Apple Music in your region.'));
+   if(!connected())throw Error(denied());
+   if(music.isPreviewOnly===true)throw Error(preview());
    run.duration=Number(song.attributes.durationInMillis)/1000;
    run.url=song.attributes.url;
    try{
@@ -232,7 +232,7 @@ const applePlayback=(()=>{
     const started=new Promise(resolve=>ready=resolve);
     run.signal=playing=>{
      if(current!==run||run.playing===playing)return;
-     if(playing&&isPreview(run))return run.fail(preview);
+     if(playing&&isPreview(run))return run.fail(preview());
      run.playing=playing;
      if(playing){run.started=true;ready();callbacks.playing()}
      else callbacks.pause();
@@ -246,10 +246,10 @@ const applePlayback=(()=>{
    }catch(e){
     if([401,403].includes(e?.status??e?.response?.status)||music.isAuthorized===false){
      if(current===run){session=null;remember(false)}
-     throw Error(denied);
+     throw Error(denied());
     }
-    if(e?.name==='NotAllowedError')throw Error('El navegador detuvo Apple Music. Pulsa reproducir de nuevo para escuchar la canción completa.');
-    throw Error(unavailable);
+    if(e?.name==='NotAllowedError')throw Error(tr('El navegador detuvo Apple Music. Pulsa reproducir de nuevo para escuchar la canción completa.','Your browser stopped Apple Music. Press play again to hear the full song.'));
+    throw Error(unavailable());
    }
   }
   try{

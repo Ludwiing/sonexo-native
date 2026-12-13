@@ -62,14 +62,14 @@ const appleExport=(()=>{
    if(!title||!artist||seen.has(title+'|'+artist))continue;
    tracks.push(track);seen.add(title+'|'+artist);
   }
-  if(!tracks.length)return report({status:'error',message:'La lista no tiene canciones con título y artista.'});
-  if(!token)return report({status:'error',message:'Falta configurar MusicKit en Sonexo para exportar a Apple Music.'});
-  report({status:'progress',message:'Conectando con Apple Music…'});
+  if(!tracks.length)return report({status:'error',message:tr('La lista no tiene canciones con título y artista.','This playlist has no tracks with both a title and an artist.')});
+  if(!token)return report({status:'error',message:tr('Falta configurar MusicKit en Sonexo para exportar a Apple Music.','MusicKit must be configured in Sonexo to export to Apple Music.')});
+  report({status:'progress',message:tr('Conectando con Apple Music…','Connecting to Apple Music…')});
   let music;
   try{
    music=configured?.token===token&&configured.instance||await configure(token);
   }catch{
-   return report({status:'error',message:'No se pudo iniciar MusicKit. Revisa la conexión y la configuración del servicio.'});
+   return report({status:'error',message:tr('No se pudo iniciar MusicKit. Revisa la conexión y la configuración del servicio.','Could not start MusicKit. Check your connection and service settings.')});
   }
   let userToken;
   try{
@@ -77,7 +77,7 @@ const appleExport=(()=>{
    userToken=typeof result==='string'?result:music.musicUserToken;
    if(!userToken)throw Error('authorization');
   }catch{
-   return report({status:'error',message:'No se completó la autorización de Apple Music. Permite la ventana de acceso y vuelve a intentarlo.'});
+   return report({status:'error',message:tr('No se completó la autorización de Apple Music. Permite la ventana de acceso y vuelve a intentarlo.','Apple Music authorization was not completed. Allow the sign-in window and try again.')});
   }
   // Usar el token de usuario solo para las rutas privadas, nunca en la URL.
   async function request(path,body){
@@ -115,13 +115,13 @@ const appleExport=(()=>{
    }
    const found=new Set();
    for(let i=0;i<tracks.length;i+=3){
-    report({status:'progress',message:'Buscando en Apple Music… '+i+' de '+tracks.length});
+    report({status:'progress',message:tr('Buscando en Apple Music… ','Searching Apple Music… ')+i+tr(' de ',' of ')+tracks.length});
     const batch=await Promise.all(tracks.slice(i,i+3).map(findSong));
     for(const song of batch)if(song)found.add(song.id);
    }
-   if(!found.size)return report({status:'error',message:'No se encontraron coincidencias de título y artista en tu catálogo de Apple Music.'});
+   if(!found.size)return report({status:'error',message:tr('No se encontraron coincidencias de título y artista en tu catálogo de Apple Music.','No matches for these song titles and artists were found in your Apple Music catalog.')});
    const data=[...found].map(id=>({id,type:'songs'}));
-   report({status:'progress',message:'Guardando la lista privada en Apple Music…'});
+   report({status:'progress',message:tr('Guardando la lista privada en Apple Music…','Saving your private playlist to Apple Music…')});
    writing=true;
    const result=await request('me/library/playlists',{
     attributes:{name:playlist.title.trim()||'Sonexo',isPublic:false},
@@ -129,23 +129,23 @@ const appleExport=(()=>{
    });
    const created=result.data?.[0];
    if(!created?.id)throw Error('unconfirmed');
-   const count=found.size===1?'1 canción':found.size+' canciones';
+   const count=found.size===1?tr('1 canción','1 song'):found.size+tr(' canciones',' songs');
    const skipped=playlist.tracks.length-found.size;
-   const suffix=skipped===1?' Se omitió una canción duplicada o sin coincidencia.':skipped?' Se omitieron '+skipped+' de '+playlist.tracks.length+' por duplicidad o falta de coincidencia.':'';
-   const message='Lista privada guardada en Apple Music con '+count+'.'+suffix;
+   const suffix=skipped===1?tr(' Se omitió una canción duplicada o sin coincidencia.',' One song was skipped because it was a duplicate or had no match.'):skipped?tr(' Se omitieron ',' Skipped ')+skipped+tr(' de ',' of ')+playlist.tracks.length+tr(' por duplicidad o falta de coincidencia.',' due to duplicates or missing matches.'):'';
+   const message=tr('Lista privada guardada en Apple Music con ','Private playlist saved to Apple Music with ')+count+'.'+suffix;
    const url=created.attributes?.url;
    report({status:'success',message,...(/^https:\/\/music\.apple\.com\//i.test(url)?{url}:{})});
   }catch(e){
    const message=({
-    401:'El token de MusicKit no está vigente o no autoriza este sitio.',
-    403:'Revisa la suscripción y los permisos de Apple Music para acceder a tu biblioteca.',
-    429:'Apple Music ha limitado las consultas. Vuelve a intentarlo en unos minutos.'
-   })[e.status]||(writing?'No se pudo confirmar el guardado. Revisa tu biblioteca antes de repetir la exportación.':'No se pudo consultar el catálogo de Apple Music. Inténtalo de nuevo.');
+    401:tr('El token de MusicKit no está vigente o no autoriza este sitio.','The MusicKit token has expired or does not authorize this site.'),
+    403:tr('Revisa la suscripción y los permisos de Apple Music para acceder a tu biblioteca.','Check your Apple Music subscription and library permissions.'),
+    429:tr('Apple Music ha limitado las consultas. Vuelve a intentarlo en unos minutos.','Apple Music has limited requests. Try again in a few minutes.')
+   })[e.status]||(writing?tr('No se pudo confirmar el guardado. Revisa tu biblioteca antes de repetir la exportación.','Could not confirm the playlist was saved. Check your library before exporting again.'):tr('No se pudo consultar el catálogo de Apple Music. Inténtalo de nuevo.','Could not search the Apple Music catalog. Try again.'));
    report({status:'error',message});
   }
  }
  async function start(playlist,developerToken,report){
-  if(busy)return report({status:'progress',message:'Ya se está exportando la lista a Apple Music.'});
+  if(busy)return report({status:'progress',message:tr('Ya se está exportando la lista a Apple Music.','This playlist is already being exported to Apple Music.')});
   busy=true;
   try{await transfer(playlist,developerToken,report)}finally{busy=false}
  }
