@@ -41,14 +41,14 @@ function search(force=''){
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
  if(!q){
   const suggestions=[item(SEED[9],SEED[9].tracks[6]),item(SEED[0],SEED[0].tracks[6]),item(SEED[18],SEED[18].tracks[8]),item(SEED[12]),item(SEED[7]),item(SEED[25])];
-  display(chart([...(recent.length>1?recent.slice(0,3):[]),...suggestions]).slice(0,7),recent.length>1?'Recientes y sugerencias':'Explora estas conexiones');return;
+  display(chart([...(recent.length>1?recent.slice(0,3):[]),...suggestions]).slice(0,7),recent.length>1?tr('Recientes y sugerencias','Recent and suggested'):tr('Explora estas conexiones','Explore these connections'));return;
  }
  const base=groups(searchLocal(term));
- if(q.length<2&&!force){display(base,base.length?'En Sonexo':'Escribe al menos dos letras para buscar en línea.');return}
+ if(q.length<2&&!force){display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Escribe al menos dos letras para buscar en línea.','Type at least two letters to search online.'));return}
  const dead=()=>current!==job||results.hidden;
  const engine=force||'iTunes';
  pending=true;
- display(base,base.length?'En Sonexo':'Buscando «'+term+'»…','Consultando '+engine+'…');
+ display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Buscando «','Searching for “')+term+tr('»…','”…'),tr('Consultando ','Checking ')+engine+'…');
  async function run(){
   if(dead())return;
   let external=[],message='',next=engine==='MusicBrainz'?'iTunes':'MusicBrainz';
@@ -59,14 +59,14 @@ function search(force=''){
    }
   }catch{
    if(!dead()&&!base.length&&engine==='iTunes'&&!force){
-    try{external=await searchMB(term,dead);next='iTunes'}catch{message='Sin acceso a los catálogos en línea.'}
-   }else message=engine+' no está disponible ahora.';
+    try{external=await searchMB(term,dead);next='iTunes'}catch{message=tr('Sin acceso a los catálogos en línea.','Online catalogs are unavailable.')}
+   }else message=engine+tr(' no está disponible ahora.',' is currently unavailable.');
   }
   if(dead())return;
   pending=false;
   const sorted=groups(orderByQuery([...base,...external],term));
   if(enterAfterSearch&&sorted.length){choose(sorted[0]);return}
-  display(sorted,sorted.length?'Resultados':'No se encontraron coincidencias para «'+term+'».',message||(external.length?'Datos de '+(next==='MusicBrainz'?'iTunes':'MusicBrainz'):'Sin más resultados.'),'Buscar en '+next);
+  display(sorted,sorted.length?tr('Resultados','Results'):tr('No se encontraron coincidencias para «','No matches found for “')+term+tr('».','”.'),message||(external.length?tr('Datos de ','Data from ')+(next==='MusicBrainz'?'iTunes':'MusicBrainz'):tr('Sin más resultados.','No more results.')),tr('Buscar en ','Search on ')+next);
   $('otherSource').onclick=()=>search(next);
  }
  later=setTimeout(run,force?0:620);
