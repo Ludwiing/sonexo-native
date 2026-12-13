@@ -1,10 +1,6 @@
 <p align="center">
-  <a href="https://www.sonexo.app">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="src/assets/sonexo-readme-dark.svg">
-      <img src="src/assets/sonexo-readme-light.svg" alt="Sonexo" width="420">
-    </picture>
-  </a>
+  <a href="https://www.sonexo.app"><img src="src/assets/sonexo-readme-dark.svg#gh-dark-mode-only" alt="Sonexo" width="420"></a>
+  <a href="https://www.sonexo.app"><img src="src/assets/sonexo-readme-light.svg#gh-light-mode-only" alt="Sonexo" width="420"></a>
 </p>
 
 # Sonexo — Everything sounds connected.
