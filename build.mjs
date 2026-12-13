@@ -21,11 +21,14 @@ export const engineFiles = [
   'features/map/layout.js',
   'features/map/album.js',
   'core/shuffle-affinity.js',
+  'core/affinity-groups.js',
 ];
 
 const scripts = [
   ...engineFiles,
   'shared/icons.js',
+  'shared/language.js',
+  'shared/music-terms.js',
   'shared/ui.js',
   'shared/artwork.js',
   'shared/rows.js',
@@ -48,6 +51,7 @@ const scripts = [
   'features/map/navigation.js',
   'features/map/shuffle.js',
   'features/map/events.js',
+  'features/map/affinity-tabs.js',
   'shared/panel.js',
   'features/library/album.js',
   'features/library/collection.js',
@@ -90,6 +94,8 @@ const styles = [
   'features/mobile/mobile.css',
   'features/player/youtube.css',
   'styles/spotify.css',
+  'features/map/affinity-tabs.css',
+  'styles/header.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
@@ -128,17 +134,20 @@ export function compile() {
     '})();',
   ].join('\n');
   new Script(js, {filename: 'sonexo.js'});
-  // Cabecera, pestaña y enlaces anteriores comparten el mismo dibujo.
+  // Un solo trazado. La capa blanca solo se aplica detrás del calado en la cabecera.
   const logo = source('assets/sonexo-squircle.svg');
+  const headerMark = svg => svg.replace('</defs>', '</defs>\n  <use xlink:href="#plate" fill="#ffffff"/>');
+  const green = logo.replace('#ff714f', '#73f6a1').replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50');
   const files = {
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
     'assets/sonexo-squircle.svg': logo,
     'assets/sonexo.svg': logo,
-    'assets/sonexo-green.svg': logo.replace('#ff714f', '#73f6a1')
-      .replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50'),
+    'assets/sonexo-green.svg': green,
+    'assets/sonexo-header.svg': headerMark(logo),
+    'assets/sonexo-header-green.svg': headerMark(green),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
-      'nebula-soft.webp',
+      'nebula-soft.webp', 'nebula-mist.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];

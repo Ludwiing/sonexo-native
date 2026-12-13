@@ -12,5 +12,10 @@
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs"
   },
-  "description": "Mapa de afinidad musical y exploración en 3D. Proyecto asistido por IA con GPT-6.3 Astra."
+  "description": "Sonexo — mapa de afinidad musical en 2D y 3D. Proyecto open source asistido por Codex GPT 6.3-Astra.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sr3m/sonexo.git"
+  }
 }
