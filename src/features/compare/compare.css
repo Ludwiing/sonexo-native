@@ -1,0 +1,141 @@
+/* Comparación de álbumes y canciones */
+.compareBox {
+  padding: 3px 5px;
+}
+
+.compareBox .segmented {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.compareBox .segmented button {
+  flex: 1;
+}
+
+.pairSlot {
+  margin-bottom: 10px;
+}
+
+.picked {
+  gap: 11px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff08;
+  border: 1px solid #ffffff0c;
+}
+
+.picked .art {
+  width: 46px;
+  height: 46px;
+}
+
+.picked .icon.sample {
+  width: 32px;
+  height: 32px;
+}
+
+.scoreCard {
+  gap: 15px;
+  margin: 18px 0;
+  padding: 16px;
+  background: linear-gradient(120deg, #54172a, #281c21);
+  border-radius: 15px;
+}
+
+.scoreCard b {
+  font-size: 2rem;
+  color: #ff8698;
+  letter-spacing: -1.4px;
+}
+
+.scoreCard small,
+.criterion small {
+  display: block;
+  color: #c5c0c5;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+.criterion {
+  margin: 16px 5px;
+}
+
+.criterion > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.criterion b {
+  color: #ff8e9d;
+  font-size: 14px;
+}
+
+.meter {
+  background: #363436;
+  overflow: hidden;
+  border-radius: 10px;
+  height: 5px;
+  margin: 8px 0 6px;
+}
+
+.meter i {
+  height: 100%;
+  background: var(--fill);
+  display: block;
+  border-radius: 10px;
+}
+
+#textOption summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+#lastMix {
+  background: #ff526012;
+  color: #ff98a2;
+  margin-bottom: 12px;
+}
+
+#composition details, #textOption details {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-top: 1px solid #ffffff16;
+}
+
+#composition summary {
+  font-weight: 550;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+#composition fieldset {
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 18px 0;
+  min-width: 0;
+}
+
+#composition legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+#composition label, #composition small {
+  display: block;
+  color: #c6c3c9;
+  font-size: .88rem;
+}
+
+.prefs .compositionNote {
+  padding: 12px 14px;
+  font-size: .86rem;
+  line-height: 1.45;
+  border-radius: 12px;
+  background: #ffffff08;
+}
+
+.prefs .slider { margin: 12px 0 }
+.prefs .compositionNote strong { color: var(--accent) }
