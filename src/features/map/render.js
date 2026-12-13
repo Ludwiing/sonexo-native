@@ -31,7 +31,10 @@ function branchDetails(net,i){
  const percent=p.number?null:acoustic?Math.round(100*p.score):match(source,v,true).percent;
  const affinity=p.number?'Pista '+p.number:percent===null?'Sin datos de afinidad':
   percent+'% de afinidad'+(acoustic?' acústica':'');
- const reasons=p.reasons.slice(0,p.parent>=0?1:2).map(cap);
+ const count=p.criteria?.length;
+ const reasons=count?[count===1?'1 criterio en común':count+' criterios en común']:
+  p.reasons.slice(0,p.parent>=0?1:2).map(cap);
+ if(count&&p.parent<0)reasons.push(p.criteria.slice(0,2).map(k=>criterionLabels[k].toLowerCase()).join(' y ')+(count>2?'…':''));
  if(p.parent>=0)reasons.unshift('Con «'+source.title+'»');
  const context=reasons.join(' · ');
  return {affinity,context,album:v.t&&v.a.title?'Álbum · '+v.a.title:''};
