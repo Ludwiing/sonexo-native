@@ -1,0 +1,70 @@
+const source = 'https://kworb.net/spotify/country/global_daily.html';
+const entities = {
+  amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ',
+  rsquo: '’', lsquo: '‘', ndash: '–', mdash: '—',
+};
+
+function plainText(html) {
+  return html.replace(/<[^>]*>/g, '')
+    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (match, entity) => {
+      if (entity[0] !== '#') return entities[entity.toLowerCase()] ?? match;
+      const code = Number(entity.slice(1).replace(/^x/i, '0x'));
+      return String.fromCodePoint(code);
+    })
+    .replace(/\s+/g, ' ').trim();
+}
+
+export function parseChart(html) {
+  const table = /<table\b[^>]*\bid\s*=\s*["']spotifydaily["'][^>]*>([\s\S]*?)<\/table>/i.exec(html);
+  if (!table) throw Error('Falta la tabla diaria de Spotify');
+
+  // La fecha del informe suele ir por detrás de la fecha de consulta.
+  const heading = plainText(html.slice(0, table.index));
+  const match = heading.match(/Spotify Daily Chart\s*[-–]\s*Global\s*[-–]\s*(\d{4}[/-]\d{2}[/-]\d{2})\b/i);
+  const date = match?.[1].replaceAll('/', '-');
+  if (!date || new Date(date).toISOString().slice(0, 10) !== date)
+    throw Error('Fecha de la lista global no válida');
+
+  for (const row of table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
+    if (!cells.length || plainText(cells[0][1]) !== '1') continue;
+
+    // Los enlaces identifican el título y el artista principal aunque cambien
+    // de orden, tengan guiones o aparezcan más artistas invitados.
+    const links = [...row[1].matchAll(/<a\b[^>]*\bhref\s*=\s*["'][^"']*?\/(artist|track)\/[^"']+["'][^>]*>([\s\S]*?)<\/a>/gi)];
+    const name = type => plainText(links.find(link => link[1].toLowerCase() === type)?.[2] ?? '');
+    const title = name('track');
+    const artist = name('artist');
+    if (title && artist) return {title, artist, date, source};
+    break;
+  }
+  throw Error('Falta el primer puesto de la lista');
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.statusCode = req.method === 'OPTIONS' ? 204 : 405;
+    return res.end();
+  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const response = await fetch(source, {
+      signal: AbortSignal.timeout(6000),
+      headers: {Accept: 'text/html'},
+      redirect: 'error',
+    });
+    if (!response.ok) throw Error('Lista no disponible');
+    const chart = parseChart(await response.text());
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=3600');
+    res.statusCode = 200;
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(chart));
+  } catch {
+    res.statusCode = 503;
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({error: 'Lista global no disponible'}));
+  }
+}
