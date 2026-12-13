@@ -68,7 +68,7 @@
         ><span data-ic="bookmark"></span><span id="savedText">Guardados</span></button>
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
         <button class="icon" id="help" aria-label="Ayuda" title="Cómo funciona Sonexo" data-ic="help"></button>
-        <button class="icon" id="musicAccount" aria-label="Conectar servicio de música" title="Conectar servicio de música" data-ic="account"></button>
+        <button class="icon" id="musicAccount" aria-label="Tu música · Elegir servicio" title="Tu música · Elegir servicio" data-ic="account"></button>
         <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog" data-ic="more"></button>
       </nav>
     </header>
@@ -108,6 +108,13 @@
           ><i data-ic="cube"></i>3D</button>
           <button
             class="chip"
+            id="shuffleAffinity"
+            aria-label="Shuffle Affinity"
+            title="Shuffle Affinity · Buscar otras canciones afines sin cambiar la central"
+            hidden
+          ><i data-ic="shuffle"></i><span>Shuffle Affinity</span></button>
+          <button
+            class="chip"
             id="mix"
             title="Generar playlist similar"
             aria-label="Generar playlist similar"
@@ -124,7 +131,7 @@
             class="chip"
             title="Sorpréndeme"
             aria-label="Sorpréndeme"
-          ><i data-ic="shuffle"></i><span>Sorpréndeme</span></button>
+          ><i data-ic="sparkles"></i><span>Sorpréndeme</span></button>
         </div>
       </div>
       <div id="noMatch" hidden>Por ahora faltan datos para vincular esta selección con otros títulos.</div>
@@ -156,6 +163,15 @@
       </div>
     </main>
 
+    <aside hidden id="youtubeDock" aria-label="Video de YouTube">
+      <div class="videoTools">
+        <a id="youtubeOpen" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        <button id="youtubeReplace">Otro video</button>
+        <button class="icon" id="youtubeMove" aria-label="Mover video" title="Mover video" data-ic="compare"></button>
+        <button class="icon" id="youtubeClose" aria-label="Cerrar video" data-ic="x"></button>
+      </div>
+      <div id="youtubeFrame"></div>
+    </aside>
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
       <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
       <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
