@@ -35,10 +35,13 @@ function makeMix(seed,initial=[],max=15){
    include(m);counts.set(m.v.artist,n+1);
   }
  }
- return {title:'Similares a '+seed.title,tracks};
+ return {title:tr('Similares a ','Similar to ')+seed.title,seed,tracks};
+}
+function mixCount(n){
+ return n+' '+(n===1?tr('canción','song'):tr('canciones','songs'));
 }
 function exportData(list){
- return {title:list.title.trim()||'Mi playlist de Sonexo',tracks:list.tracks.map(v=>({
+ return {title:list.title.trim()||tr('Mi playlist de Sonexo','My Sonexo playlist'),tracks:list.tracks.map(v=>({
   title:v.title,artist:v.artist,album:v.a.title,appleId:samples.get(v.id)?.appleId||v.a.storeIds?.[clean(v.t)]||''
  }))};
 }
@@ -46,11 +49,14 @@ function mixText(data){
  return data.tracks.map(t=>[t.artist,t.title].map(x=>x.replace(/[\r\n]+/g,' ').trim()).join(' - ')).join('\n');
 }
 function storeMix(list){
- save('lastMix',{title:list.title,tracks:list.tracks.map(pack)});
+ // Guardar la referencia permite recalcular al cambiar los criterios, incluso
+ // si la playlist se vuelve a abrir con otra canción en el centro del mapa.
+ save('lastMix',{title:list.title,seed:list.seed?pack(list.seed):null,tracks:list.tracks.map(pack)});
 }
 function savedMix(){
  const data=read('lastMix',null);
  if(!data?.tracks?.length)return null;
  const tracks=data.tracks.map(restore).filter(v=>v?.t);
- return tracks.length?{title:data.title,tracks}:null;
+ // Las listas anteriores no conservaban el origen y se pueden seguir usando.
+ return tracks.length?{title:data.title,seed:data.seed?restore(data.seed):null,tracks}:null;
 }
