@@ -23,6 +23,42 @@ function starField(random){
   path(dust[2],1.2,.25,'#ffe0da')+path(glints,6,.09)+path(glints,12,.04)+'</g></svg>';
 }
 
+// Usar la paleta editorial sin medir ni volver a descargar la portada.
+// Las carátulas casi negras conservan un reflejo de su tinte original.
+function haloTint(pair){
+ const [a,b]=pair.split(' ').map(hex=>hex.match(/../g).map(c=>parseInt(c,16)));
+ const rgb=a.map((v,i)=>v*.72+b[i]*.28);
+ const gain=214/Math.max(1,...rgb);
+ return 'rgb('+rgb.map(v=>Math.round(15+v*gain)).join(',')+')';
+}
+
+function addHalo(node,album,tints){
+ const tint=tints[album.i];
+ const art=tint?null:node.querySelector('.art');
+ node.style.setProperty('--coverTint',tint||art?.style.getPropertyValue('--c1')||'#94b5e4');
+ node.classList.add('coverGlow');
+ // En búsquedas externas el color de sustitución no identifica al disco.
+ // La miniatura de 2 × 2 se interpola en CSS. No se leen píxeles ni se
+ // solicitan permisos de origen cruzado. Los fallos conservan la paleta.
+ const img=art?.querySelector('img');
+ if(!img||!window.CSS?.supports('mask-image','radial-gradient(white,transparent)'))return;
+ function sample(){
+  if(!node.isConnected||!img.naturalWidth)return;
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=2;
+  const ctx=tile.getContext('2d');
+  if(!ctx)return;
+  ctx.imageSmoothingQuality='high';
+  try{ctx.drawImage(img,0,0,2,2)}catch{return}
+  tile.className='coverLight';
+  tile.setAttribute('aria-hidden','true');
+  node.append(tile);
+  node.classList.remove('coverGlow');
+ }
+ if(img.complete)sample();
+ else img.addEventListener('load',sample,{once:true});
+}
+
 const motion=(()=>{
  const background=document.createElement('div');
  background.className='soundscape';
@@ -49,6 +85,10 @@ const motion=(()=>{
  meteor.addEventListener('animationiteration',nextMeteor);
  background.append(meteor);
  app.prepend(background);
+ const mist=document.createElement('div');
+ mist.className='galacticMist';
+ mist.setAttribute('aria-hidden','true');
+ stage.append(mist);
  // El fondo lejano recorre menos distancia que las portadas. Usar senos
  // evita saltos al completar una vuelta y mantiene los márgenes acotados.
  function orient(yaw,pitch,zoom){
@@ -65,9 +105,26 @@ const motion=(()=>{
   stars.style.transform=turn(10*x+3*y,5*x,4*y+1.8*z,1.13+.03*depth);
  }
  let allowed=!read('stillMap',false);
+ const tints=palettes.map(haloTint),lit=new WeakSet();
+ function illuminate(){
+  if(!graph||!plane.classList.contains('wide'))return;
+  if(!lit.has(graph.centerEl)){
+   addHalo(graph.centerEl,graph.root.a,tints);
+   lit.add(graph.centerEl);
+  }
+  for(const [depth,{group}] of graph.mounted){
+   if(lit.has(group))continue;
+   for(const i of graph.bands[depth]){
+    const {el,v}=graph.records[i];
+    if(el)addHalo(el,v.a,tints);
+   }
+   lit.add(group);
+  }
+ }
  const pulses=[];
  const active=()=>allowed&&!reduced.matches;
  function paint(){
+  illuminate();
   app.classList.toggle('flowing',active());
   if(!active())sky.style.transform=stars.style.transform='';
   while(pulses.length)pulses.pop().remove();

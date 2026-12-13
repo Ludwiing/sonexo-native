@@ -8,46 +8,40 @@
   inset: -36px;
   z-index: -1;
   contain: strict;
-  color: #bfcce0;
+  color: #cedaff;
+  --starlight: .95;
   overflow: hidden;
 }
-/* En 2D hay una bruma desenfocada. En 3D solo se iluminan las
-   partículas y los gradientes difusos, sin una galaxia dibujada. */
+/* Ambos modos comparten el polvo de fondo. La cámara solo cambia la
+   perspectiva, de modo que al pasar a 3D no cambia la iluminación. */
 .sky, .sky::before, .sky::after, .soundscape svg {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 .sky { inset: -7%; }
-.sky::before, .sky::after {
+.sky::before {
   content: "";
-  background: center / 100% 100% no-repeat;
-  transition: opacity .68s ease;
+  background: center / 100% 100% no-repeat url("./nebula-soft.webp");
+  opacity: .4;
 }
-.sky::before { background-image: url("./nebula-soft.webp"); opacity: .53 }
 .sky::after {
+  content: "";
   background-image:
     radial-gradient(ellipse 37% 24% at 26% 73%, #455ba833, transparent 100%),
     radial-gradient(ellipse 31% 22% at 71% 46%, #9e45641a, transparent 100%),
     radial-gradient(ellipse 33% 23% at 74% 17%, #3e51962b, transparent 100%),
     linear-gradient(158deg, transparent 38%, #999afa09 49%, #afa2ff0e 55%, transparent 65%);
-  opacity: 0;
 }
-.deep .sky::before { opacity: 0 }
-.deep .sky::after { opacity: 1 }
-.cosmicDust { display: none }
-.deep .cosmicDust { display: inline }
 .soundscape svg {
   inset: -9%;
   width: 118%;
   height: 118%;
   display: block;
-  opacity: .56;
+  opacity: .82;
 }
-.soundscape.deep { color: #cedaff; --starlight: .95 }
-.soundscape.deep svg { opacity: .82 }
 .flowing .soundscape svg { animation: distantLight 26s ease-in-out infinite alternate }
-.flowing .soundscape:not(.deep) .sky::before, .flowing .deep .sky::after {
+.flowing .sky::before {
   animation: skyDrift 42s ease-in-out infinite alternate;
 }
 .audible .soundscape { color: #e1e5f2 }
@@ -59,7 +53,7 @@
   from { transform: translate3d(-1%, -.7%, 0) scale(1.01) }
   to { transform: translate3d(1.4%, 1.1%, 0) scale(1.055) }
 }
-/* Solo gira la textura de 2D. Las partículas mantienen su tamaño. */
+/* Girar la bruma en vertical conserva su proporción sin recortar una esquina. */
 @media (max-aspect-ratio: 4/5) {
   .soundscape { container-type: size }
   .sky::before {
@@ -101,12 +95,63 @@
   .flowing .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
 }
 .sleeping .soundscape .shootingStar,
-.sleeping .soundscape .sky::before, .sleeping .soundscape .sky::after,
+.sleeping .soundscape .sky::before,
 main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
   animation-play-state: paused;
 }
-@media (prefers-reduced-motion: reduce) {
-  .sky::before, .sky::after { transition: none }
+
+/* El halo acompaña a cada nodo en su propia órbita. Se diluye detrás de
+   la portada sin tapar el título ni cambiar los contornos de afinidad. */
+#plane.wide .node.coverGlow::before,
+#plane.wide .node .coverLight {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -74%;
+  width: 248%;
+  height: 248%;
+  opacity: .29;
+}
+#plane.wide .node.coverGlow::before {
+  content: "";
+  background: radial-gradient(closest-side, var(--coverTint) 24%, transparent);
+}
+#plane:not(.wide) .coverLight { display: none }
+.coverLight { mask-image: radial-gradient(closest-side, #000 24%, transparent) }
+#plane.distant .node.coverGlow::before,
+#plane.distant .node .coverLight { opacity: .39 }
+#plane.deep .node.coverGlow::before,
+#plane.deep .node .coverLight { opacity: .46 }
+
+/* Una sola lámina de bruma delante del plano y detrás de los controles.
+   El fondo más lejano se desliza en sentido contrario. */
+.galacticMist {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  width: 115%;
+  height: 80%;
+  top: 10%;
+  left: -7.5%;
+  background: center / 100% 100% no-repeat url("./nebula-mist.webp");
+  opacity: 0;
+}
+#plane.wide ~ .galacticMist { opacity: .38 }
+#plane.distant ~ .galacticMist { opacity: .55 }
+#plane.deep ~ .galacticMist { opacity: .72 }
+@media (prefers-reduced-motion: no-preference) {
+  .flowing .galacticMist {
+    animation: mistDrift 24s ease-in-out infinite alternate paused;
+    transition: opacity .48s ease;
+  }
+  .flowing:not(.sleeping) #stage:not(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist {
+    animation-play-state: running;
+  }
+}
+@keyframes mistDrift {
+  from { transform: translate(-8%, 19%) rotate(7deg) }
+  to { transform: translate(9%, -20%) rotate(-9deg) }
 }
 
 /* Un máximo de cinco pulsos simultáneos, incluso en mapas muy extensos. */
