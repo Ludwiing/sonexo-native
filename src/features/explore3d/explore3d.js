@@ -1,6 +1,7 @@
-// Asignar a cada capa una órbita sobre un elipsoide. El orden angular del
-// mapa plano se conserva y las pistas del álbum comparten meridiano con su
-// recomendación. Las coordenadas de la órbita se calculan una vez por capa.
+// Los radios de cada nivel crecen geométricamente con el zoom. Girar cada
+// anillo un ángulo constante traza espirales logarítmicas. Al conservar el
+// orden angular los enlaces vecinos forman brazos y cada pista del álbum
+// comparte radio con su recomendación. La geometría se calcula una sola vez.
 const orbitLayers=new WeakMap();
 function orbitLayer(net,depth){
  const ids=net.bands[depth];
@@ -19,17 +20,17 @@ function orbitLayer(net,depth){
  const count=entries.length,step=Math.PI*2/Math.max(1,count);
  const mobile=w<=680,short=h<460;
  // Conservar la franja de búsqueda y los controles del reproductor.
- const rx=Math.max(w*.28,w/2-Math.max(w*(depth?.052:.087),maxCover*.53+(mobile?12:30)));
- const padding=short?57:mobile?72:depth?74:94;
+ const rx=Math.max(w*.28,w/2-Math.max(w*(depth?.052:.087),maxCover*.51+(mobile?8:30)));
+ const padding=short?50:mobile?72:depth?74:94;
  const ry=Math.max(h*.22,h/2-padding-maxCover*.48);
- const shift=(depth?0:h/2-center.y-(short?6:mobile?12:15));
+ const shift=depth?0:h/2-center.y-(short?17:mobile?6:15);
  // Los extremos de un diámetro quedan libres para las etiquetas del centro.
- const phase=depth?Math.sin(2.4*depth)*.38:count===2?0:count%4===0?.5:count%2?-.25:0;
+ const phase=count===2?0:count%4===0?.5:count%2?-.25:0;
  // Desplazar el comienzo del anillo al sector más próximo a los vecinos 2D.
  const start=Math.round((entries[0]?.a||0)/step-phase)+phase;
  for(let k=0;k<count;k++){
-  const theta=(start+k)*step;
-  const z=(depth?.68:1)*(.42*Math.sin(2*theta+.52+depth*1.93)+.12*Math.cos(3*theta-.35-depth));
+  const theta=(start+k)*step+depth*.52;
+  const z=.12*Math.sin(2*theta+.52-depth*.61);
   const radial=Math.sqrt(1-z*z);
   orbit.set(entries[k].i,{x:Math.cos(theta)*radial,y:Math.sin(theta)*radial,z});
  }
@@ -50,7 +51,16 @@ function mapCamera(net,zoom,level,yaw,pitch){
   const gain=1/(1-.16*near);
   return {x:w+rx*side*gain,y:cy+offset+ry*up*gain,z:near,gain};
  }
+ // La órbita horizontal se hace alrededor del eje del disco. Una inclinación
+ // acotada mantiene la profundidad sin poner la galaxia de canto, posición
+ // en la que todas las portadas quedaban encima de la canción central.
+ const inclination=net.h<460?.16+.19*sp:.24+.33*sp;
+ const tiltY=Math.cos(inclination),tiltZ=Math.sin(inclination);
  const center=project(0,0,0);
+ // Alinear las órbitas exteriores con el área libre entre las barras.
+ // La corrección se escala con el zoom para que los pellizcos rápidos y
+ // la proyección completa produzcan exactamente las mismas coordenadas.
+ const correction=(h-net.center.y)*layerScale(0,Math.max(0,level));
  let prev=-1,layer,s;
  function point(p,i){
   if(p.depth!==prev){
@@ -66,8 +76,15 @@ function mapCamera(net,zoom,level,yaw,pitch){
    return q;
   }
   const ring=net.disc&&!p.depth&&p.number?(net.slim?.68:.625):1;
-  const q=project(v.x,v.y,v.z,layer.rx*s*ring,layer.ry*s*ring,layer.shift*s);
-  q.size=s*(net.disc?.95:net.w<=680?.85:.94)*(1+q.z*.28);
+  const x=v.x*cyaw-v.y*sy,y=v.x*sy+v.y*cyaw;
+  const z=y*tiltZ+v.z*tiltY;
+  // La parte baja del anillo se abre para dejar libre el reproductor.
+  const gain=1/(1-.06*z),r=gain*s*ring;
+  const spread=.12+limit(.5+2*y,0,1)*(net.w<=680?.70:.30);
+  const dx=x*Math.sqrt(1+spread*y*y);
+  const dy=(y*tiltY-v.z*tiltZ)*Math.sqrt(1+spread*x*x);
+  const q={x:w+layer.rx*dx*r,y:cy+(p.depth?correction:layer.shift*s)+layer.ry*dy*r,z,gain};
+  q.size=s*(net.h<460?.69:net.w<=680&&!net.disc?.8:.9)*(1+q.z*.31);
   return q;
  }
  return {center,point,project};
@@ -114,6 +131,7 @@ const explorer3d=(()=>{
   if(!enabled||!graph)return;
   loopMotion.release();
   if(lastGraph!==graph){lastGraph=graph;reset()}
+  if(typeof motion!=='undefined')motion.orient?.(yaw,pitch,zoom);
   const camera=mapCamera(graph,zoom,level,yaw,pitch);
   const quick=typeof quickMap!=='undefined'&&quickMap;
   const levelNow=Math.max(0,level);
@@ -158,7 +176,9 @@ const explorer3d=(()=>{
    for(const {path,i,j,side} of paths(lines)){
     const a=projected.get(side?j:records[i].parent)||camera.center,b=projected.get(i);
     if(!b)continue;
-    const d=curve(a,b,side?-.055:(i%2?.07:-.07));
+    // Curvatura uniforme en sentido de giro. El extremo siempre coincide
+    // con el centro proyectado y los destellos recorren esa misma curva.
+    const d=curve(a,b,side?-.055:records[i].depth?-.14:-.21);
     path.setAttribute('d',d);
     if(!side)routes3d.set(i,d);
    }
@@ -209,6 +229,7 @@ const explorer3d=(()=>{
   loopMotion.project();
  }
  function leave(){
+  if(typeof motion!=='undefined')motion.orient?.(0,0,1);
   loopMotion.release();
   cancelAnimationFrame(frame);frame=0;lastGraph=null;pose=null;
   for(const [depth,{lines}] of graph.mounted){
@@ -233,7 +254,7 @@ const explorer3d=(()=>{
   plane.classList.toggle('spaceView',enabled);
   if(!enabled){leave();return}
   render();
-  notify('Activa Girar para explorar la esfera o arrastra para moverte.',3200);
+  notify('Activa Girar para explorar la galaxia o arrastra para moverte.',3200);
  };
  return {get enabled(){return enabled},render,reset,orbit};
 })();
