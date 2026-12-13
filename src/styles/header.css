@@ -1,4 +1,8 @@
 /* El cielo continúa bajo la cabecera. Solo el área del mapa recorta nodos. */
+/* La bruma se extiende 36 px para el paralaje. Recortarla en el cuerpo
+   evita que el foco del panel desplace la cabecera fuera de la ventana. */
+html { overflow: hidden }
+body { overflow: clip }
 main { overflow: visible }
 #stage { overflow: hidden; overflow: clip }
 main .soundscape { top: calc(-108px - env(safe-area-inset-top)) }
