@@ -19,9 +19,33 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
   display: none;
 }
 
-#plane.spaceView .node:not(.center) {
+/* Las portadas se atenúan más que sus títulos. La recomendación destacada,
+   la pista activa y el foco conservan todo el contraste. */
+#plane.spaceView .node:not(.center,.on,.best,.loopIncoming,:focus-within) .art {
   opacity: var(--air, 1);
 }
+
+#plane.spaceView .node:not(.center,.on,.best,.loopIncoming,:focus-within) :is(.label,.indexDisc) {
+  opacity: max(.76, var(--air, 1));
+}
+
+#plane.spaceView .node.behind3d:not(.on,.best,.loopIncoming,:focus-within) {
+  opacity: .32;
+}
+
+#plane.spaceView .orbitGuide {
+  pointer-events: none;
+  fill: none;
+  stroke: #b9c7e4;
+  stroke-opacity: .19;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+#plane.spaceView.far .orbitGuide { stroke-opacity: .125 }
+#plane.spaceView.deep .orbitGuide { stroke-opacity: .10 }
+#plane.spaceView .branch:not(.muted):not(.near) { opacity: .28 }
+#plane.spaceView .wire:not(.best) .route:not(.lit) { opacity: var(--wireAir, 1) }
 
 #plane.spaceView .center {
   z-index: 2400;
