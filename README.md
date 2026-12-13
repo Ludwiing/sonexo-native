@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://www.sonexo.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="src/assets/sonexo-readme-dark.svg">
+      <img src="src/assets/sonexo-readme-light.svg" alt="Sonexo" width="420">
+    </picture>
+  </a>
+</p>
+
 # Sonexo — Everything sounds connected.
 
 [Sonexo](https://www.sonexo.app) es un mapa de descubrimiento musical. Permite ir de una canción a otra, explorar discos, comparar títulos y escuchar una ruta que se adapta en cada salto.
