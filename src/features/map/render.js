@@ -1,0 +1,267 @@
+function box(v,j,x,y,size,width,reasons=[],via=''){
+ const center=j<0,txt=v.title+' · '+v.artist;
+ const shownTempo=center&&mode==='sound'?active[0]?.seedBpm:v.bpm;
+ const note=center&&v.t&&shownTempo?' · '+shownTempo+' BPM':center&&!v.t&&v.a.year?' · '+v.a.year:'';
+ const info=[via?'Vía '+via:'',...reasons.slice(0,via?1:2).map(cap)].filter(Boolean).join(' · ');
+ return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+(center?chartBadge(v):'')+'<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a)+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
+ (center?'<div class="focus-actions">'+sampleButton(v)+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+'<button class="chip" id="seeTracks">'+ic(v.t?'disc':'list')+(v.t?'Ver álbum':mode==='tracks'?'Ver lista':'Ver canciones')+'</button>'+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):'')+(info?'<span class="why">'+esc(info)+'</span>':''))+'</div></div>'
+}
+function lightPath(i){
+ const chain=new Set();
+ for(let j=i;j>=0&&graph.records[j]?.el;j=graph.records[j].parent)chain.add(j);
+ if(graph.disc)for(const n of nodes.querySelectorAll('.trackPoint'))n.classList.toggle('path',chain.has(+n.dataset.i));
+ for(const edge of $('wires').querySelectorAll('.branch')){
+  const near=edge.dataset.between.split(' ').includes(String(i));
+  edge.classList.toggle('near',near);
+  edge.classList.toggle('muted',i>=0&&!near);
+ }
+ for(const wire of $('wires').querySelectorAll('.wire')){
+  const selected=chain.has(+wire.dataset.line)||(i>=0&&graph.records[+wire.dataset.line]?.parent===i);
+  wire.classList.toggle('muted',chain.size>0&&!selected);
+  wire.querySelector('.route').classList.toggle('lit',selected);
+ }
+}
+function describeBranch(i,btn){
+ const p=graph.records[i],via=graph.records[p.parent]?.v.title;
+ const trace=$('trace');
+ trace.innerHTML='<strong>'+esc(p.v.title)+'</strong><span>'+esc(p.v.artist)+'</span><small>'+esc(via?'Vía '+via+' · '+cap(p.reasons[0]||''):p.reasons.slice(0,2).map(cap).join(' · '))+'</small>';
+ trace.hidden=false;
+ const rect=btn.getBoundingClientRect(),area=app.getBoundingClientRect();
+ const x=rect.left+rect.width/2-area.left;
+ const below=rect.top-area.top<90+trace.offsetHeight;
+ trace.style.left=limit(x-trace.offsetWidth/2,9,area.width-trace.offsetWidth-9)+'px';
+ trace.style.top=(below?rect.bottom-area.top+11:rect.top-area.top-trace.offsetHeight-11)+'px';
+}
+function addBranch(depth,indices,animate=true){
+ if(!indices.length)return;
+ const group=document.createElement('div');
+ group.className='band';
+ group.dataset.depth=depth;
+ if(depth&&animate)group.classList.add('newBand');
+ group.innerHTML=indices.map(i=>{
+  const p=graph.records[i],parent=graph.records[p.parent];
+  if(p.number)return trackButton(p,i);
+  const html=box(p.v,i,p.x,p.y,p.s,p.l,p.reasons,parent?.v.title);
+  const kind=p.suggestion?'suggestion':p.v.t&&!cur.t&&!graph.disc?'mixedTrack':'';
+  return kind?html.replace('class="node ','class="node '+kind+' '):html;
+ }).join('');
+ nodes.append(group);
+ $('wires').insertAdjacentHTML('beforeend','<g data-depth="'+depth+'" class="'+(depth&&animate?'newBand':'')+'">'+routes(graph,indices)+'</g>');
+ graph.mounted.set(depth,{group,lines:$('wires').lastElementChild,collapsed:false});
+ loadArt(group);
+ for(const node of group.children){
+  const record=graph.records[+node.dataset.i];record.el=node;
+  if(graph.disc&&!depth&&animate&&!reduced.matches){
+   const a=graph.records[record.parent]||graph.center;
+   node.style.setProperty('--origin-x',(a.x-record.x)+'px');
+   node.style.setProperty('--origin-y',(a.y-record.y)+'px');
+  }
+  const btn=node.querySelector('button');
+  const play=node.querySelector('[data-sample]');
+  if(play)play.sampleItem=record.v;
+  if(record.origin){
+   node.classList.add('via');
+   btn.insertAdjacentHTML('beforeend','<span class="originTag">Origen</span>');
+  }
+  const highlight=on=>{
+   node.classList.toggle('on',on);
+   lightPath(on?+node.dataset.i:-1);
+   if(on&&(zoom<.966||depth||graph.disc))describeBranch(+node.dataset.i,btn);
+   else $('trace').hidden=true;
+  };
+  btn.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)highlight(true)};btn.onpointerleave=()=>highlight(false);
+  btn.onfocus=()=>highlight(true);btn.onblur=()=>highlight(false);
+ }
+}
+function unmount(depth){
+ const {group,lines}=graph.mounted.get(depth);
+ group.remove();lines.remove();
+ for(const i of graph.bands[depth])delete graph.records[i].el;
+ graph.mounted.delete(depth);
+}
+function overviewLabels(level,first,depth){
+ const {w,h,records,center}=graph;
+ const rects=[],list=[];
+ const box=(x,y,a,b)=>({x,y,a,b});
+ const free=q=>!rects.some(r=>Math.abs(q.x-r.x)<r.a+q.a&&Math.abs(q.y-r.y)<r.b+q.b);
+ const cz=Math.max(.32,zoom),cy=h/2+(center.y-h/2)*Math.min(1,zoom);
+ rects.push(box(w/2,cy+16,Math.max(center.s*cz/2+3,70),center.s*cz/2+24));
+ const controls=graph.controls;
+ for(const r of controls)rects.push(box(r.x-tx,r.y-ty,r.a+4,r.b+3));
+ for(let d=depth;d>=first;d--){
+  for(const i of graph.bands[d]){
+   const p=records[i],o=projectPoint(graph,p,level);
+   list.push({p,o});
+   rects.push(box(o.x,o.y,o.s/2+3,o.s/2+3));
+  }
+ }
+ const measure=graph.measure;
+ if(!measure)return;
+ measure.font='600 13px Arial';
+ for(const {p,o} of list){
+  const el=p.el;if(!el)continue;
+  let tagWidth=0,above=false;
+  if(o.s>=(p.number?19:w<681?27:24)){
+   const width=Math.ceil(measure.measureText(p.v.title).width)+10;
+   const max=Math.min(width,p.l*(p.number?1.25:1),2*Math.min(o.x+tx-4,w-o.x-tx-4));
+   for(const k of [1,-1]){
+    const y=o.y+k*(o.s/2+14);
+    if(y+ty<11||y+ty>h-11)continue;
+    for(let a=max;a>=Math.min(width,58);a-=12){
+     if(!free(box(o.x,y,a/2,10)))continue;
+     tagWidth=Math.floor(a);above=k<0;
+     rects.push(box(o.x,y,a/2+4,10));break;
+    }
+    if(tagWidth)break;
+   }
+  }
+  el.classList.toggle('tagged',!!tagWidth);el.classList.toggle('labelAbove',above);
+  if(tagWidth)el.style.setProperty('--tagW',tagWidth+'px');
+ }
+}
+// El mismo máximo permanece marcado al desplazarse y al volver por el historial.
+// Cuando el centro se agrupa, se señala la mejor relación del nivel explorado.
+function showLeader(depth){
+ const band=depth<=retained&&graph.leaders[0]>=0?0:depth;
+ const guided=graph.loopIndex!==undefined&&depth<=retained;
+ const i=guided?graph.loopIndex:(graph.leaders[band]??-1),p=graph.records[i],old=graph.records[graph.leader];
+ const badge=$('bestMatch');
+ if(old?.el?.classList.contains("best")){
+  if(old===p&&graph.guided===guided)return;
+  old.el.classList.remove('best');
+  old.el.querySelector('.winner')?.remove();
+  const btn=old.el.querySelector('.coverlink');
+  btn.setAttribute('aria-label',btn.dataset.originalLabel);
+ }
+ $('wires').querySelector('.wire.best')?.classList.remove('best');
+ graph.guided=guided;graph.leader=i;
+ badge.hidden=!p;
+ if(!p)return;
+ const btn=p.el.querySelector('.coverlink');
+ btn.dataset.originalLabel=btn.getAttribute('aria-label');
+ const label=guided?'Siguiente en Affinity Loop':band?'Mayor afinidad del nivel':'Mayor afinidad';
+ btn.setAttribute('aria-label',btn.dataset.originalLabel+' · '+label);
+ p.el.classList.add('best');
+ btn.insertAdjacentHTML('beforeend','<span aria-hidden="true" class="winner">'+ic('star')+'</span>');
+ $('wires').querySelector('[data-line="'+i+'"]').classList.add('best');
+ if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=guided?'Siguiente más afín':'Mayor afinidad';
+ badge.title=label+' · '+p.v.title+' · '+p.v.artist;
+ badge.setAttribute('aria-label',badge.title);
+}
+function showBranches(){
+ loopMotion.release();
+ const centered=Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035;
+ const target=Math.max(0,Math.floor(level+.56));
+ let depth=centered?target:Math.min(target+2,Math.max(visibleDepth,target,graph.restoreDepth));
+ graph.restoreDepth=-1;
+ // Al agotarse una consulta, no se dibujan capas vacías.
+ while(graph.depth<depth){
+  if(!extendChart(graph)){
+   depth=graph.depth;
+   if(level>depth+.3){
+    level=depth;
+    zoom=layerScale(0,Math.min(level,retained+1));
+    if(!graph.awaiting){
+     graph.awaiting=true;
+     discoverMore(graph,depth,true);
+    }
+   }
+   break;
+  }
+ }
+ const first=Math.max(0,depth-retained),changed=visibleDepth!==depth;
+ const far=level>.4||depth>0;
+ plane.classList.toggle('wide',zoom<.966);
+ plane.classList.toggle('distant',zoom<.66);
+ plane.classList.toggle('far',far);
+ plane.classList.toggle('deep',level>2.6);
+ const c=graph.center,cz=limit(zoom,.32,1),center=graph.centerEl;
+ center.style.top=graph.h/2+(c.y-graph.h/2)*Math.min(1,zoom)+'px';
+ center.style.transform='translate(-50%,-50%) scale('+cz+')';
+ if(changed){
+  for(const d of graph.mounted.keys())if(d<first||d>depth)unmount(d);
+  for(let d=first;d<=depth;d++){
+   if(!graph.mounted.has(d))addBranch(d,graph.bands[d],d>visibleDepth&&visibleDepth>=0);
+   const band=graph.mounted.get(d);
+   if(!band)continue;
+   const collapsed=!!d&&d===first;
+   if(band.collapsed!==collapsed){
+    band.lines.innerHTML=routes(graph,graph.bands[d],collapsed);
+    band.collapsed=collapsed;
+   }
+  }
+  visibleDepth=depth;
+  showLeader(depth);
+  refreshMotion();
+  lightPath(-1);
+  if(depth)discoverMore(graph,depth);
+ }
+ const base=Math.max(0,level);
+ for(const [d,{group,lines}] of graph.mounted){
+  const z=layerScale(d,base);
+  if(!explorer3d.enabled)group.style.transform='scale('+z+')';
+  group.style.setProperty('--bandInverse',1/z);
+  group.classList.toggle('tiny',z<.42);
+  if(!explorer3d.enabled)lines.setAttribute('transform','translate('+graph.w/2*(1-z)+' '+graph.h/2*(1-z)+') scale('+z+')');
+ }
+ const labelKey=[Math.round(level*25),Math.round(tx/6),Math.round(ty/6)].join('|');
+ if(!explorer3d.enabled&&far&&(changed||graph.labelKey!==labelKey)){
+  graph.labelKey=labelKey;
+  overviewLabels(base,first,depth);
+ }
+ if(!explorer3d.enabled)loopMotion.project();
+ if(!changed)return;
+ const records=graph.bands.slice(first,depth+1).flat().map(i=>graph.records[i]);
+ const count=records.length,songs=records.filter(p=>p.v.t).length,discs=count-songs+(!cur.t?1:0);
+ const sources=mode==='community'?'ListenBrainz':mode==='sound'?'AcousticBrainz':'';
+ const summary=first?(graph.bands[depth].at(-1)+1).toLocaleString('es-DO')+' conexiones exploradas':[discs&&(!graph.disc||discs>1)?discs+(discs===1?' álbum':' álbumes'):'',songs||cur.t?(songs+(cur.t?1:0))+' canciones':''].filter(Boolean).join(' · ');
+ $('hint').innerHTML=graph.disc&&!depth?ic('music')+graph.trackCount+' pistas<i></i>Elige una canción para explorar':depth?ic('map')+summary
+  :sources?ic('disc')+sources:ic('mouse')+(cur.t?'Clic para explorar':'Doble clic para ver canciones')+'<i></i>Aléjate para descubrir más';
+ $('live').textContent='Mapa de '+cur.title+' de '+cur.artist+'. '+count+' conexiones visibles. Nivel '+depth+'.';
+}
+function draw(animate=true,depth=-1,stored=null){
+ loopMotion.release();
+ const w=app.clientWidth,h=app.clientHeight,disc=mode==='tracks';
+ let g;
+ if(stored){
+  graph=stored;g=graph.g;
+ }else if(disc){
+  suggestionCache??=songBranches(active,cur.a);
+  graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
+ }else{
+  g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
+ }
+ graph.g=g;visibleDepth=-1;
+ plane.classList.toggle('discMap',disc);
+ plane.classList.toggle('slimDisc',!!graph.slim);
+ plane.classList.toggle('tightDisc',!!graph.tight);
+ plane.classList.toggle('compactDisc',!!graph.compact);
+ initLayers(graph);
+ graph.restoreDepth=depth;
+ $('bestMatch').hidden=graph.leaders[0]<0;
+ graph.measure=document.createElement('canvas').getContext('2d');
+ plane.classList.remove('enter');if(animate){void plane.offsetWidth;plane.classList.add('enter')}
+ $('wires').replaceChildren();
+ nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);
+ graph.centerEl=nodes.querySelector('.center');
+ if(loopOn&&cur.id===currentSample?.id)graph.centerEl.classList.add('loopLanded');
+ loadArt(nodes);
+ if(depth<=retained)addBranch(0,graph.bands[0],animate);
+ if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
+ syncPlayer();
+ $('albums').setAttribute('aria-pressed',String(!cur.t&&!disc));$('songs').setAttribute('aria-pressed',String(!!cur.t||disc));
+ $('pager').hidden=trail.length<2;$('prev').disabled=at<=0;$('next').disabled=at>=trail.length-1;
+ $('tune').classList.toggle('adjusted',mode==='community'||mode==='sound');
+ $('tune').title=mode==='sound'?'Perfiles acústicos de AcousticBrainz':mode==='community'?'Escuchas en común de ListenBrainz':'Ajustar afinidad';
+ document.title=cur.id===topSong?.id?'Sonexo — Everything sounds connected.':cur.title+' · '+cur.artist+' — Sonexo';
+ $('noMatch').hidden=active.length>0;
+ const top=app.getBoundingClientRect().top;
+ graph.controls=[...app.querySelectorAll('.segmented,.pager,.side-tools,.mapNav,.bottom .round,.hint,#bestMatch')].map(el=>{
+  const r=el.getBoundingClientRect();
+  if(el.id==='hint'&&getComputedStyle(el).display!=='none'){
+   return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:144,b:15};
+  }
+  return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:r.width/2,b:r.height/2};
+ }).filter(r=>r.a>0);
+ setTransform();
+}
