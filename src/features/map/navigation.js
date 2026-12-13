@@ -1,11 +1,18 @@
+function pushMapStep(v,disc,origin){
+ rememberView();
+ for(const view of views.splice(at+1))savedGraphs.delete(view);
+ trail.splice(at+1);
+ trail.push({v,disc,origin});
+ if(trail.length>80){trail.shift();savedGraphs.delete(views.shift())}
+ at=trail.length-1;
+}
 function go(v,push=true,start=null,disc=false,via=null){
  if(!v)return;
  const origin=disc?null:push?(via||previousNode(graph,v)):trail[at]?.origin;
  if(opening){opening=null;$('toast').hidden=true}
  cancelClick();dismiss();closeSearch(true);$('query').blur();
  if((push&&(v.id!==cur.id||disc!==(mode==='tracks')))||at===-1){
-  rememberView();for(const view of views.splice(at+1))savedGraphs.delete(view);
-  trail.splice(at+1);trail.push({v,disc,origin});if(trail.length>80){trail.shift();views.shift()}at=trail.length-1;
+  pushMapStep(v,disc,origin);
  }
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
  recent=[v,...recent.filter(x=>x.id!==v.id)].slice(0,50);save('recent',recent.map(pack));

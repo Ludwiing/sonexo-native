@@ -160,7 +160,10 @@ function overviewLabels(level,first,depth){
 function showLeader(depth){
  const band=depth<=retained&&graph.leaders[0]>=0?0:depth;
  const guided=graph.loopIndex!==undefined&&depth<=retained;
- const i=guided?graph.loopIndex:(graph.leaders[band]??-1),p=graph.records[i],old=graph.records[graph.leader];
+ const next=graph.records[graph.loopIndex];
+ // El recorrido puede continuar aunque se agoten las coincidencias múltiples.
+ const i=guided?(qualifies(next)&&!next.origin?graph.loopIndex:-1):(graph.leaders[band]??-1);
+ const p=graph.records[i],old=graph.records[graph.leader];
  const badge=$('bestMatch');
  if(old?.el?.classList.contains("best")){
   if(old===p&&graph.guided===guided)return;
@@ -184,11 +187,22 @@ function showLeader(depth){
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
 }
+// En 3D el centro de la cámara puede estar sobre una órbita lejana. La
+// distancia en radios de órbita permite estimar su nivel sin recorrer el
+// catálogo. Conservar un margen de salida evita desmontar la rama justo
+// debajo del puntero al acercarla. El límite de capas montadas no cambia.
+function cameraDepth(){
+ const target=Math.max(0,Math.floor(level+.56));
+ if(Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035)return target;
+ const previous=Math.max(visibleDepth,target,graph.restoreDepth??-1);
+ if(!explorer3d.enabled)return Math.min(target+2,previous);
+ const radius=Math.hypot(tx/(graph.w*.44),ty/(graph.h*.36));
+ const ring=distance=>Math.floor(level-levelFor(distance)+.56);
+ return Math.max(target,ring(radius+.66),Math.min(previous,ring(radius+1.8)));
+}
 function showBranches(){
  loopMotion.release();
- const centered=Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035;
- const target=Math.max(0,Math.floor(level+.56));
- let depth=centered?target:Math.min(target+2,Math.max(visibleDepth,target,graph.restoreDepth));
+ let depth=cameraDepth();
  graph.restoreDepth=-1;
  // Al agotarse una consulta, no se dibujan capas vacías.
  while(graph.depth<depth){
@@ -213,7 +227,7 @@ function showBranches(){
   }
  }
  const first=Math.max(0,depth-retained),changed=visibleDepth!==depth;
- const far=level>.4||depth>0;
+ const far=level>.4||depth>0&&!explorer3d.enabled;
  plane.classList.toggle('wide',zoom<.966);
  plane.classList.toggle('distant',zoom<.66);
  plane.classList.toggle('far',far);
@@ -298,6 +312,7 @@ function draw(animate=true,depth=-1,stored=null){
  syncPlayer();
  $('albums').setAttribute('aria-pressed',String(!cur.t&&!disc));$('songs').setAttribute('aria-pressed',String(!!cur.t||disc));
  $('pager').hidden=trail.length<2;$('prev').disabled=at<=0;$('next').disabled=at>=trail.length-1;
+ $('shuffleAffinity').hidden=!cur.t;
  $('tune').classList.toggle('adjusted',mode==='community'||mode==='sound');
  $('tune').title=mode==='sound'?'Perfiles acústicos de AcousticBrainz':mode==='community'?'Escuchas en común de ListenBrainz':'Ajustar afinidad';
  document.title=cur.id===topSong?.id?'Sonexo — Everything sounds connected.':cur.title+' · '+cur.artist+' — Sonexo';

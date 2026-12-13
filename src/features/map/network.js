@@ -34,16 +34,20 @@ function weightBand(net,ids){
  const scores=rows.filter(p=>!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0);
  if(!scores.length)return -1;
  const min=Math.min(...scores.map(p=>p.score)),max=Math.max(...scores.map(p=>p.score));
- const leader=scores.find(p=>p.score===max);
+ let leader;
  const base=Math.max(...scores.map(p=>p.s));
  for(const p of scores){
+  // ListenBrainz y AcousticBrainz aportan una puntuación propia. Comprobar
+  // los criterios locales frente al origen real de esta rama antes de premiarla.
+  if(!p.criteria)p.criteria=match(net.records[p.parent]?.v||net.root,p.v).criteria;
+  if(qualifies(p)&&(!leader||p.score>leader.score))leader=p;
   const strength=max===min?1:(p.score-min)/(max-min);
   p.strength=strength;
   // Solo reducimos el espacio reservado. Los círculos numerados conservan su tamaño.
   const size=p.depth||net.disc?p.s:base;
   p.s=Math.round(size*(1-(1-strength)*(p.depth?.15:net.disc?.24:.32)));
  }
- return ids[rows.indexOf(leader)];
+ return leader?ids[rows.indexOf(leader)]:-1;
 }
 function initLayers(net){
  if(net.bands)return;

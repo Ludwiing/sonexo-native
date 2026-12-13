@@ -4,11 +4,11 @@ let graph,visibleDepth=-1,level=0;
 const views=[];
 const savedGraphs=new Set();
 
-// Cada señal modifica el estado de la cámara. Durante un gesto táctil basta
-// proyectar el último estado de cada cuadro, incluso al girar y ampliar a la vez.
+// Cada señal modifica la cámara de inmediato. En los gestos continuos basta
+// proyectar el último estado del cuadro, incluso al girar y ampliar a la vez.
 let quickMap=false,mapFrame=0;
-function scheduleMapTransform(){
- if(!quickMap){setTransform();return}
+function scheduleMapTransform(continuous=false){
+ if(!quickMap&&!(continuous&&explorer3d.enabled)){setTransform();return}
  if(!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;setTransform()});
 }
 function setQuickMap(active){
@@ -21,14 +21,18 @@ function setQuickMap(active){
  }
 }
 
+const maxMagnification=()=>explorer3d.enabled?4:2.4;
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
 function setTransform(){
  if(mapFrame){cancelAnimationFrame(mapFrame);mapFrame=0}
- const w=graph?.w||app.clientWidth,h=graph?.h||app.clientHeight;
- const reach=.54*layerScale(Math.max(0,Math.min(visibleDepth,level+2)),level);
- tx=limit(tx,-w*reach,w*reach);ty=limit(ty,-h*reach,h*reach);
+ if(!explorer3d.enabled){
+  const w=graph?.w||app.clientWidth,h=graph?.h||app.clientHeight;
+  const reach=.54*layerScale(Math.max(0,Math.min(visibleDepth,level+2)),level);
+  tx=limit(tx,-w*reach,w*reach);ty=limit(ty,-h*reach,h*reach);
+ }
  $('trace').hidden=true;
- zoom=layerScale(0,limit(level,levelFor(2.4),retained+1));
+ level=Math.max(levelFor(maxMagnification()),level);
+ zoom=layerScale(0,Math.min(level,retained+1));
  const close=Math.max(1,zoom);
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+close+')';
  // Esta propiedad se hereda en toda la malla. Durante el pellizco solo la
@@ -38,30 +42,30 @@ function setTransform(){
   graph?.centerEl?.style.removeProperty('--inverse');
   plane.style.setProperty('--inverse',1/Math.max(.32,zoom));
  }
- if(!quickMap&&motion.enabled)motion.move(tx,ty);
+ if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
  if(graph){showBranches();explorer3d.render()}
  const badge=$('zoomVal');
  const caption=level<7.5?Math.round(zoom*100)+'%':'N '+Math.round(level);
  if(badge.textContent!==caption)badge.textContent=caption;
  badge.title=(level>=7.5?'Nivel '+Math.round(level)+' · ':'')+'Restablecer zoom';
- $('in').disabled=zoom>=2.39999;
+ $('in').disabled=zoom>=maxMagnification()-1e-5;
 }
-function travel(next,x=0,y=0){
+function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;
  cancelClick();
  const old=level;
- level=Math.abs(next)<1e-6?0:Math.max(levelFor(2.4),next);
+ level=Math.abs(next)<1e-6?0:Math.max(levelFor(maxMagnification()),next);
  const ratio=layerScale(old,level);
  tx=x-(x-tx)*ratio;ty=y-(y-ty)*ratio;
- if(level>old&&level>1){
-  // El punto de zoom sigue el gesto, pero el conjunto no se pierde en una esquina.
+ if(!explorer3d.enabled&&level>old&&level>1){
+  // Solo la vista plana amortigua el desplazamiento al alejarse.
   const keep=Math.pow(.67,level-old);
   tx*=keep;ty*=keep;
  }
- scheduleMapTransform();
+ scheduleMapTransform(continuous);
 }
 function magnifyBy(factor,x,y){
- if(factor>0)travel(level+limit(levelFor(factor),-2,2),x,y);
+ if(factor>0)travel(level+limit(levelFor(factor),-2,2),x,y,true);
 }
 function zoomStep(direction){
  if(direction>0)travel(level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15));

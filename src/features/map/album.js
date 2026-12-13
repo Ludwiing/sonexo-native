@@ -12,7 +12,7 @@ function songBranches(tracks,album){
  choices.sort((a,b)=>a.matches.length-b.matches.length||b.matches[0]?.score-a.matches[0]?.score);
  let strongest=null;
  for(const {i,matches} of choices)for(const m of matches){
-  if(m.linked!==false&&(!strongest||m.score>strongest.m.score))strongest={i,m};
+  if(qualifies(m)&&(!strongest||m.score>strongest.m.score))strongest={i,m};
  }
  if(strongest){
   const {i,m}=strongest;

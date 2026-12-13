@@ -124,7 +124,10 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   clearTimeout(held);
   if(!$('trace').hidden){$('trace').hidden=true;lightPath(-1)}
   const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge');
-  const spin=right||rotating&&!control&&ev.button===0;
+  // El modo se elige al pulsar y dura todo el arrastre. Mayús invierte
+  // el botón izquierdo y la rueda pulsada siempre desplaza la cámara.
+  const spin=right||explorer3d.enabled&&!control&&ev.button===0&&
+    (mouse&&ev.shiftKey?!rotating:rotating);
   const tap=!spin&&!control&&!points.size&&ev.button===0;
   const node=tap&&ev.target.closest('.coverlink')?.closest('.node');
   const cover=node&&node.querySelector('.art')?(+node.dataset.i<0?cur:graph.records[+node.dataset.i]?.v):null;
@@ -150,11 +153,11 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   const before=fingers();
   p.x=ev.clientX;p.y=ev.clientY;
   const after=fingers(),dx=after.x-before.x,dy=after.y-before.y;
-  if(points.size===1&&explorer3d.enabled&&(rotating||p.spin)){explorer3d.orbit(dx,dy);return}
+  if(points.size===1&&explorer3d.enabled&&p.spin){explorer3d.orbit(dx,dy);return}
   tx+=dx;ty+=dy;
   if(before.d>24&&after.d>24)turn(after.angle-before.angle);
   if(before.d>8&&after.d>8&&before.d!==after.d)zoomAt(after.d/before.d,after.x,after.y);
-  else scheduleMapTransform();
+  else scheduleMapTransform(true);
  });
  function endPointer(ev){
   const press=points.get(ev.pointerId);if(!press)return;
@@ -215,18 +218,37 @@ document.addEventListener('fullscreenchange',()=>{$('full').innerHTML=ic(documen
   const pinch=ev.ctrlKey||ev.metaKey,pixels=ev.deltaMode===0;
   const notch=abs>=40&&(ev.wheelDeltaY?ev.wheelDeltaY%120===0:Number.isInteger(abs));
   const unit=ev.deltaMode===1?16:ev.deltaMode===2?stage.clientHeight:1;
-  if(!pinch&&(ev.shiftKey||x||pixels&&(!notch||now-lastScroll<150))){
+  const scroll=x||pixels&&(!notch||now-lastScroll<150);
+  // En Girar los dos ejes del trackpad controlan la órbita. El pellizco
+  // conserva su ancla y una rueda por pasos sigue acercando o alejando.
+  if(!pinch&&explorer3d.enabled&&(ev.altKey||rotating&&scroll&&!ev.shiftKey)){
+   lastScroll=now;
+   explorer3d.orbit(-x*unit,-y*unit);return;
+  }
+  if(!pinch&&(ev.shiftKey||scroll)){
    lastScroll=now;
    if(ev.shiftKey&&!x)tx-=y*unit;
    else {tx-=x*unit;ty-=y*unit}
-   scheduleMapTransform();return;
+   scheduleMapTransform(true);return;
   }
   const sensitivity=pinch&&pixels ? .01 : .0029;
   if(y)zoomAt(Math.exp(-limit(y*unit,-140,140)*sensitivity),ev.clientX,ev.clientY);
  },{passive:false});
 })();
 let lastSize='';
-new ResizeObserver(()=>{const size=app.clientWidth+'x'+app.clientHeight;if(lastSize&&lastSize!==size){cancelClick();level=tx=ty=0;draw(false)}lastSize=size}).observe(app);
+new ResizeObserver(()=>{
+ const w=app.clientWidth,h=app.clientHeight,size=w+'x'+h;
+ if(!w||!h)return;
+ if(lastSize&&lastSize!==size){
+  cancelClick();
+  if(explorer3d.enabled&&graph){
+   // El reproductor y las barras de Safari pueden cambiar la altura en
+   // mitad de una exploración. Conservar el punto de vista relativo.
+   tx*=w/graph.w;ty*=h/graph.h;draw(false,visibleDepth);
+  }else{level=tx=ty=0;draw(false)}
+ }
+ lastSize=size;
+}).observe(app);
 async function compareSound(){
  const id=++renderId,v=cur,dead=()=>id!==renderId;
  notify('Consultando grabaciones y perfiles acústicos…',24000);
