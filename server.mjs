@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import chart from './api/chart.js';
 import preview from './api/preview.js';
 import musicKit from './api/musickit.js';
+import youtube from './api/youtube.js';
 import {compile} from './build.mjs';
 
 const port = Number(process.env.PORT || 3000);
@@ -23,6 +24,7 @@ const server = createServer((req, res) => {
   if (path === '/api/chart') return chart(req, res);
   if (path === '/api/preview') return preview(req, res);
   if (path === '/api/musickit') return musicKit(req, res);
+  if (path === '/api/youtube') return youtube(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
   const file = path === '/' ? 'index.html' : path.slice(1);
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
