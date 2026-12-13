@@ -1,0 +1,24 @@
+.chartBadge {
+  position: absolute;
+  bottom: calc(100% + 18px);
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border: 1px solid #ffffff29;
+  border-radius: 20px;
+  color: #fff;
+  background: #211e25ed;
+  pointer-events: auto;
+  font-size: 13px;
+}
+.chartBadge .ic {width: 16px; height: 16px; color: var(--accent)}
+.chartBadge span {color: #d2d0d8; font-size: 12px}
+.chartBadge:hover {border-color: var(--accent)}
+.wide .chartBadge {display: none}
+@media(max-width:680px),(max-height:610px) {
+  .chartBadge {font-size: 12px; padding: 5px 8px; gap: 5px; bottom: calc(100% + 9px)}
+  .chartBadge .ic {display: none}
+  .chartBadge span {font-size: 11px}
+}
