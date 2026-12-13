@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#121214">
+    <meta
+      name="description"
+      content="Sonexo — Everything sounds connected. Explora conexiones entre álbumes y canciones. Busca una canción, elige un álbum y sigue el mapa de Sonexo."
+    >
+    <meta name="referrer" content="no-referrer">
+    <title>Sonexo — Everything sounds connected.</title>
+    <link rel="icon" href="./assets/sonexo.svg">
+    <link rel="stylesheet" href="./assets/sonexo.css">
+  </head>
+  <body>
+
+    <header>
+      <button class="logo" id="home" aria-label="Sonexo, volver al mapa inicial"><img src="./assets/sonexo.svg" alt="">
+        <span>Sonexo<small>Everything sounds connected.</small></span>
+      </button>
+      <div id="searchZone">
+        <div class="search">
+          <span data-ic="search"></span>
+          <input
+            id="query"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            type="text"
+            aria-label="Buscar canción, artista o álbum"
+            placeholder="Buscar canción, artista o álbum"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="matches"
+            aria-autocomplete="list"
+            enterkeyhint="search"
+          >
+          <kbd id="slash">/</kbd>
+          <button id="clear" aria-label="Borrar búsqueda" class="icon" data-ic="x" hidden></button>
+        </div>
+        <button class="icon phoneOnly" id="cancelFind" aria-label="Cerrar búsqueda" data-ic="x"></button>
+        <div id="results" hidden>
+          <div id="matches" role="listbox" aria-label="Resultados musicales"></div>
+          <div id="searchMsg" role="status" hidden></div>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="icon phoneOnly" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" data-ic="search"></button>
+        <button
+          class="menuBtn"
+          id="compare"
+          aria-label="Comparar"
+          title="Comparar canciones o álbumes"
+        ><i data-ic="compare"></i><span>Comparar</span></button>
+        <button
+          class="menuBtn"
+          id="saved"
+          aria-label="Guardados"
+          title="Guardados"
+        ><span data-ic="bookmark"></span><span id="savedText">Guardados</span></button>
+        <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
+        <button class="icon" id="help" aria-label="Ayuda" title="Cómo funciona Sonexo" data-ic="help"></button>
+        <button class="icon" id="musicAccount" aria-label="Conectar servicio de música" title="Conectar servicio de música" data-ic="account"></button>
+        <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog" data-ic="more"></button>
+      </nav>
+    </header>
+
+    <main aria-label="Mapa musical interactivo">
+      <div id="stage">
+        <div id="plane">
+          <svg id="wires" aria-hidden="true"></svg>
+          <div id="nodes"></div>
+        </div>
+      </div>
+      <div id="trace" aria-hidden="true" hidden></div>
+
+      <div class="map-bar">
+        <div class="segmented" role="group" aria-label="Tipo de mapa">
+          <button id="albums" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
+          <button id="songs" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
+        </div>
+        <div class="pager" id="pager" hidden>
+          <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
+          <button
+            class="icon"
+            id="next"
+            aria-label="Mapa siguiente"
+            title="Mapa siguiente"
+            data-ic="next"
+          ></button>
+        </div>
+        <span class="spacer"></span>
+        <div class="side-tools">
+          <button
+            class="chip"
+            id="explore3d"
+            aria-pressed="false"
+            aria-label="Explorar en 3D"
+            title="Explorar en 3D"
+          ><i data-ic="cube"></i>3D</button>
+          <button
+            class="chip"
+            id="mix"
+            title="Generar playlist similar"
+            aria-label="Generar playlist similar"
+          ><i data-ic="mix"></i><span>Playlist similar</span></button>
+          <button
+            class="round"
+            id="tune"
+            title="Ajustar afinidad"
+            aria-label="Ajustar afinidad"
+            data-ic="tune"
+          ></button>
+          <button
+            id="lucky"
+            class="chip"
+            title="Sorpréndeme"
+            aria-label="Sorpréndeme"
+          ><i data-ic="shuffle"></i><span>Sorpréndeme</span></button>
+        </div>
+      </div>
+      <div id="noMatch" hidden>Por ahora faltan datos para vincular esta selección con otros títulos.</div>
+
+      <div class="bottom">
+        <div class="mapNav">
+          <div class="zoom">
+            <button id="out" class="icon" aria-label="Alejar" title="Alejar" data-ic="minus"></button>
+            <button id="zoomVal" title="Restablecer zoom">100%</button>
+            <button id="in" class="icon" aria-label="Acercar" title="Acercar" data-ic="plus"></button>
+            <i></i>
+            <button id="fit" class="icon" aria-label="Centrar mapa" title="Centrar mapa" data-ic="focus"></button>
+          </div>
+          <button id="rotateMap" class="chip" aria-pressed="false" title="Girar al arrastrar" aria-label="Girar al arrastrar">
+            <i data-ic="rotate"></i><span>Girar</span>
+          </button>
+        </div>
+        <p class="hint" id="hint"></p>
+        <div class="map-key">
+          <button id="bestMatch" hidden><i data-ic="star"></i>Mayor afinidad</button>
+          <button
+            class="round"
+            id="full"
+            aria-label="Pantalla completa"
+            title="Pantalla completa"
+            data-ic="full"
+          ></button>
+        </div>
+      </div>
+    </main>
+
+    <aside hidden id="player" aria-label="Reproductor de Sonexo">
+      <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
+      <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
+      <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
+      <div class="playing">
+        <b id="now"></b>
+        <small id="by"></small>
+        <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
+      </div>
+      <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
+      <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
+      <button
+        class="icon loopButton"
+        id="playerLoop"
+        title="Activar Affinity Loop"
+        aria-label="Activar Affinity Loop"
+        aria-pressed="false"
+        data-ic="infinity"
+      ></button>
+      <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
+    </aside>
+
+    <div id="backdrop" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></section>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <div id="live" class="sr" aria-live="polite"></div>
+
+    <script src="./assets/sonexo.js"></script>
+  </body>
+</html>
