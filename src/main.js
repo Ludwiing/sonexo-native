@@ -18,6 +18,22 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='-')zoomStep(-1);
  if(ev.key==='0')fit();
 });
+countVisit();
 startChart();
 restoreService();
 resumeTransfer();
+
+// Solo páginas públicas del dominio principal. No medir devoluciones de OAuth,
+// búsquedas ni cambios de canción. Una transición del mapa no es una visita.
+function countVisit() {
+ if (!['www.sonexo.app','sonexo.app'].includes(location.hostname) ||
+     location.search || location.hash || navigator.globalPrivacyControl ||
+     navigator.doNotTrack==='1' || window.va) return;
+ window.va=function(){(window.vaq=window.vaq||[]).push(arguments)};
+ window.va('beforeSend',event=>event.type==='pageview'?{...event,url:location.origin+'/'}:null);
+ const tag=document.createElement('script');
+ tag.defer=true;
+ tag.src='/_vercel/insights/script.js';
+ tag.referrerPolicy='no-referrer';
+ document.head.append(tag);
+}
