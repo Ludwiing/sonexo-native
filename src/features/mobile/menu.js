@@ -9,10 +9,11 @@ $('cancelFind').onclick=()=>{
 };
 $('mobileMore').onclick=()=>{
  const items=[
-  ['compare','compare','Comparar'],['mix','mix','Playlist similar'],
+  ['compare','compare',tr('Comparar','Compare')],['mix','mix',tr('Playlist similar','Similar playlist')],
   ...(cur.t?[['shuffleAffinity','shuffle','Shuffle Affinity']]:[]),
-  ['lucky','sparkles','Sorpréndeme'],['saved','bookmark','Guardados'],
-  ['history','history','Historial'],['help','help','Cómo funciona Sonexo']
+  ...(mapSelection()?[['restoreAffinity','restore',mapSelection().restore?tr('Restaurar afinidad','Restore affinity'):tr('Quitar filtro','Clear filter')]]:[]),
+  ['tune','tune',tr('Ajustar afinidad','Adjust affinity')],['lucky','sparkles',tr('Sorpréndeme','Surprise me')],['saved','bookmark',tr('Guardados','Saved')],
+  ['history','history',tr('Historial','History')],['help','help',tr('Cómo funciona Sonexo','How Sonexo works')]
  ];
  showPanel('Sonexo','music','<div class="mobileMenu">'+items.map(([id,icon,label])=>
   '<button data-action="'+id+'">'+ic(icon)+'<span>'+label+'</span>'+ic('next')+'</button>').join('')+'</div>');
