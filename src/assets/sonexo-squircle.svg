@@ -1,29 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-2 -13 112 112" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none">
   <title>Sonexo</title>
   <defs>
-    <linearGradient id="sound" gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="83" y2="73">
-      <stop stop-color="#ff7555"/>
-      <stop offset=".48" stop-color="#ff354a"/>
-      <stop offset="1" stop-color="#f20d43"/>
-    </linearGradient>
     <linearGradient id="tile" x1=".1" y1="0" x2=".8" y2="1">
-      <stop stop-color="#ff7555"/>
-      <stop offset=".48" stop-color="#ff354a"/>
-      <stop offset="1" stop-color="#f20d43"/>
+      <stop stop-color="#ff7052"/>
+      <stop offset=".5" stop-color="#ff354a"/>
+      <stop offset="1" stop-color="#ef0944"/>
     </linearGradient>
-    <g id="wave" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 36 C-3 62 9 73 24 42 C36 21 44 5 56 5 C59 17 55 29 47 38 M37 56 Q27 67 23 81 M52 42 C76 20 80 30 68 48 S70 71 97 47" stroke-width="6.7"/>
-    <circle cx="43" cy="47" r="10.2" stroke-width="7"/>
-  </g>
-    <clipPath id="core"><path d="M0 -30 C24 -30 30 -24 30 0 C30 24 24 30 0 30 C-24 30 -30 24 -30 0 C-30 -24 -24 -30 0 -30Z" transform="translate(50 45) scale(1)"/></clipPath>
   </defs>
-  <g fill="url(#tile)"><path d="M0 -30 C24 -30 30 -24 30 0 C30 24 24 30 0 30 C-24 30 -30 24 -30 0 C-30 -24 -24 -30 0 -30Z" transform="translate(50 45) scale(1)"/></g>
-  <use xlink:href="#wave" stroke="url(#sound)"/>
-  <use xlink:href="#wave" stroke="white" clip-path="url(#core)"/>
-  <g fill="url(#sound)">
-    <circle cx="11" cy="36" r="7.7"/>
-    <circle cx="56" cy="5" r="7"/>
-    <circle cx="23" cy="81" r="6.5"/>
-    <circle cx="97" cy="47" r="8"/>
+  <path fill="url(#tile)" d="M56 11 C92 11 101 20 101 56 S92 101 56 101 S11 92 11 56 S20 11 56 11Z"/>
+  <g stroke="white" stroke-width="6.4" stroke-linecap="round">
+    <path d="M11 56 C25 56 23 32 33 32 C43 32 38 56 45.4 56 M66.6 56 C74 56 69 80 79 80 C89 80 87 56 101 56 M67 11 C67 28 56 31 56 45.4 M56 66.6 C56 81 45 84 45 101"/>
+    <circle cx="56" cy="56" r="10.6"/>
+  </g>
+  <g fill="white">
+    <circle cx="11" cy="56" r="7.6"/>
+    <circle cx="67" cy="11" r="7.6"/>
+    <circle cx="101" cy="56" r="7.6"/>
+    <circle cx="45" cy="101" r="7.6"/>
   </g>
 </svg>
