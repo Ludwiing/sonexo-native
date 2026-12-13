@@ -1,10 +1,29 @@
-const defaultWeights={style:75,genre:55,tempo:42,lyrics:35,era:23,chords:24,progression:36,structure:22};
-let weights={...defaultWeights,...read('weights',{})};
-const criterionLabels={style:'Estilo e instrumentos',genre:'Género',lyrics:'Temas de la letra',tempo:'Ritmo y tempo',era:'Época',chords:'Secuencia de acordes',progression:'Progresión armónica',structure:'Estructura'};
-// El porcentaje mide similitud. Para destacar una relación también se exige
-// evidencia de dos dimensiones diferentes, aunque una sola alcance el 100 %.
+const defaultWeights={style:95,genre:90,tempo:60,lyrics:20,era:8,chords:30,progression:75,structure:18};
+function initialWeights(){
+ const previous={style:75,genre:55,tempo:42,lyrics:35,era:23,chords:24,progression:36,structure:22};
+ const saved=read('weights',{});
+ const keys=Object.keys(previous);
+ if(Object.keys(saved).length===keys.length&&keys.every(k=>saved[k]===previous[k])){
+  save('weights',defaultWeights);
+  return {...defaultWeights};
+ }
+ return {...defaultWeights,...saved};
+}
+let weights=initialWeights();
+const criterionLabels={
+ get style(){return tr('Estilo e instrumentos','Style and instruments')},
+ get genre(){return tr('Género','Genre')},
+ get lyrics(){return tr('Temas de la letra','Lyrical themes')},
+ get tempo(){return tr('Ritmo y tempo','Rhythm and tempo')},
+ get era(){return tr('Época','Era')},
+ get chords(){return tr('Secuencia de acordes','Chord sequence')},
+ get progression(){return tr('Progresión armónica','Chord progression')},
+ get structure(){return tr('Estructura','Structure')},
+};
+// El umbral se evalúa en match(), antes de incorporar puntuaciones externas.
+// El proveedor puede usar otra escala, por ejemplo de 0 a 1.
 function qualifies(row){
- return row?.criteria?.length>=2&&row.linked!==false&&row.score>0&&!row.number;
+ return row?.starEligible===true&&row.criteria.length>=2&&row.linked!==false&&row.score>0&&!row.number;
 }
 function traits(v){
  if(v.features)return v.features;
@@ -33,11 +52,14 @@ function linkedScore(v,w){
  return evaluateMatch(v,w,false,null,true);
 }
 function evaluateMatch(v,w,details,words,scoreOnly){
- if(!details&&v.t&&w.t&&keyOf(v)===keyOf(w))return scoreOnly?0:{v:w,score:0,linked:false,reasons:[],criteria:[]};
+ if(!details&&v.t&&w.t&&keyOf(v)===keyOf(w))return scoreOnly?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
  const a=traits(v),b=traits(w),same=a.who===b.who;
  const tags=scoreOnly?null:[],specific=scoreOnly?null:[];
  const styles=dice(a.tags,b.tags,tags),instrument=dice(v.profile,w.profile,specific);
- const style=styles==null?instrument:instrument==null?styles:styles*.53+instrument*.47;
+ // Si solo una pista tiene ficha instrumental, el estilo de todo el álbum
+ // aporta menos evidencia que una comparación entre dos fichas de pista.
+ const partial=!!v.profile.length!==!!w.profile.length;
+ const style=styles==null?instrument:instrument==null?styles*(partial?.65:1):styles*.53+instrument*.47;
  const genre=scoreOnly?null:[],themes=scoreOnly?null:[];
  const themeSimilarity=dice(a.themes,b.themes,themes);
  const years=v.a.year&&w.a.year?Math.abs(v.a.year-w.a.year):null;
@@ -92,7 +114,17 @@ function evaluateMatch(v,w,details,words,scoreOnly){
   if(weights.style){reasons.push(...tags);if(same)reasons.push('mismo artista')}
   if(eraMatch)reasons.push('época cercana');
  }
- const result={v:w,score,reasons,criteria,linked:!!(score>0&&aligned)};
+ // Dos coincidencias musicales activas, al menos una sólida. El año puede
+ // ordenar resultados, pero nunca convierte por sí solo un parecido en estrella.
+ const musicalCount=criteria.length-(eraMatch?1:0);
+ const harmonic=chordMatch||progressionMatch;
+ const strong=harmonic||styleMatch&&values.style>=.4||genreMatch&&values.genre>=.5;
+ // Al comparar pistas no basta con heredar el estilo y el género del álbum.
+ // Respetar también a quien solo habilitó esos dos controles en los ajustes.
+ const needsTrack=v.t&&w.t&&(weights.tempo||weights.lyrics||weights.chords||weights.progression||weights.structure);
+ const trackSignal=harmonic||tempoMatch||styleMatch&&instrument>0||lyricsMatch&&values.lyrics>=.25||formMatch&&values.structure>=.8;
+ const starEligible=!!(score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal));
+ const result={v:w,score,reasons,criteria,starEligible,linked:!!(score>0&&aligned)};
  if(details)Object.assign(result,{values,mass,tags,specific,genre:displayGenre(),themes,percent:mass?Math.round(100*sum/mass):null});
  return result;
 }
@@ -106,16 +138,19 @@ function related(v,max=8){
 }
 function rankNeighbors(v,max){
  const choices=[];
+ // Elegir antes de recortar por álbum, para que una coincidencia con menos
+ // datos no esconda a otra canción del mismo disco que sí cumple la regla.
+ const bestFirst=(a,b)=>Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
  for(const a of albums){
   if(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist)))continue;
   if(!v.t)choices.push(match(v,item(a)));
   else{
    const tracks=a.tracks.filter(t=>!/^(intro|skit|outro)\b/i.test(t)).map(t=>match(v,item(a,t)));
-   tracks.sort((a,b)=>Number(b.linked)-Number(a.linked)||b.score-a.score);
+   tracks.sort(bestFirst);
    if(tracks.length)choices.push(tracks[0]);
   }
  }
- const sorted=choices.filter(m=>m.linked).sort((a,b)=>b.score-a.score),seen=new Set(),r=[],rest=[];
+ const sorted=choices.filter(m=>m.linked).sort(bestFirst),seen=new Set(),r=[],rest=[];
  for(const m of sorted){
   let artist=clean(m.v.a.artist);
   if(seen.has(artist)){rest.push(m);continue}

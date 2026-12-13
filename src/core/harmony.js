@@ -7,7 +7,7 @@ const harmony = (() => {
   const notes = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
   function chord(symbol) {
     const m = /^([A-G])([#b]?)(maj|min|dim|aug|sus[24]?|m|M|°|ø|\+)?((?:add)?(?:2|4|5|6|7|9|11|13))?(?:\/[A-G][b#]?)?$/.exec(symbol);
-    if (!m) throw Error('Revisa el acorde «'+symbol+'». Usa cifrado como C, F#m, Bb o G7.');
+    if (!m) throw Error(tr('Revisa el acorde «','Check the chord “')+symbol+tr('». Usa cifrado como C, F#m, Bb o G7.','”. Use notation such as C, F#m, Bb or G7.'));
     const root = (notes[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)+12)%12;
     const types = {maj:'M',min:'m','°':'dim','+':'aug',sus:'sus4'};
     const quality = types[m[3]]||m[3]||(m[4]==='5'?'5':'M');
@@ -17,9 +17,9 @@ const harmony = (() => {
     const tokens = value => value.trim().split(/[\s,|·→–—-]+/).filter(Boolean);
     const symbols = tokens(chords.replaceAll('♭','b').replaceAll('♯','#'));
     const parts = tokens(form.toUpperCase());
-    if (symbols.length>48||parts.length>48) throw Error('Usa hasta 48 acordes o secciones.');
-    if (symbols.length===1) throw Error('Escribe al menos dos acordes o deja el campo vacío.');
-    if (parts.length===1||parts.some(s=>!Object.hasOwn(sections,s))) throw Error('Indica la estructura con dos o más códigos separados por espacios.');
+    if (symbols.length>48||parts.length>48) throw Error(tr('Usa hasta 48 acordes o secciones.','Use up to 48 chords or sections.'));
+    if (symbols.length===1) throw Error(tr('Escribe al menos dos acordes o deja el campo vacío.','Enter at least two chords or leave the field blank.'));
+    if (parts.length===1||parts.some(s=>!Object.hasOwn(sections,s))) throw Error(tr('Indica la estructura con dos o más códigos separados por espacios.','Use at least two section codes separated by spaces.'));
     const sequence=symbols.map(chord);
     // Las transiciones conservan la cualidad y el intervalo módulo 12. Por
     // ejemplo C→Am y D→Bm son el mismo movimiento en tonalidades diferentes.
