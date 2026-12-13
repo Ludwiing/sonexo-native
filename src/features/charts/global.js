@@ -12,10 +12,10 @@ function validChart(data) {
 }
 function chartBadge(v) {
   if (v.id !== topSong?.id) return '';
-  const date = new Date(topChart.date + 'T12:00:00Z').toLocaleDateString('es-DO', {
+  const date = new Date(topChart.date + 'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'), {
     day:'numeric', month:'short', year:'numeric', timeZone:'UTC'
   });
-  const label = 'N.º 1 global en Spotify según Kworb · ' + date;
+  const label = tr('N.º 1 global en Spotify según Kworb · ','#1 globally on Spotify according to Kworb · ') + date;
   return '<a class="chartBadge" target="_blank" rel="noopener noreferrer" href="' + rankingUrl +
     '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic('earth') +
     '<b>#1 Global</b><span>Spotify · ' + esc(date) + '</span> ↗</a>';
