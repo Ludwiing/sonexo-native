@@ -1,0 +1,83 @@
+/* Proyección en profundidad del mapa */
+#explore3d[aria-pressed=true] {
+  color: #fff;
+  border-color: var(--red);
+  background: var(--fill);
+}
+
+main:not(:has(#plane.spaceView)) #rotateMap { display: none }
+#rotateMap { height: 41px; padding: 0 15px; pointer-events: auto; touch-action: manipulation }
+#rotateMap[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+#plane.spaceView .band .node .unit { animation: none !important }
+#plane.spaceView .wire .route { animation: none !important }
+@media(max-width:900px) {
+  #rotateMap { height: 35px; width: 35px; padding: 0 }
+  #rotateMap span { display: none }
+}
+
+#plane.spaceView .joint {
+  display: none;
+}
+
+#plane.spaceView .node:not(.center) {
+  opacity: var(--air, 1);
+}
+
+#plane.spaceView .center {
+  z-index: 2400;
+}
+
+#plane.spaceView .node.on,
+#plane.spaceView .node:focus-within {
+  z-index: 4000 !important;
+  opacity: 1;
+}
+
+#plane.spaceView .node.obscured3d:not(.on):not(:focus-within) .label {
+  visibility: hidden;
+}
+
+#plane.spaceView .node.obscured3d .label {
+  pointer-events: none;
+}
+
+#plane.spaceView .node .art {
+  outline-offset: 2px;
+}
+
+#plane.spaceView .wire .route {
+  stroke-linecap: round;
+}
+
+#plane.spaceView .signalLight {
+  z-index: 1;
+}
+
+#plane.spaceView .node:not(.center):not(.on) .art {
+  transform: perspective(480px) rotateY(var(--tilt));
+  transition: box-shadow .2s;
+}
+
+#plane.spaceView .node:not(.center) .unit {
+  backface-visibility: hidden;
+}
+
+/* Safari puede iniciar la selección o el arrastre nativo de una portada. */
+#stage, #stage * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+#stage {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+#stage.drag #nodes *,
+#stage.gesturing #nodes *,
+#stage.rotating .coverlink,
+#stage.rotating .coverlink * {
+  pointer-events: none !important;
+}
