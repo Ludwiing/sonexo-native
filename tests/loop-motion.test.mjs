@@ -68,11 +68,12 @@ test('La estrella, el color y la descripción pasan del origen al siguiente tema
  }
  const badge={setAttribute(){}},wires=[el(),el()];
  const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
- const graph={leaders:[0],records:['Origen','Nueva'].map((title,i)=>({v:{title,artist:'Test'},origin:i===0,el:el()}))};
- const show=Function('graph','$','ic','retained',fn+';return showLeader')(graph,$,()=>'',6);
- for(const i of [undefined,1,-1,undefined]){
+ const graph={leaders:[0],records:['Origen','Nueva'].map((title,i)=>({v:{title,artist:'Test'},origin:i===0,el:el(),score:12,criteria:['genre','tempo']}))};
+ const show=Function('graph','$','ic','retained','qualifies',fn+';return showLeader')(graph,$,()=>'',6,p=>p?.criteria.length>=2);
+ for(const i of [undefined,1,0,-1,undefined,1]){
+  if(i===-1)graph.records[1].criteria=['genre'];
   graph.loopIndex=i;show(0);
-  const chosen=i??0;
+  const chosen=i==null?0:i===1&&graph.records[1].criteria.length>1?1:-1;
   assert.equal(badge.hidden,chosen===-1);
   assert.equal(graph.leader,chosen);
   for(const [j,p] of graph.records.entries()){

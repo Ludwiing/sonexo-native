@@ -6,7 +6,7 @@ const mapSource=name=>readFileSync(new URL('../src/features/map/'+name+'.js',imp
 function setup(enabled=true,withViewport=false){
  const buttons={},rotations=[],pinches=[],actions=[],timers=new Map();
  const frames=new Map(),renders=[];
- let now=1;
+ let now=1,resizeMap;
  function element(){
   const handlers={},classes=new Set(),capture=new Set();
   return {hidden:true,setAttribute(){},addEventListener(k,fn){handlers[k]=fn},handlers,
@@ -22,8 +22,8 @@ function setup(enabled=true,withViewport=false){
  const cover={inside:true,isConnected:true,dataset:{i:'0'},closest:s=>s==='.node'||s==='.coverlink'?cover:null,
   querySelector:()=>cover,getBoundingClientRect:()=>({})};
  const ctx={$,stage,nodes,window,document:element(),app:element(),graph:{records:[{v:{id:1,a:'A'}}]},
-  explorer3d:{enabled,orbit:(...args)=>rotations.push(args)},magnifyBy:(...args)=>pinches.push(args),
-  ResizeObserver:class {observe(){}},performance:{now:()=>now},limit:(v,a,b)=>Math.max(a,Math.min(b,v)),
+  explorer3d:{enabled,orbit:(...args)=>rotations.push(args),reset:()=>rotations.push('reset')},magnifyBy:(...args)=>pinches.push(args),
+  ResizeObserver:class {constructor(fn){resizeMap=fn}observe(){}},performance:{now:()=>now},limit:(v,a,b)=>Math.max(a,Math.min(b,v)),
   setTimeout:(fn,ms)=>{timers.set(fn,now+ms);return fn},clearTimeout:key=>timers.delete(key),
   go:()=>actions.push('go'),expandAlbum:()=>actions.push('album'),item:v=>v,lightPath:()=>{},describeBranch:()=>actions.push('trace')};
  const code=['interactions','events'].map(mapSource).join('\n');
@@ -33,12 +33,14 @@ function setup(enabled=true,withViewport=false){
   const net={...ctx.graph,centerEl:element(),w:393,h:720};
   delete ctx.stage;delete ctx.nodes;delete ctx.graph;delete ctx.magnifyBy;
   Object.assign(ctx,{net,renders,SEED:[{}],matchMedia:()=>({matches:false}),motion:{enabled:false},
+   draw:(animate,depth)=>renders.push({animate,depth}),
    requestAnimationFrame:fn=>{frames.set(fn,fn);return fn},cancelAnimationFrame:id=>frames.delete(id)});
   ctx.explorer3d.render=()=>{};
   prefix=mapSource('network')+'\n'+mapSource('viewport')+'\n'+
    'graph=net;visibleDepth=1;function showBranches(){renders.push({quickMap,level,zoom})}function notify(){}';
  }
  const position=Function(...Object.keys(ctx),prefix+'\n'+code+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
+ const resize=(w,h)=>{ctx.app.clientWidth=w;ctx.app.clientHeight=h;resizeMap()};
  function send(type,data={}){
   const ev={type,target:blank,preventDefault(){this.prevented=true},stopImmediatePropagation(){this.blocked=true},...data};
   window.handlers[type]?.(ev);
@@ -49,7 +51,7 @@ function setup(enabled=true,withViewport=false){
  const fire=(type,x,y,n=1,pointerType='touch',button=0,target=blank)=>send(type,{target,clientX:x,clientY:y,pointerId:n,pointerType,button});
  const wait=ms=>{now+=ms;for(const [fn,t] of timers)if(t<=now){timers.delete(fn);fn()}};
  function paint(){for(const fn of [...frames.values()]){frames.delete(fn);fn()}}
- return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint};
+ return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint,resize};
 }
 test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle sin perder el último cambio',()=>{
  const {fire,stage,frames,renders,paint}=setup(false,true);
@@ -183,4 +185,86 @@ test('Un doble toque abre el álbum una vez y un arrastre o cancelación no abre
  press();fire('pointermove',110,170);end();wait(600);
  press();fire('pointercancel',70,80);end();wait(600);
  assert.deepEqual(actions,['album']);
+});
+
+test('La cámara 3D sigue al puntero más allá de un ancho de pantalla y vuelve con Centrar',()=>{
+ const {fire,position,rotations,frames,renders,paint,$}=setup(true,true);
+ for(const kind of ['mouse','touch']){
+  fire('pointerdown',0,0,1,kind);
+  for(let i=1;i<=50;i++)fire('pointermove',15*i,19*i,1,kind);
+  assert.equal(frames.size,1);
+  paint();
+  assert.deepEqual(position(),[750,950]);
+  fire('pointerup',750,950,1,kind);
+  assert.deepEqual(position(),[750,950]);
+  $('fit').onclick();
+  assert.deepEqual(position(),[0,0]);
+  assert.equal(renders.at(-1).zoom,1);assert.equal(rotations.at(-1),'reset');
+ }
+});
+
+test('Las ruedas rápidas conservan el punto de zoom al alejar y al acercar hasta el 400 %',()=>{
+ const {send,position,frames,renders,paint,$}=setup(true,true);
+ send('wheel',{deltaMode:0,deltaX:-30,deltaY:25});
+ paint();
+ const origin=position(),anchor=[151,-100];
+ const wheel=deltaY=>send('wheel',{deltaMode:0,deltaY,ctrlKey:true,clientX:571,clientY:260});
+ const verify=()=>{
+  assert.equal(frames.size,1);
+  paint();
+  const zoom=renders.at(-1).zoom;
+  position().forEach((value,i)=>assert(Math.abs(value-anchor[i]-(origin[i]-anchor[i])*zoom)<1e-8));
+  return zoom;
+ };
+ for(let i=0;i<20;i++)wheel(5);
+ assert(verify()<.4);
+ for(let i=0;i<25;i++)wheel(-10);
+ assert(Math.abs(verify()-4)<1e-8);
+ assert($('in').disabled);
+ wheel(12);assert(verify()<4);assert(!$('in').disabled);
+});
+
+test('El trackpad permite girar en ambos ejes y la rueda pulsada desplaza en cualquier modo',()=>{
+ const {send,fire,position,rotations,pinches,$}=setup();
+ const wheel=(dx,dy,extra={})=>send('wheel',{deltaMode:0,deltaX:dx,deltaY:dy,...extra});
+ wheel(-6,11,{altKey:true});
+ const drag=()=>{
+  send('pointerdown',{pointerId:1,pointerType:'mouse',button:0,shiftKey:true,clientX:11,clientY:30});
+  fire('pointermove',41,20,1,'mouse');
+  fire('pointerup',41,20,1,'mouse');
+ };
+ drag();
+ $('rotateMap').onclick();
+ wheel(16,-23);wheel(0,5,{ctrlKey:true});
+ assert.deepEqual(rotations,[[6,-11],[30,-10],[-16,23]]);
+ assert.equal(pinches.length,1);
+ drag();
+ fire('pointerdown',50,20,1,'mouse',1);
+ fire('pointermove',90,30,1,'mouse',1);
+ fire('pointerup',90,30,1,'mouse',1);
+ assert.deepEqual(position(),[70,0]);
+ assert.equal(rotations.length,3);
+});
+
+test('Al desplazarse por una órbita exterior el zoom conserva la rama, en 2D sigue el límite anterior',()=>{
+ const depth=Function('matchMedia','explorer3d','graph','tx','ty','level','visibleDepth',
+  mapSource('network')+'\n'+mapSource('render')+'\nreturn cameraDepth()');
+ for(const [w,h] of [[390,722],[1366,800]]){
+  const d=(x,y,level,visible=0,enabled=true)=>depth(()=>({}),{enabled},{w,h},x*w,y*h,level,visible);
+  assert.equal(d(0,0,0),0);assert.equal(d(0,0,0,6),0);
+  assert(d(.5,0,0)>0);assert(d(0,-.5,0)>0);
+  assert(d(2,0,0,5)>=5);
+  assert(d(4,0,-Math.log(2)/Math.log(1/.73),5)>=5);
+  assert.equal(d(2,0,0,5,false),2);
+  assert.equal(d(2,0,0,0,false),0);
+ }
+});
+
+test('La altura del reproductor no descarta la cámara en 3D',()=>{
+ const {send,position,resize,renders,paint}=setup(true,true);
+ resize(393,720);
+ send('wheel',{deltaMode:0,deltaX:30,deltaY:-72});paint();
+ resize(393,650);
+ assert.deepEqual(position(),[-30,65]);
+ assert.deepEqual(renders.at(-1),{animate:false,depth:1});
 });

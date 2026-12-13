@@ -65,6 +65,7 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
   $,document,Audio,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
+  qualifies:m=>m.criteria.length>=2,match:()=>({criteria:["style","tempo"]}),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
   validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music'},serviceName:'apple',
   currentService:()=>connected?provider:null,pendingService,appleSessionProblem

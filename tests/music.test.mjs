@@ -153,3 +153,37 @@ test('Directos del mismo tema quedan fuera de la red, las sugerencias del álbum
  assert.equal(keepOrigin(original,[],live).length,0);
  assert.notEqual(keyOf(item({...liveAlbum,artist:'Another band'},original.title)),keyOf(original));
 });
+
+test('La estrella necesita dos dimensiones activas, aunque haya varios motivos o un 100 %',()=>{
+ const before={...weights},other=song(9,2);
+ // Mismo artista, dos etiquetas y dos instrumentos dentro de un único control.
+ const features={who:'same',tags:['dream','soul'],genre:['pop'],themes:[]};
+ const a={...seed,features,profile:['pads','piano'],bpm:114};
+ const b={...other,features,profile:['pads','piano'],bpm:120};
+ try{
+  for(const k in weights)weights[k]=0;
+  weights.style=100;
+  const only=match(a,b,true);
+  assert.equal(only.percent,100);
+  assert(only.reasons.length>2);
+  assert.deepEqual(only.criteria,['style']);
+  weights.tempo=55;
+  assert.deepEqual(match(a,b).criteria,['style','tempo']);
+  assert.deepEqual(match(a,{...b,bpm:null}).criteria,['style']);
+  assert.deepEqual(match(a,{...b,bpm:151}).criteria,['style']);
+  weights.genre=55;
+  assert.deepEqual(match(b,a).criteria,['style','genre','tempo']);
+  assert.deepEqual(match(a,a).criteria,[]);
+ }finally{Object.assign(weights,before)}
+});
+
+test('Affinity Loop prefiere una conexión con dos criterios y no repite el origen',()=>{
+ const picks=related(seed,8);
+ const one={...picks[0],score:24,criteria:['genre']};
+ const multi={...picks[1],score:16,criteria:['genre','tempo']};
+ const origin={...picks[2],score:23,origin:true,criteria:['style','genre','tempo']};
+ assert.equal(nextInLoop(seed,new Set(),new Set(),[one,multi,origin]),multi.v);
+ const visited=new Set(related(seed,1000).map(p=>keyOf(p.v)));
+ visited.delete(keyOf(one.v));
+ assert.equal(nextInLoop(seed,visited,new Set(),[one,multi,origin]),one.v);
+});

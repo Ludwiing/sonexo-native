@@ -206,7 +206,7 @@ function accountUI({configured=false,server=false,id='11'}={}){
   querySelectorAll:()=> $('apple')?[$('apple')]:[]
  };
  const env={
-  $,applePlayback,panel,spotifyPlayback:{},services,currentSample:song,cur:song,
+  $,applePlayback,panel,spotifyPlayback:{},youtubePlayback:{},services,currentSample:song,cur:song,
   navigator:{language:'es-DO'},samples:new Map(),queue:[song],position:0,fullProblem:'',
   appleExport:{prepare:async()=>true},refreshAppleService:async()=>{services.appleToken='developer';return true},
   document:{documentElement:{dataset:{}},querySelector:selector=>selector==='.logo img'?brand:icon,querySelectorAll:()=>[]},

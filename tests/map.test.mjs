@@ -15,7 +15,8 @@ function checkStrength(net,depth){
  const rows=ids.map(i=>net.records[i]);
  const eligible=rows.filter(p=>!p.number&&p.linked!==false&&p.score>0).sort((a,b)=>a.score-b.score);
  const winner=net.records[net.leaders[depth]];
- assert.equal(winner?.score,eligible.at(-1)?.score);
+ const qualified=eligible.filter(p=>p.criteria.length>=2);
+ assert.equal(winner?.score,qualified.at(-1)?.score);
  assert(rows.every(p=>!p.number||p.strength===undefined));
  for(const [i,p] of eligible.entries()){
   assert(p.strength>=0&&p.strength<=1);
@@ -24,9 +25,13 @@ function checkStrength(net,depth){
  }
  const weights=[...routes(net,ids).matchAll(/--weight:([0-9.]+)/g)].map(m=>Number(m[1]));
  assert.equal(weights.length,ids.length);
- if(winner)assert.equal(weights[rows.indexOf(winner)],Math.max(...weights));
+ if(winner)assert.equal(weights[rows.indexOf(winner)],Math.max(...qualified.map(p=>weights[rows.indexOf(p)])));
 }
-const mock={records:[{s:48,number:1},{s:48,score:1},{s:48,score:9},{s:48,score:9},{s:48,score:12,linked:false}]};
+const multi={s:48,criteria:['genre','tempo']};
+const mock={records:[{s:48,number:1},{s:48,score:1,criteria:['genre']},{...multi,score:9},{...multi,score:9},{...multi,score:12,linked:false},
+ {s:48,score:24,criteria:['style'],reasons:['synth','bass','mismo artista']}]};
+assert.equal(weightBand(mock,[0,1,2,3,4,5]),2);
+assert.equal(weightBand(mock,[1,5]),-1);
 assert.equal(weightBand(mock,[0,1,2,3,4]),2);
 assert.equal(weightBand(mock,[0]),-1);
 assert.equal(weightBand(mock,[]),-1);
