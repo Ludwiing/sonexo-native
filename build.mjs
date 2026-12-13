@@ -129,10 +129,13 @@ export function compile() {
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
     'assets/sonexo-squircle.svg': logo,
     'assets/sonexo.svg': logo,
-    'assets/sonexo-green.svg': logo.replace('#ff7052', '#73f6a1')
-      .replace('#ff354a', '#1ed760').replace('#ef0944', '#06ab50'),
-    ...Object.fromEntries(['apple-touch-icon', 'sonexo-192', 'sonexo-512', 'sonexo-maskable'].map(name => {
-      const path = 'assets/' + name + '.png';
+    'assets/sonexo-green.svg': logo.replace('#ff714f', '#73f6a1')
+      .replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50'),
+    ...Object.fromEntries([
+      'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
+      'nebula.webp', 'nebula-soft.webp',
+    ].map(name => {
+      const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
     'assets/sonexo.css': bundle(styles),
