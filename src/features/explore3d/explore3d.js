@@ -118,7 +118,7 @@ function mapCamera(net,zoom,level,yaw,pitch){
 
 const explorer3d=(()=>{
  const toggle=$('explore3d');
- let enabled=false,yaw=0,pitch=0,frame=0,lastGraph,pose;
+ let enabled=false,yaw=0,pitch=0,lastGraph,pose;
  const widths=new WeakMap();
  const groups=new WeakMap();
  const number=v=>Math.round(v*10)/10;
@@ -130,11 +130,9 @@ const explorer3d=(()=>{
   const factor=Math.PI/Math.max(300,Math.min(graph.w,graph.h));
   yaw=(yaw+dx*factor)%(2*Math.PI);
   pitch=(pitch-dy*factor)%(2*Math.PI);
-  $('trace').hidden=true;
-  if(typeof quickMap!=='undefined'&&quickMap&&typeof scheduleMapTransform==='function'){
-   scheduleMapTransform();return;
-  }
-  if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()});
+  const trace=$('trace');
+  if(!trace.hidden)trace.hidden=true;
+  scheduleMapTransform(true,true);
  }
  // Aislar la geometría proyectada de la del mapa plano, también cuando el
  // zoom sustituye un grupo o lo colapsa en la portada central.
@@ -171,21 +169,29 @@ const explorer3d=(()=>{
  }
  function render(){
   if(!enabled||!graph)return;
-  loopMotion.release();
   if(lastGraph!==graph){
    if(lastGraph&&lastGraph.root===graph.root)pose=null;else reset();
    lastGraph=graph;
   }
-  if(typeof motion!=='undefined')motion.orient?.(yaw,pitch,zoom);
-  const camera=mapCamera(graph,zoom,level,yaw,pitch);
-  const quick=typeof quickMap!=='undefined'&&quickMap;
+  const quick=quickMap;
+  const following=typeof loopOn!=='undefined'&&loopOn;
   const levelNow=Math.max(0,level);
   const first=graph.mounted.values().next().value;
   const aligned=pose&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch;
+  const panOnly=aligned&&(pose.previewLevel??pose.level)===levelNow;
+  if(!panOnly||pose.zoom!==zoom){
+   motion.orient?.(yaw,pitch,zoom);
+   if(aligned)pose.zoom=zoom;
+  }
+  if(quick&&panOnly&&(!following||pose.previewLevel==null)){
+   if(following)loopMotion.project();
+   return;
+  }
+  const camera=mapCamera(graph,zoom,level,yaw,pitch);
   // En un pellizco no cambian las órbitas. Aplicar una matriz por capa
   // desde el último fotograma completo y no volver a medir cada portada.
-  if(quick&&aligned&&!(typeof loopOn!=='undefined'&&loopOn)){
-   pose.rows=null;
+  if(quick&&aligned&&!following){
+   pose.previewLevel=levelNow;
    const scale=layerScale(pose.level,levelNow);
    const dx=graph.w*.5*(1-scale),dy=camera.center.y-pose.cy*scale;
    const offset=dy-graph.h*.5*(1-scale);
@@ -199,12 +205,13 @@ const explorer3d=(()=>{
   }
   // Al desplazar la vista sin cambiar el ángulo basta mover el plano y
   // revisar los rótulos junto a las barras. Conservar los trazos proyectados.
-  if(!quick&&aligned&&pose.level===levelNow&&pose.rows){
+  if(panOnly&&pose.previewLevel==null&&pose.rows){
    placeLabels(pose.rows,camera);
    loopMotion.project();return;
   }
-  pose={yaw,pitch,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
-  const projected=new Map(),routes3d=new Map();
+  loopMotion.release();
+  pose={yaw,pitch,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
+  const projected=new Map();
   const {records}=graph;
   const rows=[];
   // La cámara proyecta los puntos con el zoom incluido. Eliminar la escala
@@ -220,7 +227,7 @@ const explorer3d=(()=>{
     el.style.transform='translate(-50%,-50%) translate('+number(q.x-p.x)+'px,'+number(q.y-p.y)+'px) scale('+q.size.toFixed(4)+')';
     el.style.zIndex=String(1420+Math.round(q.z*820));
     el.style.setProperty('--air',limit(.78+q.z*.84,.38,1).toFixed(2));
-    if(quick&&!(typeof loopOn!=='undefined'&&loopOn))continue;
+    if(quick&&!following)continue;
     el.style.setProperty('--bandInverse',1/q.size);
     el.style.setProperty('--tilt',limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg');
    }
@@ -237,15 +244,20 @@ const explorer3d=(()=>{
     path.setAttribute('d',d);
     if(!side){
      path.style.setProperty('--wireAir',limit(.83+.52*b.z,.56,1).toFixed(2));
-     routes3d.set(i,d);
+     b.route=d;
     }
    }
   }
+  // Los destellos están detenidos y ocultos durante el gesto táctil.
+  // Al soltar recuperarán exactamente las curvas de la proyección final.
+  if(quick){
+   if(following)loopMotion.project();
+   return;
+  }
   for(const light of nodes.querySelectorAll('.signalLight')){
-   const d=routes3d.get(+light.dataset.routeIndex);
+   const d=projected.get(+light.dataset.routeIndex)?.route;
    if(d)light.style.offsetPath='path("'+d+'")';
   }
-  if(quick){loopMotion.project();return}
   pose.rows=rows.sort((a,b)=>b.q.z-a.q.z);
   placeLabels(rows,camera);
   loopMotion.project();
@@ -253,18 +265,25 @@ const explorer3d=(()=>{
  function placeLabels(rows,camera){
   // Reservar espacio para las portadas y colocar primero los títulos cercanos.
   const far=plane.classList.contains('far'),z=Math.max(1,zoom);
-  const rects=rows.map(({q,p})=>({x:q.x,y:q.y,a:p.s*q.size/2+2,b:p.s*q.size/2+2,z:q.z}));
-  const r=graph.center.s*limit(zoom,.32,1)/2;
-  rects.push({x:camera.center.x,y:camera.center.y+(far?8:48),a:far?r+18:Math.max(100,r),b:r+(far?12:49)});
+  // El paneo solo cambia las colisiones con los bordes y los controles.
+  // Conservar cuáles portadas tapan a otras mientras dure esta proyección.
+  if(!pose.covers){
+   const r=graph.center.s*limit(zoom,.32,1)/2,covers=pose.covers=[];
+   for(const row of rows){
+    const {q,p}=row,a=p.s*q.size/2;
+    row.behind=Math.abs(q.x-camera.center.x)<r&&Math.abs(q.y-camera.center.y)<r||
+     covers.some(b=>b.z>q.z&&Math.abs(b.x-q.x)<b.a-2&&Math.abs(b.y-q.y)<b.b-2);
+    p.el.classList.toggle('behind3d',row.behind);
+    covers.push({x:q.x,y:q.y,a:a+2,b:a+2,z:q.z});
+   }
+   covers.push({x:camera.center.x,y:camera.center.y+(far?8:48),a:far?r+18:Math.max(100,r),b:r+(far?12:49)});
+  }
+  const rects=pose.covers.slice();
   for(const c of graph.controls)rects.push({x:(c.x-tx-graph.w/2)/z+graph.w/2,y:(c.y-ty-graph.h/2)/z+graph.h/2,a:c.a/z,b:c.b/z});
   if(graph.measure)graph.measure.font='600 13px Arial';
-  for(const {q,p} of rows){
+  for(const row of rows){
+   const {q,p,behind}=row;
    const el=p.el,s=q.size*p.s;
-   // La cubierta en primer plano tiene prioridad. Al cruzarse las órbitas
-   // se atenúa la de atrás y su rótulo vuelve al despejarse la vista.
-   const behind=rects.some(b=>b.z>q.z&&Math.abs(b.x-q.x)<b.a-2&&Math.abs(b.y-q.y)<b.b-2)
-    ||Math.abs(q.x-camera.center.x)<r&&Math.abs(q.y-camera.center.y)<r;
-   el.classList.toggle('behind3d',behind);
    let width=0,above=false;
    if(!behind&&s>=(p.number?16:23)){
     const text=p.v.title;
@@ -276,9 +295,8 @@ const explorer3d=(()=>{
     const x=graph.w/2+(q.x-graph.w/2)*z+tx;
     const edge=Math.min(x,graph.w-x)/z;
     const max=Math.min(p.l*(far?1:q.size),measured+16,far?2*edge-6:Infinity);
-    if(max<=0){el.classList.toggle('obscured3d',true);continue}
     const h=far?10:(graph.disc?14:22)*q.size;
-    for(const dir of far?[1,-1]:[1]){
+    if(max>0)for(const dir of far?[1,-1]:[1]){
      const y=q.y+dir*(s*.5+(far?14:10*q.size+h));
      for(let a=max;a>=Math.min(max,58);a-=16){
       if(rects.some(b=>Math.abs(q.x-b.x)<a/2+b.a&&Math.abs(y-b.y)<h+b.b))continue;
@@ -287,6 +305,9 @@ const explorer3d=(()=>{
      if(width)break;
     }
    }
+   const label=above?-Math.ceil(width):Math.ceil(width);
+   if(row.label===label)continue;
+   row.label=label;
    el.classList.toggle('obscured3d',!width);
    if(far){
     el.classList.toggle('tagged',!!width);
@@ -298,7 +319,7 @@ const explorer3d=(()=>{
  function leave(){
   if(typeof motion!=='undefined')motion.orient?.(0,0,1);
   loopMotion.release();
-  cancelAnimationFrame(frame);frame=0;lastGraph=null;pose=null;
+  lastGraph=null;pose=null;
   for(const [depth,{lines}] of graph.mounted){
    lines.removeAttribute('transform');
    const bundle=groups.get(lines);
@@ -321,16 +342,19 @@ const explorer3d=(()=>{
   graph.labelKey=null;
   setTransform();refreshMotion();
  }
+ function syncLabel(){
+  toggle.setAttribute('aria-pressed',String(enabled));
+  toggle.title=enabled?tr('Volver al mapa 2D','Back to the 2D map'):tr('Explorar en 3D','Explore in 3D');
+  toggle.setAttribute('aria-label',toggle.title);
+ }
  toggle.onclick=()=>{
   enabled=!enabled;
   cancelClick();$('trace').hidden=true;
-  toggle.setAttribute('aria-pressed',String(enabled));
-  toggle.title=enabled?'Volver al mapa 2D':'Explorar en 3D';
-  toggle.setAttribute('aria-label',toggle.title);
+  syncLabel();
   plane.classList.toggle('spaceView',enabled);
   if(!enabled){leave();return}
   setTransform();
-  notify('Activa Girar para explorar la galaxia o arrastra para moverte.',3200);
+  notify(tr('Activa Girar para explorar la galaxia o arrastra para moverte.','Turn on Rotate to explore the galaxy or drag to pan.'),3200);
  };
- return {get enabled(){return enabled},render,reset,orbit};
+ return {get enabled(){return enabled},render,reset,orbit,syncLabel};
 })();
