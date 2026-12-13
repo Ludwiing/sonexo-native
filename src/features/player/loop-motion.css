@@ -1,0 +1,52 @@
+/* La portada entrante conserva su botón y todas las conexiones del mapa. */
+#plane .node.loopIncoming {
+  will-change: translate;
+  opacity: 1;
+  z-index: 2 !important;
+}
+
+#plane.spaceView .node.loopIncoming { z-index: 2399 !important; opacity: 1 !important }
+
+#plane .node.loopIncoming .art {
+  scale: var(--arrival-scale, 1);
+  transform: none !important;
+  transform-origin: center;
+  will-change: scale;
+}
+
+#plane .node.loopIncoming :is(.winner,.label) {
+  opacity: var(--arrival-label, 1);
+}
+
+#plane .node.loopIncoming:not(.on):not(:focus-within) .why {
+  visibility: hidden;
+}
+
+#plane .node.loopOutgoing .art {
+  opacity: var(--loop-out, 1);
+  scale: calc(.91 + .09 * var(--loop-out, 1));
+}
+
+/* La portada y el rótulo ceden el centro a la vez que el audio. La malla
+   se atenúa sin ocultar los controles, el foco ni el siguiente destino. */
+#plane.loopFading .node.loopOutgoing :is(.label, .chartBadge) { opacity: var(--loop-out) }
+#plane.loopFading #wires,
+#plane.loopFading .band .node:not(.loopIncoming,.on,:focus-within) .unit {
+  opacity: calc(.22 + .78 * var(--loop-out));
+}
+@media (pointer: coarse) {
+  #plane .node.loopIncoming .coverPlay { opacity: var(--arrival-label, 1) }
+}
+#plane.loopFading .node.loopIncoming .coverPlay:not(:focus-visible) { visibility: hidden }
+#plane .wire.loopPull .joint { display: none }
+#plane .wire.loopPull .route { stroke-linecap: round }
+#plane .band .loopIncoming .label { pointer-events: none }
+#plane .node.center.loopLanded .unit { animation: none !important }
+#plane .node.center.loopLanded .art img { transition: none }
+.flowing #plane.enter .node.center.loopLanded .label {
+  animation: loop-caption .55s ease-out both;
+}
+@keyframes loop-caption {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
