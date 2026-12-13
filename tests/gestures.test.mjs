@@ -2,12 +2,15 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-function setup(enabled=true){
+const mapSource=name=>readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8');
+function setup(enabled=true,withViewport=false){
  const buttons={},rotations=[],pinches=[],actions=[],timers=new Map();
+ const frames=new Map(),renders=[];
  let now=1;
  function element(){
   const handlers={},classes=new Set(),capture=new Set();
   return {hidden:true,setAttribute(){},addEventListener(k,fn){handlers[k]=fn},handlers,
+   style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},
    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),
     toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
    contains:el=>el.inside,querySelectorAll:()=>[],hasPointerCapture:id=>capture.has(id),
@@ -23,8 +26,19 @@ function setup(enabled=true){
   ResizeObserver:class {observe(){}},performance:{now:()=>now},limit:(v,a,b)=>Math.max(a,Math.min(b,v)),
   setTimeout:(fn,ms)=>{timers.set(fn,now+ms);return fn},clearTimeout:key=>timers.delete(key),
   go:()=>actions.push('go'),expandAlbum:()=>actions.push('album'),item:v=>v,lightPath:()=>{},describeBranch:()=>actions.push('trace')};
- const code=['interactions','events'].map(k=>readFileSync(new URL('../src/features/map/'+k+'.js',import.meta.url),'utf8')).join('\n');
- const position=Function(...Object.keys(ctx),'let tx=0,ty=0;const fit=()=>{},setTransform=fit,notify=fit;\n'+code+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
+ const code=['interactions','events'].map(mapSource).join('\n');
+ let prefix='let tx=0,ty=0;const fit=()=>{},scheduleMapTransform=fit,setQuickMap=fit,notify=fit;';
+ if(withViewport){
+  buttons.stage=stage;buttons.nodes=nodes;
+  const net={...ctx.graph,centerEl:element(),w:393,h:720};
+  delete ctx.stage;delete ctx.nodes;delete ctx.graph;delete ctx.magnifyBy;
+  Object.assign(ctx,{net,renders,SEED:[{}],matchMedia:()=>({matches:false}),motion:{enabled:false},
+   requestAnimationFrame:fn=>{frames.set(fn,fn);return fn},cancelAnimationFrame:id=>frames.delete(id)});
+  ctx.explorer3d.render=()=>{};
+  prefix=mapSource('network')+'\n'+mapSource('viewport')+'\n'+
+   'graph=net;visibleDepth=1;function showBranches(){renders.push({quickMap,level,zoom})}function notify(){}';
+ }
+ const position=Function(...Object.keys(ctx),prefix+'\n'+code+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
  function send(type,data={}){
   const ev={type,target:blank,preventDefault(){this.prevented=true},stopImmediatePropagation(){this.blocked=true},...data};
   window.handlers[type]?.(ev);
@@ -34,8 +48,53 @@ function setup(enabled=true){
  }
  const fire=(type,x,y,n=1,pointerType='touch',button=0,target=blank)=>send(type,{target,clientX:x,clientY:y,pointerId:n,pointerType,button});
  const wait=ms=>{now+=ms;for(const [fn,t] of timers)if(t<=now){timers.delete(fn);fn()}};
- return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample};
+ function paint(){for(const fn of [...frames.values()]){frames.delete(fn);fn()}}
+ return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint};
 }
+test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle sin perder el último cambio',()=>{
+ const {fire,stage,frames,renders,paint}=setup(false,true);
+ let measurements=0;
+ stage.getBoundingClientRect=()=>{measurements++;return {left:0,top:0,width:393,height:720}};
+ fire('pointerdown',60,300);fire('pointerdown',300,300,2);
+ for(let i=1;i<=80;i++)fire('pointermove',300-i,300,2);
+ assert(stage.classList.contains('quickMap'));
+ assert.equal(measurements,1);
+ assert.equal(frames.size,1);assert.equal(renders.length,0);
+ paint();assert.equal(renders.length,1);assert(renders[0].quickMap);
+ assert(Math.abs(renders[0].zoom-160/240)<1e-8);
+ fire('pointermove',180,300,2);
+ fire('pointerup',180,300,2);
+ assert.equal(frames.size,1);
+ fire('pointerup',60,300);paint();
+ assert.equal(frames.size,0);assert.equal(renders.length,2);
+ assert(!stage.classList.contains('quickMap'));assert(!renders[1].quickMap);
+ assert(Math.abs(renders[1].zoom-.5)<1e-8);
+});
+test('La cancelación, el fin del gesto de Safari y la salida de la ventana liberan la cámara',()=>{
+ for(const end of ['pointercancel','blur','gestureend']){
+  const {fire,send,stage,frames,renders,paint}=setup(false,true);
+  if(end==='gestureend'){
+   send('gesturestart',{scale:1});send('gesturechange',{scale:.7});
+  }else{fire('pointerdown',100,120);fire('pointermove',120,130)}
+  assert(stage.classList.contains('quickMap'));assert.equal(frames.size,1);
+  send(end,{pointerId:1});paint();
+  assert(!stage.classList.contains('quickMap'));assert.equal(frames.size,0);
+  assert.equal(renders.length,1);assert(!renders[0].quickMap);
+ }
+});
+test('Un catálogo agotado deja de buscar capas en el mismo cuadro y solicita datos una vez',()=>{
+ const el={classList:{toggle(){}},style:{}};
+ const net={w:393,h:720,depth:0,center:{y:360},centerEl:el,mounted:new Map()};
+ let attempts=0,requests=0;
+ const ctx={graph:net,visibleDepth:0,level:1,tx:0,ty:0,zoom:.73,quickMap:true,retained:6,
+  plane:el,explorer3d:{enabled:true},loopMotion:{release(){}},layerScale:()=>1,limit:(v,a,b)=>Math.max(a,Math.min(v,b)),
+  extendChart:()=>{assert.equal(++attempts,1);return []},
+  discoverMore:(g,n,needed)=>{assert.equal(g,net);assert.equal(n,0);assert(needed);requests++}};
+ const run=Function(...Object.keys(ctx),mapSource('render')+'\nshowBranches();return level');
+ assert.equal(run(...Object.values(ctx)),0);
+ assert.equal(run(...Object.values(ctx)),0);
+ assert.equal(requests,1);assert(net.awaiting);
+});
 test('El desplazamiento de un puntero conserva la posición anterior y acumula los deltas',()=>{
  for(const kind of ['mouse','touch']){
   const {fire,position}=setup();
