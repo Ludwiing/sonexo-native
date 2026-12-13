@@ -224,7 +224,7 @@ const loopMotion=(()=>{
   const following=loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
   const next=following?loopCandidate():null;
   const index=following?(next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1):undefined;
-  const tip=next?'Siguiente · '+next.title+' · '+next.artist:loopOn?'Siguiente':streaming?'Canción siguiente':'Fragmento siguiente';
+  const tip=next?tr('Siguiente · ','Next · ')+next.title+' · '+next.artist:loopOn?tr('Siguiente','Next'):streaming?tr('Canción siguiente','Next song'):tr('Fragmento siguiente','Next preview');
   $('nextAudio').title=tip;$('nextAudio').setAttribute('aria-label',tip);
   if(graph.loopIndex!==index){
    graph.loopIndex=index;

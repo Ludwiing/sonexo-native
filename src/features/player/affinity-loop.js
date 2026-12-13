@@ -37,7 +37,7 @@ function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
   const on=loopOn&&(b.id==='playerLoop'||cur.id===currentSample?.id);
   b.setAttribute('aria-pressed',String(on));
-  b.title=(on?'Desactivar':'Activar')+' Affinity Loop';
+  b.title=(on?tr('Desactivar','Disable'):tr('Activar','Enable'))+' Affinity Loop';
   if(b.id==='playerLoop')b.setAttribute('aria-label',b.title);
  }
  $('nextAudio').hidden=queue.length<2&&!loopOn;
@@ -48,7 +48,7 @@ function toggleLoop(v){
  if(loopOn&&currentSample?.id===v.id){
   resetLoop();queue=[v];queueId=v.id;position=0;
   credit(v);syncPlayer();
-  notify('Affinity Loop desactivado');return;
+  notify(tr('Affinity Loop desactivado','Affinity Loop is off'));return;
  }
  const keep=currentSample?.id===v.id;
  if(!keep)stopSample();
@@ -61,13 +61,13 @@ function toggleLoop(v){
   credit(v);syncPlayer();
   if(!isRunning())toggleAudio();
  }
- notify('Affinity Loop · La siguiente será la más afín disponible.');
+ notify(tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
 }
 function advanceAudio(){
  if(!loopOn){playAt(position+1);return}
  const next=loopCandidate();
  if(!next){
-  stopSample();notify('No quedan canciones nuevas disponibles en esta rama.');return;
+  stopSample();notify(tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.'));return;
  }
  if(position===queue.length-1){
   // Reservar al programar también evita repetir una pista saltada durante la carga.

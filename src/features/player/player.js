@@ -9,10 +9,27 @@ let fullProblem='';
 let streamPlaying = false;
 const isRunning = () => streaming ? streamPlaying : !audio.paused;
 
+// Conservar solo la leyenda actual en ambos idiomas. Un cambio de idioma
+// no reemplaza el audio, el iframe ni la reproducción en curso.
+let playerNote;
+function setPlayerNote(es,en=es){
+ playerNote=[es,en];
+ $('by').textContent=tr(es,en);
+}
+function refreshPlayerLanguage(){
+ // Un error anterior puede contener texto del servicio en otro idioma.
+ if(fullProblem)fullProblem=(names[serviceName]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
+ if(appleRestoreError)appleRestoreError='';
+ if(playerNote)setPlayerNote(...playerNote);
+ const frame=$('youtubeFrame').querySelector('iframe');
+ if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
+ syncPlayer();
+}
 function credit(v) {
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
- const source = streaming ? names[serviceName] : 'Fragmento';
- $('by').textContent = prefix + v.artist + ' · ' + source;
+ const by = prefix + v.artist + ' · ';
+ if(streaming)setPlayerNote(by+names[serviceName]);
+ else setPlayerNote(by+'Fragmento',by+'Preview');
 }
 
 function syncPlayer(){
@@ -29,30 +46,31 @@ function syncPlayer(){
   const known=/^[1-9]\d{0,14}$/.test(id);
   link.href='https://music.apple.com/'+country+'/'+(known?'song/'+id:'search?term='+encodeURIComponent(v.title+' '+v.artist));
   link.textContent='Apple Music ↗';
-  link.title=(known?'Abrir la canción completa en Apple Music':'Buscar en Apple Music')+' · '+v.title;
+  link.title=(known?tr('Abrir la canción completa en Apple Music','Open the full song in Apple Music'):tr('Buscar en Apple Music','Search Apple Music'))+' · '+v.title;
   link.setAttribute('aria-label',link.title);
   link.hidden=false;
  }else if(!streaming)link.hidden=true;
  else if(link.textContent===names[serviceName]){
-  link.title='Abrir en '+names[serviceName];link.setAttribute('aria-label',link.title);
+  link.title=tr('Abrir en ','Open in ')+names[serviceName];link.setAttribute('aria-label',link.title);
  }
  $('listenMore').hidden=Boolean(streaming||directApple)||loadingSample;
- $('seek').setAttribute('aria-label',streaming?'Posición de la canción':'Posición del fragmento');
+ $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
  for(const b of document.querySelectorAll('[data-sample]')){
   const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
   if(b.getAttribute('aria-pressed')!==String(playing)){
    b.innerHTML=ic(playing?'pause':'play');
-   b.title=playing?'Pausar':b.getAttribute('aria-label');
+   if(!playing)b.title=b.getAttribute('aria-label');
    b.setAttribute('aria-pressed',String(playing));
   }
+  if(playing)b.title=tr('Pausar','Pause');
  }
  const mix=$('playMix');
  if(mix){
   const on=running&&queueId===mix.dataset.queue;
-  mix.innerHTML=ic(on?'pause':'play')+(on?'Pausar':'Reproducir similares');
+  mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):tr('Reproducir similares','Play similar songs'));
  }
  $('toggleAudio').innerHTML=ic(running?'pause':'play');
- $('toggleAudio').setAttribute('aria-label',running?'Pausar':'Reproducir');
+ $('toggleAudio').setAttribute('aria-label',running?tr('Pausar','Pause'):tr('Reproducir','Play'));
  $('toggleAudio').disabled=loadingSample;
  $('prevAudio').disabled=position<=0;
  $('nextAudio').disabled=position>=queue.length-1;
@@ -77,7 +95,7 @@ function stopSample(){
  fullProblem='';
  resetLoop();
  resetAudio();loadingSample=false;queueId='';queue=[];position=-1;currentSample=null;
- $('player').hidden=true;syncPlayer();
+ playerNote=null;$('player').hidden=true;syncPlayer();
 }
 async function resolvePreview(v,token){
  if(!samples.has(v.id)&&/^\d+$/.test(v.a.id)){
@@ -131,19 +149,20 @@ function skipMissing(token,dir){
  if(queue.length===1&&currentSample?.t){
   const v=currentSample;
   resetAudio();loadingSample=false;previewRetry=true;
-  $('by').textContent=navigator.onLine===false?'Sin conexión · Reintentar':'Toca ▶ para reintentar';
+  if(navigator.onLine===false)setPlayerNote('Sin conexión · Reintentar','Offline · Retry');
+  else setPlayerNote('Toca ▶ para reintentar','Tap ▶ to retry');
   syncPlayer();
   $('listenMore').hidden=false;
-  notify(navigator.onLine===false?'Sin conexión. Vuelve a intentarlo cuando tengas internet.':'No se pudo abrir la muestra de «'+v.title+'». Puedes reintentar o pulsar Escuchar más.',4200);
+  notify(navigator.onLine===false?tr('Sin conexión. Vuelve a intentarlo cuando tengas internet.','Offline. Try again when you are connected.'):tr('No se pudo abrir la muestra de «','Could not play a preview of “')+v.title+tr('». Puedes reintentar o pulsar Escuchar más.','”. Try again or select Listen more.'),4200);
   return;
  }
- stopSample();notify('No hay más fragmentos disponibles en esta lista.',3400);
+ stopSample();notify(tr('No hay más fragmentos disponibles en esta lista.','There are no more previews in this playlist.'),3400);
 }
 async function resumeAudio(token,dir=1){
  try{await audio.play()}
  catch(e){
   if(token!==sampleRequest||e.name==='AbortError')return;
-  if(e.name==='NotAllowedError')notify('Pulsa reproducir para iniciar el fragmento.');
+  if(e.name==='NotAllowedError')notify(tr('Pulsa reproducir para iniciar el fragmento.','Press play to start the preview.'));
   else if(audio.onerror)audio.onerror();else skipMissing(token,dir);
  }
 }
@@ -156,13 +175,13 @@ async function playAt(index,dir=1,previewOnly=false){
  resetAudio(handoff);let token=sampleRequest;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  $('player').hidden=false;$('now').textContent=v.title;
- $('storeLink').hidden=true;$('by').textContent='Preparando audio…';syncPlayer();
+ $('storeLink').hidden=true;setPlayerNote('Preparando audio…','Preparing audio…');syncPlayer();
  function fullUnavailable(message){
   if(token!==sampleRequest)return;
   resetAudio();loadingSample=false;
   const source=names[serviceName]||'Apple Music';
-  fullProblem=message||source+' no pudo reproducir la canción completa.';
-  $('storeLink').hidden=true;$('by').textContent=source+' · Pulsa ▶ para reintentar';
+  fullProblem=message||source+tr(' no pudo reproducir la canción completa.',' could not play the full song.');
+  $('storeLink').hidden=true;setPlayerNote(source+' · Pulsa ▶ para reintentar',source+' · Press ▶ to retry');
   syncPlayer();
   if(overlay.hidden)accountPanel();
   else notify(fullProblem,5200);
@@ -171,7 +190,7 @@ async function playAt(index,dir=1,previewOnly=false){
   // Si el oyente conectó una cuenta, la primera pulsación debe esperar
   // a que vuelva la sesión. Sin cuenta, el gesto táctil sigue siendo inmediato.
   if(!previewOnly&&typeof pendingService!=='undefined'&&pendingService){
-   $('by').textContent='Recuperando tu sesión…';
+   setPlayerNote('Recuperando tu sesión…','Restoring your session…');
    await pendingService;
    if(token!==sampleRequest)return;
   }
@@ -181,19 +200,19 @@ async function playAt(index,dir=1,previewOnly=false){
   if(provider){
    if(serviceName==='youtube'&&!overlay.hidden)dismiss();
    streaming=provider;
-   $('by').textContent='Conectando con '+names[serviceName]+'…';
+   setPlayerNote('Conectando con '+names[serviceName]+'…','Connecting to '+names[serviceName]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
    const fallback=message=>{
     if(!valid())return;
     if(provider.allowPreviewFallback===false)return fullUnavailable(message);
-    notify((message||'Canción no disponible.')+' Se intentará reproducir el fragmento.',4200);
+    notify((message||tr('Canción no disponible.','Song unavailable.'))+tr(' Se intentará reproducir el fragmento.',' Trying a preview instead.'),4200);
     playAt(index,dir,true);
    };
    try{
     await provider.play(v,{
-     ready(message){
+     ready(message,english){
       if(!valid()||streamPlaying)return;
-      loadingSample=false;$('by').textContent=message;syncPlayer();
+      loadingSample=false;setPlayerNote(message,english);syncPlayer();
      },
      playing(){
       if(!valid())return;
@@ -213,7 +232,7 @@ async function playAt(index,dir=1,previewOnly=false){
   }
   // Para entradas de catálogo ya resueltas no hay que esperar otra petición.
   // En pantallas táctiles el primer play() debe ocurrir en el mismo gesto.
-  $('by').textContent='Buscando fragmento…';
+  setPlayerNote('Buscando fragmento…','Finding a preview…');
   const direct=samples.get(v.id),touch=!!navigator.maxTouchPoints;
   let retried=false;
   function open(sample,alreadyPlaying=false){
@@ -266,7 +285,7 @@ function toggleAudio(){
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
 }
 function playQueue(items,id,start=0){
- if(!items.length){notify('No hay canciones disponibles.');return}
+ if(!items.length){notify(tr('No hay canciones disponibles.','No songs available.'));return}
  if(queueId===id&&currentSample&&start===0){toggleAudio();return}
  resetLoop();queue=items.slice();queueId=id;playAt(start);
 }
@@ -277,11 +296,11 @@ async function playSample(v){
  const a=v.a;stopSample();const token=sampleRequest;
  if(!a.complete){
   $('player').hidden=false;$('now').textContent=a.title;
-  $('by').textContent='Cargando álbum…';$('storeLink').hidden=true;loadingSample=true;syncPlayer();
+  setPlayerNote('Cargando álbum…','Loading album…');$('storeLink').hidden=true;loadingSample=true;syncPlayer();
   try{await fetchTracks(a)}catch{}
   if(token!==sampleRequest)return;
  }
- if(!a.tracks.length){stopSample();notify('Este álbum no tiene pistas disponibles.');return}
+ if(!a.tracks.length){stopSample();notify(tr('Este álbum no tiene pistas disponibles.','There are no available tracks on this album.'));return}
  playQueue(a.tracks.map(t=>item(a,t)),v.id);
 }
 bindPreview();

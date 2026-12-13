@@ -9,7 +9,7 @@ function rememberSample(a,x){
  samples.set(idFor(a,title),{url:x.previewUrl,link:validUrl(x.trackViewUrl)?x.trackViewUrl:a.url,appleId:x.trackId?String(x.trackId):''});
 }
 function playbackLabel(title,isSong){
- const label=currentService()?(isSong?'Escuchar ':'Reproducir álbum · '):(isSong?'Escuchar fragmento de ':'Reproducir álbum por fragmentos · ');
+ const label=currentService()?(isSong?tr('Escuchar ','Play '):tr('Reproducir álbum · ','Play album · ')):(isSong?tr('Escuchar fragmento de ','Preview '):tr('Reproducir álbum por fragmentos · ','Play album previews · '));
  return label+title;
 }
 function sampleButton(v,kind=''){
