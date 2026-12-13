@@ -1,21 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -21 132 132" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 330" fill="none">
   <title>Sonexo</title>
   <defs>
-    <linearGradient id="orbit" gradientUnits="userSpaceOnUse" x1="0" y1="-13" x2="89" y2="108">
+    <linearGradient id="orbit" gradientUnits="userSpaceOnUse" x1="30" y1="20" x2="253" y2="323">
       <stop stop-color="#ff714f"/>
       <stop offset=".5" stop-color="#ff354b"/>
       <stop offset="1" stop-color="#ed0b45"/>
     </linearGradient>
   </defs>
-  <path fill="url(#orbit)" d="M54 -21 C106 -21 120 -7 120 45 S106 111 54 111 S-12 97 -12 45 S2 -21 54 -21Z"/>
-  <g stroke="#fff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 34 C-1 59 8 77 27 44 C39 23 50 8 60 8 C65 8 59 26 53 37 M42 55 Q31 71 28 82 M57 41 C81 18 85 28 74 47 S74 72 98 49"/>
-    <circle cx="48" cy="46" r="10.6" stroke-width="7"/>
-  </g>
-  <g fill="#fff">
-    <circle cx="11" cy="34" r="7.3"/>
-    <circle cx="60" cy="8" r="7"/>
-    <circle cx="28" cy="82" r="6.8"/>
-    <circle cx="98" cy="49" r="7.8"/>
+  <g fill="url(#orbit)">
+    <path d="M8.5 80 C25 20 67 0 165 0 C265 0 309 21 324 91 Q312 107 299 123
+      A23 23 0 0 0 273.5 157.8 C263 178 248 198 241 201
+      C242 186 264 159 264 130 C264 95 235 91 194 129
+      Q205 104 208 75 A23.5 23.5 0 1 0 165 55
+      C100 76 87 169 52 201 Q48 189 60 145.9
+      A23.2 23.2 0 1 0 38.6 104.8 Q24 92 8.5 80Z"/>
+    <path d="M315 151 Q321 152 330 154 C330 294 291 330 165 330 C37 330 0 294 0 165 Q0 149 .72 134 Q13 128 27 125
+      A23.2 23.2 0 0 0 38.7 145.2 C24 207 27 223 48 223
+      C94 223 118 97 168.6 75.9 A23.5 23.5 0 0 0 186 86
+      Q181 102 172 125 A40.625 40.625 0 0 0 135.5 193
+      Q120 218 107 246.9 A23.5 23.5 0 1 0 127.1 251.6
+      Q137 226 153.5 204 A40.625 40.625 0 0 0 202.7 149.8
+      Q229 124 243 123 C244 145 220 169 220 199
+      C220 236 257 232 291 168 A23 23 0 0 0 315 151Z"/>
+    <circle cx="165" cy="165" r="20"/>
   </g>
 </svg>
