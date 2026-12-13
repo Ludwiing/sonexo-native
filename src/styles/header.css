@@ -1,0 +1,82 @@
+/* El cielo continúa bajo la cabecera. Solo el área del mapa recorta nodos. */
+main { overflow: visible }
+#stage { overflow: hidden; overflow: clip }
+main .soundscape { top: calc(-108px - env(safe-area-inset-top)) }
+header {
+  height: calc(58px + env(safe-area-inset-top));
+  padding-top: calc(4px + env(safe-area-inset-top));
+  border-bottom: 0;
+  background: linear-gradient(180deg, #0809119c, transparent);
+}
+header .logo { font-size: 24px; letter-spacing: -1.2px; gap: 9px; padding: 0 }
+header .logo img { width: 39px; margin: 0 }
+header .logo small { font-size: 10.5px; margin-top: 3px }
+header .search { height: 38px; background: #ffffff0c; border-color: #ffffff26 }
+header .nav { gap: 9px }
+header .menuBtn { padding: 8px; font-size: 14px }
+main .map-bar { top: 7px }
+main .map-bar :is(.segmented, .pager, .side-tools > :not([aria-pressed="true"], #mix)) {
+  background-color: #191921dc;
+  border-color: #ffffff20;
+}
+@media (min-width: 681px) and (max-width: 1120px) {
+  header .nav { gap: 2px }
+  header .logo { gap: 6px }
+}
+@media (max-width: 680px) {
+  header {
+    height: auto;
+    grid-template-rows: 42px;
+    padding-block: max(4px,env(safe-area-inset-top)) 1px;
+  }
+  header .logo { gap: 7px; font-size: 21px; letter-spacing: -.95px }
+  header .logo img { width: 34px }
+  header .logo small { font-size: 9.5px; margin-top: 2px }
+  header .nav { gap: 4px }
+  main .map-bar { top: 4px }
+}
+@media (max-height: 500px) and (orientation:landscape) {
+  header { height: calc(42px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top) }
+  header .logo img { width: 31px }
+  header .logo { font-size: 21px }
+  header .search { height: 34px }
+  main .map-bar { top: 3px }
+}
+
+/* El selector nativo cubre todo el botón y conserva la navegación de teclado. */
+.languagePicker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 38px;
+  gap: 4px;
+  color: #dedee7;
+  border-radius: 18px;
+}
+.languagePicker .ic { width: 17px; height: 17px; display: block }
+.languagePicker b { font-size: 12px; font-weight: 650; letter-spacing: .02em }
+.languagePicker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+.languagePicker:hover { color: white; background: #ffffff10 }
+.languagePicker:focus-within { outline: 2px solid var(--accent); outline-offset: 1px }
+@media(min-width:681px) {
+  header { grid-template-columns: minmax(max-content,1fr) minmax(0,min(40vw,560px)) minmax(max-content,1fr); gap: clamp(8px,1.3vw,22px) }
+  #searchZone { min-width: 0 }
+}
+@media(max-width: 790px) {
+  .languagePicker { min-width: 40px; height: 40px }
+  .languagePicker [data-ic] { display:none }
+}
+@media(max-width: 372px) {
+  header .logo small { display:none }
+  header .nav { gap:0 }
+}
