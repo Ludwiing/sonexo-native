@@ -16,14 +16,14 @@
     <meta name="apple-mobile-web-app-title" content="Sonexo">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-    <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/sonexo-squircle.svg">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/sonexo-squircle.svg" data-spotify="./assets/sonexo-green.svg">
     <link rel="stylesheet" href="./assets/sonexo.css">
   </head>
   <body>
 
     <header>
       <button class="logo" id="home" aria-label="Sonexo, volver al mapa inicial">
-        <img src="./assets/sonexo-squircle.svg" data-spotify="./assets/sonexo-green.svg" alt="">
+        <img src="./assets/sonexo-header.svg" data-spotify="./assets/sonexo-header-green.svg" alt="">
         <span>Sonexo<small>Everything sounds connected.</small></span>
       </button>
       <div id="searchZone">
@@ -68,6 +68,14 @@
         ><span data-ic="bookmark"></span><span id="savedText">Guardados</span></button>
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
         <button class="icon" id="help" aria-label="Ayuda" title="Cómo funciona Sonexo" data-ic="help"></button>
+        <label class="languagePicker" title="Idioma">
+          <span data-ic="earth" aria-hidden="true"></span><b id="languageCode" aria-hidden="true">ES</b>
+          <select id="language" aria-label="Idioma" autocomplete="off">
+            <option value="auto">Idioma del dispositivo</option>
+            <option value="es" lang="es">Español</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
         <button class="icon" id="musicAccount" aria-label="Tu música · Elegir servicio" title="Tu música · Elegir servicio" data-ic="account"></button>
         <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog" data-ic="more"></button>
       </nav>
@@ -86,6 +94,8 @@
         <div class="segmented" role="group" aria-label="Tipo de mapa">
           <button id="albums" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
           <button id="songs" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
+          <button id="genres" aria-pressed="false" aria-haspopup="dialog"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
+          <button id="artists" aria-pressed="false" aria-haspopup="dialog"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
         </div>
         <div class="pager" id="pager" hidden>
           <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
@@ -113,6 +123,8 @@
             title="Shuffle Affinity · Buscar otras canciones afines sin cambiar la central"
             hidden
           ><i data-ic="shuffle"></i><span>Shuffle Affinity</span></button>
+          <button id="restoreAffinity" class="round" aria-label="Restaurar afinidad"
+            title="Restaurar afinidad" data-ic="restore" hidden></button>
           <button
             class="chip"
             id="mix"
