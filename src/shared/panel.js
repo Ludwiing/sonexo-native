@@ -9,6 +9,7 @@ function dismiss(){
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
 }
 function showPanel(title,icon,body,preserve=false){
+ if(streaming===youtubePlayback)youtubePlayback.pause();
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;

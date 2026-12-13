@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ youtube:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/>',
+ sparkles:'<path d="M10 4c.9 6.2 2.6 8 8 9-5.4 1-7.1 2.8-8 9-.9-6.2-2.6-8-8-9 5.4-1 7.1-2.8 8-9ZM18 2v6m-3-3h6"/>',
  more:'<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/></g>',
  rotate:'<ellipse cx="12" cy="12" rx="10" ry="4.6"/><ellipse cx="12" cy="12" rx="4.6" ry="10" transform="rotate(25 12 12)"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1"/>',
