@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
-import {readdirSync} from 'node:fs';
+import {readdirSync,readFileSync} from 'node:fs';
 import {compile} from '../build.mjs';
 import {createHash} from 'node:crypto';
 
@@ -46,6 +46,26 @@ test('Los iconos de inicio tienen la resolución anunciada y fondo opaco', () =>
     assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20), sizes);
     assert.equal(png[25], 2);
   }
+});
+
+test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{
+ const output=compile();
+ for(const file of ['assets/nebula.webp','assets/nebula-soft.webp'])
+  assert.equal(output[file].toString('ascii',8,12),'WEBP');
+ const motion=readFileSync(new URL('../src/features/motion/motion.js',import.meta.url),'utf8');
+ const stars={style:{}},sky={style:{}},background={classList:{toggle:(_,value)=>background.deep=value}};
+ const plane={classList:{contains:()=>true}};
+ let active=true;
+ const orient=Function('plane','sky','stars','background','active','limit',
+  motion.slice(motion.indexOf('function orient('),motion.indexOf('let allowed='))+';return orient')(
+  plane,sky,stars,background,()=>active,(n,a,b)=>Math.max(a,Math.min(n,b)));
+ orient(0,0,1);const initial=sky.style.transform;
+ orient(Math.PI/3,.6,.7);
+ assert.notEqual(initial,sky.style.transform);assert.notEqual(stars.style.transform,sky.style.transform);
+ orient(2*Math.PI,0,1);
+ assert.equal(initial,sky.style.transform.replaceAll('-0.00','0.00'));
+ active=false;orient(1,1,1);assert.equal(stars.style.transform,'');assert.equal(sky.style.transform,'');
+ plane.classList.contains=()=>false;orient(0,0,1);assert.equal(background.deep,false);
 });
 
 test('El isotipo es el mismo en la cabecera, la pestaña, Spotify y la ruta anterior', () => {

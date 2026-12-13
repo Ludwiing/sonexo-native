@@ -7,7 +7,7 @@ const source=['previews','next-in-loop','affinity-loop','loop-motion','player'].
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
-function setup({connected=true,fail=false,mobile=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -36,8 +36,13 @@ function setup({connected=true,fail=false,mobile=false,appleToken='',hostname='l
  };
  $('album').sampleItem=item(album);
  $('album').dataset.sample=$('album').sampleItem.id;
+ const decks=[];
  class Audio{
-  paused=true;duration=30;currentTime=0;
+  paused=true;duration=30;currentTime=0;volume=1;ended=false;
+  constructor(){
+   decks.push(this);
+   if(fixedVolume)Object.defineProperty(this,'volume',{get:()=>1,set(){throw new Error('volumen físico')}});
+  }
   async play(){this.paused=false;this.onplay?.();this.onplaying?.()}
   pause(){this.paused=true;this.onpause?.()}
   removeAttribute(name){delete this[name]}
@@ -67,12 +72,12 @@ function setup({connected=true,fail=false,mobile=false,appleToken='',hostname='l
  const api=Function(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playQueue,playSample,samples,audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
+ return {playQueue,playSample,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
- return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,navigator:env.navigator};
+ return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator};
 }
 
 test('El botón del álbum controla la sesión, el progreso y el avance de la cola',async()=>{
@@ -283,30 +288,85 @@ test('El rechazo tardío de play() de la pista anterior no reinicia el audio act
  assert.deepEqual(messages,[]);
 });
 
-test('El fragmento conserva el volumen escogido al pausar, rebobinar, saltar y salir de Affinity Loop',async()=>{
- const {playSample,tracks,graph,audio,$,current}=setup({connected:false});
+const tick=(deck,seconds)=>{deck.currentTime=seconds;deck.ontimeupdate()};
+const finish=deck=>{deck.ended=true;deck.pause();deck.onended();deck.ended=false};
+const closeTo=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' ≠ '+expected);
+async function crossfade(){
+ const player=setup({connected:false});
+ const {playSample,tracks,graph,audio,$}=player;
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:9},{v:tracks[2],depth:0,parent:-1,score:8}];
  audio.volume=.6;
- await playSample(tracks[0]);
- const time=seconds=>{audio.currentTime=seconds;audio.ontimeupdate()};
- time(28.5);assert.equal(audio.volume,.6);
- $('playerLoop').onclick();
- assert(Math.abs(audio.volume-.3)<1e-8);
- $('toggleAudio').onclick();assert(audio.paused);
- assert(Math.abs(audio.volume-.3)<1e-8);
+ await playSample(tracks[0]);$('playerLoop').onclick();
+ tick(audio,25);
+ return player;
+}
+
+test('Se solapan las muestras sin reiniciar la entrante ni consumir otra plaza de la cola',async()=>{
+ const {audio,decks,$,current,activeDeck,tracks,moves}=await crossfade();
+ const next=decks[1],oldEnd=audio.onended;
+ assert.equal(next.preload,'auto');assert(next.paused);assert.equal(next.volume,0);
+ assert.equal(next.src,'https://audio.example/Dos');
+ for(let n=0;n<=180;n++){
+  tick(audio,27+n/60);
+  next.currentTime=n/60;
+  closeTo(audio.volume**2+next.volume**2,.6**2);
+  if(n===90)closeTo(audio.volume,next.volume);
+  assert(!audio.paused&&!next.paused);
+  assert.equal(current(),tracks[0]);
+ }
+ finish(audio);oldEnd();await flush();
+ assert.equal(current(),tracks[1]);assert.equal(activeDeck(),next);
+ assert.equal(next.currentTime,3);assert.equal(next.volume,.6);
+ assert.equal($('seek').value,10);assert(!next.paused);assert(audio.paused);
+ assert.deepEqual(moves,[[tracks[1].id,tracks[0].id]]);
+ tick(next,27);assert.equal(decks.length,2);
+ assert.equal(audio.src,'https://audio.example/Tres');
+ tick(next,28);$('nextAudio').onclick();await flush();
+ assert.equal(activeDeck(),audio);assert.equal(current(),tracks[2]);
+ assert.equal(audio.volume,.6);assert(next.paused);
+ $('closeAudio').onclick();assert(audio.paused&&next.paused);
+});
+
+test('El volumen se conserva al pausar, rebobinar y salir del fundido',async()=>{
+ const {audio,decks,$}=await crossfade();
+ const next=decks[1];
+ tick(audio,27);tick(audio,28.5);closeTo(audio.volume,.6*Math.SQRT1_2);
+ $('toggleAudio').onclick();assert(audio.paused&&next.paused);
+ closeTo(audio.volume,next.volume);
+ $('toggleAudio').onclick();assert(!audio.paused&&!next.paused);
+ closeTo(audio.volume,next.volume);
  $('seek').value=30;$('seek').oninput();assert.equal(audio.volume,.6);
- $('toggleAudio').onclick();
- time(29);assert(audio.volume<.2);
- $('playerLoop').onclick();assert.equal(audio.volume,.6);
- $('playerLoop').onclick();
- audio.volume=.4;time(29.9);assert(audio.volume<.01);
- audio.onended();await flush();
- assert.equal(current(),tracks[1]);assert.equal(audio.volume,0);
- time(.375);assert(Math.abs(audio.volume-.2)<1e-8);
- time(.75);assert.equal(audio.volume,.4);
- time(29.5);$('nextAudio').onclick();await flush();
- assert.equal(current(),tracks[2]);assert.equal(audio.volume,.4);
- time(29);$('closeAudio').onclick();assert.equal(audio.volume,.4);
+ assert(next.paused);assert.equal(next.src,undefined);
+ tick(audio,27);tick(audio,29);assert(audio.volume<.3);
+ audio.volume=.4;tick(audio,29.5);
+ closeTo(audio.volume**2+next.volume**2,.4**2);
+ $('playerLoop').onclick();assert.equal(audio.volume,.4);assert(next.paused);
+ $('closeAudio').onclick();assert(audio.paused);
+});
+
+test('Si la siguiente muestra tarda, el volumen solo baja al empezar a sonar',async t=>{
+ const {audio,decks,$}=await crossfade();
+ const next=decks[1];
+ t.mock.method(next,'play',async()=>{next.paused=false});
+ tick(audio,27);tick(audio,28);assert.equal(audio.volume,.6);assert.equal(next.volume,0);
+ next.onplaying();tick(audio,29);closeTo(next.volume,audio.volume);
+ next.onwaiting();assert.equal(audio.volume,.6);assert.equal(next.volume,0);
+ next.onplaying();tick(audio,29.5);closeTo(next.volume,audio.volume);
+ $('closeAudio').onclick();assert(audio.paused&&next.paused);
+});
+
+test('El bloqueo de una segunda salida mantiene la primera y avanza por la vía habitual',async t=>{
+ const {audio,decks,current,tracks,activeDeck}=await crossfade();
+ const next=decks[1];
+ t.mock.method(next,'play',async()=>{throw new DOMException('Gesto','NotAllowedError')});
+ tick(audio,27);await flush();tick(audio,29.99);
+ assert.equal(audio.volume,.6);assert(!audio.paused);assert(next.paused);
+ finish(audio);await flush();
+ assert.equal(current(),tracks[1]);assert.equal(activeDeck(),audio);assert(!audio.paused);
+ assert.equal(audio.volume,.6);
+ tick(audio,.1);assert.equal(audio.volume,.6);
+ tick(audio,27);tick(audio,29);assert.equal(next.play.mock.callCount(),1);
+ assert.equal(audio.volume,.6);assert(next.paused);
 });
 
 test('Los servicios usan el tiempo real y restauran la ganancia aunque la vista esté oculta',async()=>{
@@ -330,33 +390,83 @@ test('Los servicios usan el tiempo real y restauran la ganancia aunque la vista 
  onTrack.progress(1,240);assert.equal(levels.at(-1),1);
 });
 
-test('La salida con volumen fijo mantiene el avance de pistas y puede cerrar el bucle',async()=>{
- const {playSample,tracks,graph,audio,$,current}=setup({connected:false});
+test('Volumen físico conserva la precarga y avanza en el mismo audio sin rampa de silencio',async t=>{
+ const {playSample,tracks,graph,audio,$,current,decks,activeDeck}=setup({connected:false,fixedVolume:true});
+ const original=t.mock.method(audio,'play');
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:9}];
- Object.defineProperty(audio,'volume',{get:()=>1,set(){throw new Error('volumen físico')}});
  await playSample(tracks[0]);
  $('playerLoop').onclick();
- audio.currentTime=29;audio.ontimeupdate();
- audio.onended();await flush();
- assert.equal(current(),tracks[1]);assert.equal(audio.volume,1);
+ tick(audio,25);
+ const secondary=t.mock.method(decks[1],'play');
+ assert.equal(decks[1].preload,'auto');assert.equal(decks[1].src,'https://audio.example/Dos');
+ for(const seconds of [27,28,29,29.99,30]){
+  tick(audio,seconds);assert.equal(audio.volume,1);assert(!audio.paused);
+ }
+ finish(audio);await flush();
+ assert.equal(secondary.mock.callCount(),0);assert.equal(original.mock.callCount(),2);
+ assert.equal(current(),tracks[1]);assert.equal(activeDeck(),audio);
+ assert.equal(audio.volume,1);assert(!audio.paused);assert.equal(audio.src,'https://audio.example/Dos');
  $('closeAudio').onclick();assert.equal(current(),null);
 });
 
-test('El bucle resuelve solo los metadatos del siguiente fragmento, una vez y sin ahorro de datos',async t=>{
+test('Móvil prepara la ruta del servidor si tarda la tienda y no duplica la precarga',async()=>{
+ let resolve;
+ const apple=()=>new Promise(done=>resolve=done);
+ const {tap,tracks,graph,audio,$,decks}=mobilePlayer({apple,fixedVolume:true});
+ graph.records=[{v:tracks[1],depth:0,parent:-1,score:9}];
+ tap(tracks[0]);$('playerLoop').onclick();
+ tick(audio,24.2);tick(audio,26.3);
+ const url=decks[1].src;
+ assert.match(url,/^\/api\/preview\?/);assert.match(url,/title=Yellow/);
+ resolve([{...parachutes,trackName:'Yellow'}]);await flush();
+ tick(audio,28);assert.equal(decks.length,2);assert.equal(decks[1].src,url);
+ assert(decks[1].paused);assert(!audio.paused);
+ $('closeAudio').onclick();
+});
+
+test('El bucle anticipa solo el fragmento siguiente, una vez y sin ahorro de datos',async t=>{
  const apple=t.mock.fn(async()=>[{...parachutes,trackName:'Yellow'}]);
- const {tap,tracks,graph,audio,$,navigator,samples}=mobilePlayer({apple});
+ const {tap,tracks,graph,audio,$,navigator,samples,decks}=mobilePlayer({apple});
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:9}];
  tap(tracks[0]);$('playerLoop').onclick();
  const first=audio.src;
  const time=seconds=>{audio.currentTime=seconds;audio.ontimeupdate()};
  time(23);assert.equal(apple.mock.callCount(),0);
- navigator.connection={saveData:true};time(24);assert.equal(apple.mock.callCount(),0);
+ navigator.connection={saveData:true};time(24.5);assert.equal(apple.mock.callCount(),0);assert.equal(decks.length,1);
  navigator.connection.saveData=false;
- time(25);time(26);time(27);await flush();
+ time(25);await flush();time(26);time(26.9);
  assert.equal(apple.mock.callCount(),1);
  assert.equal(audio.src,first);assert(!audio.paused);
  assert.equal(samples.get(tracks[1].id).url,parachutes.previewUrl);
+ assert.equal(decks[1].src,parachutes.previewUrl);
  audio.onended();await flush();
  assert.equal(audio.src,parachutes.previewUrl);
  assert.equal(apple.mock.callCount(),1);
+});
+
+test('Un destino anterior no entra en la mezcla después de rebobinar',async()=>{
+ let resolve;
+ const apple=()=>new Promise(done=>resolve=done);
+ const {tap,tracks,graph,audio,$,decks}=mobilePlayer({apple});
+ graph.records=[{v:tracks[1],depth:0,parent:-1,score:9}];
+ tap(tracks[0]);$('playerLoop').onclick();
+ tick(audio,25);
+ $('seek').value=10;$('seek').oninput();
+ resolve([{...parachutes,trackName:'Yellow'}]);await flush();
+ assert.equal(decks.length,1);
+ tick(audio,27);assert.equal(decks.length,2);
+ tick(audio,29);assert(!decks[1].paused);
+ $('closeAudio').onclick();assert(decks.every(d=>d.paused));
+});
+
+test('El enlace de la muestra abre Apple Music en la región del usuario y pausa el fragmento',async()=>{
+ const {tracks,samples,tap,$,audio}=setup({connected:false});
+ samples.get(tracks[0].id).appleId='1775741899';
+ tap(tracks[0]);await flush();
+ assert.equal($('storeLink').href,'https://music.apple.com/do/song/1775741899');
+ assert.equal($('storeLink').hidden,false);
+ assert.equal($('listenMore').hidden,true);
+ $('storeLink').onclick();assert.equal(audio.paused,true);
+ tap(tracks[1]);await flush();
+ assert.equal($('storeLink').href,'https://music.apple.com/do/search?term=Dos%20Grupo');
 });

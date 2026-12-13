@@ -64,6 +64,39 @@ function check(net,indices){
   assert(Number.isFinite(x+y+s)&&s>0);
  }
 }
+// El porcentaje corresponde al enlace, no a su intensidad relativa entre vecinos.
+{
+ const {branchDetails,branchPosition}=Function('match','cap','limit',
+  source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
+ const root=item(catalog[0],catalog[0].tracks[6]),direct=related(root);
+ const net=chartRoot(geometry(1363,858,direct.length),root,direct,1363,858);
+ initLayers(net);
+ const more=extendChart(net);
+ for(const i of [...net.bands[0],...more]){
+  const p=net.records[i],source=net.records[p.parent]?.v||root,tip=branchDetails(net,i);
+  assert.equal(tip.affinity,match(source,p.v,true).percent+'% de afinidad');
+  assert.equal(tip.album,'Álbum · '+p.v.a.title);
+  if(p.parent>=0)assert(tip.context.includes(source.title));
+ }
+ const p=net.records[0];
+ p.score=450;
+ assert.equal(branchDetails(net,0).affinity,match(root,p.v,true).percent+'% de afinidad');
+ Object.assign(p,{seedBpm:120,score:.734});
+ assert.equal(branchDetails(net,0).affinity,'73% de afinidad acústica');
+ const list=albumTracks(catalog[0]);
+ const disc=albumLayout(1363,858,list,songBranches(list,catalog[0]),item(catalog[0]));
+ assert.equal(branchDetails(disc,0).affinity,'Pista 1');
+ // Se puede leer la ficha en los extremos del mapa sin tapar la portada.
+ for(const [width,height] of sizes){
+  const area={width,height,left:10,top:78};
+  for(const x of [0,width/2-30,width-60])for(const y of [0,height/2-40,height-80]){
+   const rect={left:area.left+x,top:area.top+y,width:60,height:80};
+   const [a,b]=branchPosition(rect,area,270,112);
+   assert(a>=0&&a+270<=width&&b>=0&&b+112<=height);
+   assert(a+270<=x||a>=x+60||b+112<=y||b>=y+80);
+  }
+ }
+}
 const aventura=catalog.find(a=>a.tracks.includes('Obsesión (English Remix)'));
 const original=item(aventura,'Obsesión'),remix=item(aventura,'Obsesión (English Remix)');
 assert.notEqual(original.id,remix.id);

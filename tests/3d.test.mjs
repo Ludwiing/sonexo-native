@@ -183,3 +183,51 @@ test('Pellizcar en 3D conserva los enlaces sin redibujar cada trayectoria ni med
  setQuickMap(false);checkProjection();
  toggle.onclick();checkFlat(2.31);
 });
+
+test('Los brazos giran siempre en el mismo sentido y el disco no se aplasta de canto',()=>{
+ for(const [w,h] of [[393,739],[1366,786]]){
+  const g=geometry(w,h,8),n=g.spots.length;
+  const net={w,h,center:{x:g.cx,y:g.cy,s:g.size},bands:[],records:[]};
+  for(let depth=0;depth<4;depth++){
+   net.bands.push(g.spots.map(p=>{
+    const i=net.records.length;
+    net.records.push({...p,s:depth?Math.round(p.s*.5):p.s,depth,parent:depth?i-n:-1});
+    return i;
+   }));
+  }
+  for(let j=0;j<64;j++){
+   const yaw=Math.PI*j/32,pitch=1.48*Math.sin(1.7*j);
+   const cam=mapCamera(net,layerScale(0,3),3,yaw,pitch);
+   const points=net.records.map((p,i)=>{
+    const q=cam.point(p,i);
+    return {x:q.x-w/2,y:q.y-h/2,r:q.size*p.s/2};
+   });
+   for(const [i,a] of points.entries()){
+    // La vista de canto de una órbita plana solía superponer sus dos mitades.
+    for(let k=0;k<i;k++){
+     const b=points[k];
+     assert(Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))>a.r+b.r);
+    }
+    if(i>=n){
+     const parent=points[net.records[i].parent];
+     assert(parent.x*a.y-parent.y*a.x>0);
+     assert(Math.hypot(a.x/w,a.y/h)>Math.hypot(parent.x/w,parent.y/h));
+    }
+   }
+  }
+ }
+});
+
+test('La orientación del fondo sigue al mapa y se restablece al volver a 2D',()=>{
+ const angles=[];
+ ctx.motion.orient=(...coords)=>angles.push(coords);
+ travel(2);toggle.onclick();
+ assert.deepEqual(angles.at(-1),[0,0,layerScale(0,2)]);
+ view.orbit(122,-30);frame();
+ const [yaw,pitch]=angles.at(-1);
+ assert(yaw>0&&pitch>0);
+ travel(2.1);
+ assert.deepEqual(angles.at(-1),[yaw,pitch,layerScale(0,2.1)]);
+ toggle.onclick();
+ assert.deepEqual(angles.at(-1),[0,0,1]);
+});

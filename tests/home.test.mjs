@@ -23,3 +23,21 @@ test('La portada global conserva fecha, etiquetas y afinidad al recuperar edicio
  assert.match(b.chartBadge(b.topSong),/Spotify.*Kworb.*2026/);
  assert.equal(b.chartBadge(b.first.v),'');
 });
+
+test('El contador solo registra la portada pública y excluye parámetros, callbacks y eventos de música',()=>{
+ const source=read('main.js').split('function countVisit()')[1];
+ const open=(hostname,search='',privacy=false)=>{
+  const scripts=[],window={};
+  Function('window','document','location','navigator','function countVisit()'+source+';countVisit();countVisit()')(
+   window,{createElement:()=>({}),head:{append:s=>scripts.push(s)}},
+   {hostname,origin:'https://'+hostname,search},{globalPrivacyControl:privacy});
+  return {scripts,filter:window.vaq?.[0]?.[1]};
+ };
+ for(const args of [['localhost'],['www.sonexo.app','?code=abc'],['sonexo.app','',true],['preview.vercel.app']])
+  assert.equal(open(...args).scripts.length,0);
+ const {scripts,filter}=open('www.sonexo.app');
+ assert.equal(scripts.length,1);
+ assert.equal(scripts[0].src,'/_vercel/insights/script.js');
+ assert.equal(filter({type:'pageview',url:'https://www.sonexo.app/?q=song'}).url,'https://www.sonexo.app/');
+ assert.equal(filter({type:'event'}),null);
+});
