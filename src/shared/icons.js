@@ -1,0 +1,38 @@
+const $=id=>document.getElementById(id), app=document.querySelector('main');
+const glyphs={
+ more:'<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/></g>',
+ rotate:'<ellipse cx="12" cy="12" rx="10" ry="4.6"/><ellipse cx="12" cy="12" rx="4.6" ry="10" transform="rotate(25 12 12)"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+ account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1"/>',
+ infinity:'<path d="M12 12c-2.4-3.5-3.8-5.4-6-5.4-5.85 0-5.85 10.8 0 10.8 4 0 8-10.8 12-10.8 5.85 0 5.85 10.8 0 10.8-2.2 0-3.6-1.9-6-5.4Z" stroke-width="2"/>',
+ compare:'<path d="M3 7h17l-4-4M21 17H4l4 4"/>',
+ spotify:'<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path stroke="#121214" d="M6 9Q12 7 18 10M7 12Q12 10.5 17 13M8 15Q12 14 16 16"/>',
+ cube:'<path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10"/>',
+ mix:'<path d="M3 5h17M3 11h10M3 17h7M18 13v8m-4-4h8"/>',
+ skip:'<path d="M5 5 15 12 5 19Z" fill="currentColor"/><path d="M18.5 5v14" stroke-width="2.5"/>',
+ skipBack:'<path d="M19 5 9 12 19 19Z" fill="currentColor"/><path d="M5.5 5v14" stroke-width="2.5"/>',
+ copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+ star:'<path d="M12 2.2 15 8.6 22 9.5 16.9 14.3 18.2 21.5 12 18 5.8 21.5 7.1 14.3 2 9.5 9 8.6Z" fill="currentColor"/>',
+ play:'<path d="M7 4.5 20 12 7 19.5Z" fill="currentColor"/>',
+ pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+ search:'<circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>',
+ music:'<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3.1" ry="2.65"/><ellipse cx="18" cy="16" rx="3.1" ry="2.65"/>',
+ disc:'<circle cx="12" cy="12" r="9.4"/><circle cx="12" cy="12" r="2.45"/><path d="M6.1 12a6 6 0 0 1 6-6m5.8 6a6 6 0 0 1-6 6"/>',
+ x:'<path d="m6 6 12 12M18 6 6 18"/>', bookmark:'<path d="M5.5 5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16L12 17l-6.5 4Z"/>',
+ help:'<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3.02 3.02 0 0 1 5.84-.91c.6 1.48-.23 2.74-1.48 3.52-.91.56-1.36 1.07-1.36 2.14M12 17v.2"/>',
+ history:'<path d="M3 5v5h5M3 10a9.2 9.2 0 1 1 1.7 7.4M12 7v5l3.4 2"/>',
+ plus:'<path d="M12 4v16M4 12h16"/>',minus:'<path d="M4 12h16"/>',
+ focus:'<circle cx="12" cy="12" r="7.3"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+ full:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',shrink:'<path d="M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5"/>',
+ shuffle:'<path d="M3 6h2c5.7 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c1.8 0 3.2-1.2 4.4-3m5-6C16 6.6 16 6 18 6h3m-3-3 3 3-3 3"/>',
+ prev:'<path d="m14.5 6-6 6 6 6"/>',next:'<path d="m9.5 6 6 6-6 6"/>',
+ list:'<path d="M3 5h17M3 11h9M3 17h6M17 17V9l4 1.2"/><ellipse cx="14.6" cy="18.25" rx="2.4" ry="2.25"/>',
+ mouse:'<rect x="5.25" y="2" width="13.5" height="20" rx="6.75"/><path d="M12 6v4"/>',
+ map:'<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="20" cy="7" r="2"/><circle cx="6" cy="20" r="2"/><path d="m6.5 6.5 3.4 3.4m4.8.7 3.5-2.5M10 14.5l-2.8 3.8"/>',
+ tune:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+ db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>',
+ earth:'<circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4" ry="9.4"/><path d="M3 12h18"/>',
+ ok:'<path d="m4 12 5 5L20 6"/>'
+};
+const ic=id=>'<svg viewBox="0 0 24 24" class="ic" aria-hidden="true">'+glyphs[id]+'</svg>';
+document.querySelectorAll('[data-ic]').forEach(el=>el.innerHTML=ic(el.dataset.ic));
