@@ -72,7 +72,7 @@ function accountPanel() {
   const choices = ['apple','spotify'].map(name => {
     const available = name === 'apple' ? services.appleToken : services.spotifyId;
     if (!available) return '';
-    const desc = name === 'apple' ? 'Conectar con una suscripción activa' : 'Conectar con Spotify Premium';
+    const desc = name === 'apple' ? 'Autorizar la reproducción completa en el mapa' : 'Conectar con Spotify Premium';
     return '<button class="provider '+name+'" data-service="'+name+'">'+
       ic(name === 'apple'?'music':'spotify')+'<span><b>'+names[name]+'</b><small>'+desc+'</small></span>'+
       ic('next')+'</button>';
@@ -99,9 +99,9 @@ function accountPanel() {
       (choices ? '<h3>Escuchar canciones completas en Sonexo</h3>'+choices : ''))+
       (!services.appleToken && !gettingToken && !restoring ? '<p>El mapa reproduce fragmentos. Para escuchar la canción completa con tu suscripción, ábrela en Apple Music.</p>' : ''))+
     '<div class="externalMusic">'+openApple+anchor('https://open.spotify.com/search/'+term,'Spotify ↗')+'</div>'+
-    (v.t && !connected && !restoring && !gettingToken ?
+    (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">Mostrar reproductor de Apple</button><div id="officialPlayer"></div>'+
-      '<p class="note">La sesión del reproductor de Apple solo funciona dentro de ese recuadro. '+(services.appleToken ? 'Para escuchar desde el mapa, conecta Apple Music en Sonexo.' : 'Este sitio aún no tiene activada la conexión de Apple Music con el mapa.')+'</p>' : '')+
+      '<p class="note">La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.</p>' : '')+
     (appleSessionProblem() ? '<button class="smallLink" id="forgetApple">Usar solo fragmentos en Sonexo</button>' : '')+
     '<p id="connectionStatus" role="status"></p></div>';
   const version=showPanel('Tu música','account',body);
@@ -141,7 +141,12 @@ function accountPanel() {
       try {
         if (await providers[name].connect()) {
           const replace=currentSample && queue[position] && (fullProblem||isRunning());
-          if (!replace) stopSample();
+          // Una muestra pausada también debe ceder el control a la cuenta.
+          const pausedTrack=!replace && currentSample && queue[position] && !streaming;
+          if (pausedTrack) {
+            resetAudio();loadingSample=false;previewRetry=true;
+            $('by').textContent=names[name]+' · Pulsa ▶ para empezar';
+          } else if (!replace) stopSample();
           selectService(name);
           if (replace) {
             if (version===panelVersion) dismiss();

@@ -59,3 +59,13 @@
 @media (max-width:372px) {
   .logo small { display:none }
 }
+
+#player #storeLink {
+  font-size: 12px;
+  text-align: center;
+  min-height: 36px;
+  font-weight: 600;
+}
+@media (max-width:680px) {
+  #player #storeLink { max-width: 52px; font-size: 11px; line-height: 1.2 }
+}
