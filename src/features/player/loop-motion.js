@@ -169,7 +169,20 @@ const loopMotion=(()=>{
   const f=readPosition(now);
   const fade=loopEnvelope(f,duration,arriving);
   if(fade.incoming===1)arriving=false;
-  applyGain(fade.gain);
+  let factor=fade.gain;
+  if(!streaming){
+   // El solapamiento ya hizo subir el volumen de la muestra entrante. Si
+   // no estaba permitido, evitar silenciar el inicio del relevo secuencial.
+   arriving=false;
+   factor=fade.outgoing;
+   const remaining=duration*(1-f);
+   const next=planNextPreview(remaining);
+   if(next){
+    const master=baseVolume==null||Math.abs(audio.volume-lastVolume)>.0001?audio.volume:baseVolume;
+    factor=previewMix.gains(remaining,Math.min(3,duration*.2),master);
+   }
+  }
+  applyGain(factor);
   paint(f);
   // Un solo reloj. Con movimiento reducido solo hacen falta fotogramas
   // durante los fundidos de audio. En segundo plano quedan los callbacks.
@@ -186,7 +199,9 @@ const loopMotion=(()=>{
  }
  function finish(){
   if(!loopOn)return;
-  held=true;progress=1;applyGain(0);project();
+  held=true;progress=1;
+  if(streaming)applyGain(0);
+  project();
  }
  function begin(){
   if(!held)return;
@@ -202,7 +217,7 @@ const loopMotion=(()=>{
    held=arriving=false;applyGain(1);
   }else if(held){
    // La portada queda en el centro hasta confirmar el audio de destino.
-   if(arriving&&!loadingSample&&loopSeed?.id!==currentSample?.id)applyGain(0);
+   if(streaming&&arriving&&!loadingSample&&loopSeed?.id!==currentSample?.id)applyGain(0);
    return;
   }
   if(!graph?.mounted){project(now);return}

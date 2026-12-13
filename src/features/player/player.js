@@ -1,6 +1,10 @@
 let streaming = null;
 let previewRetry=false;
-const plannedPreviews=new Set();
+let previewPlan=null;
+function cancelPreviewPlan(){
+ previewPlan=null;
+ previewMix.discard();
+}
 let fullProblem='';
 let streamPlaying = false;
 const isRunning = () => streaming ? streamPlaying : !audio.paused;
@@ -12,9 +16,27 @@ function credit(v) {
 }
 
 function syncPlayer(){
+ if(!loopOn)cancelPreviewPlan();
  const running=isRunning();
  app.classList.toggle('audible',running);
- $('listenMore').hidden=Boolean(streaming)||loadingSample;
+ const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&currentSample?.t&&
+  !services.appleServer&&!services.appleToken&&!services.spotifyId;
+ const link=$('storeLink');
+ if(directApple){
+  const v=currentSample;
+  const country=navigator.language?.match(/-([a-z]{2})$/i)?.[1].toLowerCase()||'us';
+  const id=samples.get(v.id)?.appleId||v.a.storeIds?.[clean(v.t)];
+  const known=/^[1-9]\d{0,14}$/.test(id);
+  link.href='https://music.apple.com/'+country+'/'+(known?'song/'+id:'search?term='+encodeURIComponent(v.title+' '+v.artist));
+  link.textContent='Apple Music ↗';
+  link.title=(known?'Abrir la canción completa en Apple Music':'Buscar en Apple Music')+' · '+v.title;
+  link.setAttribute('aria-label',link.title);
+  link.hidden=false;
+ }else if(!streaming)link.hidden=true;
+ else if(link.textContent===names[serviceName]){
+  link.title='Abrir en '+names[serviceName];link.setAttribute('aria-label',link.title);
+ }
+ $('listenMore').hidden=Boolean(streaming||directApple)||loadingSample;
  $('seek').setAttribute('aria-label',streaming?'Posición de la canción':'Posición del fragmento');
  for(const b of document.querySelectorAll('[data-sample]')){
   const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
@@ -36,14 +58,20 @@ function syncPlayer(){
  $('nextAudio').disabled=position>=queue.length-1;
  $('prevAudio').hidden=queue.length<2;syncLoop();loopMotion.sync();
 }
-function resetAudio(){
+function resetAudio(handoff){
+ cancelPreviewPlan();
  ++sampleRequest;previewRetry=false;
- plannedPreviews.clear();
  streaming?.stop();
  audio.onended=null;audio.onerror=null;audio.pause();
  loopMotion.resetTrack();
  streaming=null;streamPlaying=false;
  audio.removeAttribute('src');audio.load();$('seek').value=0;
+ if(handoff){
+  audio.onplay=audio.onpause=audio.onplaying=audio.ontimeupdate=null;
+  previewMix.recycle(audio);
+  handoff.el.volume=audio.volume;
+  audio=handoff.el;bindPreview();
+ }
 }
 function stopSample(){
  fullProblem='';
@@ -64,15 +92,33 @@ async function resolvePreview(v,token){
  }
  return samples.get(v.id);
 }
-// Adelantar únicamente la consulta de metadatos de la próxima pista.
-// Mantener un solo elemento de audio para conservar el gesto táctil.
+// El ahorro de datos y las sesiones de reproducción completa no precargan audio.
 function planNextPreview(remaining){
- if(!loopOn||loadingSample||!isRunning()||streaming||remaining<=0||remaining>6||
-    !Number.isFinite(remaining)||navigator.onLine===false||navigator.connection?.saveData||currentService())return;
+ if(!loopOn||loadingSample||streaming||remaining<0||remaining>6||!Number.isFinite(remaining))return;
  const next=loopCandidate();
- if(!next||samples.has(next.id)||plannedPreviews.has(next.id))return;
- plannedPreviews.add(next.id);
- resolvePreview(next,sampleRequest).catch(()=>{});
+ if(previewPlan&&previewPlan.id!==next?.id)cancelPreviewPlan();
+ if(!next||!isRunning()||remaining===0)return next;
+ if(navigator.onLine===false||navigator.connection?.saveData||currentService()){
+  cancelPreviewPlan();return next;
+ }
+ if(!previewPlan){
+  const plan=previewPlan={id:next.id,start:remaining,ready:false};
+  const direct=samples.get(next.id);
+  const prepare=sample=>{
+   if(plan!==previewPlan||plan.ready)return;
+   plan.ready=true;
+   previewMix.prepare(next,sample||{...mobilePreview(next),server:true});
+  };
+  if(direct&&(navigator.maxTouchPoints||!services.appleToken))prepare(direct);
+  else resolvePreview(next,sampleRequest).then(sample=>{
+   if(plan===previewPlan&&!plan.ready)return navigator.maxTouchPoints?sample:longestPreview(sample);
+  }).catch(()=>null).then(prepare);
+ }else if(navigator.maxTouchPoints&&!previewPlan.ready&&remaining<=4&&previewPlan.start-remaining>=1.5){
+  // No esperar el plazo completo de iTunes si la consulta móvil se atasca.
+  previewPlan.ready=true;
+  previewMix.prepare(next,{...mobilePreview(next),server:true});
+ }
+ return next;
 }
 function skipMissing(token,dir){
  if(token!==sampleRequest)return;
@@ -104,7 +150,10 @@ async function resumeAudio(token,dir=1){
 async function playAt(index,dir=1,previewOnly=false){
  if(!queue[index])return stopSample();
  fullProblem='';
- resetAudio();let token=sampleRequest;
+ const handoff=loopOn&&!streaming&&!currentService()&&
+  !(typeof pendingService!=='undefined'&&pendingService)&&
+  !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
+ resetAudio(handoff);let token=sampleRequest;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  $('player').hidden=false;$('now').textContent=v.title;
  $('storeLink').hidden=true;$('by').textContent='Preparando audio…';syncPlayer();
@@ -161,18 +210,18 @@ async function playAt(index,dir=1,previewOnly=false){
   $('by').textContent='Buscando fragmento…';
   const direct=samples.get(v.id),touch=!!navigator.maxTouchPoints;
   let retried=false;
-  function open(sample){
+  function open(sample,alreadyPlaying=false){
    const sourceToken=token;
    if(token!==sampleRequest)return;
    if(!sample)return skipMissing(token,dir);
    $('storeLink').href=sample.link;$('storeLink').textContent='Apple Music';
    $('storeLink').hidden=true;
    credit(v);
-   audio.src=sample.url;
+   if(!alreadyPlaying)audio.src=sample.url;
    audio.onerror=async()=>{
     if(sourceToken!==sampleRequest)return;
     if(retried){skipMissing(token,dir);return}
-    retried=true;audio.onerror=null;
+    retried=true;audio.onerror=null;cancelPreviewPlan();
     const retryToken=++sampleRequest;
     loadingSample=true;syncPlayer();
     try{
@@ -186,9 +235,14 @@ async function playAt(index,dir=1,previewOnly=false){
     }catch{skipMissing(retryToken,dir)}
    };
    audio.onended=()=>{if(sourceToken===sampleRequest)playbackEnded()};
-   loadingSample=false;syncPlayer();
+   loadingSample=false;
+   if(alreadyPlaying){
+    followPlayback();syncPlayer();audio.ontimeupdate();return;
+   }
+   syncPlayer();
    return resumeAudio(token,dir);
   }
+  if(handoff)return open(handoff.sample,true);
   if(direct&&(touch||!services.appleToken))return open(direct);
   if(touch)return open({...mobilePreview(v),server:true});
   let sample;
@@ -201,7 +255,7 @@ async function playAt(index,dir=1,previewOnly=false){
 function toggleAudio(){
  if(!currentSample||loadingSample)return;
  if(fullProblem){playAt(position);return}
- if(previewRetry){playAt(position,1,true);return}
+ if(previewRetry){playAt(position,1,!currentService());return}
  if(streaming){streamPlaying?streaming.pause():streaming.resumeAudio();return}
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
 }
@@ -224,8 +278,7 @@ async function playSample(v){
  if(!a.tracks.length){stopSample();notify('Este álbum no tiene pistas disponibles.');return}
  playQueue(a.tracks.map(t=>item(a,t)),v.id);
 }
-audio.onplay=audio.onpause=syncPlayer;
-audio.onplaying=followPlayback;
+bindPreview();
 function followPlayback(){
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
@@ -240,16 +293,27 @@ function setPlaybackPosition(fraction,seconds){
  $('seek').value=fraction*100;
  loopMotion.seek(fraction,seconds);
 }
-audio.ontimeupdate=()=>{
- if(streaming)return;
- setPlaybackPosition(audio.duration?audio.currentTime/audio.duration:0,audio.duration);
- planNextPreview(audio.duration-audio.currentTime);
-};
+function bindPreview(){
+ audio.onplay=syncPlayer;
+ audio.onpause=()=>{
+  if(!audio.ended)previewMix.pause();
+  syncPlayer();
+ };
+ audio.onplaying=followPlayback;
+ audio.ontimeupdate=()=>{
+  if(streaming)return;
+  setPlaybackPosition(audio.duration?audio.currentTime/audio.duration:0,audio.duration);
+ };
+}
+$('storeLink').onclick=()=>{if(isRunning())toggleAudio()};
 $('listenMore').onclick=()=>accountPanel(true);
 $('seek').oninput=()=>{
  const f=$('seek').value/100;
  if(streaming)streaming.seek(f);
- else if(Number.isFinite(audio.duration))audio.currentTime=audio.duration*f;
+ else if(Number.isFinite(audio.duration)){
+  cancelPreviewPlan();
+  audio.currentTime=audio.duration*f;
+ }
  loopMotion.seek(f);
 };
 $('toggleAudio').onclick=toggleAudio;
