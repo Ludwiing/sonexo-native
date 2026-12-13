@@ -21,6 +21,8 @@ Puedes cambiar el puerto con la variable de entorno `PORT`. Para conservar la ac
 
 En Safari para iPhone o iPad, abre https://www.sonexo.app, pulsa Compartir y elige **Añadir a pantalla de inicio**. Deja activa la opción de abrir como app web si aparece. En Android, usa **Añadir a pantalla de inicio** o **Instalar aplicación** desde el menú de Chrome. Los accesos ya creados pueden conservar el icono anterior. Añade el nuevo y verifica que funcione antes de retirar el anterior. La aplicación requiere conexión.
 
+La cabecera y el icono de la pestaña usan el dibujo de `src/assets/sonexo-squircle.svg`. La compilación conserva la ruta anterior del logotipo y genera la variante de Spotify cambiando solo el degradado. Al cambiar el dibujo, actualiza también los PNG de inicio y `src/assets/favicon.ico`.
+
 ## Cómo explorar
 
 1. La pantalla de inicio muestra el número uno de la lista diaria global de Spotify con su fuente y fecha. La insignia abre el ranking. El logo vuelve a ese mapa.

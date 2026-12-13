@@ -11,6 +11,8 @@ function appleSessionProblem() {
   return appleRestoreError || (serviceName === 'apple' && !applePlayback.connected ?
     'La sesión de Apple Music ha caducado. Vuelve a conectar tu cuenta.' : '');
 }
+const brandImage = document.querySelector('.logo img');
+const defaultLogo = brandImage.src;
 function selectService(name) {
   serviceName = name;
   appleRestoreError = '';
@@ -18,8 +20,8 @@ function selectService(name) {
   const button = $('musicAccount');
   const green = name === 'spotify';
   document.documentElement.dataset.music = name;
-  const logo = './assets/sonexo' + (green ? '-green' : '') + '.svg';
-  document.querySelector('.logo img').src = logo;
+  const logo = green ? brandImage.dataset.spotify : defaultLogo;
+  brandImage.src = logo;
   document.querySelector('link[rel="icon"]').href = logo;
   button.innerHTML = ic(name ? (green ? 'spotify' : 'music') : 'account');
   button.title = name ? 'Conectado a ' + names[name] : 'Conectar servicio de música';

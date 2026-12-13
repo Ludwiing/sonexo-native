@@ -11,7 +11,6 @@
 }
 
 [data-music="spotify"] .logo img {
-  content: url("./sonexo-green.svg");
   filter: drop-shadow(0 0 9px #1ed76029);
 }
 

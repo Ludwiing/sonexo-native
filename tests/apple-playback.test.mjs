@@ -193,6 +193,8 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
 const accountSource=readFileSync(new URL('../src/features/account/account.js',import.meta.url),'utf8');
 function accountUI({configured=false,server=false,id='11'}={}){
  const shown=[],calls=[],nodes=new Map();
+ const brand={src:'./assets/sonexo-squircle.svg?v=red',dataset:{spotify:'./assets/sonexo-green.svg?v=green'}};
+ const icon={href:brand.src};
  const make=()=>({setAttribute(){},removeAttribute(){},toggleAttribute(){},classList:{toggle(){}}});
  const $=name=>nodes.get(name);
  nodes.set('musicAccount',make());nodes.set('prevAudio',make());
@@ -207,7 +209,7 @@ function accountUI({configured=false,server=false,id='11'}={}){
   $,applePlayback,panel,spotifyPlayback:{},services,currentSample:song,cur:song,
   navigator:{language:'es-DO'},samples:new Map(),queue:[song],position:0,fullProblem:'',
   appleExport:{prepare:async()=>true},refreshAppleService:async()=>{services.appleToken='developer';return true},
-  document:{documentElement:{dataset:{}},querySelector:()=>({}),querySelectorAll:()=>[]},
+  document:{documentElement:{dataset:{}},querySelector:selector=>selector==='.logo img'?brand:icon,querySelectorAll:()=>[]},
   isRunning:()=>true,playAt:i=>calls.push(['play',i]),dismiss:()=>calls.push('dismiss'),
   resolvePreview:async()=>{},sampleRequest:0,save(){},syncPlayer(){},ic:x=>x,anchor:()=>'',safeUrl:x=>x,
   esc:x=>x,clean:x=>x.toLowerCase(),
@@ -217,9 +219,9 @@ function accountUI({configured=false,server=false,id='11'}={}){
    if(body.includes('data-service="apple"'))nodes.set('apple',{...make(),dataset:{service:'apple'}});
   }
  };
- const open=Function(...Object.keys(env),accountSource+
-  '\nlet panelVersion=0; function showPanel(t,i,body){mount(body);return ++panelVersion} return accountPanel;')(...Object.values(env));
- return {open,$,shown,calls};
+ const {open,select}=Function(...Object.keys(env),accountSource+
+  '\nlet panelVersion=0; function showPanel(t,i,body){mount(body);return ++panelVersion} return {open:accountPanel, select:selectService};')(...Object.values(env));
+ return {open,$,shown,calls,select,brand,icon};
 }
 
 test('Sin MusicKit el panel prioriza la pista de Apple Music y separa la sesión del reproductor externo',()=>{
@@ -238,5 +240,15 @@ test('Al conectar Apple Music desde un fragmento activo se reinicia la canción 
   assert.match(shown.at(-1),/data-service="apple"/);
   await $('apple').onclick();
   assert.deepEqual(calls,['connect','dismiss',['play',0]]);
+ }
+});
+
+test('Alternar servicios mantiene el mismo isotipo con su URL versionada en cabecera y pestaña',()=>{
+ const {select,brand,icon}=accountUI();
+ const standard=brand.src;
+ for(const service of ['spotify','apple','spotify','']){
+  select(service);
+  assert.equal(brand.src,service==='spotify'?brand.dataset.spotify:standard);
+  assert.equal(icon.href,brand.src);
  }
 });

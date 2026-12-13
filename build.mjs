@@ -1,6 +1,7 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
 
 const source = file => readFileSync(new URL('./src/' + file, import.meta.url), 'utf8');
 
@@ -99,6 +100,14 @@ function serviceConfig() {
   return {spotifyId, appleToken:appleServer?'':appleToken, appleServer};
 }
 
+// Cada URL cambia solo cuando cambia el archivo al que apunta.
+function versionUrls(text, files) {
+  return text.replace(/"\.\/(assets\/[^"]+|manifest\.webmanifest)"/g, (_, path) => {
+    const hash = createHash('sha256').update(files[path]).digest('hex').slice(0, 12);
+    return '"./' + path + '?v=' + hash + '"';
+  });
+}
+
 export function compile() {
   const catalog = JSON.parse(source('data/catalog.json'));
   if (!catalog.every(a => a.title && a.artist && a.tracks?.length && a.tags?.length &&
@@ -114,19 +123,24 @@ export function compile() {
     '})();',
   ].join('\n');
   new Script(js, {filename: 'sonexo.js'});
-  return {
-    'index.html': source('index.html'),
-    'manifest.webmanifest': source('manifest.webmanifest'),
-    'assets/sonexo-squircle.svg': source('assets/sonexo-squircle.svg'),
+  // Cabecera, pestaña y enlaces anteriores comparten el mismo dibujo.
+  const logo = source('assets/sonexo-squircle.svg');
+  const files = {
+    'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
+    'assets/sonexo-squircle.svg': logo,
+    'assets/sonexo.svg': logo,
+    'assets/sonexo-green.svg': logo.replace('#ff7052', '#73f6a1')
+      .replace('#ff354a', '#1ed760').replace('#ef0944', '#06ab50'),
     ...Object.fromEntries(['apple-touch-icon', 'sonexo-192', 'sonexo-512', 'sonexo-maskable'].map(name => {
       const path = 'assets/' + name + '.png';
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
-    'assets/sonexo.svg': source('assets/sonexo.svg'),
-    'assets/sonexo-green.svg': source('assets/sonexo-green.svg'),
     'assets/sonexo.css': bundle(styles),
     'assets/sonexo.js': js,
   };
+  files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
+  files['index.html'] = versionUrls(source('index.html'), files);
+  return files;
 }
 
 export function build() {

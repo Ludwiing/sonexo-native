@@ -2,14 +2,27 @@ import {strict as assert} from 'node:assert';
 import test from 'node:test';
 import {readdirSync} from 'node:fs';
 import {compile} from '../build.mjs';
+import {createHash} from 'node:crypto';
+
+function checkedPath(url, output) {
+  const {pathname, search} = new URL(url, 'https://sonexo.app');
+  const path = pathname.slice(1);
+  assert.ok(output[path]?.length, path);
+  const hash = createHash('sha256').update(output[path]).digest('hex').slice(0, 12);
+  assert.equal(search, '?v=' + hash, path);
+  return path;
+}
 
 test('La página carga su CSS, JS y logo por separado', () => {
   const output = compile();
   const html = output['index.html'];
   assert.doesNotMatch(html, /<style\b|\sstyle=|<script>|__\w+__/i);
-  const assets = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(new Set(assets), new Set(['assets/sonexo.css','assets/sonexo.js','assets/sonexo.svg','manifest.webmanifest','assets/apple-touch-icon.png']));
-  for (const asset of assets) assert.ok(output[asset]?.length, asset);
+  const assets = [...html.matchAll(/(?:src|href|data-spotify)="(\.\/[^"]+)"/g)]
+    .map(m => checkedPath(m[1], output));
+  assert.deepEqual(new Set(assets), new Set([
+    'assets/sonexo.css', 'assets/sonexo.js', 'assets/sonexo-squircle.svg',
+    'assets/sonexo-green.svg', 'manifest.webmanifest', 'assets/apple-touch-icon.png',
+  ]));
   const dir = new URL('../src/', import.meta.url);
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
@@ -25,11 +38,32 @@ test('Los iconos de inicio tienen la resolución anunciada y fondo opaco', () =>
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './');
   assert.ok(manifest.icons.some(i => i.purpose === 'maskable'));
-  assert.match(files['index.html'], /rel="apple-touch-icon" sizes="180x180" href=".\/assets\/apple-touch-icon.png"/);
-  for (const {src, sizes} of [...manifest.icons, {src:'./assets/apple-touch-icon.png', sizes:'180x180'}]) {
-    const png = files[src.slice(2)];
+  const apple = files['index.html'].match(/rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/);
+  assert.ok(apple);
+  for (const {src, sizes} of [...manifest.icons, {src:apple[1], sizes:'180x180'}]) {
+    const png = files[checkedPath(src, files)];
     assert.equal(png.subarray(0,8).toString('hex'), '89504e470d0a1a0a');
     assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20), sizes);
     assert.equal(png[25], 2);
   }
+});
+
+test('El isotipo es el mismo en la cabecera, la pestaña, Spotify y la ruta anterior', () => {
+  const files = compile();
+  const html = files['index.html'];
+  const icon = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)[1];
+  const [,logo,spotify] = html.match(/id="home"[^>]*>\s*<img src="([^"]+)" data-spotify="([^"]+)"/);
+  assert.equal(logo,icon);
+  const original = files['assets/sonexo-squircle.svg'];
+  assert.equal(files[checkedPath(logo, files)],original);
+  assert.equal(files['assets/sonexo.svg'],original);
+  const green = files[checkedPath(spotify, files)];
+  const geometry = svg => svg.replace(/#[0-9a-f]{6}/gi, '');
+  assert.equal(geometry(green),geometry(original));
+  assert.match(green,/#1ed760/);
+  assert.doesNotMatch(files['assets/sonexo.css'], /content:\s*url\([^)]*sonexo/);
+  const ico = files['favicon.ico'];
+  assert.equal(ico.readUInt16LE(2),1);
+  assert.equal(ico.readUInt16LE(4),4);
+  assert.deepEqual([0,1,2,3].map(i=>ico[6+16*i]),[16,32,48,64]);
 });
