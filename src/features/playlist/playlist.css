@@ -1,0 +1,133 @@
+/* Playlists y comparación */
+.mixTop {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 8px 4px;
+}
+
+.mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 0 0 88px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px #0005;
+}
+
+.mosaic .art {
+  border-radius: 0;
+}
+
+.mixTop > div + div {
+  flex: 1;
+  min-width: 0;
+}
+
+.mixTop label,
+.compareBox label,
+.mixTop small {
+  color: #bebec4;
+  font-size: 14px;
+}
+
+.mixTop input,
+.findPair,
+.compareBox textarea,
+#copyText {
+  width: 100%;
+  margin: 6px 0 7px;
+  padding: 11px;
+  background: #111114;
+  color: white;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+
+.mixTop input {
+  font-weight: 640;
+}
+
+.mixActions {
+  padding: 14px 4px 21px;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.mixActions > button,
+.exportBtns {
+  width: 100%;
+}
+
+.exportBtns {
+  gap: 10px;
+}
+
+.exportBtns .chip {
+  flex: 1;
+  height: 40px;
+  white-space: nowrap;
+  padding-inline: 9px;
+}
+
+.appleOut .ic {
+  color: #ff6576;
+}
+
+.spotifyOut .ic {
+  color: #1ed760;
+}
+
+.playlistRow {
+  margin-left: 7px;
+}
+
+.playlistRow .result {
+  flex: 1;
+  min-width: 0;
+  padding-block: 7px;
+}
+
+.playlistRow .icon:not(.sample) {
+  width: 30px;
+  color: #aaa;
+}
+
+.playlistRow .result .art {
+  width: 38px;
+}
+
+.transfer ol {
+  padding-left: 21px;
+}
+
+.transfer li {
+  margin-bottom: 10px;
+}
+
+.transfer .exportBtns {
+  margin-bottom: 14px;
+}
+
+#copyText,
+.compareBox textarea {
+  resize: vertical;
+  height: 128px;
+}
+
+.note,
+.instructions p.note {
+  font-size: .9rem;
+  color: #bdbdc6;
+  line-height: 1.45;
+  margin: 12px 0 18px;
+}
+
+#exportResult:not(:empty) {
+  padding: 14px 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 14px;
+  background: #241f21;
+  line-height: 1.44;
+}
