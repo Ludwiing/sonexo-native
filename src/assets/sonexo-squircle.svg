@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -21 132 132" fill="none">
   <title>Sonexo</title>
   <defs>
-    <linearGradient id="tile" x1=".1" y1="0" x2=".8" y2="1">
-      <stop stop-color="#ff7052"/>
-      <stop offset=".5" stop-color="#ff354a"/>
-      <stop offset="1" stop-color="#ef0944"/>
+    <linearGradient id="orbit" gradientUnits="userSpaceOnUse" x1="0" y1="-13" x2="89" y2="108">
+      <stop stop-color="#ff714f"/>
+      <stop offset=".5" stop-color="#ff354b"/>
+      <stop offset="1" stop-color="#ed0b45"/>
     </linearGradient>
   </defs>
-  <path fill="url(#tile)" d="M56 11 C92 11 101 20 101 56 S92 101 56 101 S11 92 11 56 S20 11 56 11Z"/>
-  <g stroke="white" stroke-width="6.4" stroke-linecap="round">
-    <path d="M11 56 C25 56 23 32 33 32 C43 32 38 56 45.4 56 M66.6 56 C74 56 69 80 79 80 C89 80 87 56 101 56 M67 11 C67 28 56 31 56 45.4 M56 66.6 C56 81 45 84 45 101"/>
-    <circle cx="56" cy="56" r="10.6"/>
+  <path fill="url(#orbit)" d="M54 -21 C106 -21 120 -7 120 45 S106 111 54 111 S-12 97 -12 45 S2 -21 54 -21Z"/>
+  <g stroke="#fff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 34 C-1 59 8 77 27 44 C39 23 50 8 60 8 C65 8 59 26 53 37 M42 55 Q31 71 28 82 M57 41 C81 18 85 28 74 47 S74 72 98 49"/>
+    <circle cx="48" cy="46" r="10.6" stroke-width="7"/>
   </g>
-  <g fill="white">
-    <circle cx="11" cy="56" r="7.6"/>
-    <circle cx="67" cy="11" r="7.6"/>
-    <circle cx="101" cy="56" r="7.6"/>
-    <circle cx="45" cy="101" r="7.6"/>
+  <g fill="#fff">
+    <circle cx="11" cy="34" r="7.3"/>
+    <circle cx="60" cy="8" r="7"/>
+    <circle cx="28" cy="82" r="6.8"/>
+    <circle cx="98" cy="49" r="7.8"/>
   </g>
 </svg>
