@@ -11,7 +11,7 @@ const sound={id:293,permalink_url:link,title:'Flickermood',user:{username:'Forss
 const track={a:{id:'sc-293',url:link}};
 function setup({store=new Map(),resource='http://api.soundcloud.com/tracks/293'}={}){
  const nodes={},widgets=[],calls=[],events=[],requests=[];
- const $=id=>nodes[id]??={hidden:true,value:'',isConnected:true,replaceChildren(child){this.child=child}};
+ const $=id=>nodes[id]??={hidden:true,value:'',setAttribute(k,v){this[k]=v},isConnected:true,replaceChildren(child){this.child=child}};
  const document={createElement:tag=>({tag,remove(){this.removed=true}})};
  function Widget(frame){
   const handlers={};
@@ -49,6 +49,7 @@ test('SoundCloud acepta enlaces públicos y quita el rastreo sin dar acceso a pe
 test('Una playlist se importa en orden, sin duplicados ni pistas privadas, y vuelve a abrirse sin pedir datos',async()=>{
  const store=new Map(),{$,library,widgets,queue,requests,calls}=setup({store,resource:'https://api.soundcloud.com/playlists/124'});
  library.open(track);
+ assert.equal($('playSoundCloud')['aria-expanded'],'true');
  $('scURL').value='https://soundcloud.com/test/sets/set1';
  const done=$('scImport').onsubmit({preventDefault(){}});
  await tick();

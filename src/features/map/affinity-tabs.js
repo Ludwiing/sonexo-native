@@ -92,7 +92,7 @@ function networkReference(kind){
  if(atlas?.kind===kind&&atlas.step.reference?.id===song?.id)return null;
  return song;
 }
-function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key){
+function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key,selectedTrack=null){
  if(!groupKinds.includes(kind)||!cur)return;
  if(duringMix()){notify(tr('Espera a que termine el fundido.','Wait for the crossfade to finish.'));return}
  for(const a of chartArtists)addAlbum(a);
@@ -100,7 +100,7 @@ function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key){
  ++renderId;opening=null;loopMotion.release();
  artistWeek??=initialWeek();
  // Las búsquedas, las ramas del mapa y el top 3 eligen su propio nodo.
- const reference=key===undefined?networkReference(kind):null;
+ const reference=key===undefined?networkReference(kind):selectedTrack;
  const ranked=kind==='artists'&&!key&&!reference;
  const step={kind,key:key||'',reference,expand};
  if(ranked){

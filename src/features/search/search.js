@@ -15,7 +15,8 @@ function choose(v){
  closeSearch(true);
  if(v.networkKind){
   query.blur();
-  enterNetwork(v.networkKind,v.node.key);
+  if(v.featured)enterNetwork('artists',v.node.key,0,true,v.node.tracks[0]);
+  else enterNetwork(v.networkKind,v.node.key);
  }else go(v);
 }
 function display(vs,caption,info='',extra='',network=false){
@@ -23,9 +24,13 @@ function display(vs,caption,info='',extra='',network=false){
  displayedJob=job;
  const previous=refresh&&options[index]?.id,scroll=refresh?matches.scrollTop:0;
  const all=network?vs:chart(vs);
+ if(!network){
+  const artist=artistMatch(all,query.value.trim().slice(0,140));
+  if(artist)all.unshift(artist);
+ }
  const count=network?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
  options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
- matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>network?networkOption(v,i):row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>v.networkKind?networkOption(v,i):row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
  matches.scrollTop=scroll;
  // Con el teclado horizontal se desplaza el panel entero, incluido el pie.
  if(!refresh)results.scrollTop=0;
@@ -100,7 +105,7 @@ function search(force=''){
   }
   if(dead())return;
   pending=false;
-  if(enterAfterSearch&&sorted.length&&searchScore(sorted[0],parsed)){choose(sorted[0]);return}
+  if(enterAfterSearch&&sorted.length&&searchScore(sorted[0],parsed)){choose(artistMatch(sorted,term)||sorted[0]);return}
   const next=source==='MusicBrainz'?'iTunes':'MusicBrainz';
   const info=message||(external.length||source==='MusicBrainz'&&sorted.length?tr('Datos de ','Data from ')+source:tr('Sin más resultados.','No more results.'));
   display(sorted,sorted.length?tr('Resultados','Results'):tr('No se encontraron coincidencias para «','No matches found for “')+term+tr('».','”.'),info,tr('Buscar en ','Search on ')+next);
@@ -134,6 +139,7 @@ query.onkeydown=ev=>{
   if(results.hidden){search();return}
   if(index>=0){choose(options[index]);return}
   const first=options[0],term=query.value.trim().slice(0,140);
+  if(first?.featured){choose(first);return}
   const score=first&&!first.networkKind&&term?searchScore(first,musicQuery(term)):0;
   if(pending&&score<550){enterAfterSearch=true;return}
   if(first&&(!term||first.networkKind||score))choose(first);

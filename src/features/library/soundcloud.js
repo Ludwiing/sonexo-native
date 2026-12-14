@@ -47,6 +47,16 @@ const soundcloudLibrary=(()=>{
    '" placeholder="'+tr('Canción, artista o género','Track, artist or genre')+'">'+
    '<div id="scRows"></div></div>');
   const filter=$('scFilter'),box=$('scRows'),status=$('scStatus'),host=$('scProbe');
+  const button=$('playSoundCloud');
+  button.setAttribute('aria-expanded','true');
+  let loading;
+  const observer=new MutationObserver(()=>{
+   if(host.isConnected)return;
+   observer.disconnect();
+   loading?.abort();
+   if(!$('scImport'))button.setAttribute('aria-expanded','false');
+  });
+  observer.observe(panel,{childList:true});
   function render(){
    const rows=list(filter.value);
    $('scCount').textContent=tracks.size;
@@ -71,8 +81,7 @@ const soundcloudLibrary=(()=>{
    submit.disabled=true;
    status.textContent=tr('Cargando desde SoundCloud…','Loading from SoundCloud…');
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-   const observer=new MutationObserver(()=>{if(!host.isConnected)controller.abort()});
-   observer.observe(panel,{childList:true});
+   loading=controller;
    try{
     const rows=await soundcloudPlayback.inspect(url,host,controller.signal);
     if(version!==panelVersion||controller.signal.aborted)return;
@@ -83,7 +92,7 @@ const soundcloudLibrary=(()=>{
     if(version===panelVersion)status.textContent=tr('No se pudo importar. Prueba con la dirección completa de una pista o playlist pública que permita reproducción externa.',
      'Import failed. Try the full URL of a public track or playlist that allows embedding.');
    }finally{
-    observer.disconnect();clearTimeout(timer);submit.disabled=false;
+    loading=null;clearTimeout(timer);submit.disabled=false;
    }
   };
  }

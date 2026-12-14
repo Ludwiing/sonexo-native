@@ -17,10 +17,10 @@ function networkChoices(kind,net,term){
  }
  return rows.slice(0,kind==='artists'?60:rows.length).map(node=>({id:kind+'|'+node.key,networkKind:kind,node}));
 }
-function networkOption({networkKind,node},i){
+function networkOption({networkKind,node,featured},i){
  const artist=networkKind==='artists';
  const art=artist&&node.tracks.length?picture(node.tracks[0].a):'<span class="networkGlyph">'+ic(networkKind)+'</span>';
- const note=node.tracks.length?networkTrackCount(node.tracks.length):tr('Explorar conexiones','Explore connections');
+ const note=featured?tr('Artista · Ver canciones','Artist · View songs'):node.tracks.length?networkTrackCount(node.tracks.length):tr('Explorar conexiones','Explore connections');
  return '<button role="option" id="opt'+i+'" aria-selected="false" class="result networkOption" data-num="'+i+'">'+
   art+'<span class="desc"><b>'+esc(node.name)+'</b><small>'+note+'</small></span>'+ic('next')+'</button>';
 }

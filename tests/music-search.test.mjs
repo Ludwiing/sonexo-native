@@ -6,7 +6,7 @@ import {spanishModule} from './localized-module.mjs';
 const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
 const seed=read('data/catalog.json');
 const source=['core/catalog.js','shared/ui.js','shared/rows.js','services/itunes.js','services/catalog.js',
- 'features/search/local.js','features/search/search.js'].map(read).join('\n');
+ 'core/versions.js','features/search/local.js','features/search/artist-hits.js','features/search/network-search.js','features/search/search.js'].map(read).join('\n');
 const song=(trackName,artistName,trackId=1)=>({
  kind:'song',trackName,artistName,trackId,collectionId:42,collectionName:'Disco de prueba'
 });
@@ -15,20 +15,22 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
  const elements={},selected=[],requests=[],scripts=[],timers=new Set();
  const noop=()=>{};
  const $=id=>elements[id]??={
-  value:'',hidden:false,setAttribute:noop,removeAttribute:noop,scrollIntoView:noop,
+  value:'',hidden:false,blur:noop,setAttribute:noop,removeAttribute:noop,scrollIntoView:noop,
   addEventListener(name,fn){this[name]=fn},
   insertAdjacentHTML(where,text){this.innerHTML+=text},
   replaceWith(text){this.textContent=text}
  };
  let time=0;
  const env={
+  streamSources:JSON.parse(read('data/stream-reports.json')),musicalGenres:()=>[],
+  enterNetwork:(kind,key)=>selected.push([kind,key]),
   $,SEED:JSON.parse(seed),graph:{},recent:[],rememberSample:noop,neighborsCache:new Map(),
   loadArt:noop,picture:()=>'',ic:()=>'',cancelClick:noop,go:v=>selected.push(v),
   document:{addEventListener:noop,querySelector:()=>({classList:{remove:noop}}),createTextNode:s=>s,
    createElement(tag){scripts.push(tag);throw Error('No se esperaba JSONP')}},
   navigator:{...device,onLine:true},location:{hostname:'www.sonexo.app'},
   // El reloj avanza más que la separación entre las peticiones de MusicBrainz.
-  Date:{now:()=>time+=2000},
+  Date:class extends Date{static now(){return time+=2000}},
   setTimeout(fn){timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
   async fetch(path){
    const url=new URL(path,'https://www.sonexo.app/');
@@ -169,4 +171,35 @@ test('Android usa el catálogo móvil para ampliar las canciones y discos de un 
  assert.deepEqual(await api.apple('lookup',{entity:'album',id:'42',limit:15}),[album]);
  assert.deepEqual(requests.map(u=>u.search),['?artist=Siroco','?artistId=42']);
  assert.deepEqual(scripts,[]);
+});
+
+test('Drake encabeza la búsqueda general antes y después de recibir una canción llamada Drake',async()=>{
+ const {find,run,api,enter,$,selected}=setup(()=>({results:[song('Drake','Otro artista')]}));
+ find('Drake');
+ assert.equal(api.options[0].id,'artists|drake');
+ assert.match($('matches').innerHTML,/<b>Drake<\/b><small>Artista · Ver canciones/);
+ assert.equal(api.options[1].title,'One Dance');
+ await run();
+ assert.equal(api.options[0].id,'artists|drake');
+ assert.equal(api.options.filter(v=>v.networkKind).length,1);
+ assert.equal(api.options[1].title,'One Dance');
+ enter();
+ assert.deepEqual(selected,[['artists','drake']]);
+ find('radiohead');enter();
+ assert.deepEqual(selected.at(-1),['artists','radiohead']);
+ find('One Dance Drake');
+ assert.equal(api.options[0].title,'One Dance');
+ assert(!api.options.some(v=>v.networkKind));
+});
+
+test('Un artista hallado en línea abre su mapa al hacer clic y una canción más popular conserva su lugar',async()=>{
+ const {find,run,api,$,selected}=setup(()=>({results:[song('Rain','Borealis')]}));
+ find('Borealis');await run();
+ assert.equal(api.options[0].id,'artists|borealis');
+ $('matches').click({target:{closest:()=>({dataset:{num:'0'}})}});
+ assert.deepEqual(selected,[['artists','borealis']]);
+ const other=setup(()=>({results:[song('Hello','Adele'),{...song('Otra','Hello'),collectionId:88}]}));
+ other.find('Hello');await other.run();
+ assert.equal(other.api.options[0].title,'Hello');
+ assert.equal(other.api.options[0].artist,'Adele');
 });
