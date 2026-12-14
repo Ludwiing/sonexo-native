@@ -5,7 +5,66 @@ const floatingVideo=(()=>{
  const positions=new Map();
  const desktop=window.matchMedia?.('(min-width:681px) and (min-height:501px)');
  const reader=$('lyricDock'),transport=$('transportDock');
- let detached=false,free=false;
+ let detached=false,free=false,sizing=null;
+ const sizes=new Map();
+ function fitSize(width,height,paired){
+  const view=window.visualViewport;
+  const maxH=(view?.height??window.innerHeight)-8;
+  const maxW=(view?.width??window.innerWidth)-8;
+  // Dejar al menos 120 px de letra tras las barras y el video 16:9.
+  const overhead=window.innerHeight<=680?168:216;
+  const w=limit(width,paired?332:280,paired?Math.min(maxW,(maxH-overhead)*16/9):maxW);
+  const h=limit(height,paired?overhead+Math.max(200,w*9/16):160,maxH);
+  return {w,h};
+ }
+ function applySize(el,size){
+  if(!size){
+   el.style.removeProperty('width');el.style.removeProperty('height');return;
+  }
+  const {w,h}=fitSize(size.w,size.h,el===group);
+  el.style.width=w+'px';el.style.height=h+'px';
+ }
+ function bindSize(button){
+  const direction=button.classList.contains('left')?-1:1;
+  function adjust({area,rect},dx,dy){
+   const size=fitSize(area.miniW+dx*direction,area.miniH+dy,area.el===group);
+   sizes.set(area.el,size);
+   applySize(area.el,size);
+   const dw=size.w-area.miniW,dh=size.h-area.miniH;
+   move({...area,width:Math.max(0,area.width-dw),height:Math.max(0,area.height-dh)},
+    rect.left-(direction<0?dw:0),rect.top);
+  }
+  button.onpointerdown=e=>{
+   if(sizing||drag||e.button!==0||!e.isPrimary)return;
+   button.setPointerCapture(e.pointerId);
+   sizing={...currentPoint(),id:e.pointerId,handle:button,x:e.clientX,y:e.clientY};
+  };
+  button.onpointermove=e=>{
+   const state=sizing;
+   if(!state||state.id!==e.pointerId)return;
+   state.dx=e.clientX-state.x;state.dy=e.clientY-state.y;
+   if(!state.frame)state.frame=requestAnimationFrame(()=>{
+    state.frame=0;
+    adjust(state,state.dx,state.dy);
+   });
+  };
+  button.onpointerup=e=>{
+   if(sizing?.id!==e.pointerId)return;
+   if(sizing.frame)adjust(sizing,e.clientX-sizing.x,e.clientY-sizing.y);
+   cancel();resize();
+  };
+  button.onlostpointercapture=button.onpointercancel=e=>{if(sizing?.id===e.pointerId){cancel();resize()}};
+  const reset=()=>{sizes.delete(surface());positions.delete(mode());resize()};
+  button.ondblclick=reset;
+  button.onclick=e=>{if(!e.detail)reset()};
+  button.onkeydown=e=>{
+   const n=e.shiftKey?48:12;
+   const delta={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,-n],ArrowDown:[0,n]}[e.key];
+   if(!delta)return;
+   e.preventDefault();e.stopPropagation();
+   adjust(currentPoint(),...delta);
+  };
+ }
  function labels(){
   if(!desktop)return;
   for(const [id,title,icon] of [
@@ -23,6 +82,8 @@ const floatingVideo=(()=>{
   if(!desktop)return;
   free=desktop.matches&&!active&&!reader.hidden&&(dock.hidden||!!$('youtubeFrame').querySelector('iframe'));
   reader.classList.toggle('freeLyrics',free);
+  applySize(reader,free&&sizes.get(reader));
+  applySize(group,detached&&!reader.hidden&&sizes.get(group));
   const grip=$('lyricDrag');
   if(grip)grip.disabled=!(free||detached);
   if(!free)reader.style.removeProperty('transform');
@@ -110,9 +171,10 @@ const floatingVideo=(()=>{
   positions.delete('mini');
  }
  function resize(){
-  if(layoutFrame||dock.hidden&&reader?.hidden&&!free)return;
+  if(sizing||layoutFrame||dock.hidden&&reader?.hidden&&!free)return;
   layoutFrame=requestAnimationFrame(()=>{
    layoutFrame=0;
+   if(sizing)return;
    cancel();layout();
    if(dock.hidden&&!free)return;
    const area=bounds();
@@ -127,6 +189,12 @@ const floatingVideo=(()=>{
   });
  }
  function cancel(){
+  if(sizing){
+   const {frame,handle,id}=sizing;
+   sizing=null;
+   if(frame)cancelAnimationFrame(frame);
+   if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
+  }
   if(!drag)return;
   const {id,handle}=drag;
   drag=null;
@@ -147,7 +215,7 @@ const floatingVideo=(()=>{
  }
  function bindDrag(handle){
   handle.onpointerdown=e=>{
-   if(drag||e.button!==0||!e.isPrimary)return;
+   if(sizing||drag||e.button!==0||!e.isPrimary)return;
    const {area,rect}=currentPoint();
    handle.setPointerCapture(e.pointerId);
    drag={handle,id:e.pointerId,area,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top};
@@ -183,6 +251,7 @@ const floatingVideo=(()=>{
  bindDrag(handle);
  function bindLyrics(grip){
   bindDrag(grip);
+  for(const button of reader.querySelectorAll('.readerSize'))bindSize(button);
   resize();
  }
  function listen(on){

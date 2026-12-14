@@ -25,7 +25,10 @@ async function openLyricReader(v,refresh=false){
   '<div class="lyricSong">'+picture(v.a)+'<span class="desc"><b dir="auto">'+esc(v.title)+
   '</b><small dir="auto">'+esc(v.artist)+'</small></span>'+sampleButton(v)+'</div>'+
   '<div id="lyricStatus" role="status">'+tr('Buscando la letra…','Finding lyrics…')+'</div>'+
-  '<div id="lyricLines" dir="auto" hidden></div><div id="lyricSource"></div></article>';
+  '<div id="lyricLines" dir="auto" hidden></div><div id="lyricSource"></div></article>'+
+  ['left','right'].map(side=>'<button type="button" class="readerSize '+side+'" aria-label="'+
+   tr('Cambiar tamaño de la ventana','Resize window')+'" title="'+
+   tr('Arrastra o usa las flechas. Doble clic para restablecer','Drag or use arrows. Double-click to reset')+'"></button>').join('');
  dock.hidden=false;$('closeLyrics').onclick=closeLyricReader;
  if(typeof floatingVideo!=='undefined')floatingVideo.bindLyrics($('lyricDrag'));
  loadArt(dock);syncLyricButtons();syncPlayer();

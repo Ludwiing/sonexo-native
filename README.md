@@ -286,6 +286,8 @@ Cada campo admite de 2 a 48 elementos o puede quedar vacío. Para recuperar la f
 
 Al comparar álbumes, para cada métrica de composición se busca la mejor coincidencia de cada pista de A en B y luego de cada pista de B en A. Se promedian los resultados disponibles de ambas direcciones. Varias pistas pueden compartir su mejor pareja. Conviene revisar la cobertura, ya que una única pareja con ficha puede determinar toda la similitud armónica de dos discos.
 
+En escritorio, arrastra una esquina inferior de la ventana de letras para redimensionarla. Con el video separado, cambia el tamaño de todo el conjunto. Cada vista recuerda su tamaño durante la sesión. Usa las flechas con la esquina enfocada para ajustar el tamaño o haz doble clic para restablecerlo.
+
 ### Qué ocurre al comparar letras
 
 Pulsa **Letra** en el reproductor para abrir el [lector](src/features/player/lyric-reader.js). El [servidor](api/lyrics.js) consulta [LRCLIB](https://lrclib.net/) por título e intérprete y contrasta la edición con el álbum. Prefiere una coincidencia exacta y descarta versiones incompatibles. El lector mantiene los saltos de línea y enlaza la fuente. Si la pista es instrumental, falta la letra o el proveedor está temporalmente indisponible, explica lo sucedido.

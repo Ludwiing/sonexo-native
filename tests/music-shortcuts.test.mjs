@@ -12,7 +12,7 @@ const record={id:'1234:',a:album,t:'',title:album.title,artist:album.artist};
 function setup(options={}){
  const calls=[],nodes={},locale={language:'es'};
  const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v},classList:{toggle(k,v){this[k]=v}},dataset:{}};
- const env={$,graph:{records:[{depth:0}]},cur:track,mode:'style',ic:k=>'['+k+']',
+ const env={$,autoVideoOn:()=>true,graph:{records:[{depth:0}]},cur:track,mode:'style',ic:k=>'['+k+']',
   fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>',
   applePlayback:{connected:false},spotifyPlayback:{connected:false},services:{},notify:()=>{},audio:{},previewRetry:false,youtubePlayback:{search:v=>'youtube/'+v.title},awaitingVideo:false,fullProblem:false,
   navigator:{language:'es-DO'},samples:new Map(),clean:s=>s.toLowerCase(),
@@ -39,6 +39,7 @@ test('Solo el origen aparece junto a Play y los tres accesos están en la barra 
  syncMusicServices();
  assert.equal($('player').classList.servicesOnly,true);
  assert.equal($('activeSource').hidden,true);
+ assert.equal($('playYouTube')['aria-current'],'true');
  assert.equal($('playApple')['aria-label'],'Escuchar en Apple Music · ¿Tú / yo? · José & Luz');
  locale.language='en';syncMusicServices();
  assert.equal($('playSpotify')['aria-label'],'Listen on Spotify · ¿Tú / yo? · José & Luz');

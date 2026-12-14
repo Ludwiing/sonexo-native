@@ -94,6 +94,25 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
   prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
+test('Cerrar YouTube recupera la barra en reposo sin iniciar otro video',async()=>{
+ const {tapYouTube,videos,$,current}=setup({auto:true});
+ tapYouTube();await flush();
+ $('closeAudio').onclick();
+ assert.equal(current(),null);
+ assert.equal($('seek').disabled,true);
+ assert.equal(Number($('seek').value),0);
+ assert.equal($('playYouTube').getAttribute('aria-current'),'true');
+ assert.equal($('playYouTube').getAttribute('aria-pressed'),'false');
+ assert.equal($('activeSource').hidden,true);
+ $('closeAudio').onclick();
+ assert.equal($('player').classList.minimized,true);
+ $('closeAudio').onclick();
+ assert.equal($('player').classList.minimized,false);
+ assert.equal(videos.length,1);
+ tapYouTube();await flush();
+ assert.equal($('seek').disabled,false);
+});
+
 test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usada en la siguiente',async()=>{
  const {startAlbum,tapYouTube,videos,calls,$,tracks,isRunning}=setup();
  startAlbum();await flush();

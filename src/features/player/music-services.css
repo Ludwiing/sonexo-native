@@ -275,16 +275,28 @@
   #playerTools #musicServices:has(+ [hidden]) { flex: 1; margin-inline: auto }
 }
 
-/* La misma ficha permanece visible cuando se cierra el visor. */
-#player.servicesOnly.withSong { padding-block: 7px; border-radius: 20px }
-#player.servicesOnly.withSong #playerMain { display: flex; flex-wrap: nowrap; gap: 8px }
-#player.servicesOnly #playerMain > :not(#playerArt,.playing,#playerStart),
-#player.servicesOnly #playerMain #seek { display: none }
-#player.servicesOnly.withSong #playerArt { display: block; width: 42px; margin: 0; flex: none }
-#player.servicesOnly.withSong #playerArt .art { width: 100%; border-radius: 10px }
-#player.servicesOnly.withSong #playerStart { order: 1; flex: none; width: 40px; height: 40px }
-#player.servicesOnly.withSong .playing { order: 0; flex: 1; min-width: 0; text-align: center }
-#player.servicesOnly.withSong #now {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
+/* En escritorio conservar las dos filas del reproductor al cerrar el video. */
+#player.servicesOnly.withSong { padding-block: 8px; border-radius: 20px }
+#player.servicesOnly.withSong #playerMain { display: flex }
+#player.servicesOnly #playerMain :is(#toggleAudio,#prevAudio,#nextAudio,#listenMore,#storeLink) { display: none }
+#player.servicesOnly.withSong #seek:disabled { opacity: 1; cursor: default }
+#player.servicesOnly.withSong #volumeButton:disabled { opacity: .75; cursor: default }
+@container transport (max-width: 505px) {
+  #player.servicesOnly.withSong #playerArt { display: block; width: 42px; flex: none }
+  #player.servicesOnly.withSong #playerArt .art { width: 100%; border-radius: 10px }
+}
+@media (max-width:680px), (max-height:500px) {
+  #player.servicesOnly.withSong { padding-block: 7px }
+  #player.servicesOnly.withSong #playerMain { flex-wrap: nowrap; gap: 8px }
+  #player.servicesOnly.withSong :is(#volumeButton,#closeAudio,#seek) { display: none }
+  #player.servicesOnly.withSong #playerArt { margin: 0 }
+  #player.servicesOnly.withSong #playerStart { order: 1; flex: none; width: 40px; height: 40px }
+  #player.servicesOnly.withSong .playing { order: 0; flex: 1; min-width: 0; text-align: center }
+  #player.servicesOnly.withSong #now {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
+  }
+}
+@media (min-width:681px) and (min-height:501px) {
+  #player.servicesOnly.minimized :is(#playerTools,#volumeButton,#seek) { display: none }
 }

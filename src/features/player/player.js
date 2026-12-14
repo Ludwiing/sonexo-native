@@ -102,7 +102,17 @@ function syncPlayer(){
  more.hidden=Boolean(streaming||directApple)||loadingSample;
  more.textContent=awaitingVideo||previewIssue?'Videos':tr('Escuchar más','Listen more');
  more.setAttribute('aria-label',awaitingVideo||previewIssue?tr('Elegir otro video de YouTube','Choose another YouTube video'):tr('Escuchar más y conectar mi cuenta','Listen more and connect my account'));
- $('seek').disabled=awaitingVideo;
+ $('seek').disabled=!currentSample||awaitingVideo;
+ if(currentSample||loadingSample||cur?.id!==minimizedSong)minimizedSong=null;
+ const compact=!!minimizedSong;
+ $('player').classList.toggle('minimized',compact);
+ $('closeAudio').setAttribute('aria-label',compact?tr('Expandir reproductor','Expand player'):
+  currentSample||loadingSample?tr('Cerrar reproductor','Close player'):tr('Minimizar reproductor','Minimize player'));
+ const closeIcon=compact?'plus':'x';
+ if($('closeAudio').dataset.ic!==closeIcon){
+  $('closeAudio').dataset.ic=closeIcon;
+  $('closeAudio').innerHTML=ic(closeIcon);
+ }
  $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
  for(const b of document.querySelectorAll('[data-sample]')){
   const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
@@ -528,7 +538,12 @@ seekBar.oninput=()=>{
 $('toggleAudio').onclick=toggleAudio;
 $('prevAudio').onclick=()=>playAt(position-1,-1);
 $('nextAudio').onclick=advanceAudio;
-$('closeAudio').onclick=stopSample;
+let minimizedSong=null;
+$('closeAudio').onclick=()=>{
+ if(currentSample||loadingSample)return stopSample();
+ minimizedSong=minimizedSong?null:cur?.id;
+ syncPlayer();
+};
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-sample],#playYouTube');if(!b)return;
  e.stopPropagation();cancelClick();

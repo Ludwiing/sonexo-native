@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const code=readFileSync(new URL('../src/features/player/floating-video.js',import.meta.url),'utf8');
-function setup(expanded=false,bar=null){
+function setup(expanded=false,bar=null,desktop=false){
  const events=new Map(),frames=new Set(),captured=new Set(),classes=new Set();
  const window={innerWidth:390,innerHeight:844,
   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)};
@@ -20,14 +20,24 @@ function setup(expanded=false,bar=null){
  };
  const nodes={player:bar,youtubeDock:dock,youtubeDrag:handle,youtubeMaximize:{hidden:true}};
  if(expanded)nodes.mediaDock={...dock,offsetWidth:390,offsetHeight:470,style:{...dock.style,transform:"translate3d(600px,200px,0)"}};
- const env={$:id=>nodes[id],window,limit:(x,a,b)=>Math.max(a,Math.min(x,b)),
+ if(desktop){
+  window.matchMedia=()=>({matches:true});
+  nodes.youtubeSize={setAttribute(){}};
+  nodes.youtubeMaximize.setAttribute=()=>{};
+  nodes.youtubeFrame={querySelector:()=>({})};
+  nodes.lyricDrag={...handle};
+  nodes.corner={...handle,classList:{contains:k=>k==='left'}};
+  nodes.lyricDock={...dock,offsetWidth:360,offsetHeight:410,style:{...dock.style},
+   querySelectorAll:()=>[nodes.corner],classList:{toggle(k,v){this[k]=v}}};
+ }
+ const env={$:id=>nodes[id],window,tr:x=>x,ic:x=>x,limit:(x,a,b)=>Math.max(a,Math.min(x,b)),
   getComputedStyle:()=>({getPropertyValue:k=>({'--safe-top':'44px','--safe-bottom':'34px'})[k]}),
   requestAnimationFrame:fn=>{frames.add(fn);return fn},cancelAnimationFrame:fn=>frames.delete(fn)};
  const api=Function(...Object.keys(env),code+';return floatingVideo')(...Object.values(env));
  if(expanded)Object.assign(window,{innerWidth:1152,innerHeight:900});else api.set(true);
  const point=(clientX,clientY,pointerId=1)=>({button:0,isPrimary:true,clientX,clientY,pointerId});
  const where=()=>dock.getBoundingClientRect();
- return {api,group:nodes.mediaDock,captured,classes,events,frames,dock,handle,where,point,window};
+ return {api,nodes,group:nodes.mediaDock,captured,classes,events,frames,dock,handle,where,point,window};
 }
 
 test('Arrastrar permite una posición libre, respeta las zonas seguras e ignora el segundo dedo',()=>{
@@ -92,4 +102,39 @@ test('La barra está fuera del visor y la miniatura nace por encima de sus contr
  const {api,where,dock}=setup(true,{getBoundingClientRect:()=>bar});
  api.set(true);
  assert(where().top+dock.offsetHeight<=bar.top-12);
+});
+
+test('Letra y video guardan dimensiones independientes, limitadas a la pantalla',()=>{
+ const {api,nodes,frames,group,point,captured}=setup(true,null,true);
+ const flush=()=>{for(const fn of frames)fn();frames.clear()};
+ const {corner,lyricDock:reader}=nodes;
+ api.bindLyrics(nodes.lyricDrag);flush();
+ assert.equal(reader.classList.freeLyrics,true);
+ corner.onpointerdown(point(770,490));
+ corner.onpointermove(point(670,550));
+ corner.onpointermove(point(650,560));
+ assert.equal(frames.size,1);
+ api.resize();flush();
+ assert.equal(reader.style.width,'480px');
+ assert.equal(reader.style.height,'480px');
+ corner.onpointerup(point(650,560));flush();
+ assert.equal(captured.size,0);
+ api.set(true);
+ assert.equal(reader.style.width,undefined);
+ group.style.transform='translate3d(520px,150px,0)';
+ corner.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
+ assert.equal(group.style.width,'402px');
+ corner.onpointerdown(point(508,620));
+ corner.onpointerup(point(508,620));flush();
+ corner.onpointerdown(point(508,620));
+ corner.onpointermove(point(-2000,2400));
+ corner.onpointerup(point(-2000,2400));flush();
+ assert(parseFloat(group.style.width)<=1144);
+ assert.equal(group.style.height,'892px');
+ api.set(false);flush();
+ assert.equal(group.style.width,undefined);
+ assert.equal(reader.style.width,'480px');
+ corner.ondblclick();flush();
+ assert.equal(reader.style.width,undefined);
+ assert.equal(reader.style.height,undefined);
 });

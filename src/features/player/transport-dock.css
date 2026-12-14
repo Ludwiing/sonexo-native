@@ -74,3 +74,21 @@
 #lyricDrag:not(:disabled)::before { display: block }
 #lyricDrag:disabled { opacity: 1; cursor: default }
 #lyricDrag:active:not(:disabled) { cursor: grabbing }
+
+#lyricDock .readerSize { display: none }
+@media (min-width:681px) and (min-height:501px) {
+  #lyricDock.freeLyrics .readerSize,
+  #youtubeDock.detached:not([hidden]) ~ #lyricDock .readerSize {
+    display: grid; place-items: center; position: absolute; bottom: 0;
+    width: 26px; height: 26px; padding: 0; border: 0; background: transparent;
+    cursor: nwse-resize; touch-action: none; user-select: none; color: #c4c4d0;
+  }
+  .readerSize.right { right: 0 }
+  #lyricDock .readerSize.left { left: 0; cursor: nesw-resize; transform: scaleX(-1) }
+  .readerSize::after {
+    content: ''; width: 11px; height: 11px;
+    background: linear-gradient(135deg, transparent 42%, currentColor 43% 51%, transparent 52% 67%, currentColor 68% 76%, transparent 77%);
+  }
+  #lyricDock .readerSize:is(:hover,:focus-visible,:active) { color: var(--accent); outline-offset: -3px }
+  #lyricDock .lyricReader { padding-bottom: 26px }
+}

@@ -162,7 +162,8 @@ const playerTools=(()=>{
   player.classList.toggle('withSong',song);
   if(!start.hidden){
    showPlayer(v.title,v.a);
-   setPlayerNote(v.artist);
+   const credit=v.artist+' · '+names[idleSource()];
+   setPlayerNote(credit,credit,v.artist,v.artist);
    start.setAttribute('aria-label',tr('Reproducir ','Play ')+v.title+' · '+v.artist);
   }
   if(song){

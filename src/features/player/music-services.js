@@ -74,6 +74,11 @@ function bindMusicLinks(v){
  bind($('playSpotify'),providers.spotify,spotifyPage);
 }
 
+// Resaltar el destino de Play sin iniciar el proveedor ni marcar audio activo.
+function idleSource(){
+ return autoVideoOn()?'youtube':playbackSource()||'apple';
+}
+
 // Los accesos siguen al reproductor, aunque se explore otra rama del mapa.
 function syncMusicServices(){
  const player=$('player'),target=currentSample||(!graph?.atlas&&cur);
@@ -83,8 +88,9 @@ function syncMusicServices(){
  bindMusicLinks(target);
  const source=streaming?.service==='soundcloud'?'soundcloud':streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':streaming?Object.keys(providers).find(k=>providers[k]===streaming):
   awaitingVideo?'youtube':currentSample&&!fullProblem&&!loadingSample?'preview':'';
+ const selected=!currentSample&&!loadingSample&&target.t?idleSource():source;
  for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud']]){
-  $(id).setAttribute('aria-current',String(source===service||source==='preview'&&service==='apple'));
+  $(id).setAttribute('aria-current',String(selected===service||selected==='preview'&&service==='apple'));
  }
  const video=$('playYouTube'),playing=source==='youtube'&&isRunning();
  video.setAttribute('aria-pressed',String(playing));
