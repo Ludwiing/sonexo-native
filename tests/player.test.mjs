@@ -49,7 +49,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
   removeAttribute(name){delete this[name]}
   load(){this.currentTime=0}
  }
- const calls=[],moves=[],messages=[],seek=[];
+ const calls=[],moves=[],messages=[],seek=[],finished=[];
  const provider={
   async play(v,cb){
    calls.push({v,cb});
@@ -71,7 +71,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  };
  const graph={records:[]};
  const env={
-  picture:album=>album.title,loadArt(){},
+  picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
@@ -90,7 +90,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
- return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
+ return {...api,$,tracks,graph,finished,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
   prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
@@ -637,4 +637,17 @@ test('El deslizador gobierna las dos muestras de Apple Music que suenan al mismo
  assert(loopMotion.setVolume(.5));
  $('playerLoop').onclick();
  assert.equal(audio.volume,.5);
+});
+
+test('Antes de avanzar la cola se completa el zoom de la pista saliente una sola vez',async()=>{
+ for(const connected of [false,true]){
+  const {playQueue,tracks,calls,audio,finished,current}=setup({connected});
+  playQueue(tracks,'album');await flush();
+  const end=connected?calls[0].cb.ended:audio.onended;
+  assert.deepEqual(finished,[]);
+  end();await flush();
+  assert.deepEqual(finished,[tracks[0]]);
+  assert.equal(current(),tracks[1]);
+  end();assert.equal(finished.length,1);
+ }
 });

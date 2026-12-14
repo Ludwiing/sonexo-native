@@ -35,14 +35,12 @@ const idleOrbit=(()=>{
   plane.style.removeProperty('--orbit-matrix');
   plane.style.removeProperty('--orbit-inverse');
  }
- // El reloj angular es continuo aunque el usuario adelante la pista.
- // Solo la apertura depende de la posición. El centro y el relevo final
- // coinciden con la mitad del tema y el inicio del fundido de Affinity Loop.
+ // La cámara sigue la duración completa. El fundido de audio tiene su
+ // propio reloj y no adelanta el final del recorrido visual.
  function expansion(seconds,duration){
   if(!Number.isFinite(seconds)||!Number.isFinite(duration)||duration<=0)return null;
-  const half=duration/2,end=duration-Math.min(3,duration*.2);
-  const t=seconds<=half?seconds/half:(end-seconds)/(end-half);
-  return .5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,t)));
+  const progress=Math.max(0,Math.min(1,seconds/duration));
+  return .5-.5*Math.cos(2*Math.PI*progress);
  }
  function pace(playing){
   const bpm=graph.tempo||(playing&&currentSample.bpm);
@@ -110,8 +108,10 @@ const idleOrbit=(()=>{
    }else{
     // Si el usuario pausa, la apertura se queda en ese punto. La rotación
     // de fondo sigue disponible tras cinco segundos, incluso sin audio.
-    const amount=playing?expansion(loopMotion.elapsed(now),loopMotion.duration):null;
-    orbitZoom(elapsed,amount);
+    const seconds=playing?loopMotion.elapsed(now):null;
+    const duration=loopMotion.duration;
+    const amount=expansion(seconds,duration);
+    orbitZoom(elapsed,amount,seconds>=duration/2,duration);
    }
    motion.advanceLights?.(now);
    cost=performance.now()-begin;

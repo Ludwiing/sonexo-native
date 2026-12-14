@@ -441,7 +441,11 @@ function followPlayback(){
  loopMotion.sync();
 };
 $('playerLoop').onclick=()=>toggleLoop(currentSample||cur);
-function playbackEnded(){loopMotion.finish();advanceAudio()}
+function playbackEnded(){
+ loopMotion.finish();
+ if(typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
+ advanceAudio();
+}
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el
 // tramo recorrido si cambió, incluso al arrastrar o saltar de canción.
 function updateSeek(value){

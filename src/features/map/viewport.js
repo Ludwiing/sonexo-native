@@ -84,7 +84,9 @@ function setTransform(continuous=false,automatic=false){
  if(graph){showBranches(continuous,automatic);explorer3d.render(automatic)}
  if(!automatic||lastWireZoom==null||Math.abs(lastWireZoom-zoom)>=.005)syncWireZoom();
  const badge=$('zoomVal');
- const caption=level<7.5?Math.round(zoom*100)+'%':tr('N ','L ')+Math.round(level);
+ // El redondeo normal anunciaría el 100 % varios segundos antes del relevo.
+ const percent=graph?.orbitLens?.returning&&zoom<1?Math.min(99,Math.round(zoom*100)):Math.round(zoom*100);
+ const caption=level<7.5?percent+'%':tr('N ','L ')+Math.round(level);
  if(badge.textContent!==caption)badge.textContent=caption;
  const title=(level>=7.5?tr('Nivel ','Level ')+Math.round(level)+' · ':'')+tr('Restablecer zoom','Reset zoom');
  if(badge.title!==title)badge.title=title;
@@ -93,33 +95,45 @@ function setTransform(continuous=false,automatic=false){
 }
 // Un único recorrido por canción. Un salto del cursor, una pestaña que
 // vuelve a estar visible o el primer dato tardío se absorben sin un tirón.
-function orbitZoom(ms,amount){
- const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,amount:0,target:0};
+function orbitZoom(ms,amount,returning=false,duration=0){
+ const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,target:0};
+ let nextLevel=level;
  if(amount!=null){
-  // El gesto puede haber fijado otro zoom durante la expansión. Conservar
-  // la separación visible mientras la cámara vuelve a seguir la música.
+  // La ida parte del encuadre manual. El extremo común garantiza que la
+  // vuelta siempre acerque la vista al nivel cero (100 %).
+  const peak=Math.max(0,lens.base)+.58;
+  const target=returning?peak*amount:lens.base+(peak-lens.base)*amount;
   const spread=graph.orbitAmount??0;
-  if(Math.abs(amount-lens.target)>.035||(!lens.target&&Math.abs(amount-spread)>.035&&lens.blend==null)){
-   lens.from=lens.amount;
+  // La pendiente máxima del coseno es π/duración. En clips cortos,
+  // un cuadro lento puede avanzar mucho sin que el usuario haya saltado.
+  const expected=duration>0?Math.PI*ms/(duration*1000):0;
+  const jumped=Math.abs(amount-lens.target)>expected+.035||
+   Math.abs(target-(lens.targetLevel??level))>expected*Math.max(peak,peak-lens.base)+.08;
+  const endpoint=amount===1||returning&&amount===0;
+  if(endpoint)lens.blend=1;
+  else if(jumped){
+   lens.fromLevel=level;
    lens.spreadFrom=spread;
    lens.blend=0;
   }
   lens.target=amount;
+  lens.targetLevel=target;
+  lens.returning=returning;
   if(lens.blend<1){
    const t=lens.blend=Math.min(1,lens.blend+ms/1700);
    const f=t*t*(3-2*t);
-   lens.amount=lens.from+(amount-lens.from)*f;
+   nextLevel=lens.fromLevel+(target-lens.fromLevel)*f;
    graph.orbitAmount=lens.spreadFrom+(amount-lens.spreadFrom)*f;
-  }else graph.orbitAmount=lens.amount=amount;
+  }else{
+   nextLevel=target;
+   graph.orbitAmount=amount;
+  }
  }
- // Abrir el campo para revelar la órbita exterior en equipos con margen.
- // La separación entre planetas crece al mismo tiempo que el campo visual.
- const nextLevel=lens.base+.58*lens.amount;
  // Espaciar solo las actualizaciones subpíxel del zoom. Las portadas,
  // las líneas y los haces continúan moviéndose a la frecuencia de dibujo.
  if(motion.lightweight&&explorer3d.enabled){
   lens.elapsed=(lens.elapsed||0)+ms;
-  if(nextLevel===level||lens.elapsed<100&&Math.abs(nextLevel-level)<.002&&lens.amount>0&&lens.amount<1){
+  if(nextLevel===level||lens.elapsed<100&&Math.abs(nextLevel-level)<.002&&lens.target>0&&lens.target<1){
    explorer3d.render(true);return;
   }
   lens.elapsed%=100;
@@ -129,6 +143,17 @@ function orbitZoom(ms,amount){
  const shift=(graph.center.y-graph.h/2)*(zoom-next);
  ty+=shift;lens.offset+=shift;
  setTransform(false,true);
+}
+// El proveedor puede cambiar de pista entre dos fotogramas. Completar
+// también la cámara antes de que el historial restaure la escala manual.
+function finishOrbitZoom(track){
+ const lens=graph?.orbitLens;
+ if(!track||graph?.root?.id!==track.id||lens?.targetLevel==null)return;
+ ty-=lens.offset;
+ delete graph.orbitLens;
+ delete graph.orbitAmount;
+ level=0;zoom=1;
+ scheduleMapTransform();
 }
 function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;

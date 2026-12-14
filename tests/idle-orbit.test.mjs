@@ -22,7 +22,7 @@ function setup(space=false,sample={id:'song',t:'A'}){
   loopMotion:{duration:0,elapsed:()=>now/1000},
   explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint)=>{
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
-  }},quickMap:false,orbitZoom:(ms,amount)=>{camera.ms+=ms;camera.amount=amount},
+  }},quickMap:false,orbitZoom:(ms,amount,returning)=>{camera.ms+=ms;camera.amount=amount;camera.returning=returning},
   stage:{classList:{contains:k=>classes.has(k)}},results:{hidden:true},overlay:{hidden:true},
   plane:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
    style:{setProperty:(k,value)=>{
@@ -97,10 +97,10 @@ test('El avance es suave, con tempo acotado y sin acelerones al cambiar de posic
  }
 });
 
-test('Una sola expansión alcanza el máximo en la mitad exacta y termina antes del relevo',()=>{
+test('El alejamiento máximo ocurre a mitad de pista y el regreso continúa durante el fundido',()=>{
  for(const seconds of [7,30,184,273,7200]){
   const {orbit,step,camera,env}=setup(true);
-  const half=seconds/2,end=seconds-Math.min(3,seconds*.2);
+  const half=seconds/2;
   let elapsed=0;
   env.loopMotion.duration=seconds;
   env.loopMotion.elapsed=()=>elapsed;
@@ -110,14 +110,18 @@ test('Una sola expansión alcanza el máximo en la mitad exacta y termina antes 
   let last=0;
   for(let i=1;i<=100;i++){
    const next=at(half*i/100);
+   assert.equal(camera.returning,i===100);
    assert(next>last);last=next;
   }
   assert.equal(last,1);
   for(let i=1;i<=100;i++){
-   const next=at(half+(end-half)*i/100);
+   const next=at(half+half*i/100);
+   assert(camera.returning);
    assert(next<last);last=next;
   }
   assert.equal(last,0);
+  assert(at(seconds-Math.min(3,seconds*.2))>0);
+  assert(at(seconds-.01)>0);
   assert.equal(at(seconds),0);
   assert.equal(at(seconds+5),0);
   env.loopMotion.duration=0;

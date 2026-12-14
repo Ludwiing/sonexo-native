@@ -273,6 +273,8 @@ function cameraDepth(){
  const target=Math.max(0,Math.floor(level+.56));
  if(graph.orbitLens){
   const depth=graph.orbitLens.depth;
+  // Al regresar desde una vista lejana, retirar los anillos que ya no caben.
+  if(graph.orbitLens.returning&&target<depth)return target;
   // Durante el vaivén móvil conservar las ramas que eligió el usuario.
   // El pellizco manual sigue abriendo todos los niveles del mapa.
   return motion.saving||motion.lightweight?depth:Math.max(depth,Math.min(depth+1,target));
