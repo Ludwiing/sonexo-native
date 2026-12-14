@@ -160,9 +160,11 @@ const playerTools=(()=>{
   $('songActions').hidden=!song;
   start.hidden=!song||!!currentSample||loadingSample;
   player.classList.toggle('withSong',song);
-  // En otras ramas aún se puede reproducir la portada que se está mirando.
-  const center=app.querySelector('.center .focus-actions');
-  if(center)center.hidden=!!(song&&v.id===cur.id&&!graph.atlas&&!graph.disc);
+  if(!start.hidden){
+   showPlayer(v.title,v.a);
+   setPlayerNote(v.artist);
+   start.setAttribute('aria-label',tr('Reproducir ','Play ')+v.title+' · '+v.artist);
+  }
   if(song){
    $('playerAlbum').hidden=v.a.origin==='kworb';
    syncSave();

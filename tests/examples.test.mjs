@@ -14,12 +14,12 @@ function start(path){
  const location=new URL(path,'https://localhost/'),query={value:''},events=[];
  const env={
   indexRelatedReleases(){},galaxies:{fromUrl:()=>false},window:{addEventListener(){}},location,query,$:()=>({}),document:{addEventListener(){}},help(){},settings(){},
-  startChart:()=>{events.push('chart');return 'ready'},
+  startChart:()=>events.push('chart'),
   enterNetwork:(kind,key)=>events.push([kind,key]),
   openMusicSearch:()=>events.push(['search',query.value]),
   restoreService:()=>{events.push('account');location.search=''},
   resumeTransfer:()=>events.push('transfer'),
-  automaticVideo:{start:ready=>events.push(ready)}
+  automaticVideo:{start:()=>events.push('ready')}
  };
  Function(...Object.keys(env),read('main.js'))(...Object.values(env));
  return events;

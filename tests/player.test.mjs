@@ -160,9 +160,11 @@ test('Una búsqueda vacía inicia la muestra de la pista elegida y mantiene el �
  assert.equal($('seek').disabled,false);
 });
 
-test('YouTube automático comienza con la selección y descarta errores de videos anteriores',async()=>{
- const {tracks,followServiceSelection,videos,calls,audio,current,$,offers}=setup({connected:false,auto:true});
- await followServiceSelection(tracks[0]);await followServiceSelection(tracks[0]);
+test('YouTube automático espera a Play, sigue la selección y descarta errores de videos anteriores',async()=>{
+ const {tracks,playSample,followServiceSelection,videos,calls,audio,current,$,offers}=setup({connected:false,auto:true});
+ await followServiceSelection(tracks[0]);
+ assert.equal(videos.length,0);
+ await playSample(tracks[0]);await followServiceSelection(tracks[0]);
  assert.equal(videos.length,1);
  videos[0].cb.blocked();assert.equal(audio.src,undefined);
  assert.equal($('toggleAudio').disabled,false);
@@ -178,6 +180,19 @@ test('YouTube automático comienza con la selección y descarta errores de video
  assert.equal(audio.paused,true);
 });
 
+test('Cerrar el video vuelve a la portada y permite explorar sin abrir otro visor',async()=>{
+ const {tracks,playSample,followServiceSelection,videos,current,$}=setup({connected:false,auto:true});
+ await playSample(tracks[0]);
+ $('closeAudio').onclick();
+ await followServiceSelection(tracks[1]);
+ assert.equal(current(),null);
+ assert.equal(videos.length,1);
+ assert.equal($('player').classList.servicesOnly,true);
+ await playSample(tracks[1]);
+ assert.equal(videos.length,2);
+ assert.equal(current(),tracks[1]);
+});
+
 test('Con YouTube automático desactivado, un video manual no reproduce otro al navegar',async()=>{
  const {tracks,followServiceSelection,tapYouTube,videos}=setup({connected:false,auto:false});
  await followServiceSelection(tracks[0]);assert.equal(videos.length,0);
@@ -185,10 +200,10 @@ test('Con YouTube automático desactivado, un video manual no reproduce otro al 
 });
 
 test('El loop prepara una sola vez el video que corresponde y lo entrega al visor al terminar',async()=>{
- const {tracks,graph,$,followServiceSelection,prepared,stopped,videos,navigator,document}=setup({connected:false,auto:true});
+ const {tracks,graph,$,playSample,prepared,stopped,videos,navigator,document}=setup({connected:false,auto:true});
  const [one,two,three]=tracks;
  graph.records=[{v:two,depth:0,parent:-1,score:6},{v:three,depth:0,parent:-1,score:9}];
- await followServiceSelection(one);$('playerLoop').onclick();
+ await playSample(one);$('playerLoop').onclick();
  const cb=videos[0].cb;
  cb.progress(.2,215);
  document.hidden=true;cb.progress(.45,215);document.hidden=false;
@@ -201,9 +216,9 @@ test('El loop prepara una sola vez el video que corresponde y lo entrega al viso
 });
 
 test('Desactivar el loop cancela la preparación sin detener el video',async()=>{
- const {tracks,graph,$,followServiceSelection,prepared,cancelled,videos,isRunning}=setup({connected:false,auto:true});
+ const {tracks,graph,$,playSample,prepared,cancelled,videos,isRunning}=setup({connected:false,auto:true});
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:6}];
- await followServiceSelection(tracks[0]);$('playerLoop').onclick();
+ await playSample(tracks[0]);$('playerLoop').onclick();
  videos[0].cb.progress(.7,180);$('playerLoop').onclick();
  assert.equal(prepared.length,1);assert.equal(cancelled.length,1);assert.ok(isRunning());
 });

@@ -8,22 +8,24 @@ function page({service='',autoplay='on',restoring=false}={}){
  const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
   query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
   playbackChoice:()=>service,playSample:v=>songs.push(service+':'+v.t),followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
- const api=Function(...Object.keys(env),code+';return {auto:automaticVideo,restore(){pendingService=Promise.resolve().then(()=>{pendingService=null})},change(){renderId++}}')(...Object.values(env));
+ const api=Function(...Object.keys(env),code+';return {auto:automaticVideo,restore(){return pendingService=Promise.resolve().then(()=>{pendingService=null})},change(){renderId++}}')(...Object.values(env));
  if(restoring)api.restore();
  return {...api,$,saved,songs,env};
 }
-test('Al abrir el mapa, YouTube automático respeta la cuenta restaurada y la preferencia local',async()=>{
- for(const [service,autoplay,expected] of [['','on',1],['','off',0],['youtube','on',1],['apple','on',1],['spotify','on',1]]){
-  const p=page({service,autoplay,restoring:!!service});
-  await p.auto.start(Promise.resolve());
-  assert.equal(p.songs.length,expected);
- }
-});
-test('El ranking no puede iniciar audio después de cambiar de selección o abrir la búsqueda',async()=>{
- for(const interrupt of [p=>p.change(),p=>p.env.query.value='Drake',p=>p.env.overlay.hidden=false,p=>p.auto.set(false)]){
-  const p=page(),start=p.auto.start(Promise.resolve());interrupt(p);await start;
+test('El inicio muestra la selección y reserva la fuente para Play, sin iniciar audio',()=>{
+ for(const [service,autoplay,expected] of [['','on',true],['','off',false],['apple','on',false],['spotify','on',false]]){
+  const p=page({service,autoplay});
+  p.auto.start();
+  assert.equal(p.auto.enabled(),expected);
   assert.deepEqual(p.songs,[]);
  }
+});
+test('Restaurar una cuenta no inicia el video ni sustituye la selección',async()=>{
+ const p=page(),restoring=p.restore();
+ p.auto.start();assert.equal(p.auto.enabled(),false);
+ await restoring;
+ assert.equal(p.auto.enabled(),true);
+ assert.deepEqual(p.songs,[]);
 });
 test('La barra del mismo video incluye arrastre, separar y acoplar',()=>{
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');

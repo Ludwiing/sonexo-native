@@ -49,16 +49,19 @@ const isRunning = () => streaming ? streamPlaying : !audio.paused;
 // Conservar solo la leyenda actual en ambos idiomas. Un cambio de idioma
 // no reemplaza el audio, el iframe ni la reproducción en curso.
 let playerNote;
-function setPlayerNote(es,en=es){
- playerNote=[es,en];
- $('by').textContent=tr(es,en);
+const compactCredits=typeof window!=='undefined'&&window.matchMedia?.('(max-width:680px), (max-height:500px)');
+function setPlayerNote(es,en=es,shortEs=es,shortEn=en){
+ playerNote=[es,en,shortEs,shortEn];
+ $('by').textContent=compactCredits?.matches?tr(shortEs,shortEn):tr(es,en);
 }
+compactCredits?.addEventListener?.('change',()=>{if(playerNote)setPlayerNote(...playerNote)});
 function refreshPlayerLanguage(){
  // Un error anterior puede contener texto del servicio en otro idioma.
  if(fullProblem)fullProblem=(names[playbackSource()]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
  if(typeof videoList!=='undefined')videoList.translate();
+ if(typeof floatingVideo!=='undefined')floatingVideo.labels();
  const frame=$('youtubeFrame').querySelector('iframe');
  if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
  syncPlayer();
@@ -66,9 +69,12 @@ function refreshPlayerLanguage(){
 function credit(v) {
  if(awaitingVideo)return setPlayerNote('YouTube · Elige un video','YouTube · Choose a video');
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
- const by = prefix + v.artist + ' · ';
- if(streaming)setPlayerNote(by+names[playbackSource()]);
- else setPlayerNote('Fragmento · Apple Music · '+prefix+v.artist,'Preview · Apple Music · '+prefix+v.artist);
+ const artist=prefix+v.artist;
+ if(streaming){
+  const full=artist+' · '+names[playbackSource()];
+  setPlayerNote(full,full,artist,artist);
+ }else setPlayerNote('Fragmento · Apple Music · '+artist,'Preview · Apple Music · '+artist,
+  'Fragmento · '+artist,'Preview · '+artist);
 }
 
 function syncPlayer(){
@@ -399,15 +405,15 @@ function toggleAudio(){
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
 }
 // Al confirmar una canción en el mapa, conservar la salida activa.
-// Solo la selección confirmada inicia YouTube. Inspeccionar o girar no inicia audio.
+// En reposo, navegar solo cambia la ficha. Play inicia la sesión.
 function followServiceSelection(v){
- if(!v?.t||v.id===currentSample?.id||loopOn&&!currentSample&&v.id===loopSeed?.id)return;
+ if(!v?.t||!currentSample||v.id===currentSample.id)return;
  if(v.a?.origin==='soundcloud'){
   if(autoVideoOn()||streamPlaying)playSample(v);
   return;
  }
  const autoplay=autoVideoOn();
- if(!autoplay&&(!currentSample||!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering)))return;
+ if(!autoplay&&(!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering)))return;
  if(!autoplay&&singleVideo&&typeof automaticVideo!=='undefined')return;
  const video=autoplay||singleVideo;
  if(!video&&streaming!==currentService())return;

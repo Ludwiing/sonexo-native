@@ -33,17 +33,17 @@ function setup(getLyrics,language='es',autoplay=false){
  return {...api,$,play,starts,restores,video:pause=>api.video(pause,on=>restores.push(on))};
 }
 
-test('Letra inicia en el toque, respeta YouTube automático y conserva una canción distinta',async()=>{
+test('Letra no inicia YouTube en reposo y conserva una canción distinta',async()=>{
  for(const enabled of [true,false]){
   const {open,video,playing,starts,restores}=setup(async()=>row,'es',enabled);
   const song={...track,id:'same'};
   const loading=open(song);
-  assert.deepEqual(starts,enabled?[song]:[]);
+  assert.deepEqual(starts,[]);
   await loading;
   playing(song);video(()=>assert.fail('No interrumpir el video'));
   await open({...other,id:'different'});assert.deepEqual(restores,[]);
   await open({...song});assert.deepEqual(restores,[enabled]);
-  assert.equal(starts.length,Number(enabled));
+  assert.equal(starts.length,0);
  }
 });
 

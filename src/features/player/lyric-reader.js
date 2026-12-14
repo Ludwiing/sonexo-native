@@ -1,4 +1,4 @@
-// La letra ocupa una fila propia. No mover ni reconstruir el iframe al abrirla.
+// La letra y el video comparten ventana solo al sacar el visor en escritorio.
 let lyricReaderRevision=0,lyricTrack=null;
 function syncLyricButtons(){
  for(const [button,v] of [['playerLyrics',currentSample||(typeof cur==='undefined'?null:cur)],['showLyrics',typeof cur==='undefined'?null:cur]]){
@@ -9,6 +9,7 @@ function closeLyricReader(){
  ++lyricReaderRevision;lyricTrack=null;
  const dock=$('lyricDock');
  dock.hidden=true;dock.replaceChildren();syncLyricButtons();
+ if(typeof floatingVideo!=='undefined')floatingVideo.resize();
 }
 async function openLyricReader(v,refresh=false){
  if(!v?.t)return;
@@ -17,7 +18,8 @@ async function openLyricReader(v,refresh=false){
  const title=tr('Letra','Lyrics'),view=++lyricReaderRevision,dock=$('lyricDock');
  lyricTrack=v;
  dock.setAttribute('aria-label',title);
- dock.innerHTML='<div class="lyricHead">'+ic('lyrics')+'<b>'+title+' · '+esc(v.title)+'</b>'+
+ dock.innerHTML='<div class="lyricHead"><button type="button" id="lyricDrag" disabled>'+ic('lyrics')+
+  '<b>'+title+' · '+esc(v.title)+'</b></button>'+
   '<button type="button" class="icon" id="closeLyrics" aria-label="'+tr('Cerrar letra','Close lyrics')+'">'+ic('x')+'</button></div>'+
   '<article class="lyricReader" tabindex="0">'+
   '<div class="lyricSong">'+picture(v.a)+'<span class="desc"><b dir="auto">'+esc(v.title)+
@@ -25,12 +27,11 @@ async function openLyricReader(v,refresh=false){
   '<div id="lyricStatus" role="status">'+tr('Buscando la letra…','Finding lyrics…')+'</div>'+
   '<div id="lyricLines" dir="auto" hidden></div><div id="lyricSource"></div></article>';
  dock.hidden=false;$('closeLyrics').onclick=closeLyricReader;
+ if(typeof floatingVideo!=='undefined')floatingVideo.bindLyrics($('lyricDrag'));
  loadArt(dock);syncLyricButtons();syncPlayer();
  dock.querySelector('.lyricSong .sample').sampleItem=v;
- // Activar el visor en el mismo toque, sin esperar la consulta de la letra.
- // Si se está escuchando otra canción, respetar esa sesión y su cola.
- if(!currentSample&&autoVideoOn())playOnYouTube(v);
- else if(streaming===youtubePlayback&&currentSample&&currentSample.id===v.id)
+ // Leer la letra en reposo no debe arrancar una sesión.
+ if(streaming===youtubePlayback&&currentSample&&currentSample.id===v.id)
   youtubePlayback.showForLyrics(autoVideoOn());
  const status=$('lyricStatus'),lines=$('lyricLines');
  try{

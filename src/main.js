@@ -22,17 +22,15 @@ document.addEventListener('keydown',ev=>{
 });
 countVisit();
 let restoredPlayback;
-const chartReady=startChart(()=>restoredPlayback=playbackReload.restore());
+startChart(()=>restoredPlayback=playbackReload.restore());
 const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
 if(!restoredPlayback&&!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
 window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
 restoreService();
 resumeTransfer();
-if(restoredPlayback){
- automaticVideo.start(chartReady,false);
- playbackReload.resume(restoredPlayback);
-}else if(shortGalaxy)galaxies.fromShortLink().then(loaded=>automaticVideo.start(Promise.resolve(),loaded));
-else automaticVideo.start(chartReady);
+automaticVideo.start();
+if(restoredPlayback)playbackReload.resume(restoredPlayback);
+else if(shortGalaxy)galaxies.fromShortLink();
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
 // Solo las búsquedas de las guías pueden iniciarse desde un fragmento.

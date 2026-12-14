@@ -3,11 +3,38 @@ const floatingVideo=(()=>{
  const dock=$('youtubeDock'),group=$('mediaDock'),handle=$('youtubeDrag'),restore=$('youtubeMaximize');
  let active=false,drag=null,layoutFrame=0,temporary=false;
  const positions=new Map();
+ const desktop=window.matchMedia?.('(min-width:681px) and (min-height:501px)');
+ const reader=$('lyricDock'),transport=$('transportDock');
+ let detached=false,free=false;
+ function labels(){
+  if(!desktop)return;
+  for(const [id,title,icon] of [
+   ['youtubeSize',desktop.matches?tr('Separar video','Pop out video'):tr('Minimizar video','Minimize video'),desktop.matches?'detach':'shrink'],
+   ['youtubeMaximize',desktop.matches?tr('Acoplar al reproductor','Dock in player'):tr('Maximizar video','Maximize video'),desktop.matches?'shrink':'full']
+  ]){
+   const button=$(id);
+   button.title=title;button.setAttribute('aria-label',title);button.innerHTML=ic(icon);
+  }
+ }
+ function layout(){
+  detached=!!(desktop?.matches&&active&&!temporary);
+  dock.classList.toggle('detached',detached);
+  dock.classList.toggle('floating',active&&!detached);
+  if(!desktop)return;
+  free=desktop.matches&&!active&&!reader.hidden&&(dock.hidden||!!$('youtubeFrame').querySelector('iframe'));
+  reader.classList.toggle('freeLyrics',free);
+  const grip=$('lyricDrag');
+  if(grip)grip.disabled=!(free||detached);
+  if(!free)reader.style.removeProperty('transform');
+  if(detached||free)dock.style.removeProperty('transform');
+  if(!detached&&group&&!group.offsetWidth)group.style.removeProperty('transform');
+ }
  // En horizontal estrecho el video ocupa su propia celda, separado de la barra.
  function surface(){
-  return !active&&group?.offsetWidth?group:dock;
+  if(free)return reader;
+  return detached||(!active&&group?.offsetWidth)?group:dock;
  }
- const mode=(el=surface())=>active?'mini':el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
+ const mode=(el=surface())=>free?'lyrics':detached?'detached':active?'mini':el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
  function bounds(){
   const el=surface(),viewport=window.visualViewport;
   const styles=getComputedStyle(el);
@@ -37,7 +64,9 @@ const floatingVideo=(()=>{
   const height=Math.max(0,bottom-el.offsetHeight-y);
   // En el teléfono se conserva el hueco del reproductor en la cuadrícula.
   const relative=styles.position==='relative';
-  const baseX=relative?el.offsetLeft:0,baseY=relative?el.offsetTop:0;
+  const origin=free&&styles.position==='absolute'?transport.getBoundingClientRect():null;
+  const baseX=origin?origin.left+transport.clientLeft:relative?el.offsetLeft:0;
+  const baseY=origin?origin.top+transport.clientTop:relative?el.offsetTop:0;
   return {el,x,y,width,height,baseX,baseY,map,miniW:el.offsetWidth,miniH:el.offsetHeight};
  }
  function clearOffset(){
@@ -81,23 +110,25 @@ const floatingVideo=(()=>{
   positions.delete('mini');
  }
  function resize(){
-  if(layoutFrame||dock.hidden)return;
+  if(layoutFrame||dock.hidden&&reader?.hidden&&!free)return;
   layoutFrame=requestAnimationFrame(()=>{
    layoutFrame=0;
-   if(dock.hidden)return;
-   cancel();
+   cancel();layout();
+   if(dock.hidden&&!free)return;
    const area=bounds();
    if(!area.map)clearOffset();
    const point=temporary?{x:0,y:0}:positions.get(mode());
    if(area.el===group)dock.style.removeProperty('transform');
    if(point)place(area,point);
+   else if(free)place(area,{x:Math.max(0,1-16/Math.max(1,area.width)),y:Math.min(1,80/Math.max(1,area.height))});
+   else if(detached)group.style.removeProperty('transform');
    else if(active)defaultMini(area);
    else area.el.style.removeProperty('transform');
   });
  }
  function cancel(){
   if(!drag)return;
-  const {id}=drag;
+  const {id,handle}=drag;
   drag=null;
   if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
   dock.classList.remove('dragging');
@@ -114,39 +145,46 @@ const floatingVideo=(()=>{
   const {area,right,bottom}=currentPoint();
   move(area,area.x+(!bottom?area.width:0),area.y+(right?area.height:0));
  }
- handle.onpointerdown=e=>{
-  if(drag||e.button!==0||!e.isPrimary)return;
-  const {area,rect}=currentPoint();
-  handle.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,area,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top};
-  dock.classList.add('dragging');
- };
- function slide(e){
-  if(!drag||drag.id!==e.pointerId)return;
-  const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
-  if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-  drag.moved=true;
-  move(drag.area,drag.left+dx,drag.top+dy);
+ function bindDrag(handle){
+  handle.onpointerdown=e=>{
+   if(drag||e.button!==0||!e.isPrimary)return;
+   const {area,rect}=currentPoint();
+   handle.setPointerCapture(e.pointerId);
+   drag={handle,id:e.pointerId,area,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top};
+   dock.classList.add('dragging');
+  };
+  function slide(e){
+   if(!drag||drag.id!==e.pointerId)return;
+   const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+   if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+   drag.moved=true;
+   move(drag.area,drag.left+dx,drag.top+dy);
+  }
+  handle.onpointermove=slide;
+  handle.onpointerup=e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   slide(e);
+   const tap=!drag.moved;
+   cancel();
+   if(tap)shiftCorner();
+   else if(active)resize();
+  };
+  handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancel()};
+  handle.onclick=e=>{if(!e.detail)shiftCorner()};
+  handle.onkeydown=e=>{
+   const step=e.shiftKey?48:12;
+   const offset={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key];
+   if(!offset)return;
+   e.preventDefault();e.stopPropagation();
+   const {area,rect}=currentPoint();
+   move(area,rect.left+offset[0],rect.top+offset[1]);
+  };
  }
- handle.onpointermove=slide;
- handle.onpointerup=e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  slide(e);
-  const tap=!drag.moved;
-  cancel();
-  if(tap)shiftCorner();
-  else if(active)resize();
- };
- handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancel()};
- handle.onclick=e=>{if(!e.detail)shiftCorner()};
- handle.onkeydown=e=>{
-  const step=e.shiftKey?48:12;
-  const offset={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key];
-  if(!offset)return;
-  e.preventDefault();e.stopPropagation();
-  const {area,rect}=currentPoint();
-  move(area,rect.left+offset[0],rect.top+offset[1]);
- };
+ bindDrag(handle);
+ function bindLyrics(grip){
+  bindDrag(grip);
+  resize();
+ }
  function listen(on){
   const method=on?'addEventListener':'removeEventListener';
   window[method]('resize',resize);
@@ -161,17 +199,21 @@ const floatingVideo=(()=>{
   cancel();
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=0;
-  dock.classList.toggle('floating',on);
+  layout();
   restore.hidden=!on;
   dock.style.removeProperty('transform');
   if(!group)listen(on);
   if(on){
    const area=bounds();
    if(temporary)place(area,{x:0,y:0});
-   else if(!positions.has('mini'))defaultMini(area);
-   else place(area,positions.get('mini'));
-  }else if(group&&positions.has(mode()))place(bounds(),positions.get(mode()));
+   else if(positions.has(mode()))place(area,positions.get(mode()));
+   else if(detached)group.style.removeProperty('transform');
+   else defaultMini(area);
+  }else if(free)resize();
+  else if(group&&positions.has(mode()))place(bounds(),positions.get(mode()));
  }
+ labels();
+ desktop?.addEventListener?.('change',()=>{labels();resize()});
  if(group){
   listen(true);
   // Una letra larga y una rotación del dispositivo cambian los límites.
@@ -180,8 +222,9 @@ const floatingVideo=(()=>{
    observer.observe(group);observer.observe(dock);
    const map=$('stage')?.parentElement;
    if(map)observer.observe(map);
-   if($('lyricDock'))observer.observe($('lyricDock'));
+   if(reader)observer.observe(reader);
+   if(desktop&&transport)observer.observe(transport);
   }
  }
- return {set,switchSide,get active(){return active}};
+ return {set,switchSide,bindLyrics,resize,labels,get active(){return active}};
 })();

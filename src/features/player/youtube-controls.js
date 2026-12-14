@@ -5,26 +5,14 @@ const automaticVideo=(()=>{
  const eligible=()=>!pendingService&&!['apple','spotify'].includes(playbackChoice());
  function enabled(){return started&&active&&eligible()}
  function set(on){active=on;save('youtubeAutoplay',on?'on':'off')}
- function start(chart,playInitial=true){
+ function start(){
   started=true;
   syncServiceLabels();
-  if(!playInitial||!active||currentSample||!cur?.t)return;
-  const initial=renderId,request=sampleRequest;
-  // Dar tiempo al ranking para sustituir la copia local antes de abrir el visor.
-  function begin(){
-   if(!active||initial!==renderId||request!==sampleRequest||currentSample||
-      !overlay.hidden||!results.hidden||query.value||query===document.activeElement)return;
-   if(document.hidden){document.addEventListener('visibilitychange',begin,{once:true});return}
-   if(enabled())followServiceSelection(cur);
-   else if(!pendingService&&['apple','spotify'].includes(playbackChoice()))playSample(cur);
-  }
-  const ranking=Promise.race([chart,new Promise(resolve=>setTimeout(resolve,180))]);
-  return Promise.allSettled([ranking,pendingService]).then(begin);
  }
  function markup(){
   if(!eligible())return '';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
-   '</b><small>'+tr('Reproducir al elegir una canción en el mapa','Play when selecting a song on the map')+
+   '</b><small>'+tr('Usar YouTube al pulsar ▶ y seguir los cambios de canción','Use YouTube on play and follow song changes')+
    '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>';
  }
  function bind(v){
@@ -39,7 +27,7 @@ const automaticVideo=(()=>{
     syncServiceLabels();accountPanel();return;
    }
    syncServiceLabels();
-   if(v?.t){dismiss();if(currentSample?.id===v.id&&queue[position])playAt(position);else playSample(v)}
+   if(v?.t){dismiss();if(currentSample?.id===v.id&&queue[position]&&isRunning())playAt(position)}
   };
  }
  return {start,enabled,set,markup,bind};

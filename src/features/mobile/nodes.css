@@ -197,3 +197,19 @@
   #plane .node.center .focus-actions > .sample { width: 34px; height: 34px }
   #plane .band .node .coverPlay { display: none }
 }
+
+/* En primer plano la portada crece, las acciones mantienen su tamaño táctil. */
+#plane:not(.wide) .node.center:not(.entity) .focus-actions:has(#centerLoop) {
+  transform: scale(min(1, var(--inverse,1)));
+  transform-origin: top center;
+}
+/* Al ampliar la portada, mantener la fila al alcance sobre su mitad inferior. */
+#plane.closeSong .node.center:not(.entity) .focus-actions:has(#centerLoop) {
+  position: absolute; top: calc(var(--s) / 2 + min(7dvh,54px) * var(--inverse));
+  margin: 0; z-index: 2;
+}
+@media (min-width:681px) and (min-height:501px) {
+  body:has(#youtubeDock:not([hidden],.floating,.detached) iframe) #stage {
+    translate: 0 clamp(-115px,40dvh - 392px,0px);
+  }
+}

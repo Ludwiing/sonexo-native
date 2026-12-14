@@ -329,6 +329,7 @@ function showBranches(continuous=false,automatic=false){
   graph.applied3d=explorer3d.enabled;
   graph.appliedQuick=quickMap;
   plane.classList.toggle('wide',zoom<.966);
+  plane.classList.toggle('closeSong',zoom>1.2);
   plane.classList.toggle('distant',zoom<.66);
   plane.classList.toggle('far',far);
   plane.classList.toggle('orbitFocus',far&&graph.orbitLens?.base<=.4);
