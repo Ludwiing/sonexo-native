@@ -1,6 +1,6 @@
 let noteTimer;
 function notify(message,ms=2800){clearTimeout(noteTimer);$('toast').textContent=message;$('toast').hidden=false;noteTimer=setTimeout(()=>$('toast').hidden=true,ms)}
-function sourceName(v){return v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
+function sourceName(v){return v.a.origin==='soundcloud'?'SoundCloud':v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
 function row(v,idx,search=false){
  return '<button '+(search?'role="option" id="opt'+idx+'" aria-selected="false" ':'')+'class="result" data-num="'+idx+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+' · '+(v.t?tr('Canción','Song'):tr('Álbum','Album'))+(v.a.year?' · '+v.a.year:'')+(v.a.origin?' · '+sourceName(v):'')+'</small></span>'+ic(v.t?'music':'disc')+'</button>'
 }

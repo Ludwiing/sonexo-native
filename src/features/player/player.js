@@ -20,7 +20,7 @@ function planNextVideo(fraction,seconds){
  // Resolver la pista una vez. El reproductor activo sigue siendo el único.
  Promise.resolve(youtubePlayback.prepare?.(next)).catch(()=>{});
 }
-const playbackSource=()=>streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
+const playbackSource=()=>streaming?.service==='soundcloud'?'soundcloud':streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
 function videoFailureText(issue){
  let text;
  switch(issue?.reason){
@@ -59,6 +59,7 @@ function refreshPlayerLanguage(){
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
  if(typeof videoList!=='undefined')videoList.translate();
+ youtubePlayback.syncEye?.();
  const frame=$('youtubeFrame').querySelector('iframe');
  if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
  syncPlayer();
@@ -255,6 +256,7 @@ function showPlayer(title,album){
 async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null){
  if(!queue[index])return stopSample();
  fullProblem='';previewIssue=issue;
+ if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
  if(!directProvider&&!previewOnly&&autoVideoOn())video=true;
  const nextVideo=!directProvider&&!previewOnly&&(video||currentService()===youtubePlayback)?queue[index]:undefined;
  const handoff=!directProvider&&!video&&loopOn&&!streaming&&!currentService()&&
@@ -278,7 +280,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
  try{
   // Si el oyente conectó una cuenta, la primera pulsación debe esperar
   // a que vuelva la sesión. Sin cuenta, el gesto táctil sigue siendo inmediato.
-  if(!video&&!previewOnly&&typeof pendingService!=='undefined'&&pendingService){
+  if(!directProvider&&!video&&!previewOnly&&typeof pendingService!=='undefined'&&pendingService){
    setPlayerNote('Recuperando tu sesión…','Restoring your session…');
    await pendingService;
    if(token!==sampleRequest)return;
@@ -294,6 +296,11 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    const valid=()=>token===sampleRequest && streaming===provider;
    const fallback=(message,reason,code)=>{
     if(!valid())return;
+    if(provider.service==='soundcloud'){
+     stopSample();
+     return soundcloudLibrary.open(v,v.a.url,tr('No se pudo reproducir en SoundCloud. Comprueba el enlace o elige otra canción.',
+      'SoundCloud playback failed. Check the link or choose another track.'));
+    }
     if(provider===youtubePlayback){
      const issue=provider.issue?.(v)||{reason,code};
      notify(tr('YouTube no pudo reproducir esta canción. Probando el fragmento de Apple Music.',
@@ -394,6 +401,10 @@ function toggleAudio(){
 // Solo la selección confirmada inicia YouTube. Inspeccionar o girar no inicia audio.
 function followServiceSelection(v){
  if(!v?.t||v.id===currentSample?.id||loopOn&&!currentSample&&v.id===loopSeed?.id)return;
+ if(v.a?.origin==='soundcloud'){
+  if(autoVideoOn()||streamPlaying)playSample(v);
+  return;
+ }
  const autoplay=autoVideoOn();
  if(!autoplay&&(!currentSample||!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering)))return;
  if(!autoplay&&singleVideo&&typeof automaticVideo!=='undefined')return;
@@ -436,6 +447,7 @@ function followPlayback(){
  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
   openLyricReader(currentSample,true);
  if(typeof rememberListen==='function')rememberListen(currentSample);
+ if(!loopOn&&streaming?.service==='soundcloud'&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
  loopMotion.begin();

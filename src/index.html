@@ -237,6 +237,7 @@
           <button id="youtubeReplace" aria-label="Otro video" title="Otro video">Otro video</button>
           <button hidden id="youtubePip" aria-label="Imagen en imagen" title="Imagen en imagen"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/></svg></button>
           <button class="icon" id="youtubeMove" aria-label="Mover video" title="Mover video" data-ic="compare"></button>
+          <button hidden type="button" class="icon" id="youtubeEye" aria-label="Video de YouTube" aria-controls="youtubeDock" aria-expanded="true" data-ic="eye"></button>
           <button class="icon" id="youtubeSize" aria-label="Minimizar video" title="Minimizar video" aria-controls="youtubeDock" data-ic="shrink"></button>
           <button hidden class="icon" id="youtubeMaximize" aria-label="Maximizar video" title="Maximizar video" aria-controls="youtubeDock" data-ic="full"></button>
           <button class="icon" id="youtubeClose" aria-label="Cerrar video" data-ic="x"></button>
@@ -249,6 +250,7 @@
 
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
       <div hidden id="spotifyFrame"></div>
+      <div hidden id="soundcloudFrame"></div>
       <div id="playerMain">
         <div id="playerArt" aria-hidden="true"></div>
         <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
@@ -261,6 +263,7 @@
         </div>
         <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
         <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
+        <button hidden type="button" class="icon" id="playerEye" aria-label="Video de YouTube" aria-controls="youtubeDock" aria-expanded="true" data-ic="eye"></button>
         <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
         <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
       </div>
@@ -270,6 +273,7 @@
           <a id="playYouTube" target="_blank" rel="noopener noreferrer"><span data-ic="youtube"></span>YouTube</a>
           <a id="playApple" target="_blank" rel="noopener noreferrer"><span data-ic="appleMusic"></span>Apple Music</a>
           <a id="playSpotify" target="_blank" rel="noopener noreferrer"><span data-ic="spotify"></span>Spotify</a>
+          <button id="playSoundCloud" type="button" aria-label="SoundCloud" aria-haspopup="dialog"><span data-ic="soundcloud"></span>SoundCloud</button>
         </div>
         <div id="songActions" role="group" aria-label="Acciones de la canción">
           <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>

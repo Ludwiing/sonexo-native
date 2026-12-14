@@ -47,6 +47,8 @@ const scripts = [
   'features/player/loop-motion.js',
   'features/player/audio-session.js',
   'services/spotify-embed.js',
+  'services/soundcloud.js',
+  'features/library/soundcloud.js',
   'features/player/music-services.js',
   'features/player/player.js',
   'data/related-releases.js',

@@ -445,11 +445,19 @@ La [integración de MusicKit](src/services/apple-playback.js) espera a que se re
 
 La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth con PKCE y Web Playback SDK. Solicita los permisos `streaming` y `user-modify-playback-state`, guarda la sesión en `sessionStorage` y activa el tema verde. Requiere Spotify Premium y una cuenta autorizada para la aplicación. La conexión se pide al seleccionar Spotify si hace falta. Cuando falta la configuración de Sonexo, el [reproductor integrado](src/services/spotify-embed.js) utiliza identificadores públicos de los informes de Kworb o de la lista diaria. Spotify controla la disponibilidad y la duración del audio. Si no se identifica la pista, Sonexo avisa e intenta la muestra de Apple. Para desarrollo, `?advanced` permite configurar el Client ID público en la pestaña. Registra la URL de retorno indicada. Nunca compartas el secreto del cliente.
 
+### SoundCloud
+
+Abre **SoundCloud** en el reproductor, en **Tu música** o en **Guardados**. Pega el enlace público de una canción o playlist y pulsa **Añadir y reproducir**. También puedes pegar el enlace en el buscador principal. **Buscar en SoundCloud** abre la búsqueda del título y el artista en otra pestaña.
+
+La [biblioteca local](src/features/library/soundcloud.js) guarda enlaces y metadatos por navegador y perfil. Las playlists se incorporan como pistas individuales. Filtra por canción, artista o género y elige por dónde empezar. Al borrar los datos del sitio se pierde esta colección. Los «Me gusta» de la cuenta de SoundCloud no se sincronizan.
+
+El [reproductor](src/services/soundcloud.js) usa [oEmbed](https://developers.soundcloud.com/docs/oembed) y el [widget oficial](https://developers.soundcloud.com/docs/api/html5-widget). La disponibilidad y duración dependen de los permisos de cada pista y del territorio. Si el navegador bloquea el inicio automático, pulsa ▶ dentro del widget.
+
 ### Servicios del reproductor
 
-El reproductor reúne **YouTube**, **Apple Music** y **Spotify** junto con las acciones de letra, Affinity Loop, álbum, compartir y guardar. Antes de reproducir, los tres accesos corresponden a la selección central. Durante la reproducción siguen la pista actual, incluso en pausa o al explorar otro mapa. El selector resalta la fuente activa. Un toque solicita la reproducción dentro de Sonexo. Con Apple Music sin vincular se intenta el fragmento inmediatamente. Los enlaces externos se mantienen disponibles en el menú contextual.
+El reproductor reúne **YouTube**, **Apple Music**, **Spotify** y **SoundCloud** junto con las acciones de letra, Affinity Loop, álbum, compartir y guardar. Antes de reproducir, los accesos corresponden a la selección central. Durante la reproducción siguen la pista actual, incluso en pausa o al explorar otro mapa. El selector resalta la fuente activa. Un toque solicita la reproducción dentro de Sonexo. Con Apple Music sin vincular se intenta el fragmento inmediatamente. Los enlaces externos se mantienen disponibles en el menú contextual.
 
-El [control de volumen](src/features/player/player-tools.js) regula el video de YouTube, MusicKit, los fragmentos de Apple Music o el reproductor web de Spotify. Mueve el deslizador o toca el altavoz del panel para silenciar y recuperar el nivel anterior. Si el reproductor no admite el ajuste, por ejemplo en el visor incrustado de Spotify, el panel indica que uses los botones del dispositivo.
+El [control de volumen](src/features/player/player-tools.js) regula el video de YouTube, SoundCloud, MusicKit, los fragmentos de Apple Music o el reproductor web de Spotify. Mueve el deslizador o toca el altavoz del panel para silenciar y recuperar el nivel anterior. Si el reproductor no admite el ajuste, por ejemplo en el visor incrustado de Spotify, el panel indica que uses los botones del dispositivo.
 
 En la aplicación instalada en vertical, la barra inferior reserva hasta 12 px adicionales para el gesto de inicio. El buscador usa el mismo margen y se ajusta al teclado. En móvil, los haces comparten el ciclo de la órbita automática. La animación se suspende al cubrir el mapa con un panel o al ocultar la aplicación. El zoom manual conserva todos los niveles de detalle.
 

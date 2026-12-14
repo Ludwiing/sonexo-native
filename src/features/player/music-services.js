@@ -34,7 +34,7 @@ async function playFromService(v,name){
  if(name==='youtube')return playAt(position,1,false,true);
  if(service.connected){
   if(currentService()!==service)selectService(name);
-  return playAt(position);
+  return v.a?.origin==='soundcloud'?playAt(position,1,false,false,null,service):playAt(position);
  }
  if(name==='spotify'&&spotifyEmbed.identify(v))return playAt(position,1,false,false,null,spotifyEmbed);
  if(name==='spotify')notify(tr('Esta canción no está disponible en el reproductor de Spotify. Probando Apple Music.',
@@ -52,6 +52,10 @@ function bindMusicLinks(v){
   link.title=tr('Escuchar en ','Listen on ')+name+' · '+v.title+' · '+v.artist;
   link.setAttribute('aria-label',link.title);
  }
+ const cloud=$('playSoundCloud');
+ cloud.title=tr('Biblioteca de SoundCloud','SoundCloud library');
+ cloud.setAttribute('aria-label',cloud.title);
+ cloud.onclick=()=>soundcloudLibrary.open(v);
  const youtube=$('playYouTube');
  youtube.href=youtubePlayback.search(v);
  label(youtube,names.youtube);
@@ -77,9 +81,9 @@ function syncMusicServices(){
  player.hidden=!target;
  if(!target)return;
  bindMusicLinks(target);
- const source=streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':streaming?Object.keys(providers).find(k=>providers[k]===streaming):
+ const source=streaming?.service==='soundcloud'?'soundcloud':streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':streaming?Object.keys(providers).find(k=>providers[k]===streaming):
   awaitingVideo?'youtube':currentSample&&!fullProblem&&!loadingSample?'preview':'';
- for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify']]){
+ for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud']]){
   $(id).setAttribute('aria-current',String(source===service||source==='preview'&&service==='apple'));
  }
  const video=$('playYouTube'),playing=source==='youtube'&&isRunning();
@@ -93,7 +97,7 @@ function syncMusicServices(){
  badge.hidden=!source;
  if(!source)return;
  const name=names[source]||'Apple Music';
- const icon={apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'appleMusic'}[source];
+ const icon={soundcloud:'soundcloud',apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'appleMusic'}[source];
  badge.dataset.service=source;
  badge.title=tr('Fuente de audio','Audio source')+' · '+name;
  badge.setAttribute('aria-label',badge.title);

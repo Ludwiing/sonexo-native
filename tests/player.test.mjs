@@ -71,7 +71,7 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
  };
  const graph={records:[]};
  const env={
-  idleOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
+  soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
@@ -79,7 +79,7 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
   allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:()=>({criteria:["style","tempo"]}),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
-  validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube'},serviceName:'apple',youtubePlayback,
+  validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube',soundcloud:'SoundCloud'},serviceName:'apple',youtubePlayback,
   automaticVideo:auto==null?undefined:{enabled:()=>auto},currentService:()=>connected?provider:null,pendingService,appleSessionProblem
  };
  const api=spanishModule(...Object.keys(env),source+`
@@ -677,4 +677,19 @@ test('La barra manda sobre el reloj mientras se arrastra y también mueve el map
   $('nextAudio').onclick();await flush();
   assert.equal(positions.length,0);
  }
+});
+
+test('SoundCloud conserva su cola aunque YouTube automático esté activo y acompaña la barra de tiempo',async()=>{
+ const {playQueue,tracks,calls,videos,$,moves,seek,current}=setup({auto:true});
+ const rows=tracks.map((v,i)=>({...v,a:{...v.a,id:'sc-'+(i+1),origin:'soundcloud'}}));
+ playQueue(rows,'sc-library');
+ assert.equal(calls[0].v,rows[0]);assert.equal(videos.length,0);
+ assert.equal($('playSoundCloud').attrs['aria-current'],'true');
+ assert.equal($('activeSource').dataset.service,'soundcloud');
+ $('seek').value=63;$('seek').oninput();assert.deepEqual(seek,[.63]);
+ calls[0].cb.ended();
+ assert.equal(current(),rows[1]);assert.equal(calls[1].v,rows[1]);
+ assert.equal(moves.at(-1)[0],rows[1].id);
+ $('prevAudio').onclick();assert.equal(current(),rows[0]);assert.equal(videos.length,0);
+ $('closeAudio').onclick();
 });

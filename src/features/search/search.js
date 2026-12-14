@@ -118,6 +118,11 @@ matches.addEventListener('dblclick',ev=>{
  const el=ev.target.closest('[data-num]'),v=el&&options[+el.dataset.num];
  if(v&&!v.t&&!v.networkKind)doubleCover(ev,v);
 });
+query.addEventListener('paste',event=>{
+ const url=soundcloudPlayback.publicLink(event.clipboardData?.getData('text'));
+ if(!url)return;
+ event.preventDefault();closeSearch(true);soundcloudLibrary.open(null,url);
+});
 query.addEventListener('input',()=>{cancelClick();search()});query.addEventListener('focus',()=>{if(results.hidden)search()});
 query.onclick=()=>{if(results.hidden)search()};
 $('clear').onclick=()=>{query.value='';query.focus();search()};

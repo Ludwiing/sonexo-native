@@ -1,7 +1,7 @@
 // Apple Music abierto en un iframe y MusicKit autorizado para Sonexo tienen
 // sesiones independientes. Solo la segunda permite controlar el mapa.
 const providers = {apple: applePlayback, spotify: spotifyPlayback, youtube: youtubePlayback};
-const names = {apple: 'Apple Music', spotify: 'Spotify', youtube: 'YouTube'};
+const names = {apple: 'Apple Music', spotify: 'Spotify', youtube: 'YouTube', soundcloud: 'SoundCloud'};
 let serviceName = '', pendingService = null, appleRestoreError = null, restoreChoice = '';
 function playbackChoice(){ return serviceName || restoreChoice; }
 function currentService() {
@@ -155,6 +155,7 @@ function accountPanel(action) {
       tr('Retomar en YouTube · ','Resume on YouTube · ')+esc(resume.title)+' · '+Math.floor(resume.time/60)+':'+String(resume.time%60).padStart(2,'0')+' ↗</a>':'')+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
+    '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span>SoundCloud<small>'+tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button>'+
     (auto?.markup()||'')+quickVideo+youtubeAccess+
     (connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
       (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
@@ -169,6 +170,7 @@ function accountPanel(action) {
     (!videoMode&&appleSessionProblem() ? '<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>' : '')+
     '<p id="connectionStatus" role="status"></p></div>';
   const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
+  if(!videoMode)$('scAccount').onclick=()=>soundcloudLibrary.open(v);
   if($('openProfile'))$('openProfile').onclick=()=>profilePanel();
   if(!videoMode&&typeof galaxyCards!=='undefined')galaxyCards.bind(()=>accountPanel());
   const status=$('connectionStatus');

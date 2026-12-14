@@ -1,5 +1,5 @@
 /* Una indicación de origen junto a la canción. La selección vive en el reproductor. */
-#activeSource, #musicServices, #musicServices a {
+#activeSource, #musicServices, #musicServices :is(a,button) {
   display: flex;
   flex: none;
   align-items: center;
@@ -70,15 +70,15 @@
 #playerTools :is(.icon,a):is(:hover,:focus-visible), #volumeButton[aria-expanded=true] { background: #ffffff14; color: var(--ink) }
 #player #playerTools :focus-visible { outline-offset: -2px }
 #playerTools { gap: 8px }
-#songActions { justify-content: space-between; flex: 1 1 42%; max-width: 265px }
+#songActions { justify-content: space-between; flex: 1 1 34%; max-width: 265px }
 #musicServices {
-  flex: 1 1 58%;
+  flex: 1 1 66%;
   gap: 2px;
   border-radius: 24px;
   background: #07080e80;
   padding: 2px;
 }
-#musicServices a {
+#musicServices :is(a,button) {
   flex: 1 1 auto;
   min-width: 0;
   height: 38px;
@@ -89,10 +89,10 @@
   border: 1px solid transparent;
   color: #e6e6ec;
 }
-#musicServices a > span { display: flex; align-items: center; justify-content: center }
-#musicServices a[aria-current=true] { background: #ffffff16; border-color: #ffffff3b; color: white }
+#musicServices :is(a,button) > span { display: flex; align-items: center; justify-content: center }
+#musicServices :is(a,button)[aria-current=true] { background: #ffffff16; border-color: #ffffff3b; color: white }
 #player.servicesOnly { min-height: 0; padding-block: 5px; border-radius: 32px }
-#player.servicesOnly:not(.withSong) { width: min(365px, 100% - 16px) }
+#player.servicesOnly:not(.withSong) { width: min(450px, 100% - 16px) }
 #player.servicesOnly #playerMain { display: none }
 #player:has(#spotifyFrame:not([hidden])) #storeLink { display: none }
 #player #spotifyFrame { width: 100%; flex: none; height: 152px; line-height: 0; overflow: hidden; border-radius: 13px }
@@ -139,15 +139,15 @@
   #playerMain #playerArt { display: block; width: 48px; flex: none; margin: 0 7px 0 0 }
   #playerArt .art { width: 100%; border-radius: 9px }
 }
-@container transport (max-width: 599px) {
+@container transport (max-width: 642px) {
   #playerTools { gap: 4px }
-  #playerTools #musicServices { flex: 3; max-width: 180px }
-  #playerTools #musicServices a { flex: 1; font-size: 0; gap: 0; padding: 0; height: 38px }
+  #playerTools #musicServices { flex: 4; max-width: 188px }
+  #playerTools #musicServices :is(a,button) { flex: 1; font-size: 0; gap: 0; padding: 0; height: 38px }
   #playerTools #songActions { flex: 5 }
   #playerTools #songActions .icon { flex: 1; min-width: 0; max-width: 43px }
   #playerTools #playerStart { width: 34px; height: 34px }
   #playerTools #musicServices:has(+ [hidden]) { max-width: none }
-  #playerTools #musicServices:has(+ [hidden]) a { flex: 1 1 auto; font-size: 12px; gap: 4px }
+  #playerTools #musicServices:has(+ [hidden]) :is(a,button) { flex: 1 1 auto; font-size: 12px; gap: 4px }
   #playerMain .playing b { font-size: 14px }
 }
 @container transport (max-width: 385px) {
@@ -176,7 +176,7 @@
 .videoSelection #videoChoices { max-height: none; overflow: visible }
 .videoSelection .optionCount { margin: 0; padding: 6px 0; font-size: .85rem; color: #bbbcc6 }
 @media (max-height: 420px) and (orientation:landscape) {
-  #player:has(#spotifyFrame:not([hidden])) { max-height: 55dvh; overflow: auto }
+  #player:has(:is(#spotifyFrame,#soundcloudFrame):not([hidden])) { max-height: 55dvh; overflow: auto }
   /* Si el alto no permite apilar ambas superficies, dejar un hueco al lado. */
   body:has(#youtubeDock.floating:not([hidden])):has(#lyricDock[hidden]) #player {
     width: min(570px,100% - 224px);
@@ -194,4 +194,25 @@
 @container (max-width:409px) {
   #activeSource[data-service=preview], #activeSource[data-service=apple] { padding: 0; width: var(--touch,37px) }
   #activeSource:is([data-service=preview],[data-service=apple]) span { display: none }
+}
+
+/* SoundCloud se monta únicamente al pedir una canción. */
+:is(#playSoundCloud,#scSaved,#activeSource[data-service=soundcloud]) .ic,
+.accountPanel #scAccount svg:first-child, .scLibrary .result > .ic { color: #ff7538 }
+#soundcloudFrame { width: 100%; flex: none; line-height: 0 }
+#soundcloudFrame iframe { width: 100%; height: 166px; border: 0; border-radius: 13px }
+.scLibrary .scActions { display: flex; align-items: center; gap: 6px 15px; flex-wrap: wrap }
+.scLibrary .findPair { padding: 12px; font-size: 16px }
+.scLibrary #scCount { color: #ff915a; font-variant-numeric: tabular-nums }
+.scLibrary #scStatus:empty { display: none }
+.scLibrary #scStatus { color: #ffbe9b }
+.scLibrary .result { min-width: 0; flex: 1 }
+.scLibrary .result > .ic { width: 25px; height: 25px; flex: none }
+#scProbe iframe { border: none; width: 100%; height: 166px; border-radius: 12px }
+@container transport (max-width: 424px) {
+  #playerTools #musicServices:has(+ [hidden]) :is(a,button) { font-size: 0; gap: 0 }
+}
+@container transport (max-width: 352px) {
+  #playerTools #musicServices .ic { width: 18px; height: 18px }
+  #playerTools #musicServices { flex: 4; padding-inline: 0 }
 }

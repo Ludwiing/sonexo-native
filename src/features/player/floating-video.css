@@ -244,3 +244,20 @@
   }
   #stage { translate: var(--mini-x,0px) var(--mini-y,0px) }
 }
+
+/* El control inferior sigue disponible aunque el visor no ocupe la pantalla. */
+:is(#youtubeEye,#playerEye)[aria-expanded="true"] .eyeSlash { display: none }
+#playerEye[aria-expanded="false"] { color: var(--accent); background: #ffffff12 }
+#playerEye:focus-visible { outline-offset: -2px }
+#youtubeDock.floating #youtubeEye { display: none }
+@container (max-width: 404px) {
+  #youtubeDock:not(.floating):has(#youtubeEye:not([hidden])) #youtubeReplace {
+    font-size: 0; width: 32px; padding: 0;
+  }
+  #youtubeDock:not(.floating):has(#youtubeEye:not([hidden])) #youtubeReplace::before {
+    content: '⋯'; font-size: 22px; line-height: 1;
+  }
+}
+@container (max-width: 346px) {
+  #youtubeDock:not(.floating) .videoTools #youtubeEye { display: none }
+}
