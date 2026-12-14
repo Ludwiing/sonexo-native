@@ -58,26 +58,16 @@ header .logo {
   min-width: 40px;
   height: 40px;
   padding: 0;
-  margin-inline-end: 10px;
   gap: 8px;
   font-size: 21px;
   letter-spacing: -1px;
 }
 header .logo img { width: 35px; height: 35px; margin: 0; display: block }
-header .logo > span { display: grid; gap: 4px; align-content: center }
-header .logo small {
-  margin: 0;
-  font-size: 9px;
-  line-height: 10px;
-  letter-spacing: -.13px;
-  font-weight: 400;
-  color: #a8a9b8;
-}
 @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
   .wordmark {
     display: block;
-    width: 108px;
-    height: 18px;
+    width: 96px;
+    height: 16px;
     overflow: hidden;
     text-indent: -200%;
     background-color: currentColor;
@@ -195,8 +185,8 @@ header .segmented .ic { width: 17px; height: 17px; display: block }
 header .segmented [data-ic] { display: inline-flex }
 @container toolbar (max-width: 1469px) {
   .barStart,.barEnd { --separation: 5px }
-  header .logo small, header #history, header #help { display: none }
-  header .wordmark { width: 96px; height: 16px }
+  header #history, header #help { display: none }
+  header .logo { margin-inline-end: 4px }
   header #mobileMore { display: inline-flex }
   header .segmented { width: 426px }
   header .nav { margin-left: 6px }
@@ -204,7 +194,6 @@ header .segmented [data-ic] { display: inline-flex }
 @container toolbar (max-width: 1269px) {
   header .segmented { width: 360px }
   header .segmented [data-ic], header #musicAccount { display: none }
-  header .logo { margin-inline-end: 4px }
 }
 @container toolbar (max-width: 1169px) {
   .barStart,.barEnd { --separation: 4px }
@@ -222,7 +211,7 @@ header .segmented [data-ic] { display: inline-flex }
   header .segmented button { font-size: 13px }
 }
 @container toolbar (max-width: 699px) {
-  header .logo > span, header #lucky { display: none }
+  header .wordmark, header #lucky { display: none }
   header .logo { margin-inline-end: 0 }
 }
 @container toolbar (max-width: 609px) {

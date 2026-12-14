@@ -53,11 +53,7 @@
   .accountPanel #openApple.primary { width:100% }
   .accountPanel .externalMusic { justify-content:center; gap:6px 16px }
   .accountPanel .playbackOptions .chip { padding:0 13px }
-  .logo small { font-size:10px; margin-top:3px; letter-spacing:-.18px }
   .logo { gap:5px }
-}
-@media (max-width:372px) {
-  .logo small { display:none }
 }
 
 #player #storeLink {

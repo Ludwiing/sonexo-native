@@ -106,17 +106,6 @@ svg.ic {
   line-height: 1;
 }
 
-.logo span { text-align: left; white-space: nowrap }
-.logo small {
-  display: block;
-  font-size: 12px;
-  line-height: 1.25;
-  margin-top: 5px;
-  color: #b4b5c1;
-  font-weight: 450;
-  letter-spacing: .03px;
-}
-
 .logo img {
   color: var(--accent);
   width: 49px;
