@@ -589,3 +589,79 @@ test('YouTube silenciado o con volumen cero ofrece Activar sonido aunque no avis
   api.stop();assert.equal(timers.size,0);
  }
 });
+
+test('La primera respuesta en pausa del SDK recibe la orden de inicio aunque no envíe el evento 2',async()=>{
+ const {api,callbacks,players,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.getPlayerState=()=>2;p.ready();
+ const kick=[...timers].at(-1);kick();
+ assert.deepEqual(p.calls,['play']);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Un toque en Play concede un nuevo plazo y un error tardío no retira el video nuevo',async()=>{
+ const {api,callbacks,players,timers}=setup({fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.getVideoUrl=()=>watch(video);p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(3);
+ const [initial]=timers;
+ api.resumeAudio();assert(!timers.has(initial));assert(api.buffering);
+ p.state(1);
+ await api.play(other,callbacks);
+ p.events.onError({data:150,target:p});
+ assert.equal(api.url,watch(custom));assert.deepEqual(api.failedIds(other),[]);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('La búsqueda descarta las dos ediciones agotadas sin perder enlaces ni bloquear una reasignación',async()=>{
+ const song={artist:'Wham!',title:'Last Christmas',t:'Last Christmas',a:{}};
+ const {api,callbacks,players,requests}=setup({fetch:async()=>response(custom)});
+ await api.play(song,callbacks);
+ const first=api.url;
+ players.at(-1).events.onError({data:150});
+ await players.at(-1).events.onError({data:101});await flush();
+ assert.equal(requests.length,1);
+ assert.equal(requests[0][0].searchParams.get('exclude'),'E8gmARGvPlI,STuLEs-QOi4');
+ assert.equal(api.url,watch(custom));
+ assert.equal(api.assign(song,first),true);
+ await api.play(song,callbacks);assert.equal(api.url,first);
+ api.stop();
+});
+
+test('Una falla de identidad permite solicitar el reproductor estándar solo tras el reintento',async()=>{
+ const {api,callbacks,players}=setup();
+ await api.play(track,callbacks);
+ assert.equal(players[0].frame.referrerPolicy,'strict-origin-when-cross-origin');
+ players[0].events.onError({data:153});
+ assert.equal(api.issue(track).code,153);assert.equal(api.issue(other),null);
+ assert.equal(api.retry(track),true);
+ await api.play(track,callbacks);
+ assert.equal(new URL(players[1].frame.src).origin,'https://www.youtube.com');
+ assert.equal(api.issue(track),null);
+ api.stop();
+ await api.play(track,callbacks);
+ assert.equal(new URL(players[2].frame.src).origin,'https://www.youtube-nocookie.com');
+ api.stop();
+});
+
+test('Una búsqueda vacía se puede repetir y un MBID malformado no impide buscar por título',async()=>{
+ const invalid={...other,a:{ids:{otra:'1111'}}};
+ let attempt=0;
+ const {api,callbacks,requests}=setup({fetch:async()=>response(attempt++?custom:null)});
+ await assert.rejects(api.play(invalid,callbacks),/YouTube/);
+ assert.equal(api.issue(invalid).reason,'noMatch');
+ assert(!requests[0][0].searchParams.has('mbid'));
+ assert(api.retry(invalid));
+ await api.play(invalid,callbacks);
+ assert.equal(api.url,watch(custom));assert.equal(requests.length,2);
+ api.stop();
+});
+
+test('El catálogo integrado reconoce Moves incluso cuando el servicio de búsqueda falla',async()=>{
+ const {api,callbacks,requests}=setup();
+ await api.play({artist:'Shubh',title:'Moves',t:'Moves',a:{}},callbacks);
+ assert.equal(requests.length,0);assert.equal(api.url,watch('raaqmralEZw'));
+ api.stop();
+});

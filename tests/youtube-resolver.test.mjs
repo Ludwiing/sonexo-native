@@ -39,12 +39,65 @@ test('YouTube rechaza entradas no válidas y no hace consultas externas',async t
   const {calls,get}=await mock(t);
   for (const suffix of ['?artist=ACDC','?artist=&title=Song',query+'&artist=x',query+'&mbid=x',
     query+'&key=xx','?artist=x&title=%00',query+'&other=1','?artist=a&title='+'z'.repeat(201),
-    query+'&details=11',query+'&details=1&details=1']) {
+    query+'&details=11',query+'&details=1&details=1',query+'&exclude=',query+'&exclude=short',
+    query+'&exclude='+video+',',query+'&exclude='+video+'&exclude='+video,
+    query+'&exclude='+Array(6).fill(video).join(','),query+'&exclude=https://youtu.be/'+video]) {
     assert.equal((await get(suffix)).statusCode,400);
   }
   assert.equal((await get(query,'POST')).statusCode,405);
   assert.equal((await get(query,'GET',{'sec-fetch-site':'cross-site'})).statusCode,403);
   assert.equal(calls.length,0);
+});
+
+test('Last Christmas busca otra ficha cuando el MBID solo ofrece los dos videos que fallaron',async t=>{
+  const first='E8gmARGvPlI',second='STuLEs-QOi4',next='also_valid1';
+  const song={...row,title:'Last Christmas','artist-credit':[{name:'Wham!'}]};
+  const alt={...song,id:mbid.slice(0,-1)+'a'};
+  const {get,calls}=await mock(t,[
+    {...song,relations:[rel('https://youtu.be/'+first),rel('https://youtu.be/'+second)]},
+    {recordings:[{...song,id:mbid.toUpperCase()},alt,alt]},
+    {...alt,relations:[rel('https://music.youtube.com/watch?v='+first),rel('https://youtu.be/'+next)]}
+  ]);
+  const base='?artist=Wham!&title=Last+Christmas&mbid='+mbid;
+  const result=await get(base+'&details=1&exclude='+first+'%2C'+second);
+  assert.deepEqual(result.data,{id:next,candidates:[{id:next,title:song.title,channel:''}]});
+  assert.equal(result.headers['Cache-Control'],'no-store');
+  assert.deepEqual((await get(base)).data,{id:first,alternatives:[second,next]});
+  assert.equal(calls.length,3);
+  assert(calls[2].url.pathname.endsWith(alt.id));
+});
+
+test('Snowman continúa desde la lista consultada antes del error sin repetir las grabaciones',async t=>{
+  const first='J_QGZspO4gg',second='AQMZT8pf1HQ',next='also_valid1';
+  const song={...row,title:'Snowman','artist-credit':[{name:'Sia'}]};
+  const alt={...song,id:mbid.slice(0,-1)+'a'};
+  const {get,calls}=await mock(t,[
+    {recordings:[song,song,alt]},
+    {...song,relations:[rel('https://youtu.be/'+first),rel('https://youtu.be/'+second)]},
+    {...alt,relations:[rel('https://youtu.be/'+next)]}
+  ]);
+  const base='?artist=Sia&title=Snowman';
+  assert.deepEqual((await get(base)).data,{id:first,alternatives:[second]});
+  assert.equal(calls.length,2);
+  const results=await Promise.all([[first,second],[second,first],[second,first,video]].map(ids=>
+    get(base+'&exclude='+ids.join(','))));
+  for (const result of results) assert.deepEqual(result.data,{id:next});
+  assert.deepEqual((await get(base+'&exclude='+[first,second,next])).data,{id:null});
+  assert.equal(calls.length,4);
+  assert(calls[2].url.pathname.endsWith(alt.id));
+  assert.equal(calls[3].url.hostname,'www.theaudiodb.com');
+});
+
+test('Filtra antes de limitar a cinco y comparte la cuota de YouTube entre exclusiones arbitrarias',async t=>{
+  const ids=Array.from({length:11},(_,i)=>'abcde_fg'+String(i).padStart(3,'0'));
+  const {get,calls}=await mock(t,[{recordings:[]},
+    {items:ids.map(id=>item(title,artist,id))},{items:ids.map(id=>playable(id))}],'test-key');
+  const [full,filtered]=await Promise.all([get(),get(query+'&exclude='+ids.slice(0,5).join(','))]);
+  assert.deepEqual(full.data,{id:ids[0],alternatives:ids.slice(1,5)});
+  assert.deepEqual(filtered.data,{id:ids[5],alternatives:ids.slice(6,10)});
+  for (const id of ids) assert.equal((await get(query+'&exclude='+id)).statusCode,200);
+  assert.equal(calls.length,3);
+  assert.equal(calls.filter(c=>c.url.pathname.endsWith('/search')).length,1);
 });
 test('Un MBID permite un vínculo exacto, comparte solicitudes y nunca devuelve la URL',async t=>{
   const links=[rel('https://youtube.com.evil.test/watch?v='+video),
@@ -63,7 +116,8 @@ test('Sin clave busca el videoclip en MusicBrainz y valida el crédito al consul
   const {get,calls}=await mock(t,[{recordings:[row]},{
     ...row,'artist-credit':[{name:'Otra banda'}],relations:[rel('https://youtu.be/'+video)]}]);
   assert.deepEqual((await get()).data,{id:null});
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url.hostname,'www.theaudiodb.com');
   assert.match(calls[0].url.searchParams.get('query'),/video:true/);
   assert.ok(calls[1].time-calls[0].time>=1000);
 });
@@ -90,13 +144,14 @@ test('No filtra errores de los proveedores ni agota la cuota durante una ráfaga
   assert.deepEqual(out.data,{id:null});
   assert.ok(!JSON.stringify(out).includes('dummy-key'));
   await get();
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url.hostname,'www.theaudiodb.com');
 });
 test('Respeta el plazo de MusicBrainz antes de buscar más alternativas tras una respuesta 429',async t=>{
   const {get,calls}=await mock(t,[new Response(null,{status:429,headers:{'Retry-After':'30'}})]);
   assert.deepEqual((await get(direct+'&details=1')).data,{id:null});
   assert.deepEqual((await get(query)).data,{id:null});
-  assert.equal(calls.length,1);
+  assert.deepEqual(calls.map(c=>c.url.hostname),['musicbrainz.org','www.theaudiodb.com']);
 });
 test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia',async t=>{
   const {get,calls}=await mock(t,[],'dummy-key');
@@ -104,6 +159,40 @@ test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia'
   assert.ok(results.every(r=>r.data.id===null));
   assert.equal(calls.filter(c=>c.url.hostname==='www.googleapis.com').length,8);
   assert.equal(calls.filter(c=>c.url.hostname==='musicbrainz.org').length,2);
+  assert.equal(calls.filter(c=>c.url.hostname==='www.theaudiodb.com').length,3);
+});
+
+test('TheAudioDB exige artista, canción y enlace seguro y comparte el respaldo entre peticiones',async t=>{
+  const song={strArtist:artist,strTrack:title,strMusicVid:'https://youtu.be/'+video};
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[
+    {...song,strArtist:'Otra banda',strMusicVid:'https://youtu.be/also_valid1'},
+    {...song,strTrack:title+' (Live)',strMusicVid:'https://youtu.be/also_valid1'},
+    {...song,strMusicVid:'https://www.youtube.com.example.org/watch?v=also_valid1'},
+    song,{...song,strMusicVid:'https://www.youtube.com/watch?v='+video}
+  ]}]);
+  const [brief,details]=await Promise.all([get(),get(query+'&details=1')]);
+  assert.deepEqual(brief.data,{id:video});
+  assert.deepEqual(details.data,{id:video,candidates:[{id:video,title,channel:''}]});
+  assert.deepEqual((await get(query+'&exclude='+video)).data,{id:null});
+  assert.equal(calls.length,2);
+  const {url,options}=calls[1];
+  assert.equal(url.origin+url.pathname,'https://www.theaudiodb.com/api/v1/json/123/searchtrack.php');
+  assert.deepEqual(Object.fromEntries(url.searchParams),{s:'arctic monkeys',t:'do i wanna know'});
+  assert.equal(options.redirect,'error');assert.ok(options.signal);
+});
+
+test('El respaldo no restituye un video rechazado por YouTube y no recibe la clave del servidor',async t=>{
+  const secondary='also_valid1';
+  const {get,calls}=await mock(t,[{recordings:[]},{items:[item(title),item(title,artist,secondary)]},
+    {items:[playable(video,{embeddable:false}),playable(secondary)]},
+    {track:[video,secondary,'another_id2'].map(id=>({strArtist:artist,strTrack:title,strMusicVid:'https://youtu.be/'+id}))}
+  ],'private-test-key');
+  assert.deepEqual((await get()).data,{id:secondary});
+  assert.equal(calls.length,3);
+  assert.deepEqual((await get(query+'&exclude='+secondary)).data,{id:'another_id2'});
+  assert.equal(calls[3].url.hostname,'www.theaudiodb.com');
+  assert.ok(!JSON.stringify(calls[3]).includes('private-test-key'));
+  assert.equal(calls.length,4);
 });
 
 test('Sin clave acepta enlaces alternativos de la grabación correcta y permite solo Sites como origen externo',async t=>{

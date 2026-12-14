@@ -57,3 +57,21 @@ test('La lista muestra títulos, canales y versiones distintas y elige la opció
  assert.deepEqual(calls,[['snow','B'],['play','snow']]);
  box.innerHTML='nuevo';await render(v,3);assert.equal(box.innerHTML,'nuevo');
 });
+
+test('Videos mantiene un motivo legible y el reintento manual respeta la canción y la cola',async()=>{
+ const p=page(),v={id:'song',t:'Nom',title:'Nom'},calls=[];
+ const youtubePlayback={
+  issue:()=>({id:'abcde_fg123',code:153,reason:'identity'}),
+  retry:track=>{calls.push(track.id);return true},
+  candidates:async()=>[],failedIds:()=>[]
+ };
+ const vars={...p.env,youtubePlayback,streaming:null,currentSample:v,panelVersion:4,esc:x=>x,
+  videoFailureText:({code})=>'YouTube '+code,queue:[v],position:0,
+  dismiss:()=>calls.push('close'),playAt:(...args)=>calls.push(args)};
+ const render=Function(...Object.keys(vars),code+';return showVideoOptions')(...Object.values(vars));
+ await render(v,4);
+ const box=p.$('videoChoices');
+ assert.match(box.innerHTML,/YouTube 153/);assert.match(box.innerHTML,/Reintentar con YouTube estándar/);
+ box.onclick({target:{closest:query=>query==='[data-video-retry]'}});
+ assert.deepEqual(calls,['song','close',[0,1,false,true]]);
+});

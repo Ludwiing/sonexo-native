@@ -21,6 +21,21 @@ function planNextVideo(fraction,seconds){
  Promise.resolve(youtubePlayback.prepare?.(next)).catch(()=>{});
 }
 const playbackSource=()=>singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
+function videoFailureText(issue){
+ let text;
+ switch(issue?.reason){
+  case 'noMatch':text=tr('No hay una versión confirmada de esta canción.','No matching video was found for this song.');break;
+  case 'lookup':text=tr('No se pudo consultar el catálogo de videos.','Could not reach the video catalog.');break;
+  case 'embed':text=tr('El canal no permite reproducir este video aquí.','This channel only allows playback on YouTube.');break;
+  case 'identity':text=tr('YouTube no pudo identificar esta página.','YouTube could not identify this page.');break;
+  case 'html5':text=tr('El navegador no pudo reproducir este formato.','The browser could not play this video format.');break;
+  case 'missing':text=tr('El video es privado o ya no está disponible.','This video is private or no longer available.');break;
+  case 'stall':text=tr('El video de YouTube no avanza.','The YouTube video stalled.');break;
+  case 'sdk':case 'timeout':text=tr('El visor de YouTube no respondió.','The YouTube player did not respond.');break;
+  default:text=tr('Video no disponible.','Video unavailable.');
+ }
+ return issue?.code?'YouTube '+issue.code+' · '+text:text;
+}
 let previewRetry=false;
 let previewPlan=null;
 function cancelPreviewPlan(){
@@ -250,12 +265,10 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
    streaming=provider;
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
-   const fallback=(message,reason)=>{
+   const fallback=(message,reason,code)=>{
     if(!valid())return;
     if(provider===youtubePlayback){
-     const why=reason==='embed'?tr('YouTube no permite reproducir este video aquí.','YouTube won’t play this video here.'):
-      reason==='stall'?tr('El video de YouTube no avanza.','The YouTube video stalled.'):
-      tr('Video no disponible.','Video unavailable.');
+     const why=videoFailureText(provider.issue?.(v)||{reason,code});
      notify(why+tr(' Buscando un fragmento de Apple Music. Pulsa Videos para ver opciones.',' Looking for an Apple Music preview. Select Videos for options.'),5200);
      return playAt(index,dir,true,false,true);
     }

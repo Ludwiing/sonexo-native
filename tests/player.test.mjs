@@ -582,3 +582,12 @@ test('Explorar un mapa sin audio o mientras se escucha un fragmento no inicia re
  await followServiceSelection(tracks[1]);assert.equal(current(),null);
  await playSample(tracks[1]);await followServiceSelection(tracks[2]);assert.equal(current(),tracks[1]);
 });
+
+test('Distingue una consulta sin resultado de un rechazo de inserción o de una falla de carga',()=>{
+ const detail=spanishModule(source.slice(source.indexOf('function videoFailureText'),source.indexOf('function cancelPreviewPlan'))+';return videoFailureText')();
+ assert.match(detail({reason:'noMatch'}),/versión confirmada/);
+ assert.match(detail({reason:'lookup'}),/consultar el catálogo/);
+ assert.match(detail({reason:'identity',code:153}),/^YouTube 153.*identificar/);
+ assert.match(detail({reason:'embed',code:150}),/^YouTube 150.*canal/);
+ assert.match(detail({reason:'stall'}),/no avanza/);
+});

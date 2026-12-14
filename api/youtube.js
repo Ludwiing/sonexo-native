@@ -2,23 +2,28 @@
 // comprobación de disponibilidad corresponden al iframe oficial de YouTube.
 const recordingId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const videoId = /^[\w-]{11}$/;
+const maxVideos=5;
 const normalize = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const cache = new Map(), searches = [];
 let nextMB = 0, retryMB = 0, retryYT = 0;
+const audioCache=new Map(),audioSearches=[];
+let retryAudio=0;
 
 function query(raw) {
   if (typeof raw !== 'string' || raw.length > 3200) return;
   const params = new URL(raw, 'http://localhost').searchParams;
   for (const [k,v] of params) {
-    if (!['artist','title','mbid','details'].includes(k) || params.getAll(k).length !== 1 ||
+    if (!['artist','title','mbid','details','exclude'].includes(k) || params.getAll(k).length !== 1 ||
         (k==='details' && v!=='1') ||
         v.length > 200 || /[\x00-\x1f\x7f\ufffd]/.test(v)) return;
   }
+  const excluded=params.has('exclude')?params.get('exclude').split(','):[];
+  if (excluded.length>maxVideos || excluded.some(id=>!videoId.test(id))) return;
   const artist=normalize(params.get('artist')), title=normalize(params.get('title'));
   const mbid=params.get('mbid')?.toLowerCase() ?? null;
   if (artist && title && (mbid === null || recordingId.test(mbid))) {
-    return {song:{artist,title,mbid},details:params.has('details')};
+    return {song:{artist,title,mbid},details:params.has('details'),exclude:new Set(excluded)};
   }
 }
 
@@ -60,6 +65,38 @@ async function json(url, headers, deadline, timeout) {
   return response.json();
 }
 
+// Respaldo público de TheAudioDB. Solo se consulta tras agotar las otras
+// fuentes. Compartir la petición por canción, incluso con otro MBID o filtro.
+function fromAudioDB(song,deadline) {
+  const now=Date.now(),key=JSON.stringify([song.artist,song.title]);
+  const saved=audioCache.get(key);
+  if(saved?.expires>now)return saved.promise;
+  while(audioSearches.length && audioSearches[0]<=now-60000)audioSearches.shift();
+  if(now<retryAudio || deadline-now<250 || audioSearches.length>=12 || audioSearches.at(-3)>now-2000)return [];
+  audioSearches.push(now);
+  if(audioCache.size>=128)audioCache.delete(audioCache.keys().next().value);
+  const entry={expires:now+60000};
+  const params=new URLSearchParams({s:song.artist,t:song.title});
+  entry.promise=json('https://www.theaudiodb.com/api/v1/json/123/searchtrack.php?'+params,
+    {Accept:'application/json'},deadline,1400).then(result=>{
+      const links=new Map();
+      if(!Array.isArray(result?.track))return [];
+      for(const row of result.track){
+        if(normalize(row?.strArtist)!==song.artist || normalize(row?.strTrack)!==song.title)continue;
+        const id=linkedVideo(row.strMusicVid);
+        if(id)links.set(id,{id,title:label(row.strTrack),channel:''});
+        if(links.size>=maxVideos*2)break;
+      }
+      if(links.size)entry.expires=Date.now()+900000;
+      return [...links.values()];
+    }).catch(error=>{
+      if(error?.status===429 || error?.status===503)retryAudio=Date.now()+60000;
+      return [];
+    });
+  audioCache.set(key,entry);
+  return entry.promise;
+}
+
 // Un único turno por segundo y por proceso, sin colas largas en ráfagas.
 async function musicBrainz(path, params, deadline) {
   const now=Date.now(), at=Math.max(nextMB,now);
@@ -80,8 +117,9 @@ async function musicBrainz(path, params, deadline) {
   }
 }
 
-async function fromRecording(song, deadline) {
-  const links=new Map();
+async function fromRecording(song,deadline,exclude,state) {
+  const {links}=state;
+  const fresh=()=>[...links.keys()].filter(id=>!exclude.has(id)).length;
   async function lookup(id) {
     const row=await musicBrainz('/'+id,{inc:'artist-credits url-rels'},deadline);
     if (row.id?.toLowerCase() !== id.toLowerCase() || !sameTrack(row,song)) return;
@@ -89,25 +127,32 @@ async function fromRecording(song, deadline) {
       if (rel.ended || !['free streaming','streaming'].includes(rel.type)) continue;
       const id=linkedVideo(rel.url?.resource);
       if (id && !links.has(id)) links.set(id,{id,title:label(row.title),channel:''});
+      if (links.size>=maxVideos*2) break;
     }
   }
-  if (song.mbid) await lookup(song.mbid).catch(()=>{});
+  if (song.mbid&&!state.direct) {
+    state.direct=true;
+    await lookup(song.mbid).catch(()=>{});
+  }
   // El mismo tema puede tener un videoclip, un visualizador y un audio
   // oficial en grabaciones distintas. No detenerse en una ficha sin vídeos.
-  if (!links.size) {
+  const available=fresh();
+  if (!state.pending && (!available || (available===1 && links.size>1))) {
     // Priorizar el videoclip, conservando fichas de audio enlazadas desde
     // YouTube Music para canciones que nunca tuvieron vídeo musical.
     const query='recording:"'+titleOnly(song.title)+'" AND artist:"'+primary(song.artist)+'" AND (video:true^8 OR video:false)';
     const {recordings=[]}=await musicBrainz('',{query,limit:'12'},deadline).catch(()=>({}));
-    const ids=new Set(recordings.filter(r=>recordingId.test(r?.id)&&r.id!==song.mbid&&sameTrack(r,song))
-      .sort((a,b)=>Number(b.video===true)-Number(a.video===true)).map(r=>r.id));
-    for(const id of [...ids].slice(0,3)){
-      if (deadline-Date.now()<550) break;
-      await lookup(id).catch(()=>{});
-      if (links.size>=2) break;
-    }
+    const ids=new Set(recordings.filter(r=>recordingId.test(r?.id)&&sameTrack(r,song))
+      .sort((a,b)=>Number(b.video===true)-Number(a.video===true)).map(r=>r.id.toLowerCase()));
+    ids.delete(song.mbid);
+    state.pending=[...ids].slice(0,3);
   }
-  return [...links.values()].slice(0,5);
+  // Las versiones ya probadas no cuentan como alternativas. Cada MBID
+  // se consume una vez, incluso si otra petición amplía la misma búsqueda.
+  while (state.pending?.length && fresh()<2 && deadline-Date.now()>=550) {
+    await lookup(state.pending.shift()).catch(()=>{});
+  }
+  return [...links.values()];
 }
 
 // Conservar el título entero. Solo retirar calificadores de presentación,
@@ -134,7 +179,7 @@ function videoScore(item,song) {
      /\b(?:audio|visuali[sz]er)\b/.test(raw)?8:0);
 }
 
-async function fromYouTube(song,key,deadline,linked) {
+async function fromYouTube(song,key,deadline,linked,entry) {
   const now=Date.now();
   while (searches.length && searches[0]<now-86400000) searches.shift();
   if (now>=deadline || now<retryYT || searches.length>=90 || searches.at(-8)>now-60000) return linked;
@@ -166,7 +211,8 @@ async function fromYouTube(song,key,deadline,linked) {
       r.status.embeddable===true&&r.status.uploadStatus==='processed'&&
       r.contentDetails?.contentRating?.ytRating!=='ytAgeRestricted'&&
       (!r.snippet?.liveBroadcastContent||r.snippet.liveBroadcastContent==='none')).map(r=>[r.id,r.snippet]));
-    return [...candidates.values()].filter(row=>usable.has(row.id)).slice(0,5).map(row=>{
+    entry.rejected=new Set([...candidates.keys()].filter(id=>!usable.has(id)));
+    return [...candidates.values()].filter(row=>usable.has(row.id)).slice(0,maxVideos*2).map(row=>{
       const snippet=usable.get(row.id);
       return {
         id:row.id,
@@ -177,13 +223,14 @@ async function fromYouTube(song,key,deadline,linked) {
   } catch { retryYT=Date.now()+60000; return linked; }
 }
 
-async function resolve(song) {
+async function resolve(song,deadline,exclude,entry) {
   const key=process.env.SONEXO_YOUTUBE_API_KEY?.trim();
-  const deadline=Date.now()+5800;
   // Ambas búsquedas pueden iniciarse en paralelo. Solo la verificación final
   // necesita esperar los enlaces de MusicBrainz.
-  const linked=fromRecording(song,deadline-(key?3200:0)).catch(()=>[]);
-  return key ? fromYouTube(song,key,deadline,linked) : linked;
+  const state={links:new Map()};
+  if(!key)entry.recordings=state;
+  const linked=fromRecording(song,deadline-(key?2400:0),exclude,state).catch(()=>[]);
+  return key ? fromYouTube(song,key,deadline,linked,entry) : linked;
 }
 
 export default async function handler(req,res) {
@@ -217,19 +264,37 @@ export default async function handler(req,res) {
     } else input=query(req.url);
   } catch {}
   if (!input) return send(400);
-  const {song,details}=input;
+  const {song,details,exclude}=input;
+  const deadline=Date.now()+5000;
+  // La caché conserva también los IDs omitidos por este cliente. Cambiar
+  // exclude no crea claves nuevas ni consume otra búsqueda de YouTube.
   const k=JSON.stringify(song);
   let entry=cache.get(k);
   if (!entry || entry.expires<=Date.now()) {
     if (cache.size>=256) cache.delete(cache.keys().next().value);
-    entry={expires:Date.now()+60000,promise:resolve(song).then(candidates=>{
+    entry={expires:Date.now()+60000};
+    entry.promise=resolve(song,deadline,exclude,entry).then(candidates=>{
       if (candidates.length) entry.expires=Date.now()+900000;
       return candidates;
-    })};
+    });
     cache.set(k,entry);
   }
-  const candidates=await entry.promise;
-  if (candidates.length) {
+  const found=await entry.promise;
+  const state=entry.recordings;
+  // Si ya se abrió la lista antes del fallo, reanudar como máximo una
+  // vez y solo si se agotaron todos los IDs de esa misma canción.
+  if (state && !entry.expanded && (!state.pending || state.pending.length) && found.length &&
+      found.every(row=>exclude.has(row.id)) && deadline-Date.now()>=550) {
+    entry.expanded=true;
+    entry.promise=fromRecording(song,deadline,exclude,state).catch(()=>found);
+  }
+  let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,maxVideos);
+  if(!candidates.length) {
+    // Reservar hasta 800 ms del plazo total si se agota la búsqueda principal.
+    const backup=await fromAudioDB(song,deadline+800);
+    candidates=backup.filter(row=>!exclude.has(row.id)&&!entry.rejected?.has(row.id)).slice(0,maxVideos);
+  }
+  if (candidates.length && !exclude.size) {
     res.setHeader('Cache-Control','public, max-age=300');
     res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=900');
   }

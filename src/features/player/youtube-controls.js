@@ -61,12 +61,28 @@ syncVideoSize();
 
 async function showVideoOptions(v,version){
  const box=$('videoChoices');
+ const issue=youtubePlayback.issue?.(v);
+ const standard=issue?.id&&!['embed','missing','video'].includes(issue.reason);
+ const retryLabel=standard?tr('Reintentar con YouTube estándar','Retry with standard YouTube'):tr('Volver a buscar','Search again');
+ const warning=issue?'<div class="videoReason"><p>'+esc(videoFailureText(issue))+'</p>'+
+  '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
+ function start(){
+  dismiss();
+  if(currentSample?.id===v.id&&queue[position])playAt(position,1,false,true);
+  else playOnYouTube(v);
+ }
+ if(warning){
+  box.innerHTML=warning;
+  box.onclick=e=>{
+   if(version===panelVersion&&e.target.closest('[data-video-retry]')&&youtubePlayback.retry(v))start();
+  };
+ }
  let options=[];
  try{options=await youtubePlayback.candidates(v)}catch{}
  if(version!==panelVersion||box!==$('videoChoices'))return;
  const failed=new Set(youtubePlayback.failedIds(v));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
- box.innerHTML=options.length?options.map(({id,title,channel,url},i)=>{
+ box.innerHTML=warning+(options.length?options.map(({id,title,channel,url},i)=>{
   const unavailable=failed.has(id);
   const caption=title||v.title;
   const repeated=options.some((item,j)=>i!==j&&(item.title||v.title)===caption&&item.channel===channel);
@@ -76,14 +92,17 @@ async function showVideoOptions(v,version){
   const note=url===current?tr('Video actual','Current video'):channel||'YouTube';
   return '<button type="button" class="videoOption" data-index="'+i+'">'+
    ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+esc(note)+'</small></span>'+ic('play')+'</button>';
- }).join(''):'<p class="note">'+tr('Sin más resultados. Puedes pegar un enlace.','No other results. You can paste a link.')+'</p>';
+ }).join(''):'<p class="note">'+tr('Busca en YouTube y pega el enlace para verlo aquí.','Search YouTube and paste a video link to play it here.')+'</p>');
  box.onclick=e=>{
+  if(version!==panelVersion)return;
+  if(issue&&e.target.closest('[data-video-retry]')){
+   if(youtubePlayback.retry(v))start();
+   return;
+  }
   const b=e.target.closest('button[data-index]');
-  if(version!==panelVersion||!b||b.disabled)return;
+  if(!b||b.disabled)return;
   const choice=options[Number(b.dataset.index)];
   if(!choice||!youtubePlayback.choose(v,choice.id))return;
-  dismiss();
-  if(currentSample?.id===v.id&&queue[position])playAt(position,1,false,true);
-  else playOnYouTube(v);
+  start();
  };
 }

@@ -1,6 +1,7 @@
 // Referencias a videos de canales oficiales y grabaciones publicadas por
 // sus distribuidoras. La disponibilidad depende de YouTube y del país.
 const youtubePicks=[
+  ["Shubh","Moves","raaqmralEZw"],
   ["Drake","Hotline Bling","uxpDa-c-4Mc","USo0sAaJKR0"],
   ["Drake","God's Plan","xpVfcZ0ZcFM","FrsOnNxIrg8"],
   ["Drake","In My Feelings","DRS_PpOrUZ4","SD1tkI5-3dI"],
