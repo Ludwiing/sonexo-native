@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readdirSync,readFileSync} from 'node:fs';
 import {compile} from '../build.mjs';
 import {createHash} from 'node:crypto';
+import {inflateSync} from 'node:zlib';
 
 function checkedPath(url, output) {
   const {pathname, search} = new URL(url, 'https://sonexo.app');
@@ -96,7 +97,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
   }
 });
 
-test('Los iconos de inicio tienen la resolución anunciada y fondo opaco', () => {
+test('Los iconos de inicio tienen la resolución anunciada, fondo opaco y onda blanca', () => {
   const files = compile();
   const manifest = JSON.parse(files['manifest.webmanifest']);
   assert.equal(manifest.short_name, 'Sonexo');
@@ -105,11 +106,27 @@ test('Los iconos de inicio tienen la resolución anunciada y fondo opaco', () =>
   assert.ok(manifest.icons.some(i => i.purpose === 'maskable'));
   const apple = files['index.html'].match(/rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/);
   assert.ok(apple);
+  assert.deepEqual(files['apple-touch-icon.png'], files[checkedPath(apple[1], files)]);
   for (const {src, sizes} of [...manifest.icons, {src:apple[1], sizes:'180x180'}]) {
     const png = files[checkedPath(src, files)];
     assert.equal(png.subarray(0,8).toString('hex'), '89504e470d0a1a0a');
     assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20), sizes);
     assert.equal(png[25], 2);
+    // Los PNG de inicio se exportan en RGB de 8 bits sin filtros de fila.
+    const chunks = [];
+    for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) {
+      if (png.toString('ascii', i+4, i+8) === 'IDAT')
+        chunks.push(png.subarray(i+8, i+8+png.readUInt32BE(i)));
+    }
+    const pixels = inflateSync(Buffer.concat(chunks)), width = png.readUInt32BE(16);
+    const pixel = y => {
+      const row = Math.round(width*y) * (1 + 3*width);
+      assert.equal(pixels[row], 0, src);
+      return pixels.readUIntBE(row + 1 + 3*width/2, 3);
+    };
+    assert.equal(pixel(.4), 0xffffff, src);
+    assert.notEqual(pixel(.5), 0xffffff, src);
+    assert.equal(pixel(.6), 0xffffff, src);
   }
 });
 

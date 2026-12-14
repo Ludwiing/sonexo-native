@@ -158,8 +158,7 @@ export function compile() {
     '})();',
   ].join('\n');
   new Script(js, {filename: 'sonexo.js'});
-  // El acceso de inicio conserva el calado. La pestaña usa el mismo
-  // símbolo blanco que la cabecera en cada paleta.
+  // La pestaña y la cabecera usan la misma onda blanca que los PNG de inicio.
   const logo = source('assets/sonexo-squircle.svg');
   function headerMark(svg) {
     return svg.replace('viewBox="0 0 330 330"', 'viewBox="-14 -14 358 358"')
@@ -191,6 +190,8 @@ export function compile() {
     'assets/sonexo.css': bundle(styles),
     'assets/sonexo.js': js,
   };
+  // Respaldo para los accesos que buscan el icono de Apple en la raíz.
+  files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
   files['index.html'] = versionUrls(source('index.html'), files);
   return files;
