@@ -178,63 +178,40 @@ main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sk
   to { transform: translate(9%, -20%) rotate(-9deg) }
 }
 
-/* Una luz en móviles y vistas lejanas, hasta tres en el resto. */
+/* Dos haces alternados en móvil y vistas lejanas, hasta tres en el resto. */
 .signalLight {
   z-index: 0;
   left: 0;
   top: 0;
-  width: 8px;
-  height: 5px;
+  width: 12px;
+  height: 4px;
   offset-anchor: center;
   offset-rotate: auto;
   border-radius: 50%;
   color: #ff3658;
-  background: #ffe1dc;
+  background: linear-gradient(to right, transparent, currentColor 40%, #fff 84%);
   box-shadow: 0 0 4px 1px currentColor, 0 0 12px 3px currentColor;
-  opacity: 0;
+  opacity: .25;
   animation: flowAlong linear infinite;
 }
 
 .goldenLight {
   color: #ffba40;
-  background: #fff9dc;
+  background: linear-gradient(to right, transparent, currentColor 40%, #fff9dc 84%);
 }
 
 @keyframes flowAlong {
-  0% {
-    offset-distance: 0;
-    opacity: 0;
-    animation-timing-function: step-end;
-  }
-
-  13% {
-    offset-distance: 20%;
-    opacity: 0;
-  }
-
-  27%,
-  47% {
-    opacity: .92;
-  }
-
-  63% {
-    offset-distance: 100%;
-    opacity: 0;
-    animation-timing-function: step-end;
-  }
-
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
+  0% { offset-distance: 0%; opacity: .25 }
+  10%, 90% { opacity: .98 }
+  100% { offset-distance: 100%; opacity: .25 }
 }
 
 @media (max-width:680px) {
-  .signalLight { width:6px; height:4px }
+  .signalLight { width:9px; height:3px }
 }
 main:not(.flowing) #plane * { animation:none !important }
 main:not(.flowing) .soundscape { transform:none !important }
-.sleeping .signalLight, #stage:is(.drag,.gesturing) .signalLight {
+.sleeping .signalLight {
   animation-play-state: paused;
 }
 
@@ -242,9 +219,9 @@ main:not(.flowing) .soundscape { transform:none !important }
    Las portadas y sus rótulos conservan la orientación de lectura. */
 #plane.flatOrbit :is(#nodes, #wires) {
   transform-origin: 50% var(--orbit-center);
-  rotate: var(--orbit-turn);
+  transform: var(--orbit-matrix);
 }
 #plane.flatOrbit .node > .unit {
   transform-origin: 50% calc(var(--s) / 2);
-  rotate: calc(-1 * var(--orbit-turn));
+  transform: var(--orbit-inverse);
 }

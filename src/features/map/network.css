@@ -642,10 +642,8 @@ body:has(#player:not([hidden])) #details {
   pointer-events: none;
 }
 
-/* El gesto conserva las carátulas y todos los enlaces. Los rótulos
-   secundarios y los destellos vuelven al soltar el último dedo. */
+/* El gesto conserva las carátulas, los enlaces y los haces de luz. */
 #stage.quickMap #plane .band .node:not(.best) .label,
-#stage.quickMap .signalLight,
 #stage.quickMap .joint,
 #stage.quickMap .band .substitute::before {
   display: none;
@@ -662,7 +660,6 @@ body:has(#player:not([hidden])) #details {
 }
 
 #stage.quickMap .band .art img { transition: none }
-#stage.quickMap .signalLight { animation-play-state: paused }
 #plane.enter .instantBand .unit,
 #plane.enter .instantBand .route { animation: none !important }
 
@@ -685,7 +682,11 @@ body:has(#player:not([hidden])) #details {
 
 .wire.indirect,
 .branch {
-  --falloff: calc(var(--indirectLight, 1) * var(--bandLight, 1));
+  --falloff: calc(var(--indirectLight, 1) * var(--bandLight, 1) * var(--ringAir, 1));
+}
+
+#plane .band[data-depth]:not([data-depth="0"]) .node:not(.on,.best,.loopIncoming,:focus-within) .art {
+  opacity: calc(var(--ringAir, 1) * var(--air, 1));
 }
 
 #plane .branch:not(.near) {
@@ -783,8 +784,18 @@ body:has(#player:not([hidden])) #details {
   box-shadow: 0 0 0 6px #101216, 0 0 0 11px var(--accent), 0 0 56px #fe234535;
 }
 
-#plane.far .focus-actions {
+#plane.far:not(.orbitFocus) .focus-actions {
   display: none;
+}
+
+@media (max-width: 680px) {
+  /* Al alejarse, dejar libres las portadas a ambos lados del centro. */
+  #plane.orbitFocus .focus-actions :is(#playYouTube, #showLyrics) {
+    width: 37px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
 }
 
 #plane.far .node.center .label span {

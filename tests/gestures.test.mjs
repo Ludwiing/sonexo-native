@@ -179,6 +179,20 @@ test('Rueda por pasos, scroll del trackpad e inercia y pellizco con Ctrl',()=>{
  assert.deepEqual(position(),[-4.5,-105]);
  wait(180);wheel({deltaY:120});assert.equal(pinches.length,4);
 });
+test('Un toque congela el zoom automático y un desplazamiento vuelve a explorar las capas',()=>{
+ for(const space of [true,false]){
+  const {fire,send,net}=setup(space,false,ctx=>({net:ctx.graph}));
+  net.orbitLens={base:0,depth:0};
+  fire('pointerdown',100,100);fire('pointermove',102,100);
+  assert(net.orbitLens);
+  fire('pointermove',200,210);
+  assert(!net.orbitLens);
+  fire('pointerup',200,210);
+  net.orbitLens={base:0,depth:0};
+  send('wheel',{deltaY:8,deltaMode:0,shiftKey:true});
+  assert(!net.orbitLens);
+ }
+});
 test('Safari usa la escala incremental, el centro de los dedos y una sola fuente de zoom',()=>{
  const {send,fire,pinches,rotations}=setup();
  const gesture=(type,scale,rotation=0)=>send(type,{clientX:320,clientY:400,scale,rotation});

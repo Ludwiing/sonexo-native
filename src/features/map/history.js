@@ -1,5 +1,12 @@
 function rememberView(){
  if(at<0)return;
+ // Evitar que el alejamiento se acumule entre canciones de Affinity Loop.
+ if(graph.orbitLens){
+  level=graph.orbitLens.base;
+  ty-=graph.orbitLens.offset;
+  visibleDepth=graph.orbitLens.depth;
+  delete graph.orbitLens;
+ }
  // El historial conserva las conexiones originales aunque cambie el catálogo.
  // Se liberan los elementos de la vista al salir de ella.
  for(const d of graph.mounted.keys()){

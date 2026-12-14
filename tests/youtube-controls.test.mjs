@@ -48,13 +48,65 @@ test('La lista muestra títulos, canales y versiones distintas y elige la opció
  const render=Function(...Object.keys(vars),code+';return showVideoOptions')(...Object.values(vars));
  await render(v,4);
  const box=p.$('videoChoices');
- assert.match(box.innerHTML,/<a class="videoOption" href="a" target="_blank" rel="noopener noreferrer"[^]*Snowman · Opción 1[^]*Abrir en YouTube ↗/);
- assert.doesNotMatch(box.innerHTML,/data-index="0"/);
- assert.match(box.innerHTML,/Snowman · Opción 2/);
+ assert.match(box.innerHTML,/<a class="videoOption" href="a" target="_blank" rel="noopener noreferrer"[^]*Snowman · Opción 3[^]*Abrir en YouTube ↗/);
+ assert.doesNotMatch(box.innerHTML,/data-index="2"/);
+ assert.match(box.innerHTML,/Snowman · Opción 1/);
  assert.match(box.innerHTML,/Snowman \(Official Video\)<\/b><small>Sia/);
- box.onclick({target:{closest:()=>({dataset:{index:'1'}})}});
+ box.onclick({target:{closest:()=>({dataset:{index:'0'}})}});
  assert.deepEqual(calls,[['snow','B'],['play','snow']]);
  box.innerHTML='nuevo';await render(v,3);assert.equal(box.innerHTML,'nuevo');
+});
+
+function chooser(candidates){
+ const p=page(),v={id:'song',t:'Nom',title:'Nom'},calls=[];
+ const youtubePlayback={
+  candidates,failedIds:()=>[],search:()=>'/search',retry:()=>true,
+  choose:(song,id)=>{calls.push([song.id,id]);return true},
+  cancelCandidates:()=>calls.push('cancel')
+ };
+ const box=p.$('youtubeFrame');
+ Object.assign(box,{classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},replaceChildren(){box.innerHTML=''}});
+ p.$('youtubeOpen').setAttribute=()=>{};
+ const vars={...p.env,youtubePlayback,streaming:null,currentSample:v,esc:x=>x,
+  videoFailureText:()=> 'Sin coincidencias',queue:[v],position:0,
+  dismiss:()=>calls.push('close'),playAt:(...args)=>calls.push(args)};
+ const list=Function(...Object.keys(vars),code+';return videoList')(...Object.values(vars));
+ return {list,v,box,calls,$:p.$};
+}
+
+test('El visor deja elegir una sugerencia sin cerrar la letra ni sustituir la cola',async()=>{
+ const {list,v,box,calls,$}=chooser(async()=>[{id:'A',title:'Nom (en vivo)',channel:'Grupo'}]);
+ await list.offer(v,{reason:'noMatch'});
+ assert.equal($('youtubeDock').hidden,false);
+ assert.equal($('youtubeSize').hidden,true);
+ assert.match(box.innerHTML,/Elige un video/);
+ assert.match(box.innerHTML,/Nom \(en vivo\)/);
+ assert.deepEqual(calls,[]);
+ box.onclick({target:{closest:selector=>selector==='button[data-index]'?{dataset:{index:'0'}}:null}});
+ assert.deepEqual(calls,[['song','A'],[0,1,false,true]]);
+ list.closeOffer();
+ assert.equal($('youtubeSize').hidden,false);
+ assert.equal($('youtubeDock').hidden,true);
+});
+
+test('Cerrar la lista impide que una búsqueda anterior vuelva a mostrarla',async()=>{
+ let resolve;
+ const {list,v,box,calls,$}=chooser(()=>new Promise(done=>resolve=done));
+ const pending=list.offer(v,{reason:'noMatch'});
+ list.closeOffer();resolve([{id:'A',title:'Antigua'}]);await pending;
+ assert.deepEqual(calls,['cancel']);
+ assert.equal($('youtubeDock').hidden,true);
+ assert.equal(box.innerHTML,'');
+});
+
+test('Volver a buscar actualiza la lista sin reproducir el nuevo resultado',async()=>{
+ const {list,v,box,calls}=chooser(async(song,owner,refresh)=>refresh?[{id:'A',title:'Nueva edición'}]:[]);
+ await list.offer(v,{reason:'noMatch'});
+ assert.match(box.innerHTML,/Busca en YouTube/);
+ box.onclick({target:{closest:selector=>selector==='[data-video-retry]'}});
+ await Promise.resolve();
+ assert.match(box.innerHTML,/Nueva edición/);
+ assert.deepEqual(calls,[]);
 });
 
 test('Videos mantiene un motivo legible y el reintento manual respeta la canción y la cola',async()=>{

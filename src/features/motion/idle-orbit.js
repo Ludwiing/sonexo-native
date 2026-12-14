@@ -17,23 +17,37 @@ const idleOrbit=(()=>{
  function reset(){
   stop();phase=0;
   plane.classList.remove('flatOrbit');
-  plane.style.removeProperty('--orbit-turn');
+  plane.style.removeProperty('--orbit-matrix');
+  plane.style.removeProperty('--orbit-inverse');
+ }
+ function tiltMap(){
+  // La misma proyección en el SVG y en las portadas da velocidades
+  // angulares distintas según la posición, sin separar los enlaces.
+  const amplitude=Math.min(.10,.14*graph.w/graph.h,.14*graph.h/graph.w);
+  const turn=amplitude*Math.sin(phase),skew=.38*amplitude*Math.sin(phase*1.25);
+  const tilt=1-.065*Math.sin(.75*phase);
+  const a=Math.cos(turn),b=(Math.sin(turn)+skew)*tilt,c=-Math.sin(turn)+skew,d=a*tilt;
+  const det=a*d-b*c;
+  const matrix=(...values)=>'matrix('+values.map(n=>n.toFixed(7)).join(',')+',0,0)';
+  plane.style.setProperty('--orbit-matrix',matrix(a,b,c,d));
+  plane.style.setProperty('--orbit-inverse',matrix(d/det,-b/det,-c/det,a/det));
+  if(!plane.classList.contains('flatOrbit'))plane.classList.add('flatOrbit');
  }
  function tick(now){
   if(!eligible()){stop();return}
-  // Como máximo 30 fps. A distancia hay más capas y el movimiento de
-  // cada portada es pequeño. Evitar saltos después de un cuadro lento.
-  if(now-last>=(graph.mounted.size>2?64:32)){
+  // Reservar la fluidez máxima para los gestos. La cámara automática
+  // mueve las portadas unos pocos píxeles por segundo.
+  const interval=graph.mounted.size>2?80:motion.lightweight?64:48;
+  if(now-last>=interval){
    const delta=Math.min(now-last,100)*Math.min(1,(now-started)/1500);
-   const before=Math.sin(phase);
-   phase=(phase+delta*2*Math.PI/period)%(2*Math.PI);
+   const before=phase;
+   phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;
-   if(space)explorer3d.drift(.21*(Math.sin(phase)-before));
-   else{
-    const amplitude=Math.min(.10,.14*graph.w/graph.h,.14*graph.h/graph.w);
-    plane.style.setProperty('--orbit-turn',(amplitude*Math.sin(phase)).toFixed(6)+'rad');
-    if(!plane.classList.contains('flatOrbit'))plane.classList.add('flatOrbit');
-   }
+   if(space){
+    const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
+    explorer3d.drift(.21*wave(1),.16*wave(.75),.12*wave(1.25),false);
+   }else tiltMap();
+   orbitZoom(delta);
   }
   frame=requestAnimationFrame(tick);
  }

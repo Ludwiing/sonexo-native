@@ -51,8 +51,9 @@ function setTransform(continuous=false){
  movePending=false;
  if(!explorer3d.enabled){
   const w=graph?.w||app.clientWidth,h=graph?.h||app.clientHeight;
-  const reach=.54*layerScale(Math.max(0,Math.min(visibleDepth,level+2)),level);
-  tx=limit(tx,-w*reach,w*reach);ty=limit(ty,-h*reach,h*reach);
+  const lens=graph?.orbitLens,base=lens?.base??level,offset=lens?.offset??0;
+  const reach=.54*layerScale(Math.max(0,Math.min(lens?.depth??visibleDepth,base+2)),base);
+  tx=limit(tx,-w*reach,w*reach);ty=limit(ty,offset-h*reach,offset+h*reach);
  }
  const trace=$('trace');
  if(!trace.hidden)trace.hidden=true;
@@ -79,8 +80,20 @@ function setTransform(continuous=false){
  const button=$('in'),atLimit=zoom>=maxMagnification()-1e-5;
  if(button.disabled!==atLimit)button.disabled=atLimit;
 }
+// El alejamiento automático sigue la cámara elegida por el usuario. El
+// centro de la canción no siempre coincide con la mitad de la pantalla.
+function orbitZoom(delta){
+ const lens=graph.orbitLens??={base:level,time:0,depth:visibleDepth,offset:0};
+ lens.time=(lens.time+delta)%110000;
+ level=lens.base+.4*(1-Math.cos(2*Math.PI*lens.time/110000));
+ const next=layerScale(0,Math.min(level,retained+1));
+ const shift=(graph.center.y-graph.h/2)*(zoom-next);
+ ty+=shift;lens.offset+=shift;
+ setTransform();
+}
 function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;
+ if(graph)delete graph.orbitLens;
  cancelClick();
  const old=level;
  level=Math.abs(next)<1e-6?0:Math.max(levelFor(maxMagnification()),next);
@@ -103,7 +116,7 @@ function zoomStep(direction){
 }
 function fit(){
  cancelClick();
- if(graph){graph.awaiting=false;graph.inheritedLevel=0}
+ if(graph){delete graph.orbitLens;graph.awaiting=false;graph.inheritedLevel=0}
  level=ty=tx=0;
  if(typeof idleOrbit!=='undefined')idleOrbit.reset();
  explorer3d.reset();setTransform();

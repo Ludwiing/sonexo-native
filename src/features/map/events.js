@@ -179,6 +179,12 @@ const syncMapGestures=(()=>{
   const rect=bounds();
   magnifyBy(factor,Number.isFinite(x)?x-rect.left-rect.width/2:0,Number.isFinite(y)?y-rect.top-rect.height/2:0);
  }
+ function panBy(dx,dy){
+  if(!dx&&!dy)return;
+  // El primer desplazamiento real devuelve el control de las capas al usuario.
+  if(graph?.orbitLens)delete graph.orbitLens;
+  tx+=dx;ty+=dy;
+ }
  stage.addEventListener('pointerdown',ev=>{
   const mouse=ev.pointerType==='mouse',touch=ev.pointerType==='touch';
   const right=explorer3d.enabled&&mouse&&(ev.button===2||ev.ctrlKey);
@@ -229,13 +235,13 @@ const syncMapGestures=(()=>{
    if(!dx&&!dy)return;
    p.x=ev.clientX;p.y=ev.clientY;
    if(explorer3d.enabled&&p.spin)explorer3d.orbit(dx,dy);
-   else {tx+=dx;ty+=dy;scheduleMapTransform(true)}
+   else {panBy(dx,dy);scheduleMapTransform(true)}
    return;
   }
   const before=fingers();
   p.x=ev.clientX;p.y=ev.clientY;
   const after=fingers(),dx=after.x-before.x,dy=after.y-before.y;
-  tx+=dx;ty+=dy;
+  panBy(dx,dy);
   if(before.d>24&&after.d>24)turn(after.angle-before.angle);
   if(before.d>8&&after.d>8&&before.d!==after.d)zoomAt(after.d/before.d,after.x,after.y);
   else scheduleMapTransform(true);
@@ -326,8 +332,8 @@ const syncMapGestures=(()=>{
   }
   if(!pinch&&(ev.shiftKey||scroll)){
    lastScroll=now;
-   if(ev.shiftKey&&!x)tx-=y*unit;
-   else {tx-=x*unit;ty-=y*unit}
+   if(ev.shiftKey&&!x)panBy(-y*unit,0);
+   else panBy(-x*unit,-y*unit);
    scheduleMapTransform(true);return;
   }
   const sensitivity=pinch&&pixels ? .01 : .0029;

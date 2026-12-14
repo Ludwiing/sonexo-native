@@ -26,7 +26,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8}={}){
   return element();
  };
  const group=element();
- group.prepend=child=>{child.remove=()=>lights.delete(child);lights.add(child)};
+ group.prepend=child=>{child.parentNode=group;child.remove=()=>lights.delete(child);lights.add(child)};
  const lines={querySelector:()=>({getAttribute:()=>'M0 0L1 1'})};
  const records=Array.from({length:8},()=>({depth,parent:-1}));
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
@@ -44,12 +44,31 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  assert.equal(full.lights.size,3);
  assert(full.app.classList.contains('drifting'));
  for(const f of [small,fixture({memory:2}),fixture({depth:3})]){
-  assert.equal(f.lights.size,1);
+  assert.equal(f.lights.size,2);
   assert.match([...f.lights][0].className,/goldenLight/);
   assert(f.app.classList.contains('meteorEnabled'));
  }
  assert(!small.app.classList.contains('drifting'));
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
+});
+
+test('Los haces se alternan sin recrearse ni reiniciar su reloj en cada actualización',()=>{
+ const f=fixture({mobile:true});
+ const [a,b]=f.lights;
+ assert.notEqual(a.dataset.routeIndex,b.dataset.routeIndex);
+ assert.equal(a.style.animationDuration,b.style.animationDuration);
+ const duration=parseFloat(a.style.animationDuration);
+ const gap=Math.abs(parseFloat(a.style.animationDelay)-parseFloat(b.style.animationDelay));
+ assert(Math.abs(gap-duration/2)<20);
+ const initial=[a.style.animationDelay,b.style.animationDelay];
+ for(let i=0;i<40;i++){f.graph.leader=i%8;f.motion.refresh()}
+ assert.equal(f.created(),2);
+ assert.deepEqual([...f.lights].map(el=>el.style.animationDelay),initial);
+ assert.equal(+a.dataset.routeIndex,7);
+ const css=readFileSync(new URL('../src/features/motion/motion.css',import.meta.url),'utf8');
+ const flow=css.slice(css.indexOf('@keyframes flowAlong'),css.indexOf('@media (max-width:680px)',css.indexOf('@keyframes flowAlong')));
+ assert.match(flow,/offset-distance: 100%/);
+ assert.doesNotMatch(flow,/opacity:\s*0;|step-end/);
 });
 
 test('La visibilidad aplaza el trabajo y las preferencias desactivan las animaciones decorativas',()=>{

@@ -174,8 +174,8 @@ test('Los lazos recorren el arco corto de la órbita, incluso al cruzar la costu
   for(const [start,end,one,two] of [[10,1,11,0],[1,10,0,11],[0,3,1,2]]){
    const wire={};
    let cache;
-   for(const [yaw,pitch] of [[0,0],[.8,.3],[.45,Math.PI/2-.24],[2,Math.PI]]){
-    const cam=mapCamera(net,.73,1,yaw,pitch);
+   for(const [yaw,pitch,shear] of [[0,0],[.8,.3],[.45,Math.PI/2-.24],[2,Math.PI],[.21,.15,.12],[-.1,-.12,-.18]]){
+    const cam=mapCamera(net,.73,1,yaw,pitch,shear);
     const node=i=>cam.point(records[i],i);
     const a=node(start),b=node(end),curve=[a,...cam.controls(a,b,wire),b];
     cache??=wire.arc;
@@ -189,6 +189,74 @@ test('Los lazos recorren el arco corto de la órbita, incluso al cruzar la costu
   const arc=[a,...cam.controls(a,b,{}),b];
   // Dos portadas opuestas conservan un pasillo libre alrededor del origen.
   for(let i=0;i<=20;i++)assert(distance(sample(arc,i/20),cam.center)>.18*Math.min(w,h));
+ }
+});
+test('La oscilación diferencial conserva el orden de cada anillo y las portadas siguen sobre su guía',()=>{
+ const w=1280,h=800,net={w,h,center:{x:w/2,y:h/2},records:[],bands:[]};
+ for(let depth=0;depth<3;depth++){
+  net.bands.push(Array.from({length:16},(_,i)=>{
+   const a=i*Math.PI/8;
+   return net.records.push({x:w/2+320*Math.cos(a),y:h/2+150*Math.sin(a),s:44,depth})-1;
+  }));
+ }
+ const zoom=layerScale(0,2),yaw=.3,pitch=-.24;
+ const base=mapCamera(net,zoom,2,yaw,pitch);
+ const angle=q=>Math.atan2((q.y-h/2-q.offset)/q.ry,(q.x-w/2)/q.rx);
+ const diff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ for(const shear of [-.22,-.12,.12,.22]){
+  const cam=mapCamera(net,zoom,2,yaw,pitch,shear);
+  assert.deepEqual(cam.center,base.center);
+  const rates=[];
+  for(const [depth,ids] of net.bands.entries()){
+   const [ring]=cam.rings(depth);
+   const shifts=ids.map(i=>{
+    const p=net.records[i],q=cam.point(p,i);
+    assert(ring.some(v=>v.x===q.x&&v.y===q.y));
+    return diff(angle(q),angle(base.point(p,i)));
+   });
+   assert(Math.max(...shifts)-Math.min(...shifts)>.08);
+   rates.push(shifts.reduce((a,b)=>a+b,0)/ids.length);
+   for(let i=0;i<ring.length;i++)assert(diff(angle(ring[(i+1)%ring.length]),angle(ring[i]))>0);
+  }
+  assert(Math.max(...rates)-Math.min(...rates)>.05);
+ }
+});
+
+test('El giro automático conserva la inclinación y las velocidades al tomar el control manual',()=>{
+ travel(2);toggle.onclick();
+ const revision=view.revision;
+ const curves=()=>edges.map(e=>e.path.attrs.d);
+ const initial=curves();
+ const compare=(level,yaw,pitch,shear)=>{
+  checkProjection();
+  const cam=mapCamera(graph,layerScale(0,level),level,yaw,pitch,shear);
+  for(const {path,i} of edges){
+   const [x,y]=path.attrs.d.match(/[-.\d]+/g).slice(-2).map(Number);
+   const q=cam.point(graph.records[i],i);
+   assert(Math.hypot(x-q.x,y-q.y)<.08);
+  }
+ };
+ try{
+  view.drift(0,0,.12);
+  compare(2,0,0,.12);
+  assert.notDeepEqual(curves(),initial);
+  const before=curves();
+  view.drift(.2,-.15,-.03,false);
+  assert.deepEqual(curves(),before);
+  travel(2.16);
+  compare(2.16,.2,-.15,.09);
+  assert.equal(view.revision,revision);
+  view.orbit(12,-9);frame();
+  compare(2.16,.2+12*Math.PI/600,-.15+9*Math.PI/600,.09);
+  assert.equal(view.revision,revision+1);
+  view.reset();travel(2);
+  assert.deepEqual(curves(),initial);
+  view.drift(.13,.12,-.1);
+  toggle.onclick();toggle.onclick();
+  assert.deepEqual(curves(),initial);
+ }finally{
+  if(view.enabled)toggle.onclick();
+  travel(2);
  }
 });
 test('En un álbum cada sugerencia comparte la dirección de su pista al girar',()=>{

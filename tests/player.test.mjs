@@ -61,7 +61,8 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
   resumeAudio(){calls.at(-1).cb.playing()},
   seek(f){seek.push(f)}
  };
- const videos=[],prepared=[],cancelled=[],stopped=[];
+ const videos=[],prepared=[],cancelled=[],stopped=[],offers=[];
+ const videoList={offer(v,issue){offers.push({v,issue})},closeOffer(){offers.push(null)},focusOffer(){}};
  const youtubePlayback={
   allowPreviewFallback:false,url:'https://www.youtube.com/watch?v=0123456789a',
   async play(v,cb){videos.push({v,cb});cb.playing()},
@@ -70,7 +71,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  };
  const graph={records:[]};
  const env={
-  $,document,Audio,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
+  $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
   allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:()=>({criteria:["style","tempo"]}),
@@ -87,7 +88,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
  return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
-  prepared,cancelled,stopped,videos,tapYouTube:()=>tapButton($('playYouTube'))};
+  prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
 test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usada en la siguiente',async()=>{
@@ -109,24 +110,47 @@ test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usa
  assert.equal($('playYouTube').getAttribute('aria-pressed'),'false');
 });
 
-test('Un fallo de YouTube abre la muestra sin esperar la autorización de Apple',async()=>{
- const {tapYouTube,videos,$,audio,calls,messages}=setup({mobile:true,pendingService:new Promise(()=>{})});
+test('Un fallo de YouTube deja elegir sin iniciar una muestra ni otra versión',async()=>{
+ const {tapYouTube,videos,$,audio,calls,messages,offers,tracks,isRunning}=setup({mobile:true,pendingService:new Promise(()=>{})});
  tapYouTube();await flush();
  assert.equal(videos.length,1);
- videos[0].cb.error('Abre YouTube');await flush();
- assert.match(messages.at(-1),/Apple Music/);
- assert.match(audio.src,/api\/preview/);
+ videos[0].cb.error('Abre YouTube','embed',150);await flush();
+ assert.deepEqual(offers,[{v:tracks[0],issue:{reason:'embed',code:150}}]);
+ assert.deepEqual(messages,[]);
+ assert.equal(audio.src,undefined);
+ assert.equal(isRunning(),false);
+ assert.match($('by').textContent,/Elige un video/);
  assert.equal($('listenMore').textContent,'Videos');
  assert.equal($('listenMore').hidden,false);
- assert.equal(audio.paused,false);
+ assert.equal($('seek').disabled,true);
+ assert.equal(audio.paused,true);
  assert.equal(calls.length,0);
+ videos[0].cb.playing();videos[0].cb.ended();videos[0].cb.error('Tardío');
+ tapYouTube();$('toggleAudio').onclick();await flush();
+ assert.equal(videos.length,1);assert.equal(offers.length,1);
+ assert.equal(isRunning(),false);
+ $('closeAudio').onclick();
+ assert.equal(offers.at(-1),null);
+});
+
+test('Una búsqueda vacía ofrece videos sin cerrar la letra ni alterar la cola del álbum',async()=>{
+ const {startAlbum,tapYouTube,youtubePlayback,offers,tracks,overlay,calls,audio,$}=setup();
+ startAlbum();await flush();
+ overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+ youtubePlayback.play=async()=>{throw Error('Sin coincidencias')};
+ youtubePlayback.issue=()=>({reason:'noMatch'});
  tapYouTube();await flush();
- assert.equal(videos.length,2);
+ assert.equal(overlay.hidden,false);
+ assert.deepEqual(offers,[{v:tracks[0],issue:{reason:'noMatch'}}]);
  assert.equal(audio.src,undefined);
+ $('nextAudio').onclick();await flush();
+ assert.deepEqual(calls[1].v,tracks[1]);
+ assert.equal(offers.at(-1),null);
+ assert.equal($('seek').disabled,false);
 });
 
 test('YouTube automático comienza con la selección y descarta errores de videos anteriores',async()=>{
- const {tracks,followServiceSelection,videos,calls,audio,current,$}=setup({connected:false,auto:true});
+ const {tracks,followServiceSelection,videos,calls,audio,current,$,offers}=setup({connected:false,auto:true});
  await followServiceSelection(tracks[0]);await followServiceSelection(tracks[0]);
  assert.equal(videos.length,1);
  videos[0].cb.blocked();assert.equal(audio.src,undefined);
@@ -134,10 +158,12 @@ test('YouTube automático comienza con la selección y descarta errores de video
  await followServiceSelection(tracks[1]);
  videos[0].cb.error('Error de la primera pista');
  assert.equal(current(),tracks[1]);assert.equal(videos.length,2);
+ assert.deepEqual(offers,[]);
  assert.equal(audio.src,undefined);assert.equal(calls.length,0);
  videos[1].cb.error('Error');await flush();
- assert.equal(audio.paused,false);
+ assert.equal(audio.paused,true);assert.equal(offers[0].v,tracks[1]);
  await followServiceSelection(tracks[2]);assert.equal(videos.length,3);
+ assert.equal(offers.at(-1),null);
  assert.equal(audio.paused,true);
 });
 
@@ -585,7 +611,7 @@ test('Explorar un mapa sin audio o mientras se escucha un fragmento no inicia re
 
 test('Distingue una consulta sin resultado de un rechazo de inserción o de una falla de carga',()=>{
  const detail=spanishModule(source.slice(source.indexOf('function videoFailureText'),source.indexOf('function cancelPreviewPlan'))+';return videoFailureText')();
- assert.match(detail({reason:'noMatch'}),/versión confirmada/);
+ assert.match(detail({reason:'noMatch'}),/coincidencia exacta/);
  assert.match(detail({reason:'lookup'}),/consultar el catálogo/);
  assert.match(detail({reason:'identity',code:153}),/^YouTube 153.*identificar/);
  assert.match(detail({reason:'embed',code:150}),/^YouTube 150.*canal/);

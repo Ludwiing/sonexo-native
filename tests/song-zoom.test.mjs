@@ -16,11 +16,11 @@ function camera(space){
   tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[]};
  return Function(...Object.keys(env),[read('viewport'),read('navigation'),read('history'),`
  function draw(_,depth,stored){
-  graph=stored||{w:app.clientWidth,h:app.clientHeight,mounted:new Map()};graph.centerEl={classList:picked};
+  graph=stored||{w:app.clientWidth,h:app.clientHeight,center:{y:320},mounted:new Map()};graph.centerEl={classList:picked};
   visibleDepth=Math.max(0,Math.floor(level+.56));setTransform();
  }
  go(root);
- return {picked,flight,set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
+ return {picked,flight,orbitZoom,travel,set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
   home(){go(root,true,null,false,null,true)},back:()=>navigate(-1),state:()=>({level,zoom,tx,ty,id:cur.id,caption:$('zoomVal').textContent})};
  `].join('\n'))(...Object.values(env));
 }
@@ -30,6 +30,23 @@ test('Al cambiar la canción mantiene el zoom exacto en 2D y 3D, centra el nuevo
   c.jump();assert.deepEqual(c.state(),{...before,id:2,tx:0,ty:0});
   c.back();assert.deepEqual(c.state(),before);
   c.jump();c.home();assert.equal(c.state().zoom,1);
+ }
+});
+test('El vaivén se aleja y vuelve a la escala elegida sin desplazar la canción ni alejar más la siguiente',()=>{
+ for(const space of [false,true])for(const scale of [-1,0,.87,2.6]){
+  const c=camera(space);c.set(scale);
+  const before=c.state(),cy=({zoom,ty})=>ty-108*zoom;
+  c.orbitZoom(55000);
+  assert(Math.abs(c.state().zoom/before.zoom-.73**.8)<1e-8);
+  assert(Math.abs(cy(c.state())-cy(before))<1e-8);
+  c.orbitZoom(55000);
+  assert.equal(c.state().level,before.level);
+  c.orbitZoom(43000);c.jump();assert.equal(c.state().level,scale);
+  c.back();assert.equal(c.state().level,scale);
+  assert(Math.abs(cy(c.state())-cy(before))<1e-8);
+  c.orbitZoom(30000);c.travel(1.6);c.orbitZoom(10);
+  assert(Math.abs(c.state().level-1.6)<1e-6);
+  c.jump();assert.equal(c.state().level,1.6);
  }
 });
 test('La carátula vuela desde el punto pulsado hasta el primer plano incluso con el zoom mínimo',()=>{

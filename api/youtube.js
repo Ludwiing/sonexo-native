@@ -127,8 +127,9 @@ const fromWikipedia=publicLookup(async(song,deadline,failed)=>{
   const rows=await Promise.all([...ids].slice(0,2).map(async id=>{
     const params=new URLSearchParams({url:'https://www.youtube.com/watch?v='+id,format:'json'});
     const meta=await json('https://www.youtube.com/oembed?'+params,headers,deadline,1000).catch(failed);
-    if(!videoScore(meta?.title,meta?.author_name,song))return;
-    return {id,title:label(meta.title),channel:label(meta.author_name)};
+    const score=videoScore(meta?.title,meta?.author_name,song);
+    if(!score)return;
+    return {id,title:label(meta.title),channel:label(meta.author_name),manual:score<0};
   }));
   return rows.filter(Boolean);
 });
@@ -204,8 +205,8 @@ async function fromRecording(song,deadline,exclude,state) {
   return [...links.values()];
 }
 
-// Conservar el título entero. Solo retirar calificadores de presentación,
-// nunca un término de versión (remix, directo, karaoke, etc.).
+// Un valor negativo indica una versión relacionada que solo se puede
+// reproducir si la elige el oyente. Cero descarta el resultado.
 function videoScore(title,channelTitle,song) {
   if (typeof title!=='string'||typeof channelTitle!=='string') return 0;
   const decode=s=>normalize(unescapeTitle(s));
@@ -220,7 +221,15 @@ function videoScore(title,channelTitle,song) {
   if(!sameGuest(song,match))return 0;
   const text=presentation(match.title);
   const labelled=text===artist+' '+wanted||text===wanted+' '+artist;
-  if (!labelled&&!(owns&&text===wanted)) return 0;
+  if (!labelled&&!(owns&&text===wanted)) {
+    // Exigir tanto el artista como el título completo, en palabras enteras.
+    // No confundir un nombre de artista con el título de su propia canción.
+    const padded=' '+raw+' ';
+    const track=owns?padded:padded.replace(' '+artist+' ',' ');
+    if ((!owns&&track===padded)||!track.includes(' '+wanted+' '))return 0;
+    if (/\b(?:reaction|reaccion|review|interview|entrevista|tutorial|trailer|teaser|playlist|full album|shorts)\b/.test(raw+' '+decode(channelTitle)))return 0;
+    return -1;
+  }
   // Una distribuidora puede publicar el vídeo con el nombre del artista
   // en el título. Un título homónimo de otro canal no es suficiente.
   if(!owns&&/\b(?:cover|karaoke|remix|sped up|slowed|reaction|tutorial|tribute)\b/.test(decode(channelTitle))) return 0;
@@ -245,7 +254,7 @@ async function fromYouTube(song,key,deadline,linked,entry) {
     const data=await request('search',params,2400);
     const ranked=(data.items||[]).filter(i=>i?.snippet?.liveBroadcastContent==='none')
       .map(({id,snippet})=>({id:id?.videoId,score:videoScore(snippet.title,snippet.channelTitle,song),snippet}))
-      .filter(x=>x.score>0&&typeof x.id==='string'&&videoId.test(x.id)).sort((a,b)=>b.score-a.score);
+      .filter(x=>x.score&&typeof x.id==='string'&&videoId.test(x.id)).sort((a,b)=>b.score-a.score);
     // La ficha de MusicBrainz prima sobre canales ajenos al artista. Si
     // coincide también la búsqueda, conserva sus datos de título y canal.
     const candidates=new Map();
@@ -262,15 +271,24 @@ async function fromYouTube(song,key,deadline,linked,entry) {
       r.status.embeddable===true&&r.status.uploadStatus==='processed'&&
       r.contentDetails?.contentRating?.ytRating!=='ytAgeRestricted'&&
       (!r.snippet?.liveBroadcastContent||r.snippet.liveBroadcastContent==='none')).map(r=>[r.id,r.snippet]));
-    entry.rejected=new Set([...candidates.keys()].filter(id=>!usable.has(id)));
-    return [...candidates.values()].filter(row=>usable.has(row.id)).slice(0,maxVideos*2).map(row=>{
+    // Una fuente de respaldo tampoco debe iniciar automáticamente un
+    // resultado que YouTube identifica como otra versión.
+    entry.rejected=new Set();
+    entry.suggestions=[];
+    const exact=[];
+    for(const row of candidates.values()){
+      if(!usable.has(row.id)||row.score<0)entry.rejected.add(row.id);
+      if(!usable.has(row.id))continue;
       const snippet=usable.get(row.id);
-      return {
+      const info={
         id:row.id,
         title:label(snippet?.title)||unescapeTitle(row.snippet?.title)||row.title||'',
         channel:label(snippet?.channelTitle)||unescapeTitle(row.snippet?.channelTitle)
       };
-    });
+      if(row.score<0)entry.suggestions.push(info);
+      else exact.push(info);
+    }
+    return exact.slice(0,maxVideos*2);
   } catch { retryYT=Date.now()+60000; return linked; }
 }
 
@@ -287,11 +305,12 @@ async function resolve(song,deadline,exclude,entry) {
 export default async function handler(req,res) {
   res.setHeader('Content-Type','application/json; charset=utf-8');
   res.setHeader('Cache-Control','no-store');
-  const send=(status,candidates=[],details=false)=>{
+  const send=(status,candidates=[],details=false,suggestions=[])=>{
     const [id=null,...alternatives]=candidates.map(row=>row.id);
     const data={id};
     if (alternatives.length) data.alternatives=alternatives;
     if (details && id) data.candidates=candidates;
+    if (details && suggestions.length) data.suggestions=suggestions;
     res.statusCode=status;
     res.end(JSON.stringify(data));
   };
@@ -319,12 +338,12 @@ export default async function handler(req,res) {
   const publicOnly=!process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   const bundled=publicOnly?catalogVideos(song).filter(id=>!exclude.has(id))
     .map(id=>({id,title:label(input.displayTitle),channel:''})):[];
-  function respond(candidates){
+  function respond(candidates,suggestions){
     if(candidates.length&&!exclude.size){
       res.setHeader('Cache-Control','public, max-age=300');
       res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=900');
     }
-    return send(200,candidates,details);
+    return send(200,candidates,details,suggestions);
   }
   // Las listas con dos referencias locales ya pueden empezar. Con un
   // MBID o tras un error se consultan las demás grabaciones disponibles.
@@ -353,6 +372,7 @@ export default async function handler(req,res) {
     entry.promise=fromRecording(song,deadline,exclude,state).catch(()=>found);
   }
   let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,maxVideos);
+  let suggestions=details?(entry.suggestions||[]).filter(row=>!exclude.has(row.id)).slice(0,maxVideos):[];
   // El catálogo también sirve a clientes anteriores que no reconocían
   // el crédito del invitado. Nunca volver a ofrecer un ID descartado.
   if(!candidates.length)candidates=bundled;
@@ -364,7 +384,9 @@ export default async function handler(req,res) {
   if(!candidates.length && details && publicOnly){
     // Plazo de 6400 ms desde el inicio de la petición, incluido todo lo anterior.
     const backup=await fromWikipedia(song,deadline+1400);
-    candidates=backup.filter(row=>!exclude.has(row.id));
+    for(const {manual,...row} of backup){
+      if(!exclude.has(row.id))(manual?suggestions:candidates).push(row);
+    }
   }
-  return respond(candidates);
+  return respond(candidates,suggestions);
 }

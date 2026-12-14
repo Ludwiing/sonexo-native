@@ -117,7 +117,14 @@ function addBranch(depth,indices,animate=true){
  }).join('');
  nodes.append(group);
  $('wires').insertAdjacentHTML('beforeend','<g data-depth="'+depth+'" class="'+(quickMap?'instantBand':depth&&animate?'newBand':'')+'">'+routes(graph,indices)+'</g>');
- graph.mounted.set(depth,{group,lines:$('wires').lastElementChild,collapsed:false});
+ const lines=$('wires').lastElementChild;
+ if(depth){
+  // Se calcula una sola vez por anillo, sin modificar el haz ni la estrella.
+  const air=(.74+.26*.5**depth).toFixed(3);
+  lines.style.setProperty('--ringAir',air);
+  group.style.setProperty('--ringAir',air);
+ }
+ graph.mounted.set(depth,{group,lines,collapsed:false});
  loadArt(group);
  for(const node of group.children){
   const record=graph.records[+node.dataset.i];record.el=node;
@@ -255,6 +262,10 @@ function showLeader(depth){
 // debajo del puntero al acercarla. El límite de capas montadas no cambia.
 function cameraDepth(){
  const target=Math.max(0,Math.floor(level+.56));
+ if(graph.orbitLens){
+  const depth=graph.orbitLens.depth;
+  return motion.saving?depth:Math.max(depth,Math.min(depth+1,target));
+ }
  if(Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035)return target;
  const previous=Math.max(visibleDepth,target,graph.restoreDepth??-1);
  if(!explorer3d.enabled)return Math.min(target+2,previous);
@@ -263,15 +274,16 @@ function cameraDepth(){
  return Math.max(target,ring(radius+.66),Math.min(previous,ring(radius+1.8)));
 }
 function showBranches(continuous=false){
- let depth=cameraDepth();
+ let depth=Math.min(cameraDepth(),graph.orbitLens?.limit??Infinity);
  graph.restoreDepth=-1;
  // Al agotarse una consulta, no se dibujan capas vacías.
  while(graph.depth<depth){
   if(graph.awaiting||!(graph.atlas?extendNetwork(graph):extendChart(graph)).length){
    depth=graph.depth;
+   if(graph.orbitLens)graph.orbitLens.limit=depth;
    // Si la siguiente canción tiene pocos datos, conservar la escala
    // recibida sin inventar capas. Limitar solo las nuevas ampliaciones.
-   if(level>depth+.3&&level>(graph.inheritedLevel||0)){
+   if(!graph.orbitLens&&level>depth+.3&&level>(graph.inheritedLevel||0)){
     level=Math.max(depth,graph.inheritedLevel||0);
     zoom=layerScale(0,Math.min(level,retained+1));
     if(!graph.awaiting&&!graph.atlas){
@@ -295,13 +307,18 @@ function showBranches(continuous=false){
  // se conserva. No tocar sus matrices SVG ni reiniciar el recorrido activo.
  const reproject=changed||graph.appliedLevel!==level||graph.applied3d!==explorer3d.enabled||graph.appliedQuick!==quickMap;
  if(reproject){
+  // En 2D la capa mueve también los extremos de Affinity Loop. Mientras
+  // ambas portadas comparten escala, no hay que volver a medir la curva.
+  const reuseLoop=graph.orbitLens&&!changed&&!explorer3d.enabled&&!graph.applied3d&&
+   graph.appliedLevel<levelFor(.32)&&zoom>=.32;
+  if(!reuseLoop)loopMotion.release();
   graph.appliedLevel=level;
   graph.applied3d=explorer3d.enabled;
   graph.appliedQuick=quickMap;
-  loopMotion.release();
   plane.classList.toggle('wide',zoom<.966);
   plane.classList.toggle('distant',zoom<.66);
   plane.classList.toggle('far',far);
+  plane.classList.toggle('orbitFocus',far&&graph.orbitLens?.base<=.4);
   plane.classList.toggle('deep',level>2.6);
   const c=graph.center,cz=limit(zoom,.32,1),center=graph.centerEl;
   center.style.top=graph.h/2+(c.y-graph.h/2)*Math.min(1,zoom)+'px';
@@ -322,9 +339,12 @@ function showBranches(continuous=false){
   }
   visibleDepth=depth;
   showLeader(depth);
-  if(quickMap)graph.deferredMotion=true;
+  if(quickMap){
+   graph.deferredMotion=true;
+   if(typeof motion!=='undefined')motion.refreshLights?.();
+  }
   else lightPath(-1);
-  if(depth&&!graph.atlas)discoverMore(graph,depth);
+  if(depth&&!graph.atlas&&!graph.orbitLens)discoverMore(graph,depth);
  }
  if(!quickMap&&(changed||graph.deferredMotion)){
   graph.deferredMotion=false;
@@ -380,6 +400,8 @@ function draw(animate=true,depth=-1,stored=null){
  const w=app.clientWidth,h=app.clientHeight,disc=mode==='tracks';
  let g;
  const atlas=trail[at]?.atlas;
+ const lens=!stored&&!disc&&!atlas&&graph?.root===cur&&graph.orbitLens;
+ const previousHeight=graph?.h;
  if(atlas){
   graph=buildNetwork(atlas,w,h);g=graph.g;
  }else if(stored){
@@ -395,6 +417,13 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
+ if(lens){
+  // El visor, la letra y las barras de Safari pueden redimensionar el
+  // mapa. Mantener la misma fase y recalcular el anclaje con la nueva altura.
+  const offset=(graph.center.y-h/2)*(layerScale(0,Math.min(lens.base,retained+1))-zoom);
+  ty+=offset-lens.offset*h/previousHeight;
+  graph.orbitLens={...lens,offset,limit:undefined};
+ }
  graph.inheritedLevel=!atlas&&cur.t?Math.max(0,level):0;
  plane.classList.toggle('artistTree',!!graph.artistTree);
  plane.classList.toggle('discMap',disc);

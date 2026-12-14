@@ -6,7 +6,10 @@ const orbitLayers=new WeakMap();
 function orbitSample(theta,depth){
  const z=.12*Math.sin(2*theta+.52-depth*.61);
  const radial=Math.sqrt(1-z*z);
- return {theta,depth,x:Math.cos(theta)*radial,y:Math.sin(theta)*radial,z,
+ // Una variación periódica por anillo y por posición. También se calcula
+ // para las guías y las muestras intermedias de cada curva.
+ const drift=.38*Math.cos(1.57*depth+.61)+.62*Math.sin(theta+.37-.83*depth);
+ return {theta,depth,x:Math.cos(theta)*radial,y:Math.sin(theta)*radial,z,drift,
   lift:z*1.9+.11*Math.cos(theta*3-depth*.83)};
 }
 // Elegir el arco antes de proyectar. Así al girar el disco, incluso al
@@ -89,7 +92,7 @@ function orbitLayer(net,depth){
 
 // La portada elegida permanece de frente. Solo giran las capas. Portadas,
 // extremos de cada curva y destellos reciben la misma proyección.
-function mapCamera(net,zoom,level,yaw,pitch){
+function mapCamera(net,zoom,level,yaw,pitch,shear=0){
  const w=net.w/2,h=net.h/2;
  const cy=h+(net.center.y-h)*Math.min(1,zoom);
  const sy=Math.sin(yaw),cyaw=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
@@ -151,7 +154,9 @@ function mapCamera(net,zoom,level,yaw,pitch){
   }
  }
  function onDisk(v,rx,ry,offset){
-  const x=v.x*cyaw-v.y*sy,y=v.x*sy+v.y*cyaw;
+  const angle=yaw+shear*v.drift;
+  const cos=shear?Math.cos(angle):cyaw,sin=shear?Math.sin(angle):sy;
+  const x=v.x*cos-v.y*sin,y=v.x*sin+v.y*cos;
   const height=v.z+edge*v.lift;
   const q=orbitVector(x,y,height,tiltY,tiltZ,net.w<=680);
   q.x=w+rx*q.x;
@@ -212,7 +217,7 @@ function depthOfField(z){
 }
 const explorer3d=(()=>{
  const toggle=$('explore3d');
- let enabled=read('mapDimension','3d')!=='2d',yaw=0,pitch=0,revision=0,lastGraph,pose;
+ let enabled=read('mapDimension','3d')!=='2d',yaw=0,pitch=0,shear=0,revision=0,lastGraph,pose;
  const widths=new WeakMap();
  const groups=new WeakMap();
  const lens=new WeakMap();
@@ -229,7 +234,7 @@ const explorer3d=(()=>{
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
  function reset(){
-  yaw=pitch=0;pose=null;
+  yaw=pitch=shear=0;pose=null;
  }
  function orbit(dx,dy){
   if(!dx&&!dy)return;
@@ -280,7 +285,7 @@ const explorer3d=(()=>{
   const following=typeof loopOn!=='undefined'&&loopOn;
   const levelNow=Math.max(0,level);
   const first=graph.mounted.values().next().value;
-  const aligned=pose&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch;
+  const aligned=pose&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch&&pose.shear===shear;
   const panOnly=aligned&&(pose.previewLevel??pose.level)===levelNow;
   if(!panOnly||pose.zoom!==zoom){
    motion.orient?.(yaw,pitch,zoom);
@@ -290,7 +295,7 @@ const explorer3d=(()=>{
    if(following)loopMotion.project();
    return;
   }
-  const camera=mapCamera(graph,zoom,level,yaw,pitch);
+  const camera=mapCamera(graph,zoom,level,yaw,pitch,shear);
   // En un pellizco no cambian las órbitas. Aplicar una matriz por capa
   // desde el último fotograma completo y no volver a medir cada portada.
   if(quick&&aligned&&!following){
@@ -316,7 +321,7 @@ const explorer3d=(()=>{
   // Tras soltar un giro ya se trazó el último cuadro. Reutilizarlo para
   // añadir rótulos, enfoque y órbitas sin reproyectar portadas ni curvas.
   const settled=panOnly&&pose.previewLevel==null&&pose.points;
-  pose={yaw,pitch,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
+  pose={yaw,pitch,shear,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
   const projected=settled||new Map();
   const {records}=graph;
   const rows=[];
@@ -393,7 +398,7 @@ const explorer3d=(()=>{
      wire.pending=null;
     }
     if(!quick&&!side){
-     const air=limit(.95+.13*b.z,.84,1)*(1-.09*b.defocus);
+     const air=limit(.96+.20*b.z,.84,1)*(1-.09*b.defocus);
      // Un enlace directo conserva contraste aun detrás del plano focal.
      const light=(records[i].parent<0?.5+.5*air:air).toFixed(2);
      if(wire.light!==light){wire.light=light;path.style.setProperty('--wireAir',light)}
@@ -401,16 +406,16 @@ const explorer3d=(()=>{
    }
    if(batch)guide.setAttribute('d',strokes);
   }
-  // Los destellos están detenidos y ocultos durante el gesto táctil.
-  // Al soltar recuperarán exactamente las curvas de la proyección final.
+  // Incluso en un giro rápido, solo las curvas con destello necesitan
+  // actualizar su trayectoria CSS. La animación continúa en el navegador.
+  for(const light of motion.lights??nodes.querySelectorAll('.signalLight')){
+   const d=projected.get(+light.dataset.routeIndex)?.route;
+   if(d)light.style.offsetPath='path("'+d+'")';
+  }
   if(quick){
    pose.points=projected;
    if(following)loopMotion.project();
    return;
-  }
-  for(const light of nodes.querySelectorAll('.signalLight')){
-   const d=projected.get(+light.dataset.routeIndex)?.route;
-   if(d)light.style.offsetPath='path("'+d+'")';
   }
   pose.rows=rows.sort((a,b)=>b.q.z-a.q.z);
   placeLabels(rows,camera);
@@ -473,7 +478,7 @@ const explorer3d=(()=>{
  function leave(){
   if(typeof motion!=='undefined')motion.orient?.(0,0,1);
   loopMotion.release();
-  lastGraph=null;pose=null;
+  lastGraph=null;reset();
   if(!graph)return;
   for(const [depth,{lines}] of graph.mounted){
    lines.removeAttribute('transform');
@@ -520,9 +525,14 @@ const explorer3d=(()=>{
   notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
  // El avance automático no cuenta como un gesto ni programa otro cuadro.
- function drift(angle){
-  yaw=(yaw+angle)%(2*Math.PI);
-  render();
+ function drift(deltaYaw,deltaPitch=0,deltaShear=0,paint=true){
+  if(!enabled||!graph)return;
+  yaw=(yaw+deltaYaw)%(2*Math.PI);
+  pitch=(pitch+deltaPitch)%(2*Math.PI);
+  // La pendiente del ángulo final es como mínimo 1 − .62 × .22.
+  // Los vecinos conservan el orden aun después de muchos gestos.
+  shear=limit(shear+deltaShear,-.22,.22);
+  if(paint)render();
  }
  return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,syncLabel};
 })();

@@ -148,33 +148,46 @@ const motion=(()=>{
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
   if(!active())sky.style.transform=stars.style.transform='';
-  while(pulses.length)pulses.pop().remove();
-  if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")'))return;
+  if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")')){
+   while(pulses.length)pulses.pop().remove();
+   return;
+  }
+  syncLights(lightweight);
+ }
+ function syncLights(lightweight){
   // La luz sigue la geometría exacta de la rama. Se monta en la misma capa que
   // la portada para que gestos y zoom la muevan sin recalcular el recorrido.
   const ids=graph.bands[visibleDepth]||[];
-  const budget=lightweight||visibleDepth>1?1:3;
+  const budget=lightweight||visibleDepth>1?2:3;
   const selected=new Set();
   if(graph.leader>=0&&graph.mounted.has(graph.records[graph.leader].depth))selected.add(graph.leader);
   if(selected.size<budget){
    const candidates=ids.filter(i=>!selected.has(i)&&!graph.records[i].number);
+   if(!candidates.length)for(const i of ids)if(!selected.has(i))candidates.push(i);
    const n=Math.min(candidates.length,budget-selected.size);
    for(let j=0;j<n;j++)selected.add(candidates[Math.floor(j*candidates.length/n)]);
   }
+  let slot=0;
   for(const i of selected){
    const p=graph.records[i],band=graph.mounted.get(p.depth);
    const route=band?.lines.querySelector('[data-line="'+i+'"] .route');
    if(!route)continue;
-   const light=document.createElement('span');
+   // Reutilizar cada destello y conservar su fase al cambiar de nivel.
+   const light=pulses[slot]??=document.createElement('span');
    light.dataset.routeIndex=i;
    light.className=i===graph.leader?'signalLight goldenLight':'signalLight';
    light.setAttribute('aria-hidden','true');
    light.style.offsetPath='path("'+route.getAttribute('d')+'")';
-   light.style.animationDelay=(.35+pulses.length*1.17)+'s';
-   light.style.animationDuration=((p.parent>=0?4.4:6.2)+(i%4)*.33)+'s';
-   band.group.prepend(light);
-   pulses.push(light);
+   if(light.parentNode!==band.group||light.dataset.budget!==String(budget)){
+    const period=4800;
+    light.dataset.budget=String(budget);
+    light.style.animationDelay=-((performance.now()+period*(.3+slot/budget))%period)+'ms';
+    light.style.animationDuration=period+'ms';
+    if(light.parentNode!==band.group)band.group.prepend(light);
+   }
+   slot++;
   }
+  while(pulses.length>slot)pulses.pop().remove();
  }
  function visibility(){
   app.classList.toggle('sleeping',document.hidden);
@@ -202,6 +215,10 @@ const motion=(()=>{
  return {
   orient,
   get enabled(){return active()},
+  get lightweight(){return compact()||graph?.w<681},
+  get saving(){return saving()},
+  refreshLights(){if(pulses.length)syncLights(this.lightweight)},
+  get lights(){return pulses},
   move(x,y){
    const dx=Math.round(limit(x*.045,-34,34)),dy=Math.round(limit(y*.045,-22,22));
    if(dx===lastX&&dy===lastY)return;

@@ -33,7 +33,7 @@ const automaticVideo=(()=>{
    const on=button.checked;
    set(on);
    if(!on){
-    if(streaming===youtubePlayback)stopSample();
+    if(streaming===youtubePlayback||awaitingVideo)stopSample();
     if(serviceName==='youtube')selectService('');
     syncServiceLabels();accountPanel();return;
    }
@@ -44,28 +44,30 @@ const automaticVideo=(()=>{
  return {start,enabled,set,markup,bind};
 })();
 
-async function showVideoOptions(v,version){
- const box=$('videoChoices');
- const issue=youtubePlayback.issue?.(v);
+async function showVideoOptions(v,version,offer,refresh=false){
+ const box=offer?$('youtubeFrame'):$('videoChoices');
+ const valid=()=>offer?!offer.closed&&currentSample===v&&version===offer.version:
+  version===panelVersion&&box===$('videoChoices');
+ if(!valid())return;
+ const issue=offer?.issue||youtubePlayback.issue?.(v);
  const standard=issue?.id&&!['embed','missing','video'].includes(issue.reason);
  const retryLabel=standard?tr('Reintentar con YouTube estándar','Retry with standard YouTube'):tr('Volver a buscar','Search again');
- const warning=issue?'<div class="videoReason"><p>'+esc(videoFailureText(issue))+'</p>'+
+ const heading=offer?'<b>'+tr('Elige un video','Choose a video')+'</b>':'';
+ const warning=issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
   '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
  function start(){
-  dismiss();
+  if(!offer)dismiss();
   if(currentSample?.id===v.id&&queue[position])playAt(position,1,false,true);
   else playOnYouTube(v);
  }
- if(warning){
-  box.innerHTML=warning;
-  box.onclick=e=>{
-   if(version===panelVersion&&e.target.closest('[data-video-retry]')&&youtubePlayback.retry(v))start();
-  };
- }
+ box.innerHTML='<p class="note">'+tr('Buscando videos…','Finding videos…')+'</p>';
+ box.onclick=null;
  let options=[];
- try{options=await youtubePlayback.candidates(v)}catch{}
- if(version!==panelVersion||box!==$('videoChoices'))return;
+ try{options=await youtubePlayback.candidates(v,offer,refresh)}catch{}
+ if(!valid())return;
  const failed=new Set(youtubePlayback.failedIds(v));
+ // Mostrar primero los videos que se pueden probar en el reproductor.
+ options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
  box.innerHTML=warning+(options.length?options.map(({id,title,channel,url},i)=>{
   const unavailable=failed.has(id);
@@ -77,11 +79,15 @@ async function showVideoOptions(v,version){
   const note=url===current?tr('Video actual','Current video'):channel||'YouTube';
   return '<button type="button" class="videoOption" data-index="'+i+'">'+
    ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+esc(note)+'</small></span>'+ic('play')+'</button>';
- }).join(''):'<p class="note">'+tr('Busca en YouTube y pega el enlace para verlo aquí.','Search YouTube and paste a video link to play it here.')+'</p>');
+ }).join(''):'<p class="note">'+(offer?
+  tr('Busca en YouTube y pega el enlace en «Otro video».','Search YouTube and paste the link under “Change video”.'):
+  tr('Busca en YouTube y pega el enlace para verlo aquí.','Search YouTube and paste a video link to play it here.'))+'</p>');
  box.onclick=e=>{
-  if(version!==panelVersion)return;
+  if(!valid())return;
   if(issue&&e.target.closest('[data-video-retry]')){
-   if(youtubePlayback.retry(v))start();
+   if(!youtubePlayback.retry(v))return;
+   if(standard)start();
+   else showVideoOptions(v,version,offer,true);
    return;
   }
   const b=e.target.closest('button[data-index]');
@@ -92,22 +98,51 @@ async function showVideoOptions(v,version){
  };
 }
 
-// Mostrar lo que ya se puede escuchar sin abrir un panel que pause el video.
-// Los nombres de canal son opcionales y nunca bloquean la reproducción.
+// Al fallar, usar el espacio del visor sin cerrar la letra ni cambiar la cola.
 const videoList=(()=>{
- const metadata=new Map();
- let current;
- function describe(row){
-  if(metadata.has(row.id))return metadata.get(row.id);
-  if(metadata.size>=80)metadata.delete(metadata.keys().next().value);
-  const url='https://www.youtube.com/oembed?'+new URLSearchParams({url:row.url,format:'json'});
-  const data=fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4000)})
-   .then(r=>r.ok?r.json():null).then(info=>info&&typeof info.title==='string'&&typeof info.author_name==='string'?
-    {title:info.title.slice(0,160),channel:info.author_name.slice(0,100)}:null).catch(()=>null);
-  metadata.set(row.id,data);
-  return data;
+ let current,pending;
+ function closeOffer(){
+  if(!pending)return;
+  pending.closed=true;
+  youtubePlayback.cancelCandidates(pending);
+  pending=null;
+  $('youtubeDock').hidden=true;
+  $('youtubeSize').hidden=false;
+  const box=$('youtubeFrame');
+  box.classList.remove('videoChoices');
+  box.removeAttribute('aria-live');
+  box.onclick=null;box.replaceChildren();
+  const link=$('youtubeOpen');
+  link.textContent='YouTube ↗';
+  link.title=tr('Continuar en YouTube desde aquí','Continue on YouTube from here');
+  link.setAttribute('aria-label',link.title);
+ }
+ function renderOffer(){
+  const link=$('youtubeOpen');
+  link.href=youtubePlayback.search(pending.v);
+  link.textContent=tr('Buscar en YouTube ↗','Search YouTube ↗');
+  link.title=link.textContent;
+  link.setAttribute('aria-label',link.title);
+  return showVideoOptions(pending.v,++pending.version,pending);
+ }
+ function offer(v,issue){
+  closeOffer();
+  current=null;
+  pending={v,issue,version:0};
+  $('youtubeSize').hidden=true;
+  $('youtubeDock').hidden=false;
+  const box=$('youtubeFrame');
+  box.classList.add('videoChoices');
+  box.setAttribute('aria-live','polite');
+  return renderOffer();
+ }
+ function focusOffer(){
+  if(!pending)return;
+  const first=$('youtubeFrame').querySelector('button[data-index]');
+  (first||$('youtubeOpen')).focus();
  }
  function render(){
+  if(pending)return renderOffer();
   const box=$('youtubeOptions');
   if(!current||streaming!==youtubePlayback||currentSample!==current.v)return;
   const {v,rows,id}=current;
@@ -122,15 +157,7 @@ const videoList=(()=>{
    ic(row.id===id?'youtube':'play')+'<span></span></button>').join('')+
    '<a href="'+esc(youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+tr('Buscar ↗','Search ↗')+'</a>';
   const buttons=box.querySelectorAll('button');
-  buttons.forEach((b,i)=>{
-   const row=rows[i];
-   label(b,row,i);
-   if(!row.channel&&!navigator.connection?.saveData&&typeof AbortSignal.timeout==='function')
-    describe(row).then(info=>{
-     if(!info||!b.isConnected)return;
-     Object.assign(row,info);label(b,row,i);
-    });
-  });
+  buttons.forEach((b,i)=>label(b,rows[i],i));
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    if(e.target.closest('a')){youtubePlayback.pause();return}
@@ -145,5 +172,5 @@ const videoList=(()=>{
   current={v,rows,id};
   render();
  }
- return {show,translate:render};
+ return {show,offer,closeOffer,focusOffer,translate:render};
 })();

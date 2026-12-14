@@ -77,17 +77,27 @@ const youtubePlayback=(()=>{
    if(!r.ok||signal.aborted)return 'lookup';
    const row=await r.json();
    if(signal.aborted)return;
-   const ids=[...new Set([row?.id,...(Array.isArray(row?.alternatives)?row.alternatives:[])].filter(valid))].slice(0,5);
+   // Las sugerencias nunca forman parte de la cola automática, ni siquiera
+   // después de que el oyente haya probado una de ellas.
+   const ids=valid(row?.id)?[...new Set([row.id,...(Array.isArray(row.alternatives)?row.alternatives:[])].filter(valid))].slice(0,5):[];
    const prior=cached(v);
    const details=new Map(prior?.details);
    const label=s=>typeof s==='string'?s.trim().slice(0,160):'';
    if(Array.isArray(row?.candidates))for(const item of row.candidates.slice(0,5)){
     if(ids.includes(item?.id))details.set(item.id,{title:label(item.title),channel:label(item.channel)});
    }
+   const suggestions=new Set();
+   if(Array.isArray(row?.suggestions))for(const item of row.suggestions.slice(0,5)){
+    if(!valid(item?.id)||ids.includes(item.id)||suggestions.has(item.id))continue;
+    suggestions.add(item.id);
+    details.set(item.id,{title:label(item.title),channel:label(item.channel)});
+   }
+   for(const id of prior?.suggestions||[])suggestions.add(id);
    if(recent.size>=100)recent.delete(recent.keys().next().value);
    // Conservar también los enlaces anteriores para abrirlos fuera del visor.
    const merged=[...new Set([...ids,...(prior?.ids||[])])].slice(0,10);
-   recent.set(job.key,{ids:merged,details,expanded:!!job.exclude.length,expires:Date.now()+(merged.length?900000:15000)});
+   recent.set(job.key,{ids:merged,suggestions:[...suggestions],details,expanded:!!job.exclude.length,
+    expires:Date.now()+(merged.length||suggestions.size?900000:15000)});
   }catch{return 'lookup'}finally{
    clearTimeout(job.timer);
    if(lookups.get(job.key)===job)lookups.delete(job.key);
@@ -107,19 +117,24 @@ const youtubePlayback=(()=>{
   return job.promise;
  }
  function options(v){
-  const details=cached(v)?.details;
-  return idsOf(v).map(id=>{
+  const row=cached(v),details=row?.details;
+  return [...new Set([...idsOf(v),...(row?.suggestions||[])])].map(id=>{
    const info=details?.get(id);
    return {id,title:info?.title||v.title,channel:info?.channel||'',url:watch(id)};
   });
  }
- async function candidates(v){
+ async function candidates(v,owner={},refresh=false){
   if(!v?.t)return [];
-  await find(v,{});
+  const issue=lastIssue?.key===key(v)?lastIssue:null;
+  const rows=options(v),failed=failedIds(v);
+  // Una búsqueda vacía o fallida se repite solo al pulsar «Volver a buscar».
+  // Si ya hay alternativas disponibles, presentarlas de inmediato.
+  if(!refresh&&issue&&(!issue.id||rows.some(row=>row.id!==issue.id&&!failed.includes(row.id))))return rows;
+  await find(v,owner,failed.slice(0,5));
   return options(v);
  }
  function choose(v,id,standard=false){
-  if(!v?.t||!idsOf(v).includes(id))return false;
+  if(!v?.t||!options(v).some(row=>row.id===id))return false;
   failures.get(key(v))?.delete(id);
   choice={key:key(v),id,standard};
   return true;
@@ -340,33 +355,18 @@ const youtubePlayback=(()=>{
   const reuse=handoff;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
-  const run=current={tried:new Set(),standard,onPause:cb.pause,searched:!!cached(v)&&(cached(v).expanded||!catalog(v).length)};
+  const run=current={standard,onPause:cb.pause};
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
-  function queue(){
-   const ids=idsOf(v);
-   // Un reintento explícito puede recuperar la única edición disponible.
-   const fresh=ids.filter(id=>!failed.includes(id));
-   const ordered=fresh.length||selected?fresh:ids;
-   return selected?[selected,...ordered]:ordered;
-  }
-  function take(){
-   const id=queue().find(id=>!run.tried.has(id));
-   if(id)run.tried.add(id);
-   return id;
-  }
-  async function lookup(){
-   run.searched=true;
-   run.lookupIssue=await find(v,run,[...new Set([...run.tried,...failed])].slice(0,5));
-  }
-  const pending=!queue().length?lookup():null;
+  const pending=!selected&&!idsOf(v).length?find(v,run,failed.slice(0,5)):null;
   cancelPreparation();
-  if(pending)await pending;
+  const lookupIssue=pending&&await pending;
   if(current!==run)return;
-  const first=take();
+  const ids=idsOf(v);
+  const first=selected||ids.find(id=>!failed.includes(id))||ids[0];
   if(!first){
-   lastIssue={key:k,reason:run.lookupIssue||'noMatch'};
+   lastIssue={key:k,reason:lookupIssue||'noMatch'};
    stop();
    throw Error(tr('No encontré un video confirmado. Búscalo en YouTube y pega su enlace para reproducirlo aquí.','No verified video found. Search YouTube and paste the link to play it here.'));
   }
@@ -405,35 +405,11 @@ const youtubePlayback=(()=>{
    }
    $('youtubeDock').hidden=false;
    $('youtubeOpen').href=watch(id);
-   // El primer video no espera la lista. Si solo hay uno, buscar una
-   // alternativa en paralelo y compartir esa petición con el reintento.
+   // Mostrar lo ya disponible sin consultas especulativas. Un error nunca
+   // inicia otra versión por cuenta propia.
    if(cb.options){
-    const list=()=>options(v).filter(row=>row.id===id||!run.tried.has(row.id)&&!failed.includes(row.id));
-    const rows=list();
+    const rows=options(v).filter(row=>row.id===id||!failed.includes(row.id));
     cb.options(rows,id);
-    if(rows.length===1&&!run.more&&!cached(v)?.expanded&&!window.navigator?.connection?.saveData){
-     run.more=lookup().then(()=>{
-      if(alive())cb.options([...rows,...list().filter(row=>row.id!==id)],id);
-     });
-    }
-   }
-   const canRetry=()=>!run.searched||run.more||queue().some(option=>!run.tried.has(option));
-   async function alternate(message,reason){
-    if(!alive())return;
-    run.id='';
-    clearWatch(run);removePlayer(run);
-    cb.pause();
-    if(current!==run)return;
-    let next=take();
-    if(!next&&(run.more||!run.searched)){
-     cb.ready?.('Buscando otra versión disponible…','Finding another available video…');
-     await (run.more||lookup());
-     if(current!==run)return;
-     run.more=null;
-     next=take();
-    }
-    if(!next)return fail(message,reason,id);
-    mount(next);
    }
    const buffering=()=>{if(alive())cb.ready?.('Cargando video de YouTube…','Loading YouTube video…')};
    // Si el navegador exige un gesto, esperar sin avanzar en silencio.
@@ -470,10 +446,7 @@ const youtubePlayback=(()=>{
      run.stall=null;
      if(!alive()||run.paused||run.blocked||!visible())return;
      const message=tr('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.','The video stalled. Open it on YouTube, try again or choose a different link.');
-     if(!run.advanced){
-      rememberFailure(v,id,30000);
-      if(canRetry())return alternate(message,'stall');
-     }
+     if(!run.advanced)rememberFailure(v,id,30000);
      fail(message,'stall');
     },run.advanced?20000:12000);
    };
@@ -588,10 +561,7 @@ const youtubePlayback=(()=>{
      const message=e.data===101||e.data===150?tr('El canal solo permite ver este video en YouTube. Puedes abrirlo allí o elegir otro.','The channel only allows playback on YouTube. Open it there or choose another video.'):
       tr('No se pudo reproducir este video aquí. Abre YouTube o elige otro enlace.','This video cannot play here. Open YouTube or choose another link.');
      const reason=[101,150].includes(e.data)?'embed':e.data===5?'html5':e.data===100?'missing':'video';
-     if([2,5,100,101,150].includes(e.data)){
-      rememberFailure(v,id,e.data===5?30000:180000);
-      if(canRetry())return alternate(message,reason);
-     }
+     if([2,5,100,101,150].includes(e.data))rememberFailure(v,id,e.data===5?30000:180000);
      fail(message,reason);
     }
    };
@@ -652,7 +622,7 @@ const youtubePlayback=(()=>{
  $('youtubeMaximize').onclick=()=>maximize();
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,assign,search,prepare,cancelPreparation,candidates,choose,retry,failedIds,openExternal,showForLyrics,
+  play,stop,pause,resumeAudio,seek,assign,search,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,

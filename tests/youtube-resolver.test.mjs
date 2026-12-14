@@ -308,15 +308,60 @@ test('Las búsquedas públicas separan al invitado sin aceptar otra versión o i
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams),{s:'grupo',t:'mi tema'});
 });
 
-test('La búsqueda oficial acepta un crédito tras Official Music Video y descarta un remix',async t=>{
+test('La búsqueda acepta un crédito tras Official Music Video y reserva el remix para elección manual',async t=>{
   const {get,calls}=await mock(t,[{recordings:[]},{items:[
     item('Drake - Laugh Now Cry Later (Remix) ft. Lil Durk','DrakeVEVO','also_valid1'),
     item('Drake - Laugh Now Cry Later (Official Music Video) ft. Lil Durk','DrakeVEVO',video)
   ]},{items:[playable(video),playable('also_valid1')]}],'test-key');
-  const result=await get('?artist=Drake&title=Laugh+Now+Cry+Later+%28feat.+Lil+Durk%29');
+  const base='?artist=Drake&title=Laugh+Now+Cry+Later+%28feat.+Lil+Durk%29';
+  const result=await get(base);
   assert.equal(calls[1].url.searchParams.get('q'),'drake laugh now cry later');
-  assert.equal(calls[2].url.searchParams.get('id'),video);
+  assert.equal(calls[2].url.searchParams.get('id'),video+',also_valid1');
   assert.deepEqual(result.data,{id:video});
+  const details=await get(base+'&details=1');
+  assert.deepEqual(details.data.candidates.map(row=>row.id),[video]);
+  assert.deepEqual(details.data.suggestions,[{
+    id:'also_valid1',title:'Drake - Laugh Now Cry Later (Remix) ft. Lil Durk',channel:'DrakeVEVO'
+  }]);
+  assert.equal(calls.length,3);
+});
+
+test('Las versiones posibles se ofrecen sin autorreproducción, solo si son públicas y se pueden insertar',async t=>{
+  const ids=Array.from({length:9},(_,i)=>'abcde_fg00'+i);
+  const live=title+' (Live at Glastonbury)',acoustic=artist+' - '+title+' (Acoustic)';
+  const {get,calls}=await mock(t,[{recordings:[]},{items:[
+    item(live,artist,ids[0]),item(acoustic,'Festival',ids[1]),item(acoustic,'Festival',ids[1]),
+    item(live,artist,ids[2]),item(live,artist,ids[3]),item(live,artist,ids[4]),
+    item(live,'Otra banda',ids[5]),item('Another song',artist,ids[6]),
+    item(acoustic+' REACTION','Channel',ids[7]),item(live,artist,'bad'),
+    item(live,artist,ids[8])
+  ]},{items:[
+    playable(ids[0]),playable(ids[1]),playable(ids[2],{embeddable:false}),
+    playable(ids[3],{privacyStatus:'private'}),
+    {...playable(ids[4]),contentDetails:{contentRating:{ytRating:'ytAgeRestricted'}}},
+    {...playable(ids[8]),snippet:{liveBroadcastContent:'live'}}
+  ]},{track:[{strArtist:artist,strTrack:title,strMusicVid:'https://youtu.be/'+ids[0]}]}],'test-key');
+  const suggestions=[{id:ids[0],title:live,channel:artist},{id:ids[1],title:acoustic,channel:'Festival'}];
+  const [full,filtered,brief]=await Promise.all([
+    get(query+'&details=1'),get(query+'&details=1&exclude='+ids[0]),get(query)
+  ]);
+  assert.deepEqual(brief.data,{id:null});
+  assert.deepEqual(full.data,{id:null,suggestions});
+  assert.deepEqual(filtered.data,{id:null,suggestions:suggestions.slice(1)});
+  assert.deepEqual((await get(query+'&details=1&exclude='+ids.slice(0,2))).data,{id:null});
+  assert.equal(calls.length,4);
+  assert.deepEqual(calls[2].url.searchParams.get('id').split(','),[...ids.slice(0,5),ids[8]]);
+});
+
+test('Sin clave, los datos ya verificados con oEmbed ofrecen una versión en vivo sin iniciarla',async t=>{
+  const live=title+' (Live)';
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[]},
+    {query:{pages:[{extlinks:[{url:'https://youtu.be/'+video}]}]}},
+    {title:live,author_name:artist}]);
+  const base=query+withoutCatalog+'&details=1';
+  assert.deepEqual((await get(base)).data,{id:null,suggestions:[{id:video,title:live,channel:artist}]});
+  assert.deepEqual((await get(base+','+video)).data,{id:null});
+  assert.equal(calls.length,4);
 });
 
 test('Sigue la relación de videoclip desde la grabación de audio y vuelve a validar su identidad',async t=>{

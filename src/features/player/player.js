@@ -1,7 +1,7 @@
 let streaming = null;
 // El acceso directo del mapa sustituye una pista, sin cambiar la cuenta
 // que se utiliza para las siguientes ni la preferencia del dispositivo.
-let singleVideo=false,videoFallback=false,preparedVideo='';
+let singleVideo=false,awaitingVideo=false,preparedVideo='';
 const autoVideoOn=()=>typeof automaticVideo!=='undefined'&&automaticVideo.enabled();
 function cancelVideoPlan(){
  if(!preparedVideo)return;
@@ -24,7 +24,7 @@ const playbackSource=()=>singleVideo?'youtube':typeof playbackChoice==='function
 function videoFailureText(issue){
  let text;
  switch(issue?.reason){
-  case 'noMatch':text=tr('No hay una versión confirmada de esta canción.','No matching video was found for this song.');break;
+  case 'noMatch':text=tr('No encontramos una coincidencia exacta.','No exact match found.');break;
   case 'lookup':text=tr('No se pudo consultar el catálogo de videos.','Could not reach the video catalog.');break;
   case 'embed':text=tr('El canal no permite reproducir este video aquí.','This channel only allows playback on YouTube.');break;
   case 'identity':text=tr('YouTube no pudo identificar esta página.','YouTube could not identify this page.');break;
@@ -64,10 +64,10 @@ function refreshPlayerLanguage(){
  syncPlayer();
 }
 function credit(v) {
+ if(awaitingVideo)return setPlayerNote('YouTube · Elige un video','YouTube · Choose a video');
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
  const by = prefix + v.artist + ' · ';
  if(streaming)setPlayerNote(by+names[playbackSource()]);
- else if(videoFallback)setPlayerNote(by+'Apple Music · Fragmento',by+'Apple Music · Preview');
  else setPlayerNote(by+'Fragmento',by+'Preview');
 }
 
@@ -75,7 +75,7 @@ function syncPlayer(){
  if(!loopOn){cancelPreviewPlan();cancelVideoPlan()}
  const running=isRunning();
  app.classList.toggle('audible',running);
- const directApple=!videoFallback&&!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
+ const directApple=!awaitingVideo&&!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
   !services.appleServer&&!services.appleToken&&!services.spotifyId;
  const link=$('storeLink');
  if(directApple){
@@ -94,8 +94,9 @@ function syncPlayer(){
  }
  const more=$('listenMore');
  more.hidden=Boolean(streaming||directApple)||loadingSample;
- more.textContent=videoFallback?tr('Videos','Videos'):tr('Escuchar más','Listen more');
- more.setAttribute('aria-label',videoFallback?tr('Elegir otro video de YouTube','Choose another YouTube video'):tr('Escuchar más y conectar mi cuenta','Listen more and connect my account'));
+ more.textContent=awaitingVideo?'Videos':tr('Escuchar más','Listen more');
+ more.setAttribute('aria-label',awaitingVideo?tr('Elegir otro video de YouTube','Choose another YouTube video'):tr('Escuchar más y conectar mi cuenta','Listen more and connect my account'));
+ $('seek').disabled=awaitingVideo;
  $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
  for(const b of document.querySelectorAll('[data-sample]')){
   const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
@@ -118,7 +119,7 @@ function syncPlayer(){
   mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):tr('Reproducir similares','Play similar songs'));
  }
  $('toggleAudio').innerHTML=ic(running?'pause':'play');
- $('toggleAudio').setAttribute('aria-label',running?tr('Pausar','Pause'):tr('Reproducir','Play'));
+ $('toggleAudio').setAttribute('aria-label',awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));
  $('toggleAudio').disabled=loadingSample;
  $('prevAudio').disabled=position<=0;
  $('nextAudio').disabled=position>=queue.length-1;
@@ -128,6 +129,7 @@ function syncPlayer(){
 }
 function resetAudio(handoff,nextVideo){
  cancelPreviewPlan();
+ if(awaitingVideo){awaitingVideo=false;videoList.closeOffer()}
  ++sampleRequest;previewRetry=false;
  if(!nextVideo||nextVideo.id!==preparedVideo)cancelVideoPlan();
  else preparedVideo='';
@@ -144,7 +146,7 @@ function resetAudio(handoff,nextVideo){
  }
 }
 function stopSample(){
- fullProblem='';singleVideo=false;videoFallback=false;
+ fullProblem='';singleVideo=false;
  resetLoop();
  resetAudio();loadingSample=false;queueId='';queue=[];position=-1;currentSample=null;
  playerNote=null;$('player').hidden=true;syncPlayer();
@@ -205,7 +207,7 @@ function skipMissing(token,dir){
   else setPlayerNote('Toca ▶ para reintentar','Tap ▶ to retry');
   syncPlayer();
   $('listenMore').hidden=false;
-  notify(navigator.onLine===false?tr('Sin conexión. Vuelve a intentarlo cuando tengas internet.','Offline. Try again when you are connected.'):tr('No se pudo abrir la muestra de «','Could not play a preview of “')+v.title+(videoFallback?tr('». Pulsa Videos para ver alternativas.','”. Select Videos for alternatives.'):tr('». Puedes reintentar o pulsar Escuchar más.','”. Try again or select Listen more.')),4200);
+  notify(navigator.onLine===false?tr('Sin conexión. Vuelve a intentarlo cuando tengas internet.','Offline. Try again when you are connected.'):tr('No se pudo abrir la muestra de «','Could not play a preview of “')+v.title+tr('». Puedes reintentar o pulsar Escuchar más.','”. Try again or select Listen more.'),4200);
   return;
  }
  stopSample();notify(tr('No hay más fragmentos disponibles en esta lista.','There are no more previews in this playlist.'),3400);
@@ -221,13 +223,13 @@ async function resumeAudio(token,dir=1){
 function playOnYouTube(v){
  if(!v?.t)return;
  if(currentSample?.id===v.id&&queue[position]){
-  if(streaming===youtubePlayback){toggleAudio();return}
+  if(streaming===youtubePlayback||awaitingVideo){toggleAudio();return}
   return playAt(position,1,false,true);
  }
  resetLoop();queue=[v];queueId=v.id;
  return playAt(0,1,false,true);
 }
-async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false){
+async function playAt(index,dir=1,previewOnly=false,video=false){
  if(!queue[index])return stopSample();
  fullProblem='';
  if(!previewOnly&&autoVideoOn())video=true;
@@ -236,7 +238,6 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
   !(typeof pendingService!=='undefined'&&pendingService)&&
   !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
  resetAudio(handoff,nextVideo);let token=sampleRequest;
- videoFallback=fromVideo;
  singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  $('player').hidden=false;$('now').textContent=v.title;
@@ -270,9 +271,10 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
    const fallback=(message,reason,code)=>{
     if(!valid())return;
     if(provider===youtubePlayback){
-     const why=videoFailureText(provider.issue?.(v)||{reason,code});
-     notify(why+tr(' Buscando un fragmento de Apple Music. Pulsa Videos para ver opciones.',' Looking for an Apple Music preview. Select Videos for options.'),5200);
-     return playAt(index,dir,true,false,true);
+     resetAudio();
+     loadingSample=false;awaitingVideo=true;
+     credit(v);syncPlayer();
+     return videoList.offer(v,provider.issue?.(v)||{reason,code});
     }
     if(provider.allowPreviewFallback===false)return fullUnavailable(message);
     notify((message||tr('Canción no disponible.','Song unavailable.'))+tr(' Se intentará reproducir el fragmento.',' Trying a preview instead.'),4200);
@@ -357,8 +359,9 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
 }
 function toggleAudio(){
  if(!currentSample||loadingSample)return;
+ if(awaitingVideo){videoList.focusOffer();return}
  if(fullProblem){playAt(position,1,false,singleVideo);return}
- if(previewRetry){playAt(position,1,videoFallback||!currentService(),false,videoFallback);return}
+ if(previewRetry){playAt(position,1,!currentService());return}
  if(streaming){streamPlaying?streaming.pause():streaming.resumeAudio();return}
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
 }
@@ -435,7 +438,7 @@ $('storeLink').onclick=()=>{
  if(streaming===youtubePlayback)return youtubePlayback.openExternal($('storeLink'));
  if(isRunning())toggleAudio();
 };
-$('listenMore').onclick=()=>accountPanel(singleVideo||videoFallback?'video':undefined);
+$('listenMore').onclick=()=>accountPanel(singleVideo||awaitingVideo?'video':undefined);
 $('seek').oninput=()=>{
  const f=$('seek').value/100;
  if(streaming)streaming.seek(f);
