@@ -1,7 +1,7 @@
 function accountEntry(){
  return '<button class="profileEntry" id="openProfile">'+ic('account')+'<span><b>'+
   esc(profileSession.name||tr('Mi perfil','My profile'))+'</b><small>'+
-  (profileSession.name?tr('Galaxias y playlists','Galaxies and playlists'):tr('Iniciar sesión o crear cuenta','Sign in or create account'))+
+  (profileSession.name?tr('Canciones, galaxias y playlists','Songs, galaxies and playlists'):tr('Iniciar sesión o crear cuenta','Sign in or create account'))+
   '</small></span>'+ic('next')+'</button>';
 }
 
@@ -20,7 +20,9 @@ function profilePanel(register=false){
    'Use 3–32 letters, numbers, dashes or underscores. Keep your password of at least 12 characters safe. Email recovery is unavailable.')+'</small>':'')+
   '<button class="primary" type="submit">'+heading+'</button></form><small id="authMsg" role="status"></small>'+
   '<button class="chip" id="switchAuth">'+(register?tr('Ya tengo cuenta','I have an account'):tr('Crear cuenta','Create account'))+'</button>'+
-  '<button class="smallLink" id="localLibrary">'+tr('Mis guardados en este dispositivo','Saved on this device')+'</button></div>');
+  '<button class="smallLink" id="localLibrary">'+tr('Mis guardados en este dispositivo','Saved on this device')+'</button>'+
+  (!register&&(saved.length||galaxyCards.records().length)?galaxyCards.overview():'')+'</div>');
+ galaxyCards.bind(()=>profilePanel(register));
  $('switchAuth').onclick=()=>profilePanel(!register);
  $('localLibrary').onclick=()=>libraryPanel();
  $('authForm').onsubmit=e=>{
@@ -56,12 +58,12 @@ function rememberListen(v){
 }
 function libraryPanel(){
  const user=profileSession.name;
- const lists=read('playlists'),maps=read('galaxies');
+ const lists=read('playlists');
  const heard=read('heard').filter(e=>galaxies.validTrack(e.track));
- const entries=(list,kind)=>list.map(({title,data,tracks},i)=>
-  '<div class="libraryRow"><button data-open-'+kind+'="'+i+'">'+ic(kind==='map'?'rotate':'mix')+
-  '<span><b>'+esc(title)+'</b><small>'+(tracks?mixCount(tracks.length):data[1].length+tr(' conexiones',' connections'))+
-  '</small></span></button><button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(title)+'" data-remove-'+kind+'="'+i+'">'+ic('x')+'</button></div>').join('');
+ const entries=lists.map(({title,tracks},i)=>
+  '<div class="libraryRow"><button data-open-list="'+i+'">'+ic('mix')+
+  '<span><b>'+esc(title)+'</b><small>'+mixCount(tracks.length)+
+  '</small></span></button><button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(title)+'" data-remove-list="'+i+'">'+ic('x')+'</button></div>').join('');
  const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div>':accountEntry();
  const details=user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
   '<details><summary>'+tr('Eliminar cuenta','Delete account')+'</summary>'+
@@ -69,8 +71,8 @@ function libraryPanel(){
   '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>'+
   '<button class="chip" type="submit">'+tr('Eliminar mi cuenta y mis datos','Delete my account and data')+'</button></form></details><small id="authMsg" role="status"></small>':'';
  showPanel(tr('Mi biblioteca','My library'),'bookmark','<div class="libraryPanel">'+account+
-  '<h3>'+tr('Mis galaxias','My galaxies')+'</h3>'+(entries(maps,'map')||'<small>'+tr('Pulsa Compartir en un mapa de canciones para guardarlo.','Tap Share on a song map to save it.')+'</small>')+
-  '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+entries(lists,'list')+
+  galaxyCards.songs()+galaxyCards.maps(false,true)+
+  '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+entries+
   '<form id="makeHistory"><label>'+tr('Crear con mis últimas escuchas','Create from recently played')+
   '<input name="title" required maxlength="80" value="'+tr('Mi recorrido','My journey')+' '+(lists.length+1)+'"></label>'+
   '<label>'+tr('Canciones recientes','Recent songs')+'<select name="count">'+[5,10,20,50].map(n=>
@@ -102,16 +104,9 @@ function libraryPanel(){
   if(save('playlists',[list,...lists]))showList(list);
   else notify(tr('No se pudo guardar la playlist.','Could not save the playlist.'));
  };
- for(const [kind,rows,key] of [['map',maps,'galaxies'],['list',lists,'playlists']]){
-  for(const el of panel.querySelectorAll('[data-open-'+kind+']')){
-   const row=rows[+el.getAttribute('data-open-'+kind)];
-   el.onclick=()=>kind==='map'?galaxies.open(row.data):showList(row);
-  }
-  for(const el of panel.querySelectorAll('[data-remove-'+kind+']')){
-   el.onclick=()=>{
-    const index=+el.getAttribute('data-remove-'+kind);
-    save(key,rows.filter((_,i)=>i!==index));libraryPanel();
-   };
-  }
- }
+ galaxyCards.bind(libraryPanel);
+ for(const el of panel.querySelectorAll('[data-open-list]'))el.onclick=()=>showList(lists[+el.dataset.openList]);
+ for(const el of panel.querySelectorAll('[data-remove-list]'))el.onclick=()=>{
+  save('playlists',lists.filter((_,i)=>i!==+el.dataset.removeList));libraryPanel();
+ };
 }

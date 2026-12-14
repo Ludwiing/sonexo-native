@@ -1,1 +1,12 @@
-{"framework":null,"cleanUrls":true,"buildCommand":"npm run build","outputDirectory":"dist"}
+{
+  "framework": null,
+  "cleanUrls": true,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/:galaxy(g[A-Za-z0-9_-]{12})",
+      "destination": "/"
+    }
+  ]
+}

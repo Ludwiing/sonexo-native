@@ -1,0 +1,69 @@
+.musicShelf, .galaxyCard, .mapText { min-width: 0 }
+.musicShelf { margin-bottom: 14px }
+.shelfTitle, .mapFoot { display: flex; align-items: center; gap: 8px }
+.shelfTitle { margin: 16px 0 9px; font-size: 16px }
+.shelfTitle span { border-radius: 30px; padding: 2px 7px; font-size: 12px; background: #ffffff10; color: #d4d4dd }
+.shelfEmpty, .libraryPanel .shelfEmpty { font-size: 13px; color: var(--muted); margin: 0 0 8px; line-height: 1.45 }
+.galaxyGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(154px,100%),1fr)); gap: 10px; margin-bottom: 10px }
+.galaxyGrid.scrollCards, .savedStrip {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+.savedStrip button, .galaxyCard {
+  min-width: 0;
+  overflow: hidden;
+  background: #ffffff06;
+  border: 1px solid #ffffff18;
+  border-radius: 16px;
+  scroll-snap-align: start;
+}
+.scrollCards .galaxyCard { flex: 0 0 min(185px,71%) }
+.savedStrip button { flex: 0 0 min(220px,82%); justify-content: flex-start; gap: 10px; padding: 8px; text-align: left }
+.savedStrip .art { width: 42px; flex: none }
+.savedStrip .desc { min-width: 0; font-size: 14px }
+.savedStrip small { font-size: 12px }
+.galaxyCard .openMap { display: block; width: 100%; text-align: left; padding: 0 }
+.galaxyCard:hover, .savedStrip button:hover { border-color: #ffffff38 }
+.mapText { display: grid; padding: 10px 10px 0; gap: 4px; font-size: 14px }
+.mapText b, .mapText small, .savedStrip .desc :is(b,small) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.mapText small, .mapFoot { font-size: 12px; color: #b9bac8 }
+.mapFoot { gap: 0; padding-left: 10px }
+.mapFoot span { flex: 1; min-width: 0; font-size: 11px }
+.mapFoot .icon { width: 35px; height: 40px; flex: none }
+.mapFoot .icon:hover { color: var(--accent) }
+.mapFoot .ic { width: 17px; height: 17px }
+.musicShelf [data-all-saved] { display: inline-flex; gap: 6px; align-items: center }
+.musicShelf [data-all-saved] svg { width: 16px; height: 16px }
+.galaxyShot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 240/152;
+  background: radial-gradient(ellipse at center, #11122b3b, #04050ac9), url("./nebula-soft.webp") center/cover, #0c0d16;
+}
+.galaxyShot::before {
+  content: ''; inset: 0; position: absolute; opacity: .55;
+  background: radial-gradient(circle, #eee 0 .55px,transparent .9px) 6px 7px/43px 39px,
+    radial-gradient(circle, #cfe5ff 0 .6px,transparent 1px) 0 0/65px 48px;
+}
+.libraryPanel > .galaxyShot { width: min(100%,352px); justify-self: center; border-radius: 18px }
+.galaxyShot svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.miniCover {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  margin: 0;
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(130deg, hsl(var(--hue) 58% 61%), hsl(calc(var(--hue) + 90) 58% 22%));
+  box-shadow: 0 0 0 1px #ffffff45, 0 1px 6px #0009;
+}
+.miniCover.core { width: 23%; z-index: 1; box-shadow: 0 0 0 1px #060610, 0 0 0 2px var(--red), 0 0 17px #ff326044 }
+.miniCover.lead { width: 15%; box-shadow: 0 0 0 1.5px var(--gold), 0 0 10px #ffcc604d }
+.miniCover img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit }

@@ -46,6 +46,7 @@ const scripts = [
   'features/player/affinity-loop.js',
   'features/player/loop-motion.js',
   'features/player/audio-session.js',
+  'services/spotify-embed.js',
   'features/player/music-services.js',
   'features/player/player.js',
   'data/related-releases.js',
@@ -97,6 +98,7 @@ const scripts = [
   'features/mobile/menu.js',
   'features/motion/idle-orbit.js',
   'features/library/galaxies.js',
+  'features/library/galaxy-cards.js',
   'features/account/profile.js',
   'main.js',
 ];
@@ -125,8 +127,10 @@ const styles = [
   'features/mobile/compact.css',
   'features/mobile/nodes.css',
   'features/account/profile.css',
+  'features/library/galaxy-cards.css',
   'features/player/music-services.css',
   'features/player/floating-video.css',
+  'features/player/lyric-dock.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
@@ -166,6 +170,7 @@ export function compile() {
     "(async () => {\n'use strict';",
     bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
+    'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
     'const services = ' + JSON.stringify(serviceConfig()) + ';',
     bundle(scripts),

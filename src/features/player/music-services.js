@@ -1,3 +1,51 @@
+// Un toque cambia la fuente dentro del reproductor. Los enlaces conservan
+// su URL para abrir una pestaña con el menú contextual o el teclado.
+async function playFromService(v,name){
+ if(!v)return;
+ if(!v.t){
+  if(currentService()===providers[name])return playSample(v);
+  const a=v.a;
+  stopSample();
+  const token=sampleRequest;
+  if(!a.complete){
+   showPlayer(a.title,a);loadingSample=true;
+   setPlayerNote('Cargando álbum…','Loading album…');syncPlayer();
+   try{await fetchTracks(a)}catch{}
+   if(token!==sampleRequest)return;
+  }
+  if(!a.tracks.length){stopSample();return notify(tr('Álbum sin pistas disponibles.','No tracks available.'))}
+  queueId=v.id;queue=a.tracks.map(t=>item(a,t));position=0;
+  v=queue[0];
+ }
+ const service=providers[name];
+ const same=currentSample?.id===v.id&&queue[position];
+ if(same&&(streaming===service||name==='spotify'&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed))return toggleAudio();
+ if(pendingService&&name!=='youtube'){
+  const token=sampleRequest;
+  await pendingService;
+  if(token!==sampleRequest)return;
+ }
+ if(name==='spotify'&&!service.connected&&services.spotifyId){
+  try{return await service.connect(pack(v))}catch(e){notify(e.message);return}
+ }
+ if(!same&&queue[position]?.id!==v.id){
+  resetLoop();queueId=v.id;queue=[v];position=0;
+ }
+ if(name==='youtube')return playAt(position,1,false,true);
+ if(service.connected){
+  if(currentService()!==service)selectService(name);
+  return playAt(position);
+ }
+ if(name==='spotify'&&spotifyEmbed.identify(v))return playAt(position,1,false,false,null,spotifyEmbed);
+ if(name==='spotify')notify(tr('Esta canción no está disponible en el reproductor de Spotify. Probando Apple Music.',
+   'This song is unavailable in the Spotify player. Trying Apple Music.'),4500);
+ else notify(tr('Apple Music sin vincular. Reproduciendo el fragmento.','Apple Music is not linked. Playing the preview.'));
+ if(same&&!streaming&&!previewRetry&&!awaitingVideo&&!fullProblem&&!loadingSample&&audio.src){
+  if(audio.paused)toggleAudio();
+  return;
+ }
+ return playAt(position,1,true);
+}
 function bindMusicLinks(v){
  const {applePage,spotifyPage}=musicDestinations(v);
  function label(link,name){
@@ -14,16 +62,8 @@ function bindMusicLinks(v){
    // Puede haberse resuelto el ID de Apple al cargar el fragmento desde el mapa.
    if(service===providers.apple)link.href=musicDestinations(v).applePage();
    if(ev.defaultPrevented||ev.button>0||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
-   cancelClick();
-   if(currentService()===service){
-    ev.preventDefault();
-    // Conservar la cola al volver de un video puntual a la cuenta conectada.
-    if((currentSample?.id===v.id||queueId===v.id)&&queue[position]&&streaming!==service)return playAt(position);
-    return playSample(v);
-   }
-   // La apertura externa mantiene la preferencia y permite retomar el audio al volver.
-   if(loadingSample||streaming?.buffering||!currentSample)stopSample();
-   else if(isRunning())toggleAudio();
+   ev.preventDefault();cancelClick();
+   return playFromService(v,service===providers.apple?'apple':'spotify');
   };
  }
  bind($('playApple'),providers.apple,applePage());
@@ -37,10 +77,10 @@ function syncMusicServices(){
  player.hidden=!target;
  if(!target)return;
  bindMusicLinks(target);
- const source=streaming?Object.keys(providers).find(k=>providers[k]===streaming):
+ const source=streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':streaming?Object.keys(providers).find(k=>providers[k]===streaming):
   awaitingVideo?'youtube':currentSample&&!fullProblem&&!loadingSample?'preview':'';
  for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify']]){
-  $(id).setAttribute('aria-current',String(source===service));
+  $(id).setAttribute('aria-current',String(source===service||source==='preview'&&service==='apple'));
  }
  const video=$('playYouTube'),playing=source==='youtube'&&isRunning();
  video.setAttribute('aria-pressed',String(playing));
@@ -52,8 +92,8 @@ function syncMusicServices(){
  if(!badge)return;
  badge.hidden=!source;
  if(!source)return;
- const name=names[source]||tr('Fragmento','Preview');
- const icon={apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'music'}[source];
+ const name=names[source]||'Apple Music';
+ const icon={apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'appleMusic'}[source];
  badge.dataset.service=source;
  badge.title=tr('Fuente de audio','Audio source')+' · '+name;
  badge.setAttribute('aria-label',badge.title);

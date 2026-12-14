@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ edit:'<path d="m4 15-1 6 6-1L21 8l-5-5L4 15zm9-9 5 5"/>',
  volume:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2.5-9a8 8 0 0 1 0 12"/>',
  share:'<path d="M12 15V3m0 0L7 8m5-5 5 5M7 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/>',
  lyrics:'<rect x="3" y="3" width="18" height="15" rx="4"/><path d="M7 8h10M7 12h6M8 18v3l4-3"/>',

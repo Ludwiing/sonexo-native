@@ -9,9 +9,10 @@ function box(v,j,x,y,size,width,reasons=[],via=''){
  const lyricLabel=tr('Letra','Lyrics');
  const lyrics=center&&v.t?'<button id="showLyrics" class="chip" aria-label="'+lyricLabel+'" title="'+lyricLabel+'">'+ic('lyrics')+lyricLabel+'</button>':'';
  const albumAction=v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs');
+ const share=center&&v.t&&!graph.disc?'<button class="icon" id="shareMap" aria-haspopup="dialog">'+ic('share')+'</button>':'';
  const source=center?'<span id="activeSource" role="status" hidden></span>':'';
  return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+(center?chartBadge(v):'')+'<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a)+badge+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
- (center?'<div class="focus-actions">'+sampleButton(v)+source+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
+ (center?'<div class="focus-actions">'+sampleButton(v)+source+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+share+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
 }
 function lightPath(i){
  const chain=new Set();
@@ -146,7 +147,7 @@ function addBranch(depth,indices,animate=true){
    if(on)describeBranch(+node.dataset.i,btn);
    else $('trace').hidden=true;
   };
-  node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)highlight(true)};
+  node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons&&(typeof idleOrbit==="undefined"||!idleOrbit.moving))highlight(true)};
   // El dedo sale del nodo al levantarse, incluso tras una pulsación válida.
   node.onpointerleave=e=>{if(e.pointerType!=='touch')highlight(false)};
   btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(true)};
@@ -254,7 +255,7 @@ function showLeader(depth){
   b.innerHTML=picture(p.v.a)+star;
   b.setAttribute('aria-label',label+' · '+p.v.title);
   b.onclick=()=>{ $('trace').hidden=true;topMatch() };
-  b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)describeBranch(i,b)};
+  b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons&&(typeof idleOrbit==="undefined"||!idleOrbit.moving))describeBranch(i,b)};
   b.onpointerleave=b.onblur=()=>{$('trace').hidden=true};
   b.onfocus=()=>{if(b.matches(':focus-visible'))describeBranch(i,b)};
   graph.centerEl.append(b);loadArt(b);
@@ -414,6 +415,7 @@ function draw(animate=true,depth=-1,stored=null){
  const atlas=trail[at]?.atlas;
  const lens=!stored&&!disc&&!atlas&&graph?.root===cur&&graph.orbitLens;
  const previousHeight=graph?.h;
+ const planets=graph?.root===cur&&graph.planetTime;
  if(atlas){
   graph=buildNetwork(atlas,w,h);g=graph.g;
  }else if(stored){
@@ -429,6 +431,7 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
+ if(planets&&!disc&&!atlas)graph.planetTime=planets;
  graph.tempo=mode==='sound'?active.find(p=>p.seedBpm)?.seedBpm||cur.bpm:cur.bpm;
  if(lens){
   // El visor, la letra y las barras de Safari pueden redimensionar el
@@ -467,7 +470,7 @@ function draw(animate=true,depth=-1,stored=null){
  $('mix').hidden=!!atlas;
  const share=$('shareMap');
  if(share){
-  share.hidden=!!atlas||!cur.t||disc;
+  share.onclick=galaxies.panelView;
   share.title=tr('Compartir o guardar galaxia','Share or save galaxy');
   share.setAttribute('aria-label',share.title);
  }

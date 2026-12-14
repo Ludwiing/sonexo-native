@@ -194,7 +194,7 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
 const accountSource=['settings/appearance','account/account'].map(path=>
  readFileSync(new URL('../src/features/'+path+'.js',import.meta.url),'utf8')
 ).join('\n');
-function accountUI({configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
+function accountUI({advanced=false,configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
  const icon={href:brand.src};
@@ -209,7 +209,7 @@ function accountUI({configured=false,server=false,id='11',spotifyPlayback={},pre
   querySelectorAll:()=> $('apple')?[$('apple')]:[]
  };
  const env={
-  $,applePlayback,panel,spotifyPlayback,read:()=>preference,location:{href:'https://www.sonexo.app/'},pack:song=>({t:song.t}),notify:msg=>calls.push(msg),youtubePlayback:{link:()=>'',search:()=>''},services,currentSample:song,cur:song,
+  $,applePlayback,panel,spotifyPlayback,read:()=>preference,location:{search:advanced?'?advanced':'',href:'https://www.sonexo.app/'},pack:song=>({t:song.t}),notify:msg=>calls.push(msg),youtubePlayback:{link:()=>'',search:()=>''},services,currentSample:song,cur:song,
   singleVideo:false,playOnYouTube:v=>calls.push(['youtube',v.id]),
   navigator:{language:'es-DO'},samples:new Map(),queue:[song],position:0,fullProblem:'',
   appleExport:{prepare:async()=>true},refreshAppleService:async()=>{services.appleToken='developer';return true},
@@ -305,7 +305,7 @@ test('Una sesión de Spotify vencida conserva el proveedor y pide una decisión 
 
 test('Tu música muestra la URI exacta de Spotify y el envío de ID público conserva la selección',async()=>{
  const calls=[];
- const f=accountUI({spotifyPlayback:{canConfigure:true,redirect:()=>'https://www.sonexo.app/',
+ const f=accountUI({advanced:true,spotifyPlayback:{canConfigure:true,redirect:()=>'https://www.sonexo.app/',
   useClient:id=>{calls.push(id);return true},connect:async selection=>calls.push(selection)}});
  f.open();
  assert.match(f.shown[0],/<code>https:\/\/www.sonexo.app\/<\/code>/);

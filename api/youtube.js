@@ -4,7 +4,7 @@ import {catalogVideoInfo,catalogVideos,videoIdentity,videoText as normalize} fro
 
 const recordingId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const videoId = /^[\w-]{11}$/;
-const maxVideos=5;
+const maxVideos=10;
 const cache = new Map(), searches = [];
 let nextMB = 0, retryMB = 0, retryYT = 0;
 
@@ -12,17 +12,17 @@ function query(raw) {
   if (typeof raw !== 'string' || raw.length > 3200) return;
   const params = new URL(raw, 'http://localhost').searchParams;
   for (const [k,v] of params) {
-    if (!['artist','title','artistId','mbid','details','exclude'].includes(k) || params.getAll(k).length !== 1 ||
+    if (!['artist','title','artistId','mbid','details','exclude','more'].includes(k) || params.getAll(k).length !== 1 ||
         (k==='artistId' && !/^[1-9]\d{0,14}$/.test(v)) ||
-        (k==='details' && v!=='1') ||
+        ((k==='details'||k==='more') && v!=='1') ||
         v.length > 200 || /[\x00-\x1f\x7f\ufffd]/.test(v)) return;
   }
   const excluded=params.has('exclude')?params.get('exclude').split(','):[];
-  if (excluded.length>maxVideos || excluded.some(id=>!videoId.test(id))) return;
+  if (excluded.length>(params.has('more')?maxVideos:5) || excluded.some(id=>!videoId.test(id))) return;
   const song=videoIdentity(params.get('artist'),params.get('title'));
   const mbid=params.get('mbid')?.toLowerCase() ?? null;
   if (song.artist && song.title && (mbid === null || recordingId.test(mbid))) {
-    return {song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),exclude:new Set(excluded)};
+    return {song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),more:params.has('more'),exclude:new Set(excluded)};
   }
 }
 
@@ -162,7 +162,7 @@ const fromWikipedia=publicLookup(async(song,deadline,failed)=>{
       }
     }
   }
-  const rows=await Promise.all([...ids].slice(0,2).map(async id=>{
+  const rows=await Promise.all([...ids].slice(0,song.more?5:2).map(async id=>{
     const params=new URLSearchParams({url:'https://www.youtube.com/watch?v='+id,format:'json'});
     const meta=await json('https://www.youtube.com/oembed?'+params,headers,deadline,1000).catch(failed);
     if(!videoMatches(meta?.title,meta?.author_name,song))return;
@@ -428,7 +428,8 @@ export default async function handler(req,res) {
     } else input=query(req.url);
   } catch {}
   if (!input) return send(400);
-  const {song,details,exclude}=input;
+  const {song,details,exclude,more}=input;
+  const limit=more?maxVideos:5;
   const publicOnly=!process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   const included=publicOnly?catalogVideos(song,similarTitle):[];
   const bundled=included.filter(id=>!exclude.has(id))
@@ -442,7 +443,7 @@ export default async function handler(req,res) {
   }
   // Las listas con dos referencias locales ya pueden empezar. Con un
   // MBID o tras un error se consultan las demás grabaciones disponibles.
-  if(details&&!song.mbid&&!exclude.size&&bundled.length>=2)return respond(bundled);
+  if(!more&&details&&!song.mbid&&!exclude.size&&bundled.length>=2)return respond(bundled);
   const deadline=Date.now()+5000;
   // La caché conserva también los IDs omitidos por este cliente. Cambiar
   // exclude no crea claves nuevas ni consume otra búsqueda de YouTube.
@@ -466,16 +467,22 @@ export default async function handler(req,res) {
     entry.expanded=true;
     entry.promise=fromRecording(song,deadline,exclude,state).catch(()=>found);
   }
-  let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,maxVideos);
+  let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,limit);
   function append(rows){
     for(const row of rows){
-      if(candidates.length>=maxVideos)break;
+      if(candidates.length>=limit)break;
       if(exclude.has(row.id)||entry.rejected?.has(row.id)||candidates.some(c=>c.id===row.id))continue;
       candidates.push(row);
     }
   }
   if(details||!candidates.length)append(bundled);
-  if(!candidates.length)append(await fromAudioDB(song,deadline+800));
-  if(!candidates.length&&details&&publicOnly)append(await fromWikipedia(song,deadline+1400));
+  if(more&&details&&publicOnly&&candidates.length<limit&&deadline>Date.now()){
+    // Búsqueda ampliada solicitada por el oyente. No retrasar el primer play.
+    const extra=await Promise.all([fromAudioDB(song,deadline+800),fromWikipedia({...song,more:true},deadline+800)]);
+    for(const source of extra)append(source);
+  }else{
+    if(!candidates.length)append(await fromAudioDB(song,deadline+800));
+    if(!candidates.length&&details&&publicOnly)append(await fromWikipedia(song,deadline+1400));
+  }
   return respond(candidates);
 }

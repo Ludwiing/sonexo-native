@@ -5,7 +5,7 @@ import handler, {parseChart} from '../api/chart.js';
 const source = 'https://kworb.net/spotify/country/global_daily.html';
 const song = {title:'Last Christmas', artist:'Wham!', date:'2026-12-11', source};
 const extraTracks=Array.from({length:19},(_,i)=>({rank:i+2,artist:'Artist '+i,title:'Song '+i}));
-const expected=({title,artist,...rest})=>({title,artist,...rest,tracks:[{rank:1,title,artist},...extraTracks]});
+const expected=({title,artist,...rest})=>({title,artist,...rest,tracks:[{rank:1,title,artist,...(artist===song.artist&&title===song.title?{spotifyTrack:'2FRnf9qhLbvw8fu4IBXx78'}:{})},...extraTracks]});
 const otherRows=[...extraTracks,{rank:21,title:'Not in chart',artist:'Other'}].reverse().map(({rank,title,artist})=>
   '<tr><td>'+rank+'</td><td><a href="../artist/artist.html">'+artist+'</a> - <a href="../track/id.html">'+title+'</a></td></tr>').join('');
 const daily = (links, position = 1) => '<span class="pagetitle">Spotify Daily Chart - Global - 2026/12/11 | <a href="global_daily_totals.html">Totals</a></span>' +

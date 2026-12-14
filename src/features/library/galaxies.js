@@ -47,10 +47,27 @@ const galaxies=(()=>{
       [edge[2],edge[3],edge[5]].every(v=>typeof v==='boolean')&&Array.isArray(edge[4])&&
       edge[4].length<=8&&edge[4].every(k=>typeof k==='string'&&Object.hasOwn(defaultWeights,k)));
  }
- function link(data){
-  const bytes=new TextEncoder().encode(JSON.stringify(data));
-  const code=btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-  return location.origin+'/#g='+code;
+ async function link(data){
+  const response=await fetch('/api/galaxy',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error();
+  const {id}=await response.json();
+  if(typeof id!=='string'||!/^g[A-Za-z0-9_-]{12}$/.test(id))throw Error();
+  return (location.hostname==='www.sonexo.app'?'https://sonexo.app':location.origin)+'/'+id;
+ }
+ async function fromShortLink(){
+  const code=location.pathname?.match(/^\/(g[A-Za-z0-9_-]{12})$/)?.[1];
+  if(!code)return false;
+  const initial=renderId,request=sampleRequest;
+  try{
+   const response=await fetch('/api/galaxy?id='+code,{credentials:'omit',signal:AbortSignal.timeout(9000)});
+   if(!response.ok)throw Error();
+   const {data}=await response.json();
+   if(renderId!==initial||request!==sampleRequest||!overlay.hidden||!results.hidden||query.value)return false;
+   if(open(data,true))return true;
+  }catch{}
+  notify(tr('No se pudo abrir la galaxia compartida.','Could not open the shared galaxy.'),5000);
+  return false;
  }
  function open(data,initial=false){
   if(!valid(data))return false;
@@ -78,35 +95,65 @@ const galaxies=(()=>{
  function panelView(){
   const data=snapshot();
   if(!data||!valid(data))return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
-  const title=cur.title+' · '+cur.artist,url=link(data);
-  const list=read('galaxies'),exists=list.some(x=>JSON.stringify(x.data)===JSON.stringify(data));
+  const title=cur.title+' · '+cur.artist;
+  const list=galaxyCards.records(),layout=galaxyCards.capture();
+  const existing=list.find(x=>JSON.stringify(x.data)===JSON.stringify(data));
+  const suggested=existing?.title||galaxyCards.suggestion(data,list);
   const share=navigator.share?'<button class="primary" id="nativeShare">'+ic('share')+tr('Compartir enlace','Share link')+'</button>':'';
   showPanel(tr('Tu galaxia','Your galaxy'),'share','<div class="libraryPanel"><div class="galaxySong">'+
     picture(cur.a)+'<span class="desc"><b>'+esc(cur.title)+'</b><small>'+esc(cur.artist)+'</small></span></div>'+
-    '<p>'+tr('El enlace incluye la canción y sus conexiones visibles. Cualquiera con el enlace puede abrir este mapa.',
+    galaxyCards.preview({data,layout})+'<p>'+tr('El enlace incluye la canción y sus conexiones visibles. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its visible connections. Anyone with the link can open this map.')+'</p>'+
     share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
-    '<input id="galaxyUrl" aria-label="URL" readonly hidden><button class="chip" id="saveGalaxy" '+(exists?'disabled':'')+'>'+ic('bookmark')+
-    (exists?tr('Galaxia guardada','Galaxy saved'):tr('Guardar galaxia','Save galaxy'))+'</button>'+
+    '<input id="galaxyUrl" aria-label="URL" readonly hidden><form id="saveGalaxyForm"><label>'+tr('Nombre de la galaxia','Galaxy name')+
+    '<input name="title" id="galaxyName" maxlength="80" value="'+esc(suggested)+'"></label>'+
+    '<button class="chip" type="submit" id="saveGalaxy">'+ic('bookmark')+
+    (existing?tr('Actualizar galaxia','Update galaxy'):tr('Guardar galaxia','Save galaxy'))+'</button></form>'+
     '<button class="smallLink" id="myGalaxies">'+tr('Ver mis galaxias','View my galaxies')+'</button><small role="status" id="galaxyStatus"></small></div>');
+  galaxyCards.bindImages();
   const status=$('galaxyStatus');
+  let pending;
+  function url(){
+   return pending??=link(data).catch(e=>{
+    pending=null;
+    status.textContent=tr('No se pudo crear el enlace. Vuelve a intentarlo.','Could not create the link. Try again.');
+    throw e;
+   });
+  }
+  function reveal(href){
+   const field=$('galaxyUrl');
+   if(!field||status!==$('galaxyStatus'))return;
+   field.value=href;field.hidden=false;field.focus();field.select();
+  }
   $('copyGalaxy').onclick=async()=>{
-   try{await navigator.clipboard.writeText(url);status.textContent=tr('Enlace copiado','Link copied')}
-   catch{const field=$('galaxyUrl');if(field){field.value=url;field.hidden=false;field.focus();field.select()}}
+   const ready=url();
+   try{
+    if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
+     await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(href=>new Blob([href],{type:'text/plain'}))})]);
+    }else await navigator.clipboard.writeText(await ready);
+    status.textContent=tr('Enlace copiado','Link copied');
+   }catch{ready.then(reveal).catch(()=>{})}
   };
   if($('nativeShare'))$('nativeShare').onclick=async()=>{
-   try{await navigator.share({title:'Sonexo · '+title,text:title,url})}
-   catch(e){if(e.name!=='AbortError')$('copyGalaxy')?.click()}
+   let href;
+   try{
+    href=await url();
+    if(status===$('galaxyStatus'))await navigator.share({title:'Sonexo · '+title,text:title,url:href});
+   }catch(e){if(href&&e.name!=='AbortError')reveal(href)}
   };
-  $('saveGalaxy').onclick=async e=>{
-   const button=e.currentTarget;button.disabled=true;
-   const ok=save('galaxies',[{title,data},...list])&&await profileSession.flush();
+  $('saveGalaxyForm').onsubmit=async e=>{
+   e.preventDefault();
+   const button=$('saveGalaxy');button.disabled=true;
+   const name=$('galaxyName').value.trim()||suggested;
+   $('galaxyName').value=name;
+   const maps=galaxyCards.records().filter(row=>JSON.stringify(row.data)!==JSON.stringify(data));
+   const ok=save('galaxies',[{title:name,data,layout},...maps])&&await profileSession.flush();
    status.textContent=ok?(profileSession.name?tr('Guardada en tu cuenta.','Saved to your account.'):
     tr('Guardada en este dispositivo.','Saved on this device.')):tr('No se pudo guardar.','Could not save.');
    if(!ok)button.disabled=false;
+   else $('galaxyName')?.addEventListener('input',()=>{button.disabled=false},{once:true});
   };
   $('myGalaxies').onclick=()=>libraryPanel();
  }
- return {panelView,fromUrl,open,encodeTrack,decodeTrack,validTrack,snapshot,link};
+ return {panelView,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
 })();
-$('shareMap').onclick=galaxies.panelView;

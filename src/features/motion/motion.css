@@ -226,7 +226,6 @@ main.orbitLite .soundscape .sky::before,
 main.orbitLite #plane.wide ~ .galacticMist {
   animation-play-state: paused;
 }
-main.orbitLite header { --soft-sky: none }
 main.orbitLite #plane.wide .node.coverGlow::before,
 main.orbitLite #plane.wide .node .coverLight { display: none }
 main.orbitLite #stage #plane .band .node .art { filter: none; transition: none }

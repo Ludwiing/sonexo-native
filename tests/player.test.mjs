@@ -118,42 +118,45 @@ test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usa
  assert.equal($('playYouTube').getAttribute('aria-current'),'false');
 });
 
-test('Un fallo de YouTube deja elegir sin iniciar una muestra ni otra versión',async()=>{
- const {tapYouTube,videos,$,audio,calls,messages,offers,tracks,isRunning}=setup({mobile:true,pendingService:new Promise(()=>{})});
+test('Un fallo 150 pasa al fragmento de Apple con aviso y conserva el selector de videos',async()=>{
+ const {tapYouTube,videos,$,audio,calls,messages,offers,isRunning,current,tracks}=setup({mobile:true,pendingService:new Promise(()=>{})});
  tapYouTube();await flush();
- assert.equal(videos.length,1);
  videos[0].cb.error('Abre YouTube','embed',150);await flush();
- assert.deepEqual(offers,[{v:tracks[0],issue:{reason:'embed',code:150}}]);
- assert.deepEqual(messages,[]);
- assert.equal(audio.src,undefined);
- assert.equal(isRunning(),false);
- assert.match($('by').textContent,/Elige un video/);
+ assert.deepEqual(offers,[]);
+ assert.match(messages.at(-1),/YouTube.*Apple Music/);
+ assert.match(audio.src,/preview/);assert.equal(isRunning(),true);
+ assert.match($('by').textContent,/Fragmento · Apple Music/);
  assert.equal($('listenMore').textContent,'Videos');
  assert.equal($('listenMore').hidden,false);
- assert.equal($('seek').disabled,true);
- assert.equal(audio.paused,true);
+ assert.equal($('seek').disabled,false);
  assert.equal(calls.length,0);
+ $('toggleAudio').onclick();
  videos[0].cb.playing();videos[0].cb.ended();videos[0].cb.error('Tardío');
- tapYouTube();$('toggleAudio').onclick();await flush();
- assert.equal(videos.length,1);assert.equal(offers.length,1);
- assert.equal(isRunning(),false);
- $('closeAudio').onclick();
- assert.equal(offers.at(-1),null);
+ assert.equal(isRunning(),false);assert.equal(current(),tracks[0]);
+ $('closeAudio').onclick();assert.equal(current(),null);
 });
 
-test('Una búsqueda vacía ofrece videos sin cerrar la letra ni alterar la cola del álbum',async()=>{
- const {startAlbum,tapYouTube,youtubePlayback,offers,tracks,overlay,calls,audio,$}=setup();
+test('Si fallan video y fragmento queda el selector con la misma pista',async()=>{
+ const {tapYouTube,videos,offers,audio,tracks,$}=setup({mobile:true});
+ tapYouTube();await flush();
+ videos[0].cb.error('Sin video','embed',150);await flush();
+ await audio.onerror();await flush();
+ if(audio.onerror)await audio.onerror();
+ assert.deepEqual(offers,[{v:tracks[0],issue:{reason:'embed',code:150}}]);
+ assert.equal($('seek').disabled,true);
+ $('closeAudio').onclick();assert.equal(offers.at(-1),null);
+});
+
+test('Una búsqueda vacía inicia la muestra de la pista elegida y mantiene el álbum',async()=>{
+ const {startAlbum,tapYouTube,youtubePlayback,offers,tracks,calls,audio,$}=setup();
  startAlbum();await flush();
- overlay.hidden=false;overlay.dataset={reader:'lyrics'};
  youtubePlayback.play=async()=>{throw Error('Sin coincidencias')};
  youtubePlayback.issue=()=>({reason:'noMatch'});
  tapYouTube();await flush();
- assert.equal(overlay.hidden,false);
- assert.deepEqual(offers,[{v:tracks[0],issue:{reason:'noMatch'}}]);
- assert.equal(audio.src,undefined);
+ assert.deepEqual(offers,[]);
+ assert.equal(audio.src,'https://audio.example/Uno');
  $('nextAudio').onclick();await flush();
  assert.deepEqual(calls[1].v,tracks[1]);
- assert.equal(offers.at(-1),null);
  assert.equal($('seek').disabled,false);
 });
 
@@ -169,9 +172,9 @@ test('YouTube automático comienza con la selección y descarta errores de video
  assert.deepEqual(offers,[]);
  assert.equal(audio.src,undefined);assert.equal(calls.length,0);
  videos[1].cb.error('Error');await flush();
- assert.equal(audio.paused,true);assert.equal(offers[0].v,tracks[1]);
+ assert.equal(audio.paused,false);assert.equal(audio.src,'https://audio.example/Dos');
  await followServiceSelection(tracks[2]);assert.equal(videos.length,3);
- assert.equal(offers.at(-1),null);
+ assert.deepEqual(offers,[]);
  assert.equal(audio.paused,true);
 });
 
@@ -283,26 +286,22 @@ test('Apple Music espera la recuperación de la sesión y descarta una pulsació
  assert.equal(audio.src,undefined);assert(isRunning());
 });
 
-test('Tras un fallo de Apple Music el fragmento requiere una elección explícita',async()=>{
- const {audio,provider,calls,tracks,tap,messages,isRunning,choosePreview,$}=setup();
+test('Tras un fallo de Apple Music se reproduce el fragmento y se puede pausar',async()=>{
+ const {audio,provider,calls,tracks,tap,messages,isRunning,$}=setup();
  provider.allowPreviewFallback=false;
  tap(tracks[0]);await flush();
- calls[0].cb.error('Solo hay una muestra');
- assert.equal(messages.at(-1),'Solo hay una muestra');
- assert(!isRunning());assert.equal(audio.src,undefined);
- $('toggleAudio').onclick();await flush();
- assert.equal(calls.length,2);assert(isRunning());
- calls[1].cb.error('Solo hay una muestra');
- await choosePreview();
+ calls[0].cb.error('Solo hay una muestra');await flush();
+ assert.match(messages.at(-1),/Solo hay una muestra/);
  assert.equal(audio.src,'https://audio.example/Uno');
  assert(isRunning());assert.match($('by').textContent,/Fragmento/);
+ $('toggleAudio').onclick();assert(!isRunning());
 });
 
-test('Una sesión de Apple expirada no activa automáticamente el modo de fragmentos',async()=>{
+test('Una sesión de Apple expirada también ofrece el fragmento automáticamente',async()=>{
  const {tracks,audio,tap,messages}=mobilePlayer({appleSessionProblem:()=> 'Conecta Apple Music de nuevo'});
  tap(tracks[0]);await flush();
- assert.equal(audio.src,undefined);
- assert.equal(messages.at(-1),'Conecta Apple Music de nuevo');
+ assert.match(audio.src,/preview/);assert(!audio.paused);
+ assert.match(messages.at(-1),/Apple Music sin vincular/);
 });
 const parachutes={
  collectionId:1122782080,trackId:1122782286,artistName:'Coldplay',trackName:'Parachutes',

@@ -152,11 +152,22 @@
   }
 }
 
+#plane .focus-actions :where(#shareMap) {
+  width: var(--touch,41px);
+  height: var(--touch,41px);
+  color: var(--ink);
+  border: 1px solid #ffffff2b;
+  background: #24232af0;
+  border-radius: 50%;
+  padding: 0;
+}
+#plane .focus-actions :where(#shareMap):hover { color: var(--accent) }
+
 /* Reproducción y acciones de la canción. */
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   @container (min-width: 300px) {
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions {
-      --touch: min(42px, (100cqw - 24px) / 6);
+      --touch: min(42px, (100cqw - 24px) / 7);
       gap: 0;
     }
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(a,button):not(.sample) {
@@ -169,11 +180,20 @@
       margin-left: 8px;
       border-radius: 24px 0 0 24px;
     }
-    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > button.fav { border-radius: 0 24px 24px 0 }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > button.fav:last-child { border-radius: 0 24px 24px 0 }
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(.loopButton,.fav)[aria-pressed=true] {
       background: #41212b;
       color: var(--accent);
     }
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(a,button):active { background: #444452 }
   }
+}
+/* Mantener accesibles las acciones incluso en un teléfono corto con letra. */
+@container (max-height: 85px) {
+  #plane:not(.discMap,.artistTree,.wide) .node.center:not(.entity) .focus-actions {
+    margin-top: 1px;
+    --touch: 34px;
+  }
+  #plane .node.center .focus-actions > .sample { width: 34px; height: 34px }
+  #plane .band .node .coverPlay { display: none }
 }

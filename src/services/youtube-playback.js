@@ -75,6 +75,7 @@ const youtubePlayback=(()=>{
   const params=new URLSearchParams({artist:field(v.artist),title:field(v.title),details:'1'});
   const artistId=v.a?.storeArtists?.[clean(v.t)]??(clean(v.a?.artist||'')===clean(v.artist)?v.a?.storeArtist:null);
   if(Number.isSafeInteger(artistId)&&artistId>0&&artistId<1e15)params.set('artistId',artistId);
+  if(job.more)params.set('more','1');
   if(job.exclude.length)params.set('exclude',job.exclude.join(','));
   const mbid=v.a?.ids?.[clean(v.t)];
   if(/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(mbid||''))params.set('mbid',mbid);
@@ -87,15 +88,15 @@ const youtubePlayback=(()=>{
    if(signal.aborted)return;
    // También admitir una respuesta antigua con versiones alternativas
    // cuando es lo único que devolvió la consulta para esta canción.
-   const ids=valid(row?.id)?[...new Set([row.id,...(Array.isArray(row.alternatives)?row.alternatives:[])].filter(valid))].slice(0,5):[];
+   const ids=valid(row?.id)?[...new Set([row.id,...(Array.isArray(row.alternatives)?row.alternatives:[])].filter(valid))].slice(0,10):[];
    const prior=cached(v);
    const details=new Map(prior?.details);
    const label=s=>typeof s==='string'?s.trim().slice(0,160):'';
-   if(Array.isArray(row?.candidates))for(const item of row.candidates.slice(0,5)){
+   if(Array.isArray(row?.candidates))for(const item of row.candidates.slice(0,10)){
     if(ids.includes(item?.id))details.set(item.id,{title:label(item.title),channel:label(item.channel)});
    }
    const suggestions=new Set();
-   if(Array.isArray(row?.suggestions))for(const item of row.suggestions.slice(0,5)){
+   if(Array.isArray(row?.suggestions))for(const item of row.suggestions.slice(0,10)){
     if(!valid(item?.id)||ids.includes(item.id)||suggestions.has(item.id))continue;
     suggestions.add(item.id);
     details.set(item.id,{title:label(item.title),channel:label(item.channel)});
@@ -114,46 +115,69 @@ const youtubePlayback=(()=>{
    job.users.clear();
   }
  }
- function find(v,owner,exclude=[],refresh=false){
+ function find(v,owner,exclude=[],refresh=false,more=false){
   if(!refresh&&cached(v)&&(!exclude.length||cached(v).expanded))return;
   const k=key(v);
   let job=lookups.get(k);
   if(!job){
-   job={key:k,exclude,abort:new AbortController(),users:new Set()};
+   job={key:k,exclude,more,abort:new AbortController(),users:new Set()};
    lookups.set(k,job);
    job.promise=fetchVideos(v,job);
   }
   owner.lookup=job;job.users.add(owner);
   return job.promise;
  }
- function options(v){
+ // Versiones públicas adicionales. Los directos y covers son opciones
+ // manuales, nunca sustitutos automáticos de la grabación original.
+ const versions=new Map([
+  ['ew04Md9YUvk',[
+   ['Dc_8I11vyZk','Thornhill · Arkangel (HD)'],['r_vAOuw9nts','Arkangel · Sub esp + Lyrics'],
+   ['dJPbtVCqTXI','Arkangel · Guitar cover'],['n8BnD-iccw0','Thornhill · Arkangel (Guitar Cover)'],
+   ['lrrfSQA0aXk','Arkangel · Rivolta Mondata VII Baritone cover']]],
+  ['Yf_Lwe6p-Cg',[
+   ['1uTOCOJbrIY','Everything She Wants'],['nPM7ySR26lA','Wham! · Top of the Pops, 1985'],
+   ['C8xt5BGegj8','Wham! · Everything She Wants']]],
+  ['vf4ZXBzbAio',[
+   ['HseSJqCjlR8','Darlene Love · Official Lyric Video'],['4EvZOXEoJ84','Darlene Love · Official Audio'],
+   ['ZzUgaMbe_0Q','Cher & Darlene Love · Official Audio'],['Slxnm9wP86k','Cher & Darlene Love · Christmas']]],
+  ['lvOqPo8T-Uo',[['7ahaPxzaIOs','Verano · English lyrics'],['A2ehxJd5Pi8','Verano · En vivo en Isabella Panamá']]]
+ ]);
+ function options(v,expanded=false){
   const row=cached(v),details=row?.details;
-  return idsOf(v).map(id=>{
+  const ids=idsOf(v);
+  const rows=ids.map(id=>{
    const info=details?.get(id),fallback=catalogVideoInfo.get(id);
    return {id,title:info?.title||fallback?.title||v.title,channel:info?.channel||fallback?.channel||'',url:watch(id)};
   });
+  for(const original of ids)for(const [id,title] of versions.get(original)||[]){
+   if((expanded||current?.id===id)&&!ids.includes(id))rows.push({id,title,channel:'',url:watch(id)});
+  }
+  const active=rows.findIndex(row=>row.id===current?.id);
+  if(active>=10)rows.unshift(...rows.splice(active,1));
+  return rows.slice(0,10);
  }
- async function candidates(v,owner={},refresh=false){
+ async function candidates(v,owner={},refresh=false,expand=false){
   if(!v?.t)return [];
   const issue=lastIssue?.key===key(v)?lastIssue:null;
-  const rows=options(v),failed=failedIds(v);
+  const rows=options(v,true),failed=failedIds(v);
+  if(!refresh&&rows.length>=5&&(typeof services==='undefined'||!services.youtubeSearch))return rows;
   // «Otro video» puede descubrir más vínculos aunque el primer resultado
   // ya esté sonando. Excluirlo solo de la consulta, nunca del reproductor.
   const more=!refresh&&!issue&&current?.key===key(v)&&!current.recovering&&
-   rows.length===1&&rows[0].id===current.id&&!cached(v)?.expanded;
+   (rows.length===1||expand&&rows.length<10)&&rows.some(row=>row.id===current.id)&&!cached(v)?.expanded;
   if(more){
-   await find(v,owner,[rows[0].id]);
-   return options(v);
+   await find(v,owner,rows.map(row=>row.id),false,expand);
+   return options(v,true);
   }
   if(!refresh&&cached(v)&&rows.some(row=>!failed.includes(row.id)))return rows;
   // Una búsqueda vacía o fallida se repite solo al pulsar «Volver a buscar».
   // Si ya hay alternativas disponibles, presentarlas de inmediato.
   if(!refresh&&issue&&(issue.expanded||!issue.id||rows.some(row=>row.id!==issue.id&&!failed.includes(row.id))))return rows;
-  await find(v,owner,failed.slice(0,5),refresh);
-  return options(v);
+  await find(v,owner,failed.slice(0,5),refresh,expand);
+  return options(v,true);
  }
  function choose(v,id,standard=false){
-  if(!v?.t||!options(v).some(row=>row.id===id))return false;
+  if(!v?.t||!options(v,true).some(row=>row.id===id))return false;
   failures.get(key(v))?.delete(id);
   choice={key:key(v),id,standard};
   return true;
@@ -315,7 +339,7 @@ const youtubePlayback=(()=>{
  }
  function maximize(){
   if(!floatingVideo.active)return;
-  if(!overlay.hidden&&overlay.dataset?.reader!=='lyrics')dismiss();
+  if(!overlay.hidden)dismiss();
   floatingVideo.set(false);
   $('youtubeSize').focus({preventScroll:true});
  }
@@ -327,7 +351,7 @@ const youtubePlayback=(()=>{
   if(autoplay&&run.blocked&&!run.paused&&visible(run))run.resume(true);
  }
  function visible(run=current){
-  if(!run?.frame||document.hidden||(!floatingVideo.active&&!overlay.hidden&&overlay.dataset?.reader!=='lyrics')||$('youtubeDock').hidden)return false;
+  if(!run?.frame||document.hidden||(!floatingVideo.active&&!overlay.hidden)||$('youtubeDock').hidden)return false;
   const rect=run.frame.getBoundingClientRect?.();
   if(!rect)return true;
   const w=Math.min(rect.right,window.innerWidth)-Math.max(rect.left,0);
@@ -346,7 +370,7 @@ const youtubePlayback=(()=>{
   const check=()=>tryStart(run);
   if(window.MutationObserver){
    run.panelObserver=new window.MutationObserver(check);
-   run.panelObserver.observe(overlay,{attributes:true,attributeFilter:['hidden','data-reader']});
+   run.panelObserver.observe(overlay,{attributes:true,attributeFilter:['hidden']});
   }
   if(window.IntersectionObserver){
    run.observer=new window.IntersectionObserver(check,{threshold:[.5,.501,1]});
@@ -696,7 +720,7 @@ const youtubePlayback=(()=>{
  });
  $('youtubeOpen').onclick=()=>openExternal($('youtubeOpen'));
  $('youtubeSound').onclick=enableSound;
- $('youtubeReplace').onclick=()=>{pause();accountPanel('video')};
+ $('youtubeReplace').onclick=()=>accountPanel('video');
  $('youtubeMove').onclick=()=>$('youtubeDock').classList.toggle('opposite');
  $('youtubeSize').onclick=minimize;
  $('youtubeMaximize').onclick=maximize;

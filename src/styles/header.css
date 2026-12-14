@@ -21,26 +21,29 @@ header {
   height: calc(var(--height) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right)) 0 max(var(--edge),env(safe-area-inset-left));
   column-gap: 0;
-  background: linear-gradient(var(--bar-angle,180deg), #080914a6, #08091470 72%, #08091420);
+  background: transparent;
 }
 @media (max-width: 680px) { header { --height: 52px } }
 @media (max-height: 500px) { header { --height: 46px } }
 
-/* Una sola franja difumina las estrellas y la bruma que ya se mueven
-   detrás de ella. Los controles y los resultados conservan su nitidez. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  header {
-    --soft-sky: blur(1.8px) brightness(1.35) saturate(1.16);
-    -webkit-backdrop-filter: var(--soft-sky);
-    backdrop-filter: var(--soft-sky);
-    background: linear-gradient(var(--bar-angle,180deg), #08091466, #08091433 70%, transparent);
+/* El cielo se ve entre los controles. En la app instalada, WebKit usa
+   este borde fijo para elegir el color de la zona del reloj. El recorte
+   deja transparente la superficie de la página y libre la interacción. */
+#statusEdge { display: none }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    #statusEdge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 12px;
+      z-index: 25;
+      pointer-events: none;
+      background-color: var(--bg);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
   }
-  @media (pointer: coarse) {
-    header { --soft-sky: blur(1.2px) brightness(1.25) }
-  }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg) }
 }
 
 /* Los laterales comparten la misma fracción. Ni el historial ni la aparición
@@ -303,7 +306,6 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     --nav-bottom: env(safe-area-inset-bottom, 0px);
     height: calc(var(--height) + var(--nav-bottom));
     padding-block: 0 var(--nav-bottom);
-    --bar-angle: 0deg;
     z-index: 19;
   }
   header[inert] + #headerHint { display: none }
@@ -403,8 +405,7 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   }
 }
 
-/* La barra instalada ya tiene margen dentro de cada pestaña. Conservar
-   sitio para el indicador de inicio sin duplicar toda la franja de iOS. */
+/* El selector flotante deja sitio para el gesto de inicio de iOS. */
 @media (display-mode: standalone) and (max-width: 680px) and (orientation: portrait) {
   header { --nav-bottom: min(12px, env(safe-area-inset-bottom, 0px)) }
 }

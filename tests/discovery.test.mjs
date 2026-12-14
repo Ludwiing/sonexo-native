@@ -45,11 +45,19 @@ test('El enlace reconstruye la órbita en otra sesión y excluye URLs de tercero
  const root=first.searchLocal('Arkangel')[0];
  const data=first.snapshot(root);
  assert(first.galaxies.validTrack(data[0]));
- const link=first.link(data);
+ const link='https://sonexo.app/#g='+Buffer.from(JSON.stringify(data)).toString('base64url');
  const [cur,,,,,,neighbors]=second.goTo(new URL(link).hash);
  assert.equal(cur.id,root.id);
  assert.deepEqual(neighbors.map(m=>[m.v.t,Math.round(m.score*1000),m.origin,m.starEligible,m.criteria]),
   data[1].map(([t,score,origin,star,criteria])=>[t[1],score,origin,star,criteria]));
  assert(!second.galaxies.validTrack(['12','Mi tema','A','B',2025,'evil.test/img',0,[]]));
  assert(!second.galaxies.open([data[0],Array(9).fill(data[1][0])]));
+});
+
+test('Los informes distinguen éxitos de Caramelos y Thornhill sin desviar una búsqueda por título',()=>{
+ const {searchLocal}=engine();
+ assert.equal(searchLocal('Caramelos de Cianuro')[0].title,'Rubia Sol Morena Luna');
+ assert.equal(searchLocal('Thornhill')[0].title,'Obsession');
+ assert.equal(searchLocal('El ultimo polvo Caramelos de Cianuro')[0].a.title,'Frisbee');
+ assert.equal(searchLocal('Verano de Caramelos de Cianuro')[0].title,'Verano');
 });

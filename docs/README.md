@@ -189,6 +189,8 @@ La prioridad es una conexión directa que califique, una del catálogo ampliado 
 
 ## Reproducción
 
+La [barra de servicios](../src/features/player/music-services.js) decide si existe una sesión que pueda utilizar. Si YouTube falla, el [reproductor](../src/features/player/player.js) conserva pista y cola al probar el fragmento de Apple Music. [Otro video](../src/features/player/youtube-controls.js) amplía los resultados hasta diez. La [letra](../src/features/player/lyric-reader.js) se monta debajo del visor y mantiene visible el mapa. Las referencias con números de línea de este manual corresponden a la revisión indicada en cada enlace.
+
 El centro del mapa, la posición en la cola y el medio activo pueden diferir. Para diagnosticar «veo una canción y oigo otra», identifica primero cuál se eligió, cuál está en `queue[position]` y qué servicio está activo.
 
 [player.js L237–260](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L237-L260) comprueba el índice, decide si corresponde video, intenta reutilizar la transición de una muestra y reinicia el audio con un identificador de solicitud. Cuando cambia la pista, una resolución tardía de la solicitud anterior debe descartarse. [player.js L375–428](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L375-L428) conecta la selección del servicio, la cola y el final de reproducción.
@@ -229,7 +231,7 @@ Con YouTube, una elección guardada tiene prioridad. La búsqueda con clave toma
 
 El primer campo identifica la pista. El segundo guarda milésimas de la escala interna, de 0 a 24000. Por ejemplo, 18000 representa 18/24, equivalente al 75 %. Siguen los indicadores de origen y elegibilidad, los criterios conocidos y el estado de conexión. La validación limita la cantidad de aristas y comprueba tipos y rangos.
 
-El enlace serializa JSON en UTF-8 y lo convierte a Base64 compatible con URL después de `#g=`. Cualquier persona con el enlace puede leerlo. [galaxies.js L55–77](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/library/galaxies.js#L55-L77) reconstruye las referencias y abre el mapa. La pantalla receptora calcula de nuevo la distribución. El enlace no contiene una captura de píxeles ni el audio.
+Los enlaces anteriores serializan JSON en UTF-8 y usan Base64 compatible con URL después de `#g=`. [El cliente](../src/features/library/galaxies.js) todavía los entiende. Para compartir una galaxia nueva se envía la selección a [`/api/galaxy`](../server/galaxy-links.js). Un código de trece caracteres identifica el mapa. La ruta pública abre la app y recupera los datos antes del inicio automático. El nombre editable y la posición de las portadas en la [miniatura](../src/features/library/galaxy-cards.js) se conservan aparte del enlace.
 
 ### Dos dispositivos editan el mismo perfil
 

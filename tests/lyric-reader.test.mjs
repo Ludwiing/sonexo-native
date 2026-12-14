@@ -12,17 +12,18 @@ const row={lyrics:'[1]\n\n<script>2</script>\n3',instrumental:false,source:'http
 function setup(getLyrics,language='es',autoplay=false){
  const nodes={},play={},noop=()=>{},header={};
  const $=id=>nodes[id]??={hidden:true,dataset:{},focus:noop,addEventListener:noop,setAttribute:noop};
- Object.assign($('panel'),{
+ Object.assign($('lyricDock'),{
   querySelector:()=>play,
   replaceChildren(){this.innerHTML=''}
  });
- Object.defineProperty($('panel'),'innerHTML',{
+ Object.defineProperty($('lyricDock'),'innerHTML',{
   get(){return this.content},
   set(value){
    this.content=value;
    for(const name of ['lyricLines','lyricStatus','lyricSource','retryLyrics'])delete nodes[name];
   }
  });
+ $('panel').replaceChildren=noop;
  const starts=[],restores=[];
  const env={$,getLyrics,autoVideoOn:()=>autoplay,playOnYouTube:v=>starts.push(v),picture:()=>'',sampleButton:()=>'<button class="sample"></button>',
   ic:name=>'['+name+']',app:{},streaming:null,youtubePlayback:{},document:{querySelector:()=>header},
@@ -49,18 +50,18 @@ test('Letra inicia en el toque, respeta YouTube automático y conserva una canci
 test('El lector conserva las estrofas como texto plano y escapa los metadatos',async()=>{
  const {$,open,play}=setup(async()=>row);
  const load=open(track);
- assert.match($('panel').innerHTML,/Buscando la letra/);
- assert.match($('panel').innerHTML,/A &lt;b&gt;/);
- assert.match($('panel').innerHTML,/B &amp; C/);
+ assert.match($('lyricDock').innerHTML,/Buscando la letra/);
+ assert.match($('lyricDock').innerHTML,/A &lt;b&gt;/);
+ assert.match($('lyricDock').innerHTML,/B &amp; C/);
  assert.equal(play.sampleItem,track);
  await load;
  assert.equal($('lyricLines').textContent,row.lyrics);
  assert.equal($('lyricLines').innerHTML,undefined);
  assert.equal($('lyricLines').hidden,false);
  assert.match($('lyricSource').innerHTML,/href="https:\/\/lrclib.net\/api\/get\/123"/);
- $('cross').onclick();
+ $('closeLyrics').onclick();
  assert.equal($('backdrop').hidden,true);
- assert.equal($('panel').innerHTML,'');
+ assert.equal($('lyricDock').innerHTML,'');
 });
 
 test('El botón del reproductor abre su pista aunque el mapa muestre otra',async()=>{
@@ -69,7 +70,7 @@ test('El botón del reproductor abre su pista aunque el mapa muestre otra',async
  playing(other);
  await $('playerLyrics').onclick();
  assert.equal(play.sampleItem,other);
- assert.match($('panel').innerHTML,/Lyrics/);
+ assert.match($('lyricDock').innerHTML,/Lyrics/);
  assert.match($('lyricStatus').textContent,/No lyrics found/);
  assert.equal($('lyricLines').hidden,true);
 });
@@ -110,7 +111,7 @@ test('Cambiar o cerrar la ficha descarta respuestas y errores tardíos',async()=
  assert.match($('lyricStatus').textContent,/No encontramos/);
  assert.equal($('lyricSource').innerHTML,undefined);
  const second=open(track),status=$('lyricStatus');
- $('cross').onclick();
+ $('closeLyrics').onclick();
  assert.ok(expired());
  reject(new Error());
  await second;
@@ -132,17 +133,17 @@ test('El botón de la portada se limita a la canción central y conserva el nomb
  assert.match(source('index.html'),/id="playerLyrics"[^>]+data-ic="lyrics"/);
 });
 
-test('La letra deja sonar YouTube, incluso durante la carga. Los demás paneles pausan el visor',async()=>{
+test('La letra deja sonar YouTube, incluso durante la carga. Los demás paneles tampoco interrumpen el visor',async()=>{
  let count=0,finish;
  const {open,video,$,showPanel}=setup(()=>new Promise(done=>finish=done));
  video(()=>count++);
  const pending=open(track);
- assert.equal($('backdrop').dataset.reader,'lyrics');
+ assert.equal($('backdrop').hidden,true);assert.equal($('lyricDock').hidden,false);
  assert.equal(count,0);
  finish(row);await pending;
- $('cross').onclick();
+ $('closeLyrics').onclick();
  assert.equal(count,0);
- assert.equal($('backdrop').dataset.reader,undefined);
+ assert.equal($('lyricDock').hidden,true);
  showPanel('Ajustes','settings','');
- assert.equal(count,1);
+ assert.equal(count,0);
 });

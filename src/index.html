@@ -53,6 +53,7 @@
     <link rel="stylesheet" href="./assets/sonexo.css">
   </head>
   <body>
+    <div id="statusEdge" aria-hidden="true"></div>
 
     <header>
       <div class="barStart">
@@ -60,7 +61,7 @@
           <img src="./assets/sonexo-header.svg" data-spotify="./assets/sonexo-header-green.svg" alt="">
           <b class="wordmark">sonexo</b>
         </button>
-        <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/"><span data-ic="search"></span><span class="tabCaption">Buscar</span></button>
+        <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/"><span data-ic="search"></span></button>
         <div class="pager" id="pager" hidden>
           <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
           <button
@@ -86,8 +87,8 @@
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
       </div>
       <div class="segmented" role="group" aria-label="Tipo de mapa">
-        <button id="albums" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
-        <button id="songs" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
+        <button id="albums" aria-label="Álbumes" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
+        <button id="songs" aria-label="Canciones" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
         <button id="genres" aria-pressed="false"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
         <button id="artists" aria-pressed="false"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
       </div>
@@ -143,7 +144,7 @@
             </select>
           </label>
           <button class="icon" id="musicAccount" aria-label="Tu música · Elegir servicio" title="Tu música · Elegir servicio" data-ic="account"></button>
-          <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog"><span data-ic="more"></span><span class="tabCaption">Más</span></button>
+          <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog"><span data-ic="more"></span></button>
         </nav>
       </div>
       <div id="searchZone">
@@ -199,7 +200,6 @@
 
       <div class="bottom">
         <div class="mapNav">
-          <button class="icon" id="shareMap" data-ic="share" aria-haspopup="dialog" aria-label="Compartir galaxia" title="Compartir galaxia" hidden></button>
           <div class="zoom">
             <button id="out" class="icon" aria-label="Alejar" title="Alejar" data-ic="minus"></button>
             <button id="zoomVal" title="Restablecer zoom">100%</button>
@@ -241,7 +241,9 @@
       <div id="youtubeFrame"></div>
       <div id="youtubeOptions" role="group" aria-label="Videos disponibles" hidden></div>
     </aside>
+    <aside hidden id="lyricDock" aria-label="Letra"></aside>
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
+      <div hidden id="spotifyFrame"></div>
       <div id="playerArt" aria-hidden="true"></div>
       <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
       <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>

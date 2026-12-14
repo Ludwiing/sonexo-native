@@ -7,13 +7,13 @@ function page({service='',autoplay='on',restoring=false}={}){
  const $=k=>elements[k]??={};
  const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
   query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
-  playbackChoice:()=>service,followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
+  playbackChoice:()=>service,playSample:v=>songs.push(service+':'+v.t),followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
  const api=Function(...Object.keys(env),code+';return {auto:automaticVideo,restore(){pendingService=Promise.resolve().then(()=>{pendingService=null})},change(){renderId++}}')(...Object.values(env));
  if(restoring)api.restore();
  return {...api,$,saved,songs,env};
 }
 test('Al abrir el mapa, YouTube automático respeta la cuenta restaurada y la preferencia local',async()=>{
- for(const [service,autoplay,expected] of [['','on',1],['','off',0],['youtube','on',1],['apple','on',0],['spotify','on',0]]){
+ for(const [service,autoplay,expected] of [['','on',1],['','off',0],['youtube','on',1],['apple','on',1],['spotify','on',1]]){
   const p=page({service,autoplay,restoring:!!service});
   await p.auto.start(Promise.resolve());
   assert.equal(p.songs.length,expected);

@@ -40,7 +40,8 @@ export function parseChart(html) {
     const title = name('track');
     const artist = name('artist');
     if (!title || !artist || tracks.has(rank)) throw Error('Puesto global no válido');
-    tracks.set(rank,{rank,title,artist});
+    const spotifyTrack=links.find(link=>link[1].toLowerCase()==='track')?.[0].match(/\/track\/([a-zA-Z0-9]{22})(?:\.html|["'])/)?.[1];
+    tracks.set(rank,{rank,title,artist,...(spotifyTrack?{spotifyTrack}:{})});
     if (tracks.size===20) break;
   }
   if (tracks.size!==20 || new Set([...tracks.values()].map(t=>t.artist+'|'+t.title)).size!==20)

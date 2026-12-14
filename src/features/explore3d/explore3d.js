@@ -3,6 +3,19 @@
 // orden angular los enlaces vecinos forman brazos y cada pista del álbum
 // comparte radio con su recomendación. La geometría se calcula una sola vez.
 const orbitLayers=new WeakMap();
+// Los anillos exteriores tienen periodos más largos. Dentro de cada uno,
+// la variación de velocidad tiene amplitud limitada por la separación angular.
+// Así las órbitas vecinas no se adelantan ni se amontonan en una sola fase.
+function planetMotion(time,index,depth,count){
+ const phase=(index+1)*2.399963+depth*.83;
+ const speed=.21/(1+depth*.42);
+ const wave=.34+.17*Math.cos(phase);
+ const swing=Math.min(.32,1.25/Math.max(count,1));
+ const ease=Math.min(1,time/2);
+ const turn=speed*time+swing*Math.sin(wave*time+phase)*ease;
+ const radius=1+ease*(.045*Math.cos(phase+time*.27)-.05);
+ return {turn,radius,ease};
+}
 function orbitSample(theta,depth){
  const z=.12*Math.sin(2*theta+.52-depth*.61);
  const radial=Math.sqrt(1-z*z);
@@ -226,12 +239,24 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
  }
  function point(p,i){
   useLayer(p.depth);
-  const v=layer?.orbit.get(p.suggestion?p.parent:i);
+  let v=layer?.orbit.get(p.suggestion?p.parent:i);
   if(!v){
    // Coordenadas libres mientras se prepara una capa parcial.
    const q=project((p.x-w)/w,(p.y-h)/h,.43*Math.sin(i*2.39996+.4),w*s,h*s);
    q.size=s*q.gain;
    return q;
+  }
+  if(net.planetTime&&!net.disc&&!net.atlas){
+   const {turn,radius,ease}=planetMotion(net.planetTime,i,p.depth,layer.orbit.size);
+   const moved=orbitSample(v.theta+turn,p.depth);
+   moved.reach=(v.reach??1)*radius;
+   // Las cuatro esquinas del mapa vertical dejan más espacio que los
+   // extremos horizontales. Limitar la elipse completa al espacio disponible.
+   if(!p.depth&&net.w<=680){
+    const room=Math.min(1,(w-p.s*.44-5)/layer.rx,(h-p.s*.44-5)/layer.ry);
+    moved.reach*=1-ease*(1-Math.max(.52,room));
+   }
+   v=moved;
   }
   const q=onOrbit(v,net.disc&&!p.depth&&p.number?inner:1);
   const size=!p.depth&&(net.g?.orbit||net.g?.shortDisc)?.9:net.h<460?.69:net.w<=680&&!net.disc?.8:.9;
@@ -307,8 +332,62 @@ const explorer3d=(()=>{
   }
   return d+'Z';
  }
+ // El mapa 2D conserva sus capas y su escala. Proyectar las curvas en
+ // coordenadas de cada anillo, sin volver a crear botones ni nodos SVG.
+ function clearFlat(){
+  if(!graph?.mounted)return;
+  for(const [depth,{lines}] of graph.mounted){
+   const bundle=groups.get(lines);
+   if(!bundle?.flat)continue;
+   for(const {path,d} of bundle.items)path.setAttribute('d',d);
+   for(const i of graph.bands[depth])graph.records[i].el?.style.removeProperty('transform');
+   for(const joint of lines.querySelectorAll('.joint'))joint.style.removeProperty('display');
+   bundle.guide.remove();groups.delete(lines);
+  }
+  for(const light of motion.lights||[])light.style.removeProperty('offset-path');
+ }
+ function flatPlanets(){
+  const {w,h,records,center,planetTime}=graph;
+  const points=new Map(),curves=new Map();
+  for(const [depth,{lines,collapsed}] of graph.mounted){
+   const ids=graph.bands[depth],cx=w/2,cy=depth?h/2:center.y;
+   const bundle=paths(lines);
+   if(!bundle.flat){
+    bundle.flat=true;
+    for(const joint of lines.querySelectorAll('.joint'))joint.style.display='none';
+   }
+   for(const i of ids){
+    const p=records[i];
+    const {turn,radius,ease}=planetMotion(planetTime,i,depth,ids.length);
+    const theta=Math.atan2((p.y-cy)/h,(p.x-cx)/w);
+    const length=Math.hypot((p.x-cx)/w,(p.y-cy)/h);
+    const reach=depth?length:Math.min(length,Math.max(.28,.49-p.s/(2*Math.min(w,h))));
+    const r=(length+(reach-length)*ease)*radius;
+    const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
+    points.set(i,{x,y,depth});
+    if(p.el)p.el.style.transform='translate(-50%,-50%) translate('+number(x-p.x)+'px,'+number(y-p.y)+'px)';
+   }
+   for(const {path,i,j,side} of bundle.items){
+    const b=points.get(i),target=points.get(side?j:records[i].parent);
+    if(!b)continue;
+    const a=collapsed&&!side?{x:cx,y:cy}:target?projectPoint(graph,target,depth):center;
+    const [x1,y1,x2,y2]=flatArc(graph,a,b,side||depth>0);
+    const d='M'+pair(a)+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+pair(b);
+    path.setAttribute('d',d);
+    if(!side)curves.set(i,d);
+   }
+  }
+  for(const light of motion.lights||[]){
+   const d=curves.get(+light.dataset.routeIndex);
+   if(d)light.style.offsetPath='path("'+d+'")';
+  }
+ }
  function render(automatic=false){
-  if(!enabled||!graph)return;
+  if(!graph)return;
+  if(!enabled){
+   if(graph.planetTime&&!graph.atlas&&!graph.disc)flatPlanets();
+   return;
+  }
   if(lastGraph!==graph){
    if(lastGraph&&lastGraph.root===graph.root)pose=null;else reset();
    lastGraph=graph;
@@ -317,7 +396,7 @@ const explorer3d=(()=>{
   const following=typeof loopOn!=='undefined'&&loopOn;
   const levelNow=Math.max(0,level);
   const first=graph.mounted.values().next().value;
-  const aligned=pose&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch&&pose.shear===shear;
+  const aligned=pose&&pose.planetTime===graph.planetTime&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch&&pose.shear===shear;
   const panOnly=aligned&&(pose.previewLevel??pose.level)===levelNow;
   if(!panOnly||pose.zoom!==zoom){
    motion.orient?.(yaw,pitch,zoom);
@@ -357,9 +436,9 @@ const explorer3d=(()=>{
   // órbita lenta espaciamos el cálculo de colisiones, sombras y rótulos.
   const far=plane.classList.contains('far');
   const details=!automatic||!pose||pose.first!==first||pose.depth!==visibleDepth||
-   pose.far!==far||Math.abs(pose.detailLevel-levelNow)>.012||
+   pose.far!==far||Math.abs(graph.planetTime-pose.detailTime)>.18||Math.abs(pose.detailLevel-levelNow)>.012||
    Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
-  pose={yaw,pitch,shear,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
+  pose={yaw,pitch,shear,zoom,planetTime:graph.planetTime,detailTime:details?graph.planetTime:pose.detailTime,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
    detailLevel:details?levelNow:pose.detailLevel,detailYaw:details?yaw:pose.detailYaw,
    detailPitch:details?pitch:pose.detailPitch,detailShear:details?shear:pose.detailShear};
   const projected=settled||new Map();
@@ -568,6 +647,7 @@ const explorer3d=(()=>{
  syncView();
  toggle.onclick=()=>{
   revision++;
+  if(!enabled&&graph?.planetTime)clearFlat();
   enabled=!enabled;
   save('mapDimension',enabled?'3d':'2d');
   syncView();
@@ -585,5 +665,5 @@ const explorer3d=(()=>{
   shear=limit(shear+deltaShear,-.22,.22);
   if(paint)render();
  }
- return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,syncLabel};
+ return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,clearFlat,syncLabel};
 })();

@@ -949,7 +949,7 @@ test('El mapa de Drake tiene referencias para los temas relacionados incluso sin
 
 test('La letra permite iniciar y reanudar el mismo video',async()=>{
  const {api,callbacks,players,overlay,events}=setup();
- overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+ overlay.hidden=true; // El lector ya no activa un modal.
  await api.play(track,callbacks);
  const [p]=players;
  p.ready();p.state(1);
@@ -1087,7 +1087,7 @@ test('Letra conserva la miniatura y el estado de reproducción',async()=>{
   const [p]=players;p.ready();p.state(1);
   if(paused)p.state(2);
   $('youtubeSize').onclick();
-  overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+  overlay.hidden=true; // El lector ya no activa un modal.
   document.activeElement=$('cross');
   api.showForLyrics(true);
   assert.equal($('youtubeDock').hidden,false);
@@ -1110,7 +1110,7 @@ test('Letra aprovecha el toque para iniciar un video bloqueado, con sonido y sin
   p.unMute=()=>p.calls.push('sound');
   p.ready();p.events.onAutoplayBlocked();
   if(minimized)$('youtubeSize').onclick();
-  overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+  overlay.hidden=true; // El lector ya no activa un modal.
   if(!minimized){api.showForLyrics(false);assert.deepEqual(p.calls,['sound','play'])}
   api.showForLyrics(true);
   assert.deepEqual(p.calls.slice(-2),['sound','play']);
@@ -1236,4 +1236,28 @@ test('Otro video amplía una respuesta única sin cambiar la canción en curso n
  }
  assert.equal(players.length,1);
  api.stop();
+});
+
+test('El Último Polvo se inicia sin esperar, con seis grabaciones disponibles para elegir',async()=>{
+ const v={artist:'Caramelos De Cianuro',title:'El Ultimo Polvo',t:'El Ultimo Polvo',a:{}};
+ const {api,callbacks,requests}=setup();
+ await api.play(v,callbacks);assert.equal(api.url,watch('95IqxappWs8'));
+ const options=await api.candidates(v,{},false,true);
+ assert.equal(options.length,6);
+ assert.equal(requests.length,0);
+ assert(api.choose(v,'DNTKWOcJSTo'));
+ await api.play(v,callbacks);assert.equal(api.url,watch('DNTKWOcJSTo'));
+ api.stop();
+});
+test('Cambiar video amplía dos resultados sin crear otro visor, elimina repetidos y limita a diez',async()=>{
+ const ids=Array.from({length:14},(_,i)=>'clip'+String(i).padStart(7,'0'));
+ const {api,callbacks,players,requests}=setup({fetch:async url=>{
+  const query=new URL(url,'https://sonexo.app').searchParams;
+  return {ok:true,json:async()=>query.has('more')?{id:ids[1],alternatives:ids}:{id:ids[0],alternatives:[ids[1]]}};
+ }});
+ await api.play(other,callbacks);
+ const options=await api.candidates(other,{},false,true);
+ assert.equal(new Set(options.map(x=>x.id)).size,10);
+ assert.equal(options[0].id,ids[0]);assert.equal(players.length,1);
+ assert.equal(requests.length,2);api.stop();
 });

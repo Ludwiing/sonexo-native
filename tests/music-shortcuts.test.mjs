@@ -14,11 +14,11 @@ function setup(options={}){
  const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v},classList:{toggle(k,v){this[k]=v}},dataset:{}};
  const env={$,graph:{records:[{depth:0}]},cur:track,mode:'style',ic:k=>'['+k+']',
   fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>',
-  applePlayback:{connected:true},spotifyPlayback:{connected:true},youtubePlayback:{search:v=>'youtube/'+v.title},awaitingVideo:false,fullProblem:false,
+  applePlayback:{connected:false},spotifyPlayback:{connected:false},services:{},notify:()=>{},audio:{},previewRetry:false,youtubePlayback:{search:v=>'youtube/'+v.title},awaitingVideo:false,fullProblem:false,
   navigator:{language:'es-DO'},samples:new Map(),clean:s=>s.toLowerCase(),
   cancelClick:()=>{},loadingSample:false,streaming:null,currentSample:track,queueId:track.id,
   position:0,queue:[track],isRunning:()=>false,toggleAudio:()=>calls.push('toggle'),
-  stopSample:()=>calls.push('stop'),playAt:i=>calls.push(['at',i]),
+  stopSample:()=>calls.push('stop'),playAt:(i,dir,preview)=>calls.push([preview?'preview':'at',i]),
   playSample:v=>calls.push(['play',v.id]),...options};
  const app=localizedModule(locale,...Object.keys(env),sources+
   '\nreturn {box,bindMusicLinks,syncMusicServices,playbackChoice,select:name=>{serviceName=name}}')(...Object.values(env));
@@ -70,23 +70,22 @@ test('Los enlaces distinguen la canción del álbum y buscan título y artista s
  assert.equal($('playSpotify').href,'https://open.spotify.com/search/'+encodeURIComponent('Sueños José & Luz'));
 });
 
-test('El salto externo pausa el audio o cancela la carga sin cambiar de servicio',()=>{
- const app=setup({isRunning:()=>true});
- app.select('youtube');
- app.bindMusicLinks(track);
- app.click('playApple',{metaKey:true});
- assert.deepEqual(app.calls,[]);
- app.click('playApple');
- assert.deepEqual(app.calls,['toggle']);
+test('Un toque sin cuenta inicia Apple en Sonexo y el clic modificado conserva el enlace',async()=>{
+ const app=setup();
+ app.select('youtube');app.bindMusicLinks(track);
+ await app.click('playApple',{metaKey:true});assert.deepEqual(app.calls,[]);
+ await app.click('playApple');assert.deepEqual(app.calls,['prevent',['preview',0]]);
  assert.equal(app.playbackChoice(),'youtube');
- const pending=setup({loadingSample:true});
- pending.bindMusicLinks(record);
- pending.click('playSpotify');
- assert.deepEqual(pending.calls,['stop']);
+});
+test('Spotify solo solicita autorización cuando es necesaria',async()=>{
+ const login=[];
+ const app=setup({services:{spotifyId:'app'},pack:v=>v.id,spotifyPlayback:{connected:false,connect:id=>login.push(id)}});
+ app.bindMusicLinks(track);await app.click('playSpotify');
+ assert.deepEqual(login,[track.id]);assert.deepEqual(app.calls,['prevent']);
 });
 
 test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube',()=>{
- const app=setup();
+ const app=setup({applePlayback:{connected:true},spotifyPlayback:{connected:true}});
  app.select('spotify');
  app.bindMusicLinks(record);
  app.click('playSpotify');

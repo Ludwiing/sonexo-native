@@ -28,7 +28,7 @@ const floatingVideo=(()=>{
    layoutFrame=0;
    if(!active)return;
    cancel();
-   place(bounds(),position);
+   place(bounds(),position||{x:0,y:0});
   });
  }
  function cancel(){
@@ -39,9 +39,9 @@ const floatingVideo=(()=>{
   dock.classList.remove('dragging');
  }
  function shiftCorner(){
-  const {x,y}=position;
+  const {x,y}=position||{x:0,y:0};
   position=x<.5?(y<.5?{x:1,y:0}:{x:0,y:0}):(y<.5?{x:1,y:1}:{x:0,y:1});
-  place(bounds(),position);
+  place(bounds(),position||{x:0,y:0});
  }
  handle.onpointerdown=e=>{
   if(!active||drag||e.button!==0||!e.isPrimary)return;
@@ -76,7 +76,7 @@ const floatingVideo=(()=>{
   const rect=dock.getBoundingClientRect();
   move(bounds(),rect.left+offset[0],rect.top+offset[1]);
  };
- function set(on){
+ function set(on,temporary=false){
   if(on===active)return;
   active=on;
   cancel();
@@ -84,7 +84,8 @@ const floatingVideo=(()=>{
   restore.hidden=!on;
   if(on){
    const area=bounds();
-   if(!position){
+   if(temporary)place(area,{x:0,y:0});
+   else if(!position){
     // Dejar libres los controles centrales y la barra de reproducción.
     const narrow=window.innerWidth<=680;
     const top=narrow?Math.max(area.y+60,70):area.y+area.height-110;

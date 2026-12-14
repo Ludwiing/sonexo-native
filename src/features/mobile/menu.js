@@ -44,23 +44,39 @@ $('searchZone').addEventListener('keydown',ev=>{
  dismissMusicSearch();
 });
 
-// En vertical el logo y el cubo acompañan a Girar. Al girar se conservan
-// los mismos botones, con sus acciones, idioma y estado de selección.
-const phoneTabs=window.matchMedia?.('(max-width: 680px) and (orientation: portrait)');
+// Conservar los mismos controles al girar el dispositivo, sin duplicar
+// acciones ni recrear el campo de búsqueda mientras tiene el foco.
+const phoneTabs=window.matchMedia?.('(max-width: 680px), (pointer: coarse) and (max-height: 500px)');
 if(phoneTabs){
- const home=$('home'),cube=$('explore3d');
- const start=home.parentElement,tools=cube.parentElement;
+ const touch=window.matchMedia('(any-pointer: coarse), (pointer: coarse)');
+ const home=$('home'),cube=$('explore3d'),more=$('mobileMore'),find=$('mobileSearch');
+ const start=home.parentElement,tools=cube.parentElement,nav=more.parentElement;
+ const header=document.querySelector('header'),end=header.querySelector('.barEnd');
+ const row=document.querySelector('.bottom'),mapNav=document.querySelector('.mapNav');
  function arrangeToolbar(){
-  (phoneTabs.matches?document.querySelector('.bottom'):start).prepend(home);
-  if(phoneTabs.matches)document.querySelector('.mapNav').append(cube);
-  else tools.prepend(cube);
+  const phone=phoneTabs.matches;
+  const tactile=phone||touch.matches||navigator.maxTouchPoints>1;
+  document.documentElement.classList.toggle('touchNav',tactile);
+  if(phone){
+   row.prepend(home);
+   mapNav.append(cube);
+   row.append(more);
+   header.insertBefore(find,end);
+  }else{
+   start.prepend(home);
+   tools.prepend(cube);
+   nav.append(more);
+   if(tactile)nav.append(find);
+   else home.after(find);
+  }
  }
- if(phoneTabs.matches)arrangeToolbar();
+ arrangeToolbar();
  phoneTabs.addEventListener('change',arrangeToolbar);
+ touch.addEventListener('change',arrangeToolbar);
 }
 
-// Una sola etiqueta fuera de la cabecera para que el filtro del fondo
-// no modifique su posición. Los lectores de pantalla ya tienen el nombre.
+// Una sola etiqueta para el ratón y el teclado. Los lectores de pantalla
+// ya tienen el nombre de cada control.
 function setupHeaderHints(){
  const header=document.querySelector('header'),hint=$('headerHint');
  let active,anchor,originalTitle,timer,touch;
@@ -109,8 +125,7 @@ function setupHeaderHints(){
   control.addEventListener('focus',()=>{if(control.matches(':focus-visible'))show(control)});
   control.addEventListener('blur',()=>{if(active===control)hide()});
  }
- // Las pestañas ya muestran el nombre. Evitar que la etiqueta de toque
- // se quede flotando al girar el teléfono o salir de la búsqueda.
+ // Evitar que la etiqueta de toque se quede flotando al girar el teléfono.
  header.addEventListener('click',ev=>{
   const control=ev.target.closest('button:not(#home), #language');
   if(!control||control.closest('#searchZone'))return;

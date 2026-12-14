@@ -152,7 +152,7 @@ function startChart() {
       if(active){prepareChartSong();return}
       const next=pickChartEntry(homeChart.tracks);
       if(!chartReadyLocally(next))await resolveTop(next).catch(()=>{});
-      if(initial!==renderId||request!==sampleRequest||!overlay.hidden||!results.hidden||currentSample||level||tx||ty||
+      if(/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname)||initial!==renderId||request!==sampleRequest||!overlay.hidden||!results.hidden||currentSample||level||tx||ty||
           camera!==explorer3d.revision||query.value||query===document.activeElement)return;
       // La selección anterior salió del Top 20 antes de iniciar el audio.
       const song=chartTrack(next);

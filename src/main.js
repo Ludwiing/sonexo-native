@@ -5,10 +5,9 @@ $('help').onclick=help;$('tune').onclick=settings;
 
 document.addEventListener('keydown',ev=>{
  if(ev.target.id==='language'&&ev.key==='Escape')return;
- if(ev.key==='Escape'){cancelClick();if(!overlay.hidden)dismiss();else if(!results.hidden){closeSearch();query.blur()}else fit();return}
+ if(ev.key==='Escape'){cancelClick();if(!overlay.hidden)dismiss();else if(!results.hidden){closeSearch();query.blur()}else if(!$('lyricDock').hidden)closeLyricReader();else fit();return}
  if(!overlay.hidden){
-  // Con la letra abierta, el foco también puede pasar al video y a la barra.
-  if(ev.key==='Tab'&&overlay.dataset.reader!=='lyrics'&&!youtubePlayback.floating){
+  if(ev.key==='Tab'&&!youtubePlayback.floating){
    const tabbables=panel.querySelectorAll('button:not([disabled]),input,select,summary,textarea,a[href]'),first=tabbables[0],last=tabbables[tabbables.length-1];
    if(document.activeElement===first&&ev.shiftKey){ev.preventDefault();last.focus()}
    else if(document.activeElement===last&&!ev.shiftKey){ev.preventDefault();first.focus()}
@@ -23,11 +22,13 @@ document.addEventListener('keydown',ev=>{
 });
 countVisit();
 const chartReady=startChart();
-if(!galaxies.fromUrl())openGuideExample();
+const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
+if(!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
 window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
 restoreService();
 resumeTransfer();
-automaticVideo.start(chartReady);
+if(shortGalaxy)galaxies.fromShortLink().then(loaded=>automaticVideo.start(Promise.resolve(),loaded));
+else automaticVideo.start(chartReady);
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
 // Solo las búsquedas de las guías pueden iniciarse desde un fragmento.

@@ -1,63 +1,109 @@
-/* El modo y las dos acciones más usadas quedan al alcance del pulgar.
-   La columna de Canciones admite el texto completo incluso a 320 px. */
-.tabCaption { display: none }
-@media (max-width: 680px) and (orientation: portrait) {
+/* El teclado y las pestañas comparten el espacio reservado al pie. */
+.touchNav .bottom .mapNav .zoom :is(#out,#zoomVal,#in,i) { display: none }
+.touchNav .bottom .mapNav .zoom { display: contents }
+.touchNav header .nav #mobileSearch { flex: none; order: 2 }
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   header {
-    --height: 60px;
-    --tab-label: clamp(10px, 2.87vw, 12px);
-    grid-template-columns: 1fr 4.35fr 1fr;
-    padding-inline: 4px;
-    column-gap: 1px;
-    border-top: 1px solid #ffffff12;
-    background: var(--top);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    --height: 68px;
+    --control: 54px;
+    --space: clamp(10px, 3.5vw, 16px);
+    padding-inline: 14px;
+    border: 0;
+    background: transparent;
   }
-  header:not(.finding) :is(.barStart, .barEnd, .nav) { width: 100%; margin: 0; gap: 0 }
-  header #mobileMap, header .side-tools, header #tune { display: none }
+  header:not(.finding) {
+    display: flex;
+    justify-content: center;
+    gap: var(--space);
+  }
+  header:not(.finding) :is(.barStart, .barEnd, #mobileMap) { display: none }
+  header:not(.finding) .segmented,
+  header:not(.finding) #mobileSearch {
+    height: var(--control);
+    background: #181922f2;
+    border: 1px solid #ffffff25;
+    border-radius: 100px;
+    box-shadow: inset 0 1px #ffffff07, 0 4px 16px #0005;
+  }
   header:not(.finding) .segmented {
     display: grid;
-    width: 100%;
-    grid-template-columns: 1fr 1.25fr 1.05fr 1.05fr;
-    border: 0;
-    gap: 1px;
-    padding: 0;
-    background: none;
+    width: min(282px, 100% - var(--control) - var(--space));
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    padding: 4px;
+    gap: 0;
+    isolation: isolate;
+    position: relative;
   }
-  header .tabValue, header .tabCaption { display: block }
-  header .segmented [data-ic] { display: flex }
-  header:not(.finding) .segmented button,
-  header:not(.finding) :is(#mobileSearch, #mobileMore) {
+  header:not(.finding) .segmented button {
     display: flex;
-    flex-direction: column;
     width: 100%;
+    height: 100%;
+    gap: 0;
+    margin: 0;
+    padding: 0;
     min-width: 0;
-    height: 50px;
-    flex: 1;
-    gap: 4px;
-    font-size: var(--tab-label);
-    font-weight: 540;
-    line-height: 1.18;
-    letter-spacing: -.15px;
-    color: #c2c2ce;
-    border: none;
-    border-radius: 15px;
     background: none;
+    border-radius: 99px;
     box-shadow: none;
+    font-size: 0;
+    color: #c8c9d6;
   }
-  header:not(.finding) :is(.segmented, #mobileSearch, #mobileMore) :is([data-ic],svg.ic) {
+  header .segmented .tabValue { display: none }
+  header .segmented [data-ic] { display: flex }
+  header:not(.finding) .segmented .ic, header:not(.finding) #mobileSearch .ic {
     display: block;
-    width: 21px;
-    height: 21px;
+    width: 23px;
+    height: 23px;
   }
-  header:not(.finding) .segmented button[aria-pressed=true] {
-    color: var(--accent);
-    font-weight: 680;
-    background: color-mix(in srgb, var(--accent) 13%, transparent);
+  header:not(.finding) #mobileSearch {
+    width: var(--control);
+    flex: none;
+    padding: 0;
+    display: flex;
+    color: var(--ink);
   }
-  header:not(.finding) :is(.segmented button,#mobileSearch,#mobileMore):active { background: #ffffff14 }
+  header .segmented::before {
+    content: '';
+    position: absolute;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 4);
+    border-radius: 99px;
+    background: var(--fill);
+    z-index: -1;
+    pointer-events: none;
+    transition: transform .24s var(--ease);
+  }
+  header .segmented:has(#songs[aria-pressed=true])::before { transform: translateX(100%) }
+  header .segmented:has(#genres[aria-pressed=true])::before { transform: translateX(200%) }
+  header .segmented:has(#artists[aria-pressed=true])::before { transform: translateX(300%) }
+  header:not(.finding) .segmented button[aria-pressed=true] { color: white }
+  [data-music="spotify"] header:not(.finding) .segmented button[aria-pressed=true] { color: #07190f }
+  header:not(.finding) :is(.segmented button,#mobileSearch):active { background-color: #ffffff22 }
   header button:focus-visible { outline-offset: -2px }
-
+  @media (prefers-reduced-motion: reduce) {
+    header .segmented::before { transition: none }
+  }
+  @media (max-height: 710px) {
+    header { --height: 60px; --control: 50px }
+  }
+  @media (orientation: landscape) {
+    header { --height: 52px; --control: 46px }
+  }
+  .bottom #mobileMore {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid #ffffff22;
+    background: #181922ed;
+  }
+  .bottom #mobileMore span { display: flex }
+  .bottom #mobileMore .ic { width: 21px; height: 21px }
+  .bottom .map-key:has(#bestMatch[hidden],#full[hidden]) { margin-left: auto }
+  .bottom .map-key:has(#bestMatch[hidden]) + #mobileMore { margin-left: auto }
+}
+@media (max-width: 680px) and (orientation: portrait) {
   /* La cabecera es independiente de la escala y de la cámara 3D. */
   .bottom { left: 6px; right: 6px; gap: 4px; top: calc(6px - var(--map-tools-height)) }
   .bottom #home { width: 40px; height: 42px; padding: 0; border-radius: 12px }
@@ -197,7 +243,7 @@
     box-shadow: none;
   }
   #youtubeMove { display: none }
-  body:not(:has(#backdrop[data-reader="lyrics"])) #youtubeDock:not([hidden],.floating) ~ #player {
+  body:not(:has(#lyricDock:not([hidden]))) #youtubeDock:not([hidden],.floating) ~ #player {
     grid-area: transport;
     place-self: stretch start;
     width: min(100% - 12px, 408px);
@@ -227,9 +273,9 @@
   #youtubeDock:not([hidden],.floating) ~ #player #storeLink { display: none }
   #youtubeDock:not([hidden],.floating) ~ #player .icon { width: 42px; height: 42px }
   #youtubeDock:not([hidden],.floating) ~ #player #listenMore { width: 50px }
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock,
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock ~ #player { border-radius: 18px }
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden],.floating) ~ #player #playerArt { display: none }
+  body:has(#lyricDock:not([hidden])) #youtubeDock,
+  body:has(#lyricDock:not([hidden])) #youtubeDock ~ #player { border-radius: 18px }
+  body:has(#lyricDock:not([hidden])) #youtubeDock:not([hidden],.floating) ~ #player #playerArt { display: none }
 }
 
 /* En Safari los controles pueden descontar casi 120 px en el iPhone SE.
@@ -238,8 +284,7 @@
 @media (max-width: 680px) and (orientation: portrait) and (max-height: 561px) {
   body { --map-tools-height: 46px }
   .bottom { top: calc(2px - var(--map-tools-height)) }
-  header { --height: 50px }
-  header:not(.finding) :is(.segmented button, #mobileSearch, #mobileMore) { height: 46px }
+  header { --height: 52px; --control: 46px }
   #player { min-height: 60px; padding-block: 1px 18px }
   #youtubeDock:not(.floating):has(#youtubeOptions:not([hidden])) {
     display: grid;
@@ -290,23 +335,6 @@
   body:has(#youtubeDock:not([hidden],.floating)) .chartBadge :is(span,.ic) { display: none }
 }
 
-/* El lector mantiene varias líneas visibles con las barras de Safari. */
-@media (max-width: 559px) and (max-height: 660px) {
-  #backdrop[data-reader="lyrics"] .panelHead { padding: 4px 12px 4px 16px }
-  #backdrop[data-reader="lyrics"] .scroll { padding: 2px 8px max(16px,env(safe-area-inset-bottom)) }
-  .lyricSong { padding: 4px 0 6px; gap: 8px }
-  .lyricSong .art { width: 38px }
-  .lyricSong .desc b { white-space: nowrap; font-size: 15px }
-  #lyricLines, #lyricStatus { padding-top: 10px }
-  #lyricLines { line-height: 1.46 }
-}
-@media (max-width: 559px) and (orientation: portrait) and (max-height: 561px) {
-  body:has(#youtubeDock:not([hidden],.floating)) #backdrop[data-reader="lyrics"] #panel {
-    top: calc(var(--reader-top) + 249px);
-  }
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeOptions { height: 40px }
-}
-
 /* En una tableta apaisada se puede cambiar el visor de lado sin recargarlo. */
 @media (pointer: coarse) and (orientation: landscape) and (min-width: 681px) and (min-height: 501px) {
   body {
@@ -342,7 +370,7 @@
     box-shadow: none;
     border-radius: 16px 16px 0 0;
   }
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock { border-radius: 16px }
+  body:has(#lyricDock:not([hidden])) #youtubeDock { border-radius: 16px }
   #youtubeDock:not([hidden],.floating) ~ #player {
     grid-area: player;
     place-self: center;
@@ -364,10 +392,7 @@
 
 /* Con dos dedos se cambia la escala. Centrar sigue a un toque y los pasos
    de zoom siguen accesibles con el teclado y desde Más. */
-#shareMap { width: 41px; height: 41px; border-radius: 50%; border: 1px solid #ffffff22; background: #1a1b22 }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
-  .bottom .mapNav .zoom :is(#out,#zoomVal,#in,i) { display: none }
-  .bottom .mapNav .zoom { display: contents }
   .bottom .mapNav {
     background: #181920f5;
     border-radius: 28px;
@@ -375,7 +400,7 @@
     padding: 2px;
     gap: 1px;
   }
-  .bottom .mapNav :is(#shareMap,#fit,#rotateMap,#explore3d) {
+  .bottom .mapNav :is(#fit,#rotateMap,#explore3d) {
     display: inline-flex;
     width: 42px;
     height: 42px;
@@ -383,10 +408,10 @@
     justify-content: center;
     border-radius: 50%;
   }
-  .bottom .mapNav :is(#shareMap,#fit,#rotateMap) { border: 0; box-shadow: none; background: transparent }
+  .bottom .mapNav :is(#fit,#rotateMap) { border: 0; box-shadow: none; background: transparent }
   .bottom .mapNav #rotateMap[aria-pressed=true] { background: #ff42601c }
   .bottom .mapNav .ic { height: 20px; width: 20px }
-  .bottom .mapNav :is(#shareMap,#fit):active { background: #ffffff1c }
+  .bottom .mapNav #fit:active { background: #ffffff1c }
   #youtubeDock:not(.floating) .videoTools #youtubeOpen {
     display: inline-flex;
     align-items: center;
@@ -408,5 +433,10 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .bottom .mapNav :is(#shareMap,#fit,#rotateMap) { width: 38px; height: 38px }
+  .bottom .mapNav :is(#fit,#rotateMap,#explore3d), .bottom #mobileMore { width: 38px; height: 38px; padding: 0 }
+  .bottom #home { height: 38px; width: 38px; padding: 0 }
+  .bottom #home img { width: 30px; height: 30px; margin: 0 }
+  .bottom #home .wordmark, .bottom #rotateMap span { display: none }
+  .bottom .map-key:has(#bestMatch[hidden]) { display: none }
+  .bottom { gap: 5px; left: 6px; right: 6px }
 }

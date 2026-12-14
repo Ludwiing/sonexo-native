@@ -85,7 +85,7 @@
 }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   #activeSource { margin-left: 7px }
-  @container (min-width: 368px) {
+  @container (min-width: 386px) {
     #activeSource { width: auto; padding-inline: 9px; gap: 5px; font-size: 12px }
     #activeSource > span { display: inline }
   }
@@ -112,4 +112,26 @@
   #youtubeDock:not([hidden],.floating) ~ #player { flex-wrap: wrap }
   #youtubeDock:not([hidden],.floating) ~ #player #musicServices { width: 100%; order: 2 }
   #youtubeDock:not([hidden],.floating) ~ #player #musicServices a { width: auto; flex: auto; gap: 4px; font-size: 12px }
+}
+
+#player:has(#spotifyFrame:not([hidden])) { flex-wrap: wrap }
+#player #spotifyFrame { width: 100%; flex: none; height: 152px; line-height: 0; overflow: hidden; border-radius: 13px }
+#spotifyFrame iframe { width: 100%; border: none; height: 152px }
+#player:has(#spotifyFrame:not([hidden])) #storeLink { display: none }
+#activeSource[data-service=preview] .ic { color: #ff536b }
+.videoSelection #videoChoices { max-height: none; overflow: visible }
+.videoSelection .optionCount { margin: 0; padding: 6px 0; font-size: .85rem; color: #bbbcc6 }
+@media (max-height: 420px) and (orientation:landscape) {
+  #player:has(#spotifyFrame:not([hidden])) { max-height: 55dvh; overflow: auto }
+}
+
+@media (max-width:680px) and (orientation:portrait) {
+  body:has(#youtubeDock.floating:not([hidden])) #panel { max-height: calc(100dvh - 252px - env(safe-area-inset-top)) }
+}
+@media (max-width:680px) and (orientation:landscape), (pointer:coarse) and (max-height:500px) {
+  body:has(#youtubeDock.floating:not([hidden])) #panel { width: min(440px, 100vw - 216px - env(safe-area-inset-left)) }
+}
+@container (max-width:409px) {
+  #activeSource[data-service=preview], #activeSource[data-service=apple] { padding: 0; width: var(--touch,37px) }
+  #activeSource:is([data-service=preview],[data-service=apple]) span { display: none }
 }

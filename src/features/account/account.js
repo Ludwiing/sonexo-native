@@ -66,9 +66,9 @@ function restoreService() {
           // Recuperar la canción que motivó el acceso si aún no se ha navegado.
           const selected=spotifyPlayback.takeSelection?.();
           if(selected && initial===renderId && !currentSample && overlay.hidden && results.hidden) {
-            try { const song=restore(selected);if(song)go(song); } catch {}
+            try { const song=restore(selected);if(song){go(song);if(!currentSample)playSample(song)} } catch {}
           }
-          notify(tr('Spotify conectado. Pulsa reproducir para escuchar.','Spotify connected. Press play to start listening.'));
+          notify(tr('Spotify conectado.','Spotify connected.'));
         }
         return;
       }
@@ -104,7 +104,7 @@ function accountPanel(action) {
   const restoring=!videoMode&&!!pendingService;
   const gettingToken=action!=='noApple' && !connected && !restoring && services.appleServer && !services.appleToken && typeof refreshAppleService==='function';
   const preparing=services.appleToken && !connected && !restoring ? appleExport.prepare(services.appleToken) : null;
-  const setupSpotify=spotifyPlayback.canConfigure ? '<details id="spotifySetup"><summary>'+
+  const setupSpotify=spotifyPlayback.canConfigure && new URLSearchParams(location.search).has('advanced') ? '<details id="spotifySetup"><summary>'+
     (services.spotifyId?tr('Cambiar el Client ID de Spotify','Change Spotify Client ID'):tr('Conectar Spotify Premium con una app propia','Connect Spotify Premium with your own app'))+
     '</summary><p class="note">'+tr('Registra esta dirección de retorno en tu aplicación de ','Register this redirect URI in your app on ')+
     anchor('https://developer.spotify.com/dashboard','Spotify for Developers ↗')+'</p><code>'+esc(spotifyPlayback.redirect())+'</code>'+
@@ -147,19 +147,21 @@ function accountPanel(action) {
     (connected ? '<button class="chip" id="retryMusic">'+tr('Reintentar','Try again')+'</button>':'')+
     '<button class="chip" id="choosePreview">'+ic('play')+tr('Escuchar fragmento','Play preview')+'</button></div>' : '';
   const resume=youtubePlayback.lastVideo?.();
-  const body='<div class="instructions accountPanel">'+
+  const body=videoMode?'<div class="instructions accountPanel videoSelection"><h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+
+    '</p>'+videoChoice+'<p id="connectionStatus" role="status"></p></div>':'<div class="instructions accountPanel">'+
     (!videoMode&&typeof accountEntry==='function'?accountEntry():'')+
+    (!videoMode&&typeof galaxyCards!=='undefined'?galaxyCards.overview():'')+
     (resume&&!videoMode?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
       tr('Retomar en YouTube · ','Resume on YouTube · ')+esc(resume.title)+' · '+Math.floor(resume.time/60)+':'+String(resume.time%60).padStart(2,'0')+' ↗</a>':'')+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
     (auto?.markup()||'')+quickVideo+youtubeAccess+
-    (videoMode ? videoChoice : connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
+    (connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
       (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
       videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
       (restoring || gettingToken ? '<p role="status" id="accountLoading">'+(restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>' :
       (choices ? '<h3>'+tr('Escuchar canciones completas en Sonexo','Play full songs in Sonexo')+'</h3>'+choices : ''))+
-      (!services.appleToken && !gettingToken && !restoring ? '<p class="note">'+tr('La reproducción directa con Apple Music requiere activar MusicKit en Sonexo. Mientras tanto, puedes abrir la canción en Apple Music.','Direct Apple Music playback requires setting up MusicKit in Sonexo. You can open the song in Apple Music meanwhile.')+'</p>' : ''))+
+      (!services.appleToken && !gettingToken && !restoring ? '<p class="note">'+tr('Apple Music reproduce fragmentos mientras no haya una cuenta vinculada.','Apple Music plays previews until an account is linked.')+'</p>' : ''))+
     '<div class="externalMusic">'+openApple+anchor(spotifyPage,'Spotify ↗')+'</div>'+
     (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
@@ -168,10 +170,11 @@ function accountPanel(action) {
     '<p id="connectionStatus" role="status"></p></div>';
   const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
   if($('openProfile'))$('openProfile').onclick=()=>profilePanel();
+  if(!videoMode&&typeof galaxyCards!=='undefined')galaxyCards.bind(()=>accountPanel());
   const status=$('connectionStatus');
   auto?.bind(v);
-  $('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);
-  if(v.t)$('youtubeContinue').onclick=e=>{
+  if(!videoMode)$('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);
+  if(!videoMode&&v.t)$('youtubeContinue').onclick=e=>{
     if(streaming===youtubePlayback)youtubePlayback.openExternal(e.currentTarget);
     else if(ytUrl&&isRunning())toggleAudio();
   };
@@ -282,6 +285,7 @@ function accountPanel(action) {
   };
   if ($('retryMusic')) $('retryMusic').onclick=()=>{dismiss();playAt(position,1,false,videoMode)};
   if ($('choosePreview')) $('choosePreview').onclick=()=>{dismiss();playAt(position,1,true)};
+  if(videoMode)return;
   $('openApple').onclick=()=>{if(isRunning())toggleAudio()};
   // El enlace funciona de inmediato con una búsqueda. Al conocer la grabación,
   // pasar al enlace de esa pista sin abrir ventanas fuera del gesto del usuario.

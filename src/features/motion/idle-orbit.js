@@ -1,4 +1,4 @@
-// Una órbita de vaivén por canción. El gesto toma el control en el ángulo
+// Un reloj por canción. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
  const delay=10000,period=120000,held=new Set(),trace=$('trace');
@@ -11,9 +11,10 @@ const idleOrbit=(()=>{
   app.classList.toggle('orbitLite',on);
  }
  function eligible(){
-  return streaming&&streamPlaying&&currentSample?.t&&currentSample.id===graph?.root?.id&&
+  const running=streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
+  return running&&currentSample?.t&&currentSample.id===graph?.root?.id&&
    !graph.disc&&!graph.atlas&&graph.records.length&&motion.enabled&&!document.hidden&&
-   overlay.hidden&&results.hidden&&trace.hidden&&!held.size&&!quickMap&&
+   overlay.hidden&&results.hidden&&!held.size&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
@@ -26,6 +27,7 @@ const idleOrbit=(()=>{
  }
  function reset(){
   stop();phase=0;
+  if(graph?.planetTime){delete graph.planetTime;explorer3d.clearFlat?.()}
   plane.classList.remove('flatOrbit');
   plane.style.removeProperty('--orbit-matrix');
   plane.style.removeProperty('--orbit-inverse');
@@ -90,6 +92,9 @@ const idleOrbit=(()=>{
    const before=phase;
    phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;
+   // El zoom sigue su ciclo lento. El ángulo de cada satélite se calcula
+   // con el mismo reloj musical, incluso si se omiten cuadros en móvil.
+   graph.planetTime=(graph.planetTime||0)+delta/1000;
    if(space){
     const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
     explorer3d.drift(.21*wave(1),.16*wave(.75),.12*wave(1.25),false);
@@ -111,6 +116,13 @@ const idleOrbit=(()=>{
   if(!eligible())return;
   const now=performance.now();
   if(now<due){timer=setTimeout(start,due-now);return}
+  // Una portada puede pasar bajo un puntero inmóvil al minimizar el video.
+  // Solo los gestos reales reinician el plazo, nunca ese cambio de hover.
+  if(!trace.hidden){
+   trace.hidden=true;
+   for(const node of app.querySelectorAll('.node.on'))node.classList.remove('on');
+   lightPath(-1);
+  }
   last=started=now;cost=-1;quality=pressure=steady=credit=0;
   motion.setOrbit?.(true);
   frame=requestAnimationFrame(tick);
@@ -149,5 +161,5 @@ const idleOrbit=(()=>{
  });
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset};
+ return {sync,reset,get moving(){return !!(frame||wake)}};
 })();

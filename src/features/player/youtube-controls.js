@@ -5,19 +5,20 @@ const automaticVideo=(()=>{
  const eligible=()=>!pendingService&&!['apple','spotify'].includes(playbackChoice());
  function enabled(){return started&&active&&eligible()}
  function set(on){active=on;save('youtubeAutoplay',on?'on':'off')}
- function start(chart){
+ function start(chart,playInitial=true){
   started=true;
   syncServiceLabels();
-  if(!active||currentSample||!cur?.t||pendingService&&read('playService','')!=='youtube')return;
+  if(!playInitial||!active||currentSample||!cur?.t)return;
   const initial=renderId,request=sampleRequest;
   // Dar tiempo al ranking para sustituir la copia local antes de abrir el visor.
   function begin(){
-   if(!enabled()||initial!==renderId||request!==sampleRequest||currentSample||
+   if(!active||initial!==renderId||request!==sampleRequest||currentSample||
       !overlay.hidden||!results.hidden||query.value||query===document.activeElement)return;
    if(document.hidden){document.addEventListener('visibilitychange',begin,{once:true});return}
-   followServiceSelection(cur);
+   if(enabled())followServiceSelection(cur);
+   else if(!pendingService&&['apple','spotify'].includes(playbackChoice()))playSample(cur);
   }
-  const ranking=Promise.race([chart,new Promise(resolve=>setTimeout(resolve,1250))]);
+  const ranking=Promise.race([chart,new Promise(resolve=>setTimeout(resolve,180))]);
   return Promise.allSettled([ranking,pendingService]).then(begin);
  }
  function markup(){
@@ -60,7 +61,7 @@ async function showVideoOptions(v,version,offer,refresh=false){
  box.innerHTML='<p class="note">'+tr('Buscando videos…','Finding videos…')+'</p>';
  box.onclick=null;
  let options=[];
- try{options=await youtubePlayback.candidates(v,offer,refresh)}catch{}
+ try{options=await youtubePlayback.candidates(v,offer,refresh,!offer)}catch{}
  if(!valid())return;
  const failed=new Set(youtubePlayback.failedIds(v));
  const first=options.find(row=>!failed.has(row.id));
@@ -78,7 +79,9 @@ async function showVideoOptions(v,version,offer,refresh=false){
  options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
  box.scrollTop=0;
- box.innerHTML=warning+(options.length?options.map(({id,title,channel,url},i)=>{
+ const count=options.length;
+ const label=count&&!offer?'<p class="optionCount">'+count+tr(count===1?' video disponible':' videos encontrados',count===1?' video available':' videos found')+'</p>':'';
+ box.innerHTML=warning+label+(options.length?options.map(({id,title,channel,url},i)=>{
   const unavailable=failed.has(id);
   const caption=title||v.title;
   const repeated=options.some((item,j)=>i!==j&&(item.title||v.title)===caption&&item.channel===channel);

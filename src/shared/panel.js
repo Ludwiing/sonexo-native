@@ -1,23 +1,25 @@
-let panelVersion=0,oldFocus;
+let panelVersion=0,oldFocus,restoreVideo=false;
 const overlay=$('backdrop'),panel=$('panel');
 function dismiss(){
  cancelClick();
  ++panelVersion;
  if(overlay.hidden)return;
- overlay.hidden=true;delete overlay.dataset.reader;panel.replaceChildren();
+ overlay.hidden=true;if(restoreVideo){
+  restoreVideo=false;
+  if(youtubePlayback.floating)floatingVideo.set(false);
+ }
+ panel.replaceChildren();
  app.inert=false;document.querySelector('header').inert=false;
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
  resumeLanguage();
 }
 function showPanel(title,icon,body,preserve=false){
  // El minirreproductor flota por encima de los paneles y sigue visible.
- const floating=streaming===youtubePlayback&&youtubePlayback.floating;
- if(icon==='lyrics')overlay.dataset.reader='lyrics';
- else{
-  delete overlay.dataset.reader;
-  if(streaming===youtubePlayback&&!floating)youtubePlayback.pause();
+ if(streaming===youtubePlayback&&!youtubePlayback.floating&&!$('youtubeDock').hidden){
+  floatingVideo.set(true,true);
+  restoreVideo=true;
  }
- panel.setAttribute('aria-modal',String(icon!=='lyrics'&&!floating));
+ panel.setAttribute('aria-modal',String(!youtubePlayback.floating));
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;
