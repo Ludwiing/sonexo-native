@@ -428,7 +428,8 @@ function draw(animate=true,depth=-1,stored=null){
  const languageActive=affinityLanguage!=='any';
  $('tune').classList.toggle('adjusted',mode==='community'||mode==='sound'||languageActive);
  $('tune').title=mode==='sound'?tr('Perfiles acústicos de AcousticBrainz','Acoustic profiles from AcousticBrainz'):mode==='community'?tr('Escuchas en común de ListenBrainz','Shared listening on ListenBrainz'):tr('Ajustar afinidad','Adjust affinity');
- document.title=atlas?graph.root.title+' · Sonexo':cur.id===topSong?.id?'Sonexo — Everything sounds connected.':cur.title+' · '+cur.artist+' — Sonexo';
+ document.title=atlas?graph.root.title+' · Sonexo':cur.id===topSong?.id?
+  document.querySelector('main h1').textContent:cur.title+' · '+cur.artist+' — Sonexo';
  $('noMatch').hidden=!!atlas||active.length>0;
  if(!$('noMatch').hidden)$('noMatch').textContent=languageActive&&cur.t?
   tr('Sin coincidencias para ese idioma. Prueba «General» en Ajustar afinidad.','No matches in that language. Try “General” in Adjust affinity.'):

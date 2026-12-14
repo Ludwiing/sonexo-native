@@ -162,6 +162,8 @@ export function compile() {
   }
   const green = logo.replace('#ff714f', '#73f6a1').replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50');
   const files = {
+    'robots.txt': source('robots.txt'),
+    'sitemap.xml': source('sitemap.xml'),
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
     'assets/sonexo-squircle.svg': logo,
     'assets/sonexo.svg': logo,

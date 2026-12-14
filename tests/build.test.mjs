@@ -13,6 +13,25 @@ function checkedPath(url, output) {
   return path;
 }
 
+test('La portada, los datos estructurados y el sitemap identifican el mismo dominio público', () => {
+  const files = compile();
+  const home = 'https://www.sonexo.app/';
+  const html = files['index.html'];
+  const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
+  assert.deepEqual(canonical.map(m => m[1]), [home]);
+  assert.doesNotMatch(html, /noindex/i);
+  const title = html.match(/<title>([^<]+)<\/title>/)[1];
+  assert.match(title, /Sonexo.*canciones similares/);
+  assert.equal(html.match(/<h1[^>]*>([^<]+)<\/h1>/)[1], title);
+  const site = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
+  assert.equal(site['@type'], 'WebSite');
+  assert.equal(site.name, 'Sonexo');
+  assert.equal(site.url, home);
+  assert.match(files['robots.txt'], /^User-agent: \*\s+Allow: \/$/m);
+  assert.ok(files['robots.txt'].includes('Sitemap: ' + home + 'sitemap.xml'));
+  assert.deepEqual([...files['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), [home]);
+});
+
 test('La página carga su CSS, JS y logo por separado', () => {
   const output = compile();
   const html = output['index.html'];

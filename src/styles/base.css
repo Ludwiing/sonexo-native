@@ -338,6 +338,14 @@ kbd {
 }
 
 /* Lienzo del mapa y conexiones */
+main noscript p {
+  max-width: 44ch;
+  margin: 12vh auto 0;
+  padding: 1.5rem;
+  text-align: center;
+  line-height: 1.6;
+}
+
 main {
   flex: 1;
   isolation: isolate;

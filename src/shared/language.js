@@ -14,6 +14,9 @@ let language=resolveLanguage(languageMode,navigator);
 function tr(es,en){return language==='en'?en:es}
 
 const interfaceText={
+ 'Sonexo — Mapa musical para descubrir canciones similares':'Sonexo — Discover similar songs on an interactive music map',
+ 'Encuentra canciones similares en el mapa musical de Sonexo. Explora álbumes, artistas y géneros en 3D y ajusta las recomendaciones por ritmo, letra o estilo.':'Find similar songs on the Sonexo music map. Explore albums, artists and genres in 3D and fine-tune your recommendations by rhythm, lyrics or style.',
+ 'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
  'Letra':'Lyrics',
  'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',
@@ -52,6 +55,8 @@ function staticLabels(root){
   for(const field of ['aria-label','title','placeholder'])bind(el,field,el.getAttribute(field));
   for(const child of el.childNodes)if(child.nodeType===3)bind(child,null,child.nodeValue);
  }
+ const description=document.head?.querySelector('meta[name="description"]');
+ if(description)bind(description,'content',description.content);
  return ()=>{
   document.documentElement.lang=language;
   for(const apply of bindings)apply();

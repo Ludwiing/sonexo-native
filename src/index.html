@@ -6,10 +6,20 @@
     <meta name="theme-color" content="#121214">
     <meta
       name="description"
-      content="Sonexo — Everything sounds connected. Explora conexiones entre álbumes y canciones. Busca una canción, elige un álbum y sigue el mapa de Sonexo."
+      content="Encuentra canciones similares en el mapa musical de Sonexo. Explora álbumes, artistas y géneros en 3D y ajusta las recomendaciones por ritmo, letra o estilo."
     >
     <meta name="referrer" content="no-referrer">
-    <title>Sonexo — Everything sounds connected.</title>
+    <title>Sonexo — Mapa musical para descubrir canciones similares</title>
+    <link rel="canonical" href="https://www.sonexo.app/">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Sonexo",
+        "url": "https://www.sonexo.app/",
+        "inLanguage": ["es", "en"]
+      }
+    </script>
     <meta name="application-name" content="Sonexo">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -144,6 +154,10 @@
     <div id="headerHint" aria-hidden="true" hidden></div>
 
     <main aria-label="Mapa musical interactivo">
+      <h1 class="sr">Sonexo — Mapa musical para descubrir canciones similares</h1>
+      <noscript>
+        <p>Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.</p>
+      </noscript>
       <div id="stage">
         <div id="plane">
           <svg id="wires" aria-hidden="true"></svg>
