@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const source=readFileSync(new URL('../src/features/motion/idle-orbit.js',import.meta.url),'utf8');
 
-function setup(space=false){
+function setup(space=false,sample={id:'song',t:'A'}){
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
  let now=0,next=0,angle=0,requests=0;
  const listen={addEventListener:(name,callback)=>events[name]=callback};
@@ -18,9 +18,9 @@ function setup(space=false){
   requestAnimationFrame:fn=>{requests++;frames.set(++next,fn);return next},
   cancelAnimationFrame:id=>frames.delete(id),
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
-  currentSample:{id:'song',t:'A'},streaming:{},streamPlaying:true,motion:{enabled:true},
+  currentSample:sample,streaming:{},streamPlaying:true,motion:{enabled:true},
   loopMotion:{duration:0,elapsed:()=>now/1000},
-  explorer3d:{enabled:space,drift:(a,b,c,paint)=>{
+  explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint)=>{
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
   }},quickMap:false,orbitZoom:ms=>camera.ms+=ms,
   stage:{classList:{contains:k=>classes.has(k)}},results:{hidden:true},overlay:{hidden:true},
@@ -148,14 +148,73 @@ test('Los equipos de baja capacidad espacian los dibujos y no acumulan trabajo a
  step(67);assert(camera.ms-frozen<5);
 });
 
-test('La pausa, una canción distinta, los diálogos y el movimiento reducido detienen el vaivén',()=>{
- const {orbit,step,env}=setup();
+for(const space of [false,true])test('Sin audio, el mapa '+(space?'3D':'2D')+' arranca cinco segundos después del último contacto',()=>{
+ const {orbit,step,events,env,pending}=setup(space,null);
+ orbit.play(null,false);
+ step(4400);events.pointerdown({pointerId:1});
+ step(5300);assert(!orbit.moving);
+ events.pointerup({pointerId:1});
+ step(4000);events.wheel({deltaY:35});
+ step(4000);events.keydown({key:'Tab'});
+ step(4000);events.pointermove({movementX:10});
+ step(4999);assert(!orbit.moving);assert.equal(pending(),1);
+ step(1);assert(orbit.moving);
+ step(100);const t=env.graph.planetTime;assert(t>0);
+ events.pointerdown({pointerId:1});events.wheel({deltaY:10});events.pointerup({pointerId:1});
+ step(100);assert(env.graph.planetTime>t);
+ events.drag(true);step(5500);assert(!orbit.moving);
+ events.drag(false);step(4999);assert(!orbit.moving);
+ step(1);assert(orbit.moving);
+});
+
+test('Al tocar pausa antes de arrancar se esperan cinco segundos desde ese toque',()=>{
+ const {orbit,step,events,pending}=setup(true);
+ orbit.sync();step(4100);
+ events.pointerdown({pointerId:1});events.pointerup({pointerId:1});
+ orbit.play({},false);
+ step(900);assert(!orbit.moving);assert.equal(pending(),1);
+ step(4099);assert(!orbit.moving);
+ step(1);assert(orbit.moving);
+});
+
+test('Comenzar a reproducir sin tocar el mapa no retrasa una espera ya iniciada',()=>{
+ const {orbit,step,pending}=setup();
+ orbit.play({},false);step(3500);orbit.play({},true);
+ assert.equal(pending(),1);
+ step(1499);assert(!orbit.moving);
+ step(1);assert(orbit.moving);
+});
+
+test('Una pista pausada o ajena al mapa no impone su tempo ni su duración',()=>{
+ for(const playing of [false,true]){
+  const {orbit,step,env,camera}=setup(true);
+  if(playing)env.currentSample.id='other';
+  env.currentSample.bpm=180;
+  env.loopMotion.duration=185;
+  env.loopMotion.elapsed=()=>assert.fail('No corresponde leer el reloj de otra pista');
+  orbit.play({},playing);
+  step(4999);assert(!orbit.moving);
+  step(1);for(let i=0;i<107;i++)step(100);
+  assert.equal(camera.ms,10000);
+ }
+});
+
+test('La vista de pistas y los árboles mueven la cámara sin abrir niveles',()=>{
+ for(const kind of ['disc','atlas']){
+  const {orbit,step,env,camera}=setup(true,null);
+  env.graph[kind]=true;orbit.sync();
+  step(5000);assert(step(100)>0);assert.equal(camera.renders,1);
+  assert.equal(camera.ms,0);
+ }
+});
+
+test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspenden el inicio automático',()=>{
+ const {orbit,step,env}=setup(false,null);
  const still=()=>{orbit.sync();step(10100);assert.equal(step(100),0)};
- orbit.play(null,true);still();
- orbit.play({},false);still();
- env.currentSample.id='other';orbit.play({},true);still();
- env.currentSample.id='song';env.overlay.hidden=false;still();
- env.overlay.hidden=true;env.motion.enabled=false;still();
+ env.overlay.hidden=false;still();
+ env.overlay.hidden=true;env.results.hidden=false;still();
+ env.results.hidden=true;env.graph.records=[];still();
+ env.graph.records=[{}];env.motion.enabled=false;still();
  env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
 
@@ -190,7 +249,7 @@ test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros 
  }
 });
 
-test('El reloj avanza durante un fragmento real y se congela en la pausa',()=>{
+test('Pausar el fragmento mantiene la órbita y no reactiva el sonido',()=>{
  const clock=setup(true);
  const {env,orbit,step}=clock;
  env.audio={paused:false,ended:false};
@@ -199,7 +258,7 @@ test('El reloj avanza durante un fragmento real y se congela en la pausa',()=>{
  step(1);for(let i=0;i<50;i++)step(100);
  const t=env.graph.planetTime;assert(t>4);
  env.audio.paused=true;session.sync();step(20000);
- assert.equal(env.graph.planetTime,t);
+ assert(env.graph.planetTime>t);assert(env.audio.paused);
  orbit.reset();assert(!env.graph.planetTime);
 });
 

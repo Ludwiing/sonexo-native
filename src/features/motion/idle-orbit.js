@@ -1,8 +1,9 @@
-// Un reloj por canción. El gesto toma el control en el ángulo
+// Un reloj por mapa. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
  const delay=5000,period=120000,speed=.8,trace=$('trace');
- let timer=0,wake=0,frame=0,due=0,last=0,started=0,phase=0,root,space;
+ const held=new Set();
+ let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
  function simplify(on){
@@ -10,10 +11,12 @@ const idleOrbit=(()=>{
   lite=on;
   app.classList.toggle('orbitLite',on);
  }
+ function playingHere(){
+  if(!currentSample?.t||currentSample.id!==graph?.root?.id)return false;
+  return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
+ }
  function eligible(){
-  const running=streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
-  return running&&currentSample?.t&&currentSample.id===graph?.root?.id&&
-   !graph.disc&&!graph.atlas&&graph.records.length&&motion.enabled&&!document.hidden&&
+  return graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&
    overlay.hidden&&results.hidden&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
@@ -21,7 +24,7 @@ const idleOrbit=(()=>{
   clearTimeout(timer);
   if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
-  frame=wake=timer=0;
+  frame=wake=timer=playDue=0;
   motion.setOrbit?.(false);
   simplify(false);
  }
@@ -35,15 +38,18 @@ const idleOrbit=(()=>{
  // Variar la velocidad, nunca el ángulo de golpe. Un cambio de posición
  // en el reproductor no debe desplazar la portada bajo los dedos.
  function pace(now){
-  const bpm=graph.tempo||currentSample.bpm;
+  // El audio pausado o de otra selección no marca el pulso de este mapa.
+  const playing=playingHere();
+  const bpm=graph.tempo||(playing&&currentSample.bpm);
+  const duration=playing?loopMotion.duration:0;
   if(Number.isFinite(bpm)&&bpm>0){
    const cycle=Math.max(76,Math.min(106,96*Math.sqrt(108/bpm)));
    // Un impulso suave cada 16 pulsos, con el reloj que ya envía el servicio.
-   const pulse=loopMotion.duration?Math.cos(2*Math.PI*loopMotion.elapsed(now)*bpm/960):0;
+   const pulse=duration?Math.cos(2*Math.PI*loopMotion.elapsed(now)*bpm/960):0;
    return 120/cycle*(1+.085*pulse);
   }
   // Sin BPM, ajustar el número de vaivenes a la duración disponible.
-  const span=loopMotion.duration-delay/1000;
+  const span=duration-delay/1000;
   if(!(span>0&&Number.isFinite(span)))return 1.25;
   const cycles=Math.max(1,Math.round(span/96));
   return 120/Math.max(80,Math.min(106,span/cycles));
@@ -99,7 +105,11 @@ const idleOrbit=(()=>{
     const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
     explorer3d.drift(.21*wave(1),.16*wave(.75),.12*wave(1.25),false);
    }else tiltMap();
-   orbitZoom(delta);
+   // Conservar el orden de las pistas y la jerarquía de los árboles.
+   // En estas vistas solo se mueve la cámara, sin abrir más niveles.
+   if(graph.disc||graph.atlas){
+    if(space)explorer3d.render(true);
+   }else orbitZoom(delta);
    motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }
@@ -114,6 +124,10 @@ const idleOrbit=(()=>{
  function start(){
   timer=0;
   if(!eligible())return;
+  // Un solo temporizador para los dos motivos de inicio. Al pausar
+  // sigue contando el último toque, aunque haya ocurrido antes de la pausa.
+  const due=Math.min(held.size?Infinity:idleDue,playDue&&playingHere()?playDue:Infinity);
+  if(!Number.isFinite(due))return;
   const now=performance.now();
   if(now<due){timer=setTimeout(start,due-now);return}
   // Una portada puede pasar bajo un puntero inmóvil al minimizar el video.
@@ -132,20 +146,45 @@ const idleOrbit=(()=>{
    reset();root=graph?.root;space=explorer3d.enabled;
   }
   if(!eligible()){stop();return}
-  if(!frame&&!wake&&!timer){
-   due=performance.now()+delay;
+  if(frame||wake)return;
+  const playing=playingHere();
+  if(!playing)playDue=0;
+  else if(!playDue)playDue=performance.now()+delay;
+  if(!timer&&(!held.size||playing)){
+   idleDue=performance.now()+delay;
    timer=setTimeout(start,delay);
   }
  }
  function activity(){
   if(frame||wake)stop();
-  if(timer)due=performance.now()+delay;
+  if(!timer)return sync();
+  idleDue=performance.now()+delay;
+  if(playDue)playDue=idleDue;
+ }
+ // Solo un gesto de cámara detiene una órbita que ya está en marcha.
+ function input(){
+  if(timer)idleDue=performance.now()+delay;
+ }
+ const capture={capture:true,passive:true};
+ window.addEventListener('pointerdown',e=>held.add(e.pointerId),capture);
+ function release(e){
+  if(e.type==='blur')held.clear();
+  else held.delete(e.pointerId);
+  if(held.size||frame||wake)return;
+  if(timer)input();
   else sync();
  }
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
+ window.addEventListener('blur',release);
+ for(const type of ['keydown','wheel','input'])window.addEventListener(type,input,capture);
+ window.addEventListener('pointermove',e=>{if(e.movementX||e.movementY)input()},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
- document.addEventListener('visibilitychange',sync);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)held.clear();
+  sync();
+ });
  const changes=new MutationObserver(()=>{
   motion.cover?.(!overlay.hidden||!results.hidden);
   sync();
