@@ -1,0 +1,70 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const code=readFileSync(new URL('../src/features/player/floating-video.js',import.meta.url),'utf8');
+function setup(){
+ const events=new Map(),frames=new Set(),captured=new Set(),classes=new Set();
+ const window={innerWidth:390,innerHeight:844,
+  addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)};
+ const handle={
+  setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id)
+ };
+ const dock={offsetWidth:202,offsetHeight:240,
+  style:{removeProperty(name){delete this[name]}},
+  getBoundingClientRect(){
+   const [,left,top]=this.style.transform.match(/translate3d\((\d+)px,(\d+)px/);
+   return {left:+left,top:+top};
+  },
+  classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)}
+ };
+ const nodes={youtubeDock:dock,youtubeDrag:handle,youtubeMaximize:{hidden:true}};
+ const env={$:id=>nodes[id],window,limit:(x,a,b)=>Math.max(a,Math.min(x,b)),
+  getComputedStyle:()=>({getPropertyValue:k=>({'--safe-top':'44px','--safe-bottom':'34px'})[k]}),
+  requestAnimationFrame:fn=>{frames.add(fn);return fn},cancelAnimationFrame:fn=>frames.delete(fn)};
+ const api=Function(...Object.keys(env),code+';return floatingVideo')(...Object.values(env));
+ api.set(true);
+ const point=(clientX,clientY,pointerId=1)=>({button:0,isPrimary:true,clientX,clientY,pointerId});
+ const where=()=>dock.getBoundingClientRect();
+ return {api,captured,classes,events,frames,dock,handle,where,point,window};
+}
+
+test('Arrastrar permite una posición libre, respeta las zonas seguras e ignora el segundo dedo',()=>{
+ const {captured,classes,handle,where,point}=setup();
+ const {left,top}=where();
+ handle.onpointerdown(point(left+20,top+12));
+ assert(classes.has('dragging')&&captured.has(1));
+ handle.onpointermove(point(70,470));
+ assert.deepEqual(where(),{left:50,top:458});
+ handle.onpointermove(point(10,10,2));
+ assert.deepEqual(where(),{left:50,top:458});
+ handle.onpointermove(point(-100,-100));
+ assert.deepEqual(where(),{left:4,top:44});
+ handle.onpointerup(point(1000,1000));
+ assert.deepEqual(where(),{left:184,top:570});
+ assert(!classes.has('dragging')&&!captured.has(1));
+});
+
+test('La miniatura conserva la posición al restaurarla y al girar la pantalla',()=>{
+ const {api,handle,where,point,events,window,frames,dock,captured}=setup();
+ handle.onpointerdown(point(190,130));
+ handle.onpointerup(point(190,130));
+ assert.deepEqual(where(),{left:184,top:570});
+ api.set(false);
+ assert.equal(events.size,0);
+ assert.equal(dock.style.transform,undefined);
+ api.set(true);
+ assert.deepEqual(where(),{left:184,top:570});
+ window.innerWidth=844;window.innerHeight=390;
+ events.get('resize')();events.get('resize')();
+ assert.equal(frames.size,1);
+ for(const fn of frames)fn();
+ assert.deepEqual(where(),{left:638,top:116});
+ handle.onkeydown({key:'ArrowLeft',shiftKey:true,preventDefault(){},stopPropagation(){}});
+ assert.deepEqual(where(),{left:590,top:116});
+ handle.onpointerdown(point(596,134));
+ events.get('blur')();
+ assert.equal(captured.size,0);
+ handle.onpointerup(point(30,40));
+ assert.deepEqual(where(),{left:590,top:116});
+});

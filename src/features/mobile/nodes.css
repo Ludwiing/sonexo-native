@@ -20,21 +20,6 @@
   background: #211d17;
 }
 
-/* Los tres servicios muestran su nombre cuando la órbita deja espacio. */
-#plane .focus-actions .musicLink {
-  gap: 6px;
-  padding-inline: 11px;
-  font-size: 13px;
-  font-weight: 650;
-}
-#plane .focus-actions .musicLink .ic { display: block; width: 22px; height: 22px }
-#playSpotify .ic { color: #1ed760 }
-#plane.discMap .focus-actions .musicLink {
-  width: 37px;
-  padding: 0;
-  gap: 0;
-  font-size: 0;
-}
 @media (max-width: 1880px), (max-height: 920px) {
   #plane .node.center:not(.entity) .focus-actions {
     --touch: 37px;
@@ -56,7 +41,6 @@
     width: 19px;
     height: 19px;
   }
-  #plane .node.center:not(.entity) .focus-actions .musicLink .ic { width: 22px; height: 22px }
 }
 @media (min-width: 681px) and (max-width: 1200px) {
   #plane .node.center:not(.entity) .focus-actions {
@@ -168,11 +152,11 @@
   }
 }
 
-/* Tres grupos de un toque. Reproducción, servicios y acciones de la canción. */
+/* Reproducción y acciones de la canción. */
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   @container (min-width: 300px) {
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions {
-      --touch: min(40px, (100cqw - 30px) / 8);
+      --touch: min(42px, (100cqw - 24px) / 6);
       gap: 0;
     }
     #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(a,button):not(.sample) {
@@ -181,16 +165,12 @@
       background: #1d1e26f7;
       box-shadow: none;
     }
-    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(#playYouTube,#playApple:first-of-type,#showLyrics,#seeTracks:has(+ .fav):nth-child(4)) {
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(#showLyrics,#activeSource + #seeTracks) {
       margin-left: 8px;
       border-radius: 24px 0 0 24px;
     }
-    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > #playYouTube + #playApple {
-      margin-left: 0;
-      border-radius: 0;
-    }
-    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(#playSpotify,.fav) { border-radius: 0 24px 24px 0 }
-    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(.loopButton,#playYouTube,.fav)[aria-pressed=true] {
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > button.fav { border-radius: 0 24px 24px 0 }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(.loopButton,.fav)[aria-pressed=true] {
       background: #41212b;
       color: var(--accent);
     }

@@ -46,6 +46,7 @@ const scripts = [
   'features/player/affinity-loop.js',
   'features/player/loop-motion.js',
   'features/player/audio-session.js',
+  'features/player/music-services.js',
   'features/player/player.js',
   'data/related-releases.js',
   'data/seasonal.js',
@@ -74,6 +75,7 @@ const scripts = [
   'services/apple-playback.js',
   'services/spotify-playback.js',
   'data/youtube.js',
+  'features/player/floating-video.js',
   'services/youtube-playback.js',
   'services/lyrics.js',
   'features/player/lyric-reader.js',
@@ -123,6 +125,8 @@ const styles = [
   'features/mobile/compact.css',
   'features/mobile/nodes.css',
   'features/account/profile.css',
+  'features/player/music-services.css',
+  'features/player/floating-video.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.

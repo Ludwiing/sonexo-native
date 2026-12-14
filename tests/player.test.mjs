@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
 
-const source=['previews','next-in-loop','affinity-loop','loop-motion','player'].map(name=>
+const source=['previews','next-in-loop','affinity-loop','loop-motion','music-services','player'].map(name=>
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
@@ -20,7 +20,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  const elements=new Map();
  function $(id){
   if(!elements.has(id))elements.set(id,{
-   id,hidden:true,attrs:{},dataset:{},value:0,
+   id,hidden:true,attrs:{},dataset:{},value:0,classList:{toggle(k,v){this[k]=v}},
    setAttribute(k,v){this.attrs[k]=String(v)},
    getAttribute(k){return this.attrs[k]}
   });
@@ -64,7 +64,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  const videos=[],prepared=[],cancelled=[],stopped=[],offers=[];
  const videoList={offer(v,issue){offers.push({v,issue})},closeOffer(){offers.push(null)},focusOffer(){}};
  const youtubePlayback={
-  allowPreviewFallback:false,url:'https://www.youtube.com/watch?v=0123456789a',
+  search:v=>'https://www.youtube.com/results?search_query='+encodeURIComponent(v.title),allowPreviewFallback:false,url:'https://www.youtube.com/watch?v=0123456789a',
   async play(v,cb){videos.push({v,cb});cb.playing()},
   prepare(v){prepared.push(v.id)},cancelPreparation(){cancelled.push(true)},
   stop(v){stopped.push(v?.id)},pause(){videos.at(-1).cb.pause()},resumeAudio(){videos.at(-1).cb.playing()}
@@ -72,6 +72,8 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  const graph={records:[]};
  const env={
   picture:album=>album.title,loadArt(){},
+  providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
+  musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
@@ -86,7 +88,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  return {playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
- const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){}});
+ const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
  return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
   prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
@@ -101,6 +103,8 @@ test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usa
  assert.match($('by').textContent,/1\/3.*YouTube/);
  assert.match($('storeLink').href,/youtube\.com/);
  assert.equal($('playYouTube').getAttribute('aria-pressed'),'true');
+ assert.equal($('activeSource').dataset.service,'youtube');
+ assert.equal($('playYouTube').getAttribute('aria-current'),'true');
  tapYouTube();assert(!isRunning());
  tapYouTube();assert(isRunning());
  assert.equal(videos.length,1);
@@ -109,6 +113,9 @@ test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usa
  assert.equal(calls[1].v.id,tracks[1].id);
  assert.match($('by').textContent,/2\/3.*Apple Music/);
  assert.equal($('playYouTube').getAttribute('aria-pressed'),'false');
+ assert.equal($('activeSource').dataset.service,'apple');
+ assert.equal($('playApple').getAttribute('aria-current'),'true');
+ assert.equal($('playYouTube').getAttribute('aria-current'),'false');
 });
 
 test('Un fallo de YouTube deja elegir sin iniciar una muestra ni otra versión',async()=>{
@@ -221,7 +228,7 @@ test('El botón del álbum controla la sesión, el progreso y el avance de la co
  assert.equal($('nextAudio').disabled,true);
  calls[2].cb.ended();
  assert.equal(current(),null);assert(!isRunning());
- assert.equal($('player').hidden,true);
+ assert.equal($('player').hidden,false);assert.equal($('player').classList.servicesOnly,true);
  assert.equal($('album').getAttribute('aria-pressed'),'false');
 });
 
@@ -337,7 +344,7 @@ test('Móvil recupera el fragmento por álbum y descarta eventos de la fuente su
  await badSource();oldEnd();
  assert(isRunning());assert.equal(current(),tracks[0]);assert.deepEqual(messages,[]);
  audio.onended();
- assert.equal(current(),null);assert.equal($('player').hidden,true);
+ assert.equal(current(),null);assert.equal($('player').hidden,false);assert.equal($('player').classList.servicesOnly,true);
  tap(tracks[0]);
  assert(isRunning());assert.equal(audio.src,parachutes.previewUrl);
  assert.equal(apple.mock.callCount(),1);

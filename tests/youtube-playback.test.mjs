@@ -7,29 +7,30 @@ import {videoIdentity,catalogVideos,catalogVideoInfo} from '../src/data/youtube.
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
-const scripts=source('services/youtube-playback.js');
+const scripts=source('features/player/floating-video.js')+'\n'+source('services/youtube-playback.js');
 const track=item(albums.find(a=>a.artist==='Coldplay'&&a.title==='Parachutes'),'Yellow');
 const other={artist:'José & Luz',title:'Otra',t:'Otra',a:{ids:{otra:'f5aec138-4f54-41cb-b10e-8e2b2ff55c72'}}};
 const video='yKNxeF4KMsY',custom='Test_id-123';
 const watch=id=>'https://www.youtube.com/watch?v='+id;
 const response=id=>({ok:true,json:async()=>({id})});
 
-test('La canción central tiene un botón de YouTube visible y traducido junto a Play',()=>{
+test('El centro del mapa solo tiene un indicador de origen junto a Play',()=>{
  const locale={language:'es'};
  const env={graph:{records:[{depth:0}]},cur:track,mode:'style',esc:t=>t,cap:t=>t,ic:k=>'['+k+']',
   fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>'};
  const box=localizedModule(locale,...Object.keys(env),source('features/map/render.js')+'\nreturn box')(...Object.values(env));
  const center=()=>box(track,-1,150,200,90,70);
- assert.match(center(),/Play<\/button><button id="playYouTube"[^>]+aria-label="Reproducir canción completa en YouTube">\[youtube\]YouTube<\/button>/);
+ assert.match(center(),/Play<\/button><span id="activeSource" role="status"/);
  locale.language='en';
- assert.match(center(),/aria-label="Play full song on YouTube"/);
+ assert.doesNotMatch(center(),/playYouTube|playApple|playSpotify/);
  assert.doesNotMatch(box(track,0,150,200,90,70),/playYouTube/);
  assert.doesNotMatch(box(item(track.a),-1,150,200,90,70),/playYouTube/);
 });
 
 function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=false}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];
- const $=id=>nodes[id]??={hidden:true,focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
+ const $=id=>nodes[id]??={hidden:true,style:{removeProperty(key){delete this[key]}},
+  offsetWidth:202,offsetHeight:240,classList:{toggle(k,v){this[k]=v},add(k){this[k]=true},remove(k){this[k]=false}},focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
  const document={
   hidden:false,addEventListener:(type,fn)=>listeners[type]=fn,
   createElement:tag=>({tag,remove(){this.removed=true}}),head:{append:tag=>scriptsAdded.push(tag)}
@@ -45,11 +46,11 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   state(data){this.events.onStateChange({data,target:this})}
   ready(){this.events.onReady({target:this})}
  }
- const window={YT:{Player}},overlay={hidden:true};
+ const window={YT:{Player},innerHeight:844,addEventListener(){},removeEventListener(){}},overlay={hidden:true};
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  $,clean,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
@@ -845,81 +846,74 @@ test('El catálogo integrado reconoce Moves incluso cuando el servicio de búsqu
  api.stop();
 });
 
-test('Minimizar deja solo la barra y maximizar conserva el iframe, la posición y el silencio',async()=>{
- const {api,callbacks,players,$,document,events,timers}=setup({store:new Map([['youtubeSize','small']])});
- await api.play(track,callbacks);
- const [p]=players,frame=p.frame;
- let silent=false;
- p.isMuted=()=>silent;p.unMute=()=>{silent=false;p.calls.push('unmute')};
- p.loadVideoById=id=>p.calls.push(['load',id]);
- p.ready();p.state(1);
- silent=true;
- const [tick]=timers;tick();
- assert.equal($('youtubeMaximize').hidden,true);
- $('youtubeSize').onclick();
- assert.equal($('youtubeDock').hidden,true);
- assert.equal($('youtubeMaximize').hidden,false);
- assert.equal(document.activeElement,$('youtubeMaximize'));
- assert.equal(events.at(-1)[0],'pause');
- assert.equal(timers.size,0);
- p.state(2);p.state(1);p.state(0);
- assert.equal(p.calls.at(-1),'pause');
- assert.equal(events.at(-1)[0],'pause');
- $('youtubeMaximize').onclick();
- assert.equal($('youtubeDock').hidden,false);
- assert.equal($('youtubeMaximize').hidden,true);
- assert.equal(document.activeElement,$('youtubeSize'));
- assert.equal(players.length,1);
- assert.equal($('youtubeFrame').children[0],frame);
- assert.deepEqual(p.calls,['unmute','play','pause','pause','play']);
- assert(silent);
- p.state(1);
- assert.deepEqual(events.at(-1),['progress',.25,240]);
- api.stop();
+test('Minimizar y maximizar mantienen el mismo iframe, reloj y sonido sin enviar órdenes al SDK',async()=>{
+ for(const muted of [false,true]){
+  const {api,callbacks,players,$,document,events,timers,window}=setup();
+  window.innerWidth=390;
+  await api.play(track,callbacks);
+  const [p]=players;
+  let silent=false,t=60;
+  p.isMuted=()=>silent;p.unMute=()=>{silent=false;p.calls.push('unmute')};
+  p.getCurrentTime=()=>t;
+  p.ready();p.state(1);silent=muted;
+  const [tick]=timers;tick();
+  const calls=[...p.calls];
+  $('youtubeSize').onclick();
+  assert.equal(api.floating,true);
+  assert.equal($('youtubeDock').hidden,false);
+  assert.equal($('youtubeDock').classList.floating,true);
+  assert.equal($('youtubeMaximize').hidden,false);
+  assert.equal(document.activeElement,$('youtubeMaximize'));
+  assert(timers.has(tick));
+  t=74;tick();
+  assert.deepEqual(events.at(-1),['progress',74/240,240]);
+  assert.equal($('videoClock').textContent,'1:14');
+  $('youtubeMaximize').onclick();
+  assert.equal(api.floating,false);
+  assert.equal($('youtubeMaximize').hidden,true);
+  assert.equal(document.activeElement,$('youtubeSize'));
+  assert.equal(players.length,1);
+  assert.equal($('youtubeFrame').children[0],p.frame);
+  assert.deepEqual(p.calls,calls);
+  assert.equal(silent,muted);
+  api.stop();
+ }
 });
-
-test('Una pausa previa se conserva al maximizar y Play desde la barra abre el video',async()=>{
- const {api,callbacks,players,$}=setup();
+test('La pausa manual, la búsqueda y Play funcionan también en miniatura',async()=>{
+ const {api,callbacks,players,$,window}=setup();window.innerWidth=390;
  await api.play(track,callbacks);
  const [p]=players;
  p.ready();p.state(1);p.state(2);
  $('youtubeSize').onclick();
  api.seek(.6);
- assert.deepEqual(p.calls,['play','pause']);
+ assert.deepEqual(p.calls,['play',[144,true]]);
  $('youtubeMaximize').onclick();
- assert.deepEqual(p.calls,['play','pause',[144,true]]);
+ assert.deepEqual(p.calls,['play',[144,true]]);
  $('youtubeSize').onclick();
  api.resumeAudio();
- assert.equal($('youtubeDock').hidden,false);
+ assert.equal(api.floating,true);
  assert.equal(p.calls.at(-1),'play');
- p.state(1);$('youtubeSize').onclick();
- api.stop();
+ p.state(1);api.stop();
+ assert.equal(api.floating,false);
  assert.equal($('youtubeMaximize').hidden,true);
  assert.equal($('youtubeDock').hidden,true);
  assert.equal(p.calls.at(-1),'destroy');
 });
-
-test('Minimizar durante la carga no agota el plazo ni inicia un video invisible',async()=>{
- for(const ready of [false,true]){
-  const {api,callbacks,players,$,timers}=setup();
-  await api.play(track,callbacks);
-  const [p]=players;
-  $('youtubeSize').onclick();
-  if(ready)p.ready();
-  assert.equal(timers.size,0);
-  assert.deepEqual(p.calls,['pause']);
-  $('youtubeMaximize').onclick();
-  if(!ready)p.ready();
-  assert.equal(p.calls.at(-1),'play');
-  p.state(1);$('youtubeSize').onclick();
-  p.events.onError({data:153});
-  assert.equal(api.issue(track),null);
-  await api.play(track,callbacks);
-  assert.equal($('youtubeMaximize').hidden,true);
-  assert.equal($('youtubeDock').hidden,false);
-  assert.equal(api.issue(track),null);
-  api.stop();assert.equal(timers.size,0);
- }
+test('El video puede cargar en miniatura y un fallo real sigue ofreciendo alternativas',async()=>{
+ const {api,callbacks,players,$,timers,window}=setup();window.innerWidth=390;
+ await api.play(track,callbacks);
+ const [p]=players;
+ $('youtubeSize').onclick();
+ assert(timers.size>0);
+ p.ready();assert.deepEqual(p.calls,['play']);
+ p.state(1);assert.equal(api.floating,true);
+ p.events.onError({data:153});
+ assert.equal(api.issue(track).code,153);
+ assert.equal(api.floating,false);
+ assert.equal($('youtubeMaximize').hidden,true);
+ await api.play(track,callbacks);
+ assert.equal($('youtubeDock').hidden,false);
+ api.stop();assert.equal(timers.size,0);
 });
 
 test('Laugh Now Cry Later admite el crédito de Lil Durk en la canción o el artista sin perder el segundo video',async()=>{
@@ -1086,24 +1080,24 @@ test('Una coincidencia exacta arranca primero y presenta las restantes sin otra 
  api.stop();
 });
 
-test('Letra recupera el video minimizado y solo continúa si sonaba antes de minimizar',async()=>{
+test('Letra conserva la miniatura y el estado de reproducción',async()=>{
  for(const paused of [false,true]){
   const {api,callbacks,players,$,document,overlay}=setup();
   await api.play(track,callbacks);
   const [p]=players;p.ready();p.state(1);
   if(paused)p.state(2);
-  $('youtubeSize').onclick();p.state(2);
+  $('youtubeSize').onclick();
   overlay.hidden=false;overlay.dataset={reader:'lyrics'};
   document.activeElement=$('cross');
   api.showForLyrics(true);
   assert.equal($('youtubeDock').hidden,false);
-  assert.equal($('youtubeMaximize').hidden,true);
+  assert.equal($('youtubeMaximize').hidden,false);
   assert.equal(document.activeElement,$('cross'));
   assert.equal(players.length,1);
   assert.equal($('youtubeFrame').children[0],p.frame);
-  assert.deepEqual(p.calls,paused?['play','pause']:['play','pause','play']);
+  assert.deepEqual(p.calls,['play']);
   api.showForLyrics(true);
-  assert.equal(p.calls.length,paused?2:3);
+  assert.equal(p.calls.length,1);
   api.stop();
  }
 });
@@ -1149,6 +1143,8 @@ test('El pase a YouTube desde el visor minimizado respeta el avance y evita una 
  const [p]=players;p.ready();p.state(1);
  $('youtubeSize').onclick();
  api.seek(.75);
+ assert.deepEqual(p.calls.at(-1),[180,true]);
+ p.getCurrentTime=()=>180;
  api.openExternal(link);
  assert.equal(link.href,watch(video)+'&t=180s');
  $('youtubeMaximize').onclick();

@@ -25,11 +25,11 @@ test('El ranking no puede iniciar audio después de cambiar de selección o abri
   assert.deepEqual(p.songs,[]);
  }
 });
-test('El botón de maximizar pertenece a la barra inferior y empieza oculto',()=>{
+test('La barra del mismo video incluye arrastre, minimizar y restaurar',()=>{
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
- const bar=html.match(/<aside hidden id="player"[^]*?<\/aside>/)[0];
+ const bar=html.match(/<aside hidden id="youtubeDock"[^]*?<\/aside>/)[0];
  assert.match(bar,/<button hidden [^>]*id="youtubeMaximize"[^>]*aria-label="Maximizar video"[^>]*aria-controls="youtubeDock"/);
- assert.doesNotMatch(bar,/id="youtubeSize"/);
+ assert.match(bar,/id="youtubeDrag"[^]*id="youtubeSize"[^]*id="youtubeFrame"/);
 });
 
 test('La lista muestra títulos, canales y versiones distintas y elige la opción solicitada',async()=>{

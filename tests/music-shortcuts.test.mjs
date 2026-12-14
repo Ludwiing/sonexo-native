@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 
-const sources=['shared/ui.js','features/account/account.js','features/map/render.js']
+const sources=['shared/ui.js','features/account/account.js','features/player/music-services.js','features/map/render.js']
  .map(path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8')).join('\n');
 const album={id:'1234',title:'Sueños',artist:'José & Luz'};
 const track={id:'1234:a',a:album,t:'¿Tú / yo?',title:'¿Tú / yo?',artist:album.artist};
@@ -11,31 +11,49 @@ const record={id:'1234:',a:album,t:'',title:album.title,artist:album.artist};
 
 function setup(options={}){
  const calls=[],nodes={},locale={language:'es'};
- const $=id=>nodes[id]??={};
+ const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v},classList:{toggle(k,v){this[k]=v}},dataset:{}};
  const env={$,graph:{records:[{depth:0}]},cur:track,mode:'style',ic:k=>'['+k+']',
   fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>',
-  applePlayback:{connected:true},spotifyPlayback:{connected:true},youtubePlayback:{},
+  applePlayback:{connected:true},spotifyPlayback:{connected:true},youtubePlayback:{search:v=>'youtube/'+v.title},awaitingVideo:false,fullProblem:false,
   navigator:{language:'es-DO'},samples:new Map(),clean:s=>s.toLowerCase(),
   cancelClick:()=>{},loadingSample:false,streaming:null,currentSample:track,queueId:track.id,
   position:0,queue:[track],isRunning:()=>false,toggleAudio:()=>calls.push('toggle'),
   stopSample:()=>calls.push('stop'),playAt:i=>calls.push(['at',i]),
   playSample:v=>calls.push(['play',v.id]),...options};
  const app=localizedModule(locale,...Object.keys(env),sources+
-  '\nreturn {box,bindMusicLinks,playbackChoice,select:name=>{serviceName=name}}')(...Object.values(env));
+  '\nreturn {box,bindMusicLinks,syncMusicServices,playbackChoice,select:name=>{serviceName=name}}')(...Object.values(env));
  const render=(v,j=-1)=>app.box(v,j,150,200,90,70);
  const click=(id,flags={})=>$(id).onclick({...flags,preventDefault:()=>calls.push('prevent')});
  return {...app,$,calls,locale,render,click,samples:env.samples};
 }
 
-test('Los tres servicios quedan juntos y accesibles sin depender de un video',()=>{
- const {render,locale}=setup();
- const html=render(track);
- assert.match(html,/id="playYouTube".*id="playApple".*id="playSpotify".*id="showLyrics".*id="centerLoop".*id="seeTracks"/);
- assert.match(html,/aria-label="Escuchar en Apple Music · ¿Tú \/ yo\? · José &amp; Luz"/);
- assert.match(html,/rel="noopener noreferrer"/);
- locale.language='en';
- assert.match(render(record),/aria-label="Listen on Spotify · Sueños · José &amp; Luz"/);
- assert.doesNotMatch(render(track,0),/playApple|playSpotify/);
+test('Solo el origen aparece junto a Play y los tres accesos están en la barra inferior',()=>{
+ const {render,locale,$,syncMusicServices}=setup({currentSample:null});
+ const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
+ const bar=html.match(/<aside hidden id="player"[^]*?<\/aside>/)[0];
+ assert.match(bar,/id="musicServices"[^]*id="playYouTube"[^]*id="playApple"[^]*id="playSpotify"/);
+ assert.equal(bar.match(/rel="noopener noreferrer"/g).length,4);
+ assert.match(render(track),/id="activeSource".*id="showLyrics".*id="centerLoop".*id="seeTracks"/);
+ for(const v of [track,record])assert.doesNotMatch(render(v),/playYouTube|playApple|playSpotify/);
+ assert.doesNotMatch(render(track,0),/activeSource/);
+ syncMusicServices();
+ assert.equal($('player').classList.servicesOnly,true);
+ assert.equal($('activeSource').hidden,true);
+ assert.equal($('playApple')['aria-label'],'Escuchar en Apple Music · ¿Tú / yo? · José & Luz');
+ locale.language='en';syncMusicServices();
+ assert.equal($('playSpotify')['aria-label'],'Listen on Spotify · ¿Tú / yo? · José & Luz');
+});
+test('Los accesos siguen la pista que suena aunque cambie el centro del mapa',()=>{
+ const spotify={connected:true};
+ const {syncMusicServices,$}=setup({cur:record,streaming:spotify,spotifyPlayback:spotify});
+ syncMusicServices();
+ assert.equal($('player').classList.servicesOnly,false);
+ assert.equal($('playYouTube').href,'youtube/'+track.title);
+ assert.equal($('playApple')['aria-current'],'false');
+ assert.equal($('playSpotify')['aria-current'],'true');
+ assert.equal($('activeSource').dataset.service,'spotify');
+ assert.equal($('activeSource').hidden,false);
+ assert.match($('activeSource').innerHTML,/Spotify/);
 });
 
 test('Los enlaces distinguen la canción del álbum y buscan título y artista si falta el ID',()=>{

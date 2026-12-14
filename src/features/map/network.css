@@ -790,7 +790,7 @@ body:has(#player:not([hidden])) #details {
 
 @media (max-width: 680px) {
   /* Al alejarse, dejar libres las portadas a ambos lados del centro. */
-  #plane.orbitFocus .focus-actions :is(#playYouTube, #showLyrics) {
+  #plane.orbitFocus .focus-actions #showLyrics {
     width: 37px;
     padding: 0;
     gap: 0;

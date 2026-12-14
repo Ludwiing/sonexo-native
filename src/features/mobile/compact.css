@@ -99,9 +99,9 @@
   #youtubeDock #youtubeReplace, #youtubeOpen { min-height: 38px }
   #youtubeOptions { padding: 4px 8px; scrollbar-width: none; scroll-padding-inline: 8px }
   #youtubeOptions :is(button,a) { height: 36px }
-  #youtubeDock:not([hidden]):has(~ #player:not([hidden])) { border-radius: 17px 17px 0 0 }
-  #youtubeDock:not([hidden]) ~ #player { border-top: 0; border-radius: 0 0 17px 17px }
-  #youtubeDock:not([hidden]) ~ #player #storeLink { display: none }
+  #youtubeDock:not([hidden],.floating):has(~ #player:not([hidden])) { border-radius: 17px 17px 0 0 }
+  #youtubeDock:not([hidden],.floating) ~ #player { border-top: 0; border-radius: 0 0 17px 17px }
+  #youtubeDock:not([hidden],.floating) ~ #player #storeLink { display: none }
   #player {
     width: var(--player-width);
     min-height: 66px;
@@ -160,14 +160,6 @@
 
 /* Reutilizar la portada solo donde hay espacio junto al título. */
 #playerArt { display: none }
-@media (min-width: 375px) and (max-width: 680px) and (orientation: portrait) {
-  #player:has(#youtubeMaximize:not([hidden])):has(#prevAudio[hidden]):has(#nextAudio[hidden]) #playerArt {
-    display: block;
-    flex: none;
-    width: 36px;
-    margin: 0 5px 0 0;
-  }
-}
 @media (max-width: 680px), (pointer: coarse) {
   body:has(header.finding, #panel .mobileMenu) #toast { visibility: hidden }
 }
@@ -205,7 +197,7 @@
     box-shadow: none;
   }
   #youtubeMove { display: none }
-  body:not(:has(#backdrop[data-reader="lyrics"])) #youtubeDock:not([hidden]) ~ #player {
+  body:not(:has(#backdrop[data-reader="lyrics"])) #youtubeDock:not([hidden],.floating) ~ #player {
     grid-area: transport;
     place-self: stretch start;
     width: min(100% - 12px, 408px);
@@ -219,25 +211,25 @@
     background: linear-gradient(140deg, #22232c, var(--top));
     box-shadow: none;
   }
-  #youtubeDock:not([hidden]) ~ #player #playerArt {
+  #youtubeDock:not([hidden],.floating) ~ #player #playerArt {
     display: block;
     order: -2;
     flex-basis: 100%;
   }
   #playerArt .art { width: min(12vw, 118px); margin: auto }
-  #youtubeDock:not([hidden]) ~ #player .playing {
+  #youtubeDock:not([hidden],.floating) ~ #player .playing {
     flex-basis: 100%;
     order: -1;
     text-align: center;
     gap: 5px;
   }
-  #youtubeDock:not([hidden]) ~ #player #seek { height: 22px; margin: 0 }
-  #youtubeDock:not([hidden]) ~ #player #storeLink { display: none }
-  #youtubeDock:not([hidden]) ~ #player .icon { width: 42px; height: 42px }
-  #youtubeDock:not([hidden]) ~ #player #listenMore { width: 50px }
+  #youtubeDock:not([hidden],.floating) ~ #player #seek { height: 22px; margin: 0 }
+  #youtubeDock:not([hidden],.floating) ~ #player #storeLink { display: none }
+  #youtubeDock:not([hidden],.floating) ~ #player .icon { width: 42px; height: 42px }
+  #youtubeDock:not([hidden],.floating) ~ #player #listenMore { width: 50px }
   body:has(#backdrop[data-reader="lyrics"]) #youtubeDock,
   body:has(#backdrop[data-reader="lyrics"]) #youtubeDock ~ #player { border-radius: 18px }
-  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) ~ #player #playerArt { display: none }
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden],.floating) ~ #player #playerArt { display: none }
 }
 
 /* En Safari los controles pueden descontar casi 120 px en el iPhone SE.
@@ -249,14 +241,14 @@
   header { --height: 50px }
   header:not(.finding) :is(.segmented button, #mobileSearch, #mobileMore) { height: 46px }
   #player { min-height: 60px; padding-block: 1px 18px }
-  #youtubeDock:has(#youtubeOptions:not([hidden])) {
+  #youtubeDock:not(.floating):has(#youtubeOptions:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(0,1fr) auto auto auto;
     grid-template-areas: "choices replace minimize close" "video video video video";
     align-items: center;
   }
-  #youtubeDock:has(#youtubeOptions:not([hidden])) .videoTools { display: contents }
-  #youtubeDock:has(#youtubeOptions:not([hidden])) #youtubeOpen { display: none }
+  #youtubeDock:not(.floating):has(#youtubeOptions:not([hidden])) .videoTools { display: contents }
+  #youtubeDock:not(.floating):has(#youtubeOptions:not([hidden])) #youtubeOpen { display: none }
   #youtubeReplace { grid-area: replace }
   #youtubeSize { grid-area: minimize }
   #youtubeClose { grid-area: close }
@@ -294,8 +286,8 @@
   #youtubeFrame .videoOption b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 }
 @media (min-width: 681px) and (max-width: 1080px) and (orientation: portrait) {
-  body:has(#youtubeDock:not([hidden])) .chartBadge { font-size: 12px; padding: 5px 9px; bottom: calc(100% + 9px) }
-  body:has(#youtubeDock:not([hidden])) .chartBadge :is(span,.ic) { display: none }
+  body:has(#youtubeDock:not([hidden],.floating)) .chartBadge { font-size: 12px; padding: 5px 9px; bottom: calc(100% + 9px) }
+  body:has(#youtubeDock:not([hidden],.floating)) .chartBadge :is(span,.ic) { display: none }
 }
 
 /* El lector mantiene varias líneas visibles con las barras de Safari. */
@@ -309,7 +301,7 @@
   #lyricLines { line-height: 1.46 }
 }
 @media (max-width: 559px) and (orientation: portrait) and (max-height: 561px) {
-  body:has(#youtubeDock:not([hidden])) #backdrop[data-reader="lyrics"] #panel {
+  body:has(#youtubeDock:not([hidden],.floating)) #backdrop[data-reader="lyrics"] #panel {
     top: calc(var(--reader-top) + 249px);
   }
   body:has(#backdrop[data-reader="lyrics"]) #youtubeOptions { height: 40px }
@@ -325,14 +317,14 @@
     grid-template-rows: auto minmax(0,1fr) auto auto minmax(0,1fr);
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  body:has(#youtubeDock.opposite) {
+  body:has(#youtubeDock.opposite:not([hidden],.floating)) {
     grid-template-areas: "bar bar" "spacer map" "video map" "player map" "space map";
     grid-template-columns: auto minmax(0,1fr);
   }
   header { grid-area: bar; padding-inline: var(--edge) }
   main { grid-area: map; margin-top: 52px; container-type: size }
   main .soundscape { top: calc(-152px - env(safe-area-inset-top)); left: -36px; width: calc(100vw + 72px) }
-  body:has(#youtubeDock.opposite) main .soundscape { right: -36px; left: auto }
+  body:has(#youtubeDock.opposite:not([hidden],.floating)) main .soundscape { right: -36px; left: auto }
   .bottom { top: -48px; bottom: auto }
   .bottom .hint { display: none }
   @container (max-width: 600px) {
@@ -351,7 +343,7 @@
     border-radius: 16px 16px 0 0;
   }
   body:has(#backdrop[data-reader="lyrics"]) #youtubeDock { border-radius: 16px }
-  #youtubeDock:not([hidden]) ~ #player {
+  #youtubeDock:not([hidden],.floating) ~ #player {
     grid-area: player;
     place-self: center;
     position: relative;
@@ -363,9 +355,9 @@
     border-radius: 0 0 16px 16px;
     z-index: 17;
   }
-  #youtubeDock:not([hidden]) ~ #player #storeLink { display: none }
-  body:has(#youtubeDock[hidden]) #player { bottom: max(10px,env(safe-area-inset-bottom)) }
-  body:has(#youtubeDock[hidden]):has(#player:not([hidden])) main { margin-bottom: 90px }
+  #youtubeDock:not([hidden],.floating) ~ #player #storeLink { display: none }
+  body:has(#youtubeDock:is([hidden],.floating)) #player { bottom: max(10px,env(safe-area-inset-bottom)) }
+  body:has(#youtubeDock:is([hidden],.floating)):has(#player:not([hidden])) main { margin-bottom: 90px }
   .chartBadge { padding: 5px 8px; font-size: 12px; bottom: calc(100% + 10px) }
   .chartBadge :is(span,.ic) { display: none }
 }
@@ -395,7 +387,7 @@
   .bottom .mapNav #rotateMap[aria-pressed=true] { background: #ff42601c }
   .bottom .mapNav .ic { height: 20px; width: 20px }
   .bottom .mapNav :is(#shareMap,#fit):active { background: #ffffff1c }
-  #youtubeDock .videoTools #youtubeOpen {
+  #youtubeDock:not(.floating) .videoTools #youtubeOpen {
     display: inline-flex;
     align-items: center;
     white-space: nowrap;
@@ -405,8 +397,8 @@
     min-width: 0;
   }
   #youtubeOptions button { border-radius: 14px }
-  #youtubeDock:not([hidden]) ~ #player :is(#listenMore,#closeAudio) { display: none }
-  #youtubeDock:not([hidden]) ~ #player #prevAudio:not([hidden]) ~ .icon:not(.sample) { width: clamp(34px,10.3vw,43px) }
+  #youtubeDock:not([hidden],.floating) ~ #player :is(#listenMore,#closeAudio) { display: none }
+  #youtubeDock:not([hidden],.floating) ~ #player #prevAudio:not([hidden]) ~ .icon:not(.sample) { width: clamp(34px,10.3vw,43px) }
 }
 @media (max-width: 680px) and (orientation: portrait) {
   #youtubeDock .videoTools { gap: 1px; padding: 0 4px 0 10px }

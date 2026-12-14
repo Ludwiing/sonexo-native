@@ -10,13 +10,14 @@ function dismiss(){
  resumeLanguage();
 }
 function showPanel(title,icon,body,preserve=false){
- // La letra comparte la pantalla con el visor. Otros paneles lo cubren.
+ // El minirreproductor flota por encima de los paneles y sigue visible.
+ const floating=streaming===youtubePlayback&&youtubePlayback.floating;
  if(icon==='lyrics')overlay.dataset.reader='lyrics';
  else{
   delete overlay.dataset.reader;
-  if(streaming===youtubePlayback)youtubePlayback.pause();
+  if(streaming===youtubePlayback&&!floating)youtubePlayback.pause();
  }
- panel.setAttribute('aria-modal',String(icon!=='lyrics'));
+ panel.setAttribute('aria-modal',String(icon!=='lyrics'&&!floating));
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;

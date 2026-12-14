@@ -227,11 +227,15 @@
 
     <aside hidden id="youtubeDock" aria-label="Video de YouTube">
       <div class="videoTools">
+        <button id="youtubeDrag" title="Arrastra para mover o toca para cambiar de esquina" aria-label="Mover video con las flechas o cambiar de esquina" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight">
+          <span class="dragGrip" aria-hidden="true"></span><span id="videoClock" aria-hidden="true">0:00</span>
+        </button>
         <a id="youtubeOpen" target="_blank" rel="noopener noreferrer" title="Continuar en YouTube desde aquí" aria-label="Continuar en YouTube desde aquí">YouTube ↗</a>
-        <button id="youtubeSound" hidden>Reproducir con sonido</button>
+        <button id="youtubeSound" title="Reproducir con sonido" aria-label="Reproducir con sonido" hidden><span data-ic="volume" aria-hidden="true"></span>Reproducir con sonido</button>
         <button id="youtubeReplace" aria-label="Otro video" title="Otro video">Otro video</button>
         <button class="icon" id="youtubeMove" aria-label="Mover video" title="Mover video" data-ic="compare"></button>
         <button class="icon" id="youtubeSize" aria-label="Minimizar video" title="Minimizar video" aria-controls="youtubeDock" data-ic="shrink"></button>
+        <button hidden class="icon" id="youtubeMaximize" aria-label="Maximizar video" title="Maximizar video" aria-controls="youtubeDock" data-ic="full"></button>
         <button class="icon" id="youtubeClose" aria-label="Cerrar video" data-ic="x"></button>
       </div>
       <div id="youtubeFrame"></div>
@@ -248,8 +252,12 @@
         <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
       </div>
       <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
-      <button hidden class="icon" id="youtubeMaximize" aria-label="Maximizar video" title="Maximizar video" aria-controls="youtubeDock" data-ic="full"></button>
       <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
+      <div id="musicServices" role="group" aria-label="Servicios de música">
+        <a id="playYouTube" target="_blank" rel="noopener noreferrer"><span data-ic="youtube"></span>YouTube</a>
+        <a id="playApple" target="_blank" rel="noopener noreferrer"><span data-ic="appleMusic"></span>Apple Music</a>
+        <a id="playSpotify" target="_blank" rel="noopener noreferrer"><span data-ic="spotify"></span>Spotify</a>
+      </div>
       <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>
       <button
         class="icon loopButton"

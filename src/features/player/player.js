@@ -1,5 +1,5 @@
 let streaming = null;
-// El acceso directo del mapa sustituye una pista, sin cambiar la cuenta
+// El acceso directo a YouTube sustituye una pista, sin cambiar la cuenta
 // que se utiliza para las siguientes ni la preferencia del dispositivo.
 let singleVideo=false,awaitingVideo=false,preparedVideo='';
 const autoVideoOn=()=>typeof automaticVideo!=='undefined'&&automaticVideo.enabled();
@@ -107,12 +107,7 @@ function syncPlayer(){
   }
   if(playing)b.title=tr('Pausar','Pause');
  }
- const video=$('playYouTube');
- if(video){
-  const playing=running&&streaming&&playbackSource()==='youtube'&&currentSample?.id===cur.id;
-  video.setAttribute('aria-pressed',String(!!playing));
-  video.title=playing?tr('Pausar video de YouTube','Pause YouTube video'):video.getAttribute('aria-label');
- }
+ syncMusicServices();
  const mix=$('playMix');
  if(mix){
   const on=running&&queueId===mix.dataset.queue;
@@ -475,7 +470,12 @@ $('closeAudio').onclick=stopSample;
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-sample],#playYouTube');if(!b)return;
  e.stopPropagation();cancelClick();
- if(b.id==='playYouTube'){playOnYouTube(cur);return}
+ if(b.id==='playYouTube'){
+  const v=currentSample||cur;
+  if(!v?.t||e.button>0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  return playOnYouTube(v);
+ }
  const v=b.sampleItem??(b.dataset.sample===cur.id?cur:graph.records.find(p=>p.v.id===b.dataset.sample)?.v);
  if(v)playSample(v);
 },true);

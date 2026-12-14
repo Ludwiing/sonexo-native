@@ -8,7 +8,7 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='Escape'){cancelClick();if(!overlay.hidden)dismiss();else if(!results.hidden){closeSearch();query.blur()}else fit();return}
  if(!overlay.hidden){
   // Con la letra abierta, el foco también puede pasar al video y a la barra.
-  if(ev.key==='Tab'&&overlay.dataset.reader!=='lyrics'){
+  if(ev.key==='Tab'&&overlay.dataset.reader!=='lyrics'&&!youtubePlayback.floating){
    const tabbables=panel.querySelectorAll('button:not([disabled]),input,select,summary,textarea,a[href]'),first=tabbables[0],last=tabbables[tabbables.length-1];
    if(document.activeElement===first&&ev.shiftKey){ev.preventDefault();last.focus()}
    else if(document.activeElement===last&&!ev.shiftKey){ev.preventDefault();first.focus()}
