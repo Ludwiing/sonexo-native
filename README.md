@@ -2,7 +2,7 @@
   <a href="https://www.sonexo.app">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="src/assets/sonexo-readme-dark.svg">
-      <img src="src/assets/sonexo-readme-light.svg" alt="Sonexo" width="362">
+      <img src="src/assets/sonexo-readme-light.svg" alt="Sonexo" width="500">
     </picture>
   </a>
 </p>
