@@ -12,9 +12,9 @@ function query(raw) {
   if (typeof raw !== 'string' || raw.length > 3200) return;
   const params = new URL(raw, 'http://localhost').searchParams;
   for (const [k,v] of params) {
-    if (!['artist','title','artistId','mbid','details','exclude','more'].includes(k) || params.getAll(k).length !== 1 ||
+    if (!['artist','title','artistId','mbid','details','exclude','more','search'].includes(k) || params.getAll(k).length !== 1 ||
         (k==='artistId' && !/^[1-9]\d{0,14}$/.test(v)) ||
-        ((k==='details'||k==='more') && v!=='1') ||
+        ((k==='details'||k==='more'||k==='search') && v!=='1') ||
         v.length > 200 || /[\x00-\x1f\x7f\ufffd]/.test(v)) return;
   }
   const excluded=params.has('exclude')?params.get('exclude').split(','):[];
@@ -22,7 +22,8 @@ function query(raw) {
   const song=videoIdentity(params.get('artist'),params.get('title'));
   const mbid=params.get('mbid')?.toLowerCase() ?? null;
   if (song.artist && song.title && (mbid === null || recordingId.test(mbid))) {
-    return {song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),more:params.has('more'),exclude:new Set(excluded)};
+    const terms=params.has('search')?[params.get('title'),params.get('artist')].join(' ').replace(/["“”]/g,' ').replace(/\s+/g,' ').trim():'';
+    return {terms,song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),more:params.has('more'),exclude:new Set(excluded)};
   }
 }
 
@@ -320,7 +321,35 @@ function videoMatches(title,channelTitle,song) {
 
 // El orden de search.list es el que verá el oyente. No volver a puntuar
 // por canal, categoría, título o edición. Verificar solo la reproducción.
-async function fromYouTube(song,key,deadline,entry) {
+// Leer únicamente resultados de video de la columna principal, sin ejecutar
+// scripts ni incluir anuncios, carruseles, playlists o recomendaciones laterales.
+async function publicVideos(terms,deadline){
+  const response=await request('https://www.youtube.com/results?'+new URLSearchParams({search_query:terms}),
+    {Accept:'text/html'},deadline,2500);
+  const decoder=new TextDecoder();
+  let html='',bytes=0;
+  for await(const chunk of response.body){
+    if((bytes+=chunk.length)>4*1024*1024)return [];
+    html+=decoder.decode(chunk,{stream:true});
+  }
+  const match=/var\s+ytInitialData\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/i.exec(html+decoder.decode());
+  if(!match)return [];
+  const {contents}=JSON.parse(match[1]);
+  const main=contents?.twoColumnSearchResultsRenderer?.primaryContents??contents?.singleColumnSearchResultsRenderer;
+  const text=field=>label(field?.simpleText??field?.runs?.map(part=>part.text).join(''));
+  const results=new Map();
+  for(const section of main?.sectionListRenderer?.contents??[]){
+    for(const {videoRenderer:v} of section.itemSectionRenderer?.contents??[]){
+      const id=v?.videoId;
+      if(typeof id!=='string'||!videoId.test(id)||results.has(id)||v.upcomingEventData||v.isPlayable===false)continue;
+      results.set(id,{id,title:text(v.title),channel:text(v.ownerText??v.shortBylineText)});
+      if(results.size>=maxVideos*2)return [...results.values()];
+    }
+  }
+  return [...results.values()];
+}
+
+async function fromYouTube(song,key,deadline,entry,terms) {
   const now=Date.now();
   while(searches.length && searches[0]<now-86400000) searches.shift();
   if(now>=deadline || now<retryYT || searches.length>=90 || searches.at(-8)>now-60000)return [];
@@ -330,7 +359,7 @@ async function fromYouTube(song,key,deadline,entry) {
   try{
     const data=await request('search',{
       part:'snippet',type:'video',order:'relevance',videoEmbeddable:'true',videoSyndicated:'true',
-      q:song.artist+' '+song.title,maxResults:'15',
+      q:terms||song.artist+' '+song.title,maxResults:'15',
       fields:'items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))'
     },2400);
     const results=new Map();
@@ -369,11 +398,16 @@ async function fromYouTube(song,key,deadline,entry) {
   }catch{retryYT=Date.now()+60000;return []}
 }
 
-async function resolve(song,deadline,exclude,entry) {
+async function resolve(song,deadline,exclude,entry,terms,bundled) {
   const key=process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   if(key){
-    const videos=await fromYouTube(song,key,deadline,entry);
+    const videos=await fromYouTube(song,key,deadline,entry,terms);
     if(videos.length)return videos;
+  }
+  if(terms&&!key){
+    const videos=await publicVideos(terms,deadline).catch(()=>[]);
+    if(videos.length)return videos;
+    if(bundled.length)return [];
   }
   const state={links:new Map()};
   if(!key)entry.recordings=state;
@@ -428,8 +462,8 @@ export default async function handler(req,res) {
     } else input=query(req.url);
   } catch {}
   if (!input) return send(400);
-  const {song,details,exclude,more}=input;
-  const limit=more?maxVideos:5;
+  const {song,details,exclude,more,terms}=input;
+  const limit=more||terms?maxVideos:5;
   const publicOnly=!process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   const included=publicOnly?catalogVideos(song,similarTitle):[];
   const bundled=included.filter(id=>!exclude.has(id))
@@ -443,17 +477,18 @@ export default async function handler(req,res) {
   }
   // Las listas con dos referencias locales ya pueden empezar. Con un
   // MBID o tras un error se consultan las demás grabaciones disponibles.
-  if(!more&&details&&!song.mbid&&!exclude.size&&bundled.length>=2)return respond(bundled);
+  if(!terms&&!more&&details&&!song.mbid&&!exclude.size&&bundled.length>=2)return respond(bundled);
   const deadline=Date.now()+5000;
   // La caché conserva también los IDs omitidos por este cliente. Cambiar
   // exclude no crea claves nuevas ni consume otra búsqueda de YouTube.
-  const k=JSON.stringify(publicOnly?song:{...song,artistId:null});
+  const k=JSON.stringify([terms,publicOnly?song:{...song,artistId:null}]);
   let entry=cache.get(k);
   if (!entry || entry.expires<=Date.now()) {
     if (cache.size>=256) cache.delete(cache.keys().next().value);
     entry={expires:Date.now()+60000};
-    entry.promise=resolve(song,deadline,exclude,entry).then(candidates=>{
+    entry.promise=resolve(song,deadline,exclude,entry,terms,bundled).then(candidates=>{
       if (candidates.length) entry.expires=Date.now()+900000;
+      else if(terms)entry.expires=Date.now()+5000;
       return candidates;
     });
     cache.set(k,entry);

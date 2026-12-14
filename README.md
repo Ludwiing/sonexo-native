@@ -473,11 +473,11 @@ Los demás servicios mantienen sus propios reproductores. Sonexo solicita el mod
 
 Un enlace guardado manualmente tiene prioridad para esa canción. Con la clave de YouTube Data API, [el servidor](api/youtube.js) consulta videos insertables por relevancia, incluso para temas del catálogo. Respeta el orden de YouTube al verificar la disponibilidad de los videos en una sola consulta adicional. La búsqueda de la API puede diferir de los resultados personalizados de la app de YouTube.
 
-Sin clave, el [catálogo incluido](src/data/youtube.js) permite iniciar videos conocidos al instante. Para otras pistas, el servidor cruza el identificador del artista de Apple Music o MusicBrainz con Wikidata y consulta los enlaces de las canciones y las publicaciones recientes de sus canales de YouTube. Las consultas al índice y al canal se comparten entre pistas del artista durante 15 minutos si dan resultados. Esta vía excluye Shorts y no equivale a una búsqueda completa de YouTube. También se utilizan vínculos públicos de MusicBrainz, [TheAudioDB](https://www.theaudiodb.com/free_music_api) y Wikipedia en inglés y español, con hasta cinco comprobaciones por YouTube oEmbed para esta última fuente. Al pedir más opciones se omiten los identificadores ya encontrados y se conservan las versiones anteriores. Ante una restricción de inserción se ofrece abrir el enlace en YouTube. Ante un fallo de carga, **Videos** muestra el motivo y permite volver a intentarlo en el reproductor estándar de YouTube. El visor inicial usa el dominio de privacidad mejorada. El estándar, que puede usar cookies de YouTube, se activa solo al elegir esa opción. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
+Sin clave, Sonexo consulta los resultados públicos de YouTube por título y artista, sin exigir coincidencia exacta. Intenta reproducir el primer video y ofrece los siguientes en **Otro video**. Si YouTube bloquea la consulta o cambia su página, se usa el [catálogo incluido](src/data/youtube.js). Para pistas sin resultados, el servidor cruza el identificador del artista de Apple Music o MusicBrainz con Wikidata y consulta los enlaces de las canciones y las publicaciones recientes de sus canales de YouTube. Las consultas al índice y al canal se comparten entre pistas del artista durante 15 minutos si dan resultados. Esta vía excluye Shorts y no equivale a una búsqueda completa de YouTube. También se utilizan vínculos públicos de MusicBrainz, [TheAudioDB](https://www.theaudiodb.com/free_music_api) y Wikipedia en inglés y español, con hasta cinco comprobaciones por YouTube oEmbed para esta última fuente. Al pedir más opciones se omiten los identificadores ya encontrados y se conservan las versiones anteriores. Ante una restricción de inserción se ofrece abrir el enlace en YouTube. Ante un fallo de carga, **Videos** muestra el motivo y permite volver a intentarlo en el reproductor estándar de YouTube. El visor inicial usa el dominio de privacidad mejorada. El estándar, que puede usar cookies de YouTube, se activa solo al elegir esa opción. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
 ### Configuración del proyecto
 
-Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. [La compilación](build.mjs) expone el Client ID de Spotify y, cuando se usa, el token web fijo de MusicKit. Mantén la clave privada de Apple y la clave de YouTube exclusivamente en el servidor, fuera del repositorio.
+Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. [La compilación](build.mjs) expone los identificadores de cliente de Spotify y Google y, cuando se usa, el token web fijo de MusicKit. Mantén la clave privada de Apple y la clave de YouTube exclusivamente en el servidor, fuera del repositorio.
 
 | Variable | Uso |
 | --- | --- |
@@ -488,7 +488,8 @@ Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. 
 | `SONEXO_MUSICKIT_PRIVATE_KEY` | Contenido PEM del archivo `.p8` P-256, con saltos reales o escritos como `\n`. En Vercel usa una variable sensible. |
 | `SONEXO_MUSICKIT_ORIGINS` | Opcional. Orígenes HTTPS separados por comas y sin barra final. Por defecto admite `https://www.sonexo.app`, `https://sonexo.app` y `https://sonexo-music.vercel.app`. Fuera de Vercel añade `http://127.0.0.1` con el puerto del servidor. |
 | `SONEXO_MUSICKIT_WEB_TOKEN` | Alternativa pública a la firma en servidor. Usa un token de desarrollador firmado para los orígenes permitidos y renuévalo antes de que caduque. |
-| `SONEXO_YOUTUBE_API_KEY` | Clave del servidor para buscar directamente en YouTube. Vuelve a compilar al activarla o retirarla. Al navegador solo se envía el indicador de disponibilidad. |
+| `SONEXO_YOUTUBE_CLIENT_ID` | Identificador público del cliente OAuth web de Google para [guardar playlists privadas](#enviar-a-youtube). Se configura antes de compilar. |
+| `SONEXO_YOUTUBE_API_KEY` | Clave del servidor para buscar directamente en YouTube. Opcional. Se lee al ejecutar la función. |
 
 Cuando están presentes el Team ID, el Key ID y la clave privada, la firma en servidor tiene prioridad sobre el token fijo. [`/api/musickit`](api/musickit.js) firma un JWT ES256 por 24 horas y lo renueva al recibir una solicitud si queda menos de una hora. El [cliente](src/services/musickit.js) vuelve a pedirlo cuando quedan cinco minutos o menos. En un alojamiento puramente estático se necesita el token fijo para MusicKit.
 
@@ -501,6 +502,18 @@ En el paquete de macOS, `Activar-MusicKit.command` usa Node y la CLI de Vercel. 
 La [transferencia](src/features/playlist/transfer.js) requiere autorización para crear una playlist privada. [Apple Music](src/services/apple-export.js) busca coincidencias en la tienda del suscriptor. [Spotify](src/services/spotify.js) solicita `playlist-modify-private` por separado y omite coincidencias ambiguas. Comprueba el total confirmado antes de repetir una exportación interrumpida para evitar listas duplicadas.
 
 También puedes copiar la selección o descargar un TXT con una línea por canción en formato `artista - título` e importarlo en [Soundiiz](https://soundiiz.com/webapp). Se exportan referencias musicales, sin audio.
+
+#### Enviar a YouTube
+
+Abre una playlist similar o una de **Mi biblioteca**, ajusta su nombre y pulsa **YouTube** junto a Apple Music y Spotify.
+
+- **Crear playlist privada** abre la autorización de Google si el proyecto tiene un cliente web configurado. El navegador envía la lista a YouTube en orden, muestra cuántas canciones se añadieron y permite revisar las pendientes. En [YouTube Music](https://support.google.com/youtubemusic/answer/7205933?hl=es) solo aparecen los videos que el servicio reconoce como música.
+- **Abrir en YouTube** envía los identificadores disponibles a una cola temporal. El enlace depende de la aplicación de YouTube que lo abra y no guarda la lista en la cuenta. Con un único video se abre su página.
+- Si la autorización o la cuota impiden el envío, **Copiar lista** y **Archivo TXT** conservan la selección completa para importar en [Soundiiz](https://soundiiz.com/tutorial/import-text-to-youtube). Puedes elegir YouTube o YouTube Music como destino.
+
+Para habilitar el guardado directo, activa [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) y configura [Google Auth Platform](https://console.cloud.google.com/auth/clients). Crea un cliente de tipo **Aplicación web** y registra los orígenes de JavaScript donde se usará, por ejemplo `https://www.sonexo.app`, `https://sonexo.app` y, para pruebas locales, `http://127.0.0.1:3000`. Configura la audiencia y los usuarios de prueba. Para abrir el acceso al público, completa la verificación que solicite Google. Define `SONEXO_YOUTUBE_CLIENT_ID` con el identificador terminado en `.apps.googleusercontent.com` y vuelve a compilar. Mantén el secreto del cliente fuera del proyecto.
+
+La [exportación](src/services/youtube-export.js) usa [Google Identity Services](https://developers.google.com/identity/oauth2/web/guides/use-token-model) y solicita `youtube.force-ssl` al pulsar el botón de creación. El token solo se utiliza en memoria para esa operación y se envía directamente a Google. Puedes revocar el acceso en [tu cuenta de Google](https://myaccount.google.com/connections). La clave opcional de búsqueda del servidor es independiente de esta autorización.
 
 ## Organización del proyecto
 
@@ -555,7 +568,7 @@ Desde la raíz, `npm test` ejecuta las pruebas con el módulo nativo de Node. Pa
 ```sh
 node --test tests/music.test.mjs tests/harmony.test.mjs tests/leader-affinity.test.mjs
 node --test tests/gestures.test.mjs tests/song-zoom.test.mjs tests/3d.test.mjs
-node --test tests/locale.test.mjs tests/music-terms.test.mjs tests/playlist-affinity.test.mjs
+node --test tests/locale.test.mjs tests/music-terms.test.mjs tests/playlist-affinity.test.mjs tests/youtube-export.test.mjs
 node --test tests/header.test.mjs tests/artists.test.mjs tests/musical-network.test.mjs tests/network-search.test.mjs tests/affinity-presets.test.mjs
 npm run build
 ```

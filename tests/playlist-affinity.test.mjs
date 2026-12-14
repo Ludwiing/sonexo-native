@@ -56,7 +56,7 @@ test('La playlist usa los porcentajes del comparador para la canción o el álbu
   assert.deepEqual(b.values(),b.expected(saved));
   assert.equal(b.view.rows[0].querySelector('.sample').sampleItem,saved.tracks[0]);
   b.$('playMix').onclick();assert.equal(b.view.playing,saved.tracks);
-  for(const [button,service] of [['toApple','apple'],['toSpotify','spotify']]){
+  for(const [button,service] of [['toYouTube','youtube'],['toApple','apple'],['toSpotify','spotify']]){
    b.$(button).onclick();
    assert.deepEqual(b.view.transfer,{service,data:b.exportData(saved)});
    assert.deepEqual(Object.keys(b.view.transfer.data).sort(),['title','tracks']);
@@ -112,4 +112,8 @@ test('La playlist personal muestra las escuchas y conserva el acceso a la biblio
  assert.match(a.view.body,/Reproducir playlist/);
  assert.match(a.view.body,/Volver a mi biblioteca/);
  assert.doesNotMatch(a.view.body,/Sin datos|mixAffinity/);
+ a.$('toYouTube').onclick();
+ assert.equal(a.view.transfer.service,'youtube');
+ assert.equal(a.view.transfer.data.title,'Escuchadas');
+ assert.equal(a.view.transfer.data.tracks[0].title,track.title);
 });

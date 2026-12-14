@@ -19,7 +19,7 @@ const youtubePlayback=(()=>{
  const catalog=v=>catalogVideos(videoIdentity(v.artist,v.title));
  const manual=new Map(),recent=new Map(),failures=new Map(),lookups=new Map();
  const watch=id=>'https://www.youtube.com/watch?v='+id;
- const search=v=>'https://www.youtube.com/results?search_query='+encodeURIComponent(v.artist+' '+v.title);
+ const search=v=>'https://www.youtube.com/results?search_query='+encodeURIComponent((v.title+' '+v.artist).replace(/["“”]/g,' ').replace(/\s+/g,' ').trim());
  const valid=id=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
  for(const row of [].concat(read('youtubeVideos',[])).slice(-200))
   if(Array.isArray(row)&&typeof row[0]==='string'&&valid(row[1]))manual.set(row[0],row[1]);
@@ -72,7 +72,7 @@ const youtubePlayback=(()=>{
  async function fetchVideos(v,job){
   const signal=job.abort.signal;
   const field=text=>String(text).replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,200);
-  const params=new URLSearchParams({artist:field(v.artist),title:field(v.title),details:'1'});
+  const params=new URLSearchParams({artist:field(v.artist),title:field(v.title),details:'1',search:'1'});
   const artistId=v.a?.storeArtists?.[clean(v.t)]??(clean(v.a?.artist||'')===clean(v.artist)?v.a?.storeArtist:null);
   if(Number.isSafeInteger(artistId)&&artistId>0&&artistId<1e15)params.set('artistId',artistId);
   if(job.more)params.set('more','1');
@@ -161,6 +161,7 @@ const youtubePlayback=(()=>{
   if(!v?.t)return [];
   const issue=lastIssue?.key===key(v)?lastIssue:null;
   const rows=options(v,true),failed=failedIds(v);
+  if(!refresh&&cached(v)?.ids.length>=3&&rows.some(row=>!failed.includes(row.id)))return rows;
   if(!refresh&&rows.length>=5&&(typeof services==='undefined'||!services.youtubeSearch))return rows;
   // «Otro video» puede descubrir más vínculos aunque el primer resultado
   // ya esté sonando. Excluirlo solo de la consulta, nunca del reproductor.
@@ -743,6 +744,14 @@ const youtubePlayback=(()=>{
   play,stop,pause,resumeAudio,seek,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
+  // Consultar el visor sin iniciar ni interrumpir una reproducción.
+  playlistVideo(v){
+   if(!v?.t)return '';
+   const k=key(v),failed=failedIds(v);
+   // Una playlist de YouTube no puede limitar la reproducción a un capítulo.
+   const playing=current?.key===k&&!current.recovering&&!current.end?current.id:null;
+   return [manual.get(k),playing,...idsOf(v)].find(id=>valid(id)&&!failed.includes(id))||'';
+  },
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,
   get buffering(){return current?.stall!=null},
   get floating(){return floatingVideo.active},

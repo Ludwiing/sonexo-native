@@ -71,8 +71,44 @@
   padding-inline: 9px;
 }
 
-.appleOut .ic {
-  color: #ff6576;
+.mixActions .exportBtns {
+  gap: 6px;
+}
+
+.mixActions .chip {
+  flex: 1 0 auto;
+  height: 44px;
+  padding-inline: 6px;
+  gap: 5px;
+  font-size: .84rem;
+}
+
+#toYouTube rect {
+  fill: #ff0033;
+  stroke: #ff0033;
+}
+
+#toYouTube path {
+  fill: white;
+  stroke: white;
+  stroke-width: 1;
+}
+
+@media (max-width: 385px) {
+  .mixActions .chip {
+    flex-direction: column;
+    height: 58px;
+    gap: 3px;
+    font-size: .78rem;
+    padding-inline: 3px;
+    border-radius: 16px;
+  }
+
+  .transfer .chip {
+    font-size: .8rem;
+    gap: 4px;
+    padding-inline: 6px;
+  }
 }
 
 .spotifyOut .ic {
@@ -144,6 +180,64 @@
 
 .transfer ol {
   padding-left: 21px;
+}
+
+.transfer {
+  overflow-wrap: anywhere;
+}
+
+.transfer > h3:first-child {
+  margin-top: 4px;
+}
+
+#youtubeQueue:not(:empty) {
+  margin-block: 12px;
+}
+
+#youtubeQueue small,
+#exportResult small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+#youtubeQueue a,
+.transfer .primary {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding-block: 9px;
+  text-align: center;
+}
+
+.youtubeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-weight: 600;
+}
+
+.youtubeLinks a,
+#prepareQueue,
+#backToMix {
+  min-height: 40px;
+}
+
+.skippedSongs {
+  margin-top: 10px;
+  font-size: .88rem;
+}
+
+.skippedSongs summary {
+  cursor: pointer;
+  color: var(--ink);
+  padding-block: 6px;
+}
+
+.skippedSongs ul {
+  padding-left: 18px;
+  color: var(--muted);
 }
 
 .transfer li {

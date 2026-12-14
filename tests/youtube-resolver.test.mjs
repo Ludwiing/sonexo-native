@@ -606,3 +606,24 @@ test('Acepta acentos, palabras invertidas y errores tipográficos en un catálog
  ]}]);
  assert.deepEqual((await get('?artist=Mi+banda&title=Mi+cancion+secreto')).data,{id:video,alternatives:['also_valid1']});
 });
+
+test('La búsqueda pública respeta el orden aunque los títulos difieran del catálogo',async t=>{
+  const render=id=>({videoRenderer:{videoId:id,title:{runs:[{text:'Versión '},{text:'en vivo'}]},ownerText:{simpleText:'Otra cuenta'}}});
+  const contents=[{adSlotRenderer:{}},render(video),render(video),render('987654321ab')];
+  const main={sectionListRenderer:{contents:[{itemSectionRenderer:{contents}}]}};
+  const page={contents:{twoColumnSearchResultsRenderer:{primaryContents:main}}};
+  const {get,calls}=await mock(t,[new Response('<script>var ytInitialData = '+JSON.stringify(page)+';</script>')]);
+  const params='?artist=Capinera&title=Il+volo&details=1&search=1';
+  const {data}=await get(params);
+  assert.equal(calls[0].url.searchParams.get('search_query'),'Il volo Capinera');
+  assert.equal(data.id,video);
+  assert.equal(data.candidates[0].title,'Versión en vivo');
+  assert.equal(data.alternatives[0],'987654321ab');
+  assert.equal((await get(params+'&exclude='+video)).data.id,'987654321ab');
+  assert.equal(calls.length,1);
+});
+
+test('Il volo sigue disponible si la búsqueda pública falla',async t=>{
+  const {get}=await mock(t,[new Response('',{status:403})]);
+  assert.equal((await get('?artist=Capinera&title=Il+volo&details=1&search=1')).data.id,'CtAsw1pXWBw');
+});

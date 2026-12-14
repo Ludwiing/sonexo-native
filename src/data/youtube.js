@@ -1,6 +1,7 @@
 // Referencias públicas a videoclips, grabaciones y videos con letra.
 // La disponibilidad depende de YouTube y del país.
 const youtubePicks=[
+  ["Capinera","Il volo","CtAsw1pXWBw"],
   ["Shakira","Antología","ZGsjpuUrKGc","Bwvmi-0SRQ8"],
   ["Loathe","Two-Way Mirror","MSUGmeWqbCY"],
   ["Invent Animate","Without a Whisper","7xeFcjtnAQ0"],
@@ -569,6 +570,7 @@ const youtubePicks=[
 // Fichas públicas ya comprobadas. Permiten identificar las versiones
 // en el móvil antes de reproducirlas, sin una petición por alternativa.
 const catalogVideoInfo=new Map([
+  ["CtAsw1pXWBw",{title:"Il volo",channel:"Capinera"}],
   ["Bwvmi-0SRQ8",{"title":"Shakira & Laura Pausini - Antología (Live from LMYNL World Tour)","channel":"Shakira"}],
   ["ZGsjpuUrKGc",{"title":"Antología","channel":"Shakira - Topic"}],
   ["MSUGmeWqbCY",{"title":"Loathe - Two-Way Mirror (Official Music Video)","channel":"SharpTone Records"}],

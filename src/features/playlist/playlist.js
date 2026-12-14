@@ -5,7 +5,10 @@ function showMix(list,preserve=false){
  const hero='<div class="mixTop"><div class="mosaic">'+Array.from({length:4},(_,i)=>picture(tracks[i%tracks.length].a)).join('')+'</div>'+
  '<div><label for="mixTitle">'+tr('Nombre de la playlist','Playlist name')+'</label><input id="mixTitle" maxlength="90" value="'+esc(list.title)+'"><small>'+mixCount(tracks.length)+' · '+(currentService()?names[serviceName]:typeof autoVideoOn==='function'&&autoVideoOn()?'YouTube':tr('Fragmentos','Previews'))+'</small></div></div>';
  const actions='<div class="mixActions"><button class="primary" id="playMix">'+ic('play')+ (personal?tr('Reproducir playlist','Play playlist'):tr('Reproducir similares','Play similar songs'))+'</button>'+
- '<div class="exportBtns"><button class="chip appleOut" id="toApple">'+ic('music')+'Apple Music</button><button class="chip spotifyOut" id="toSpotify">'+ic('spotify')+'Spotify</button></div></div>';
+ '<div class="exportBtns" role="group" aria-label="'+tr('Enviar playlist a','Send playlist to')+'">'+
+ '<button class="chip" id="toYouTube">'+ic('youtube')+'YouTube</button>'+
+ '<button class="chip appleOut" id="toApple">'+ic('appleMusic')+'Apple Music</button>'+
+ '<button class="chip spotifyOut" id="toSpotify">'+ic('spotify')+'Spotify</button></div></div>';
  const reference=seed?'<p class="mixReference">'+(seed.t?tr('Afinidad con «','Affinity with “'):tr('Afinidad con el álbum «','Affinity with the album “'))+esc(seed.title)+tr('»','”')+' · '+esc(seed.artist)+'</p>':'';
  const rows=tracks.map((v,i)=>{
   const percent=seed?match(seed,v,true).percent:null;
@@ -34,6 +37,7 @@ function showMix(list,preserve=false){
    tracks.splice(i,1);showMix(list,true);
   };
  });
+ $('toYouTube').onclick=()=>showTransfer('youtube',exportData(list),list);
  $('toSpotify').onclick=()=>showTransfer('spotify',exportData(list),list);
  $('toApple').onclick=()=>showTransfer('apple',exportData(list),list);
  syncPlayer();

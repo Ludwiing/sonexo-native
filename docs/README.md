@@ -216,6 +216,15 @@ Con YouTube, una elección guardada tiene prioridad. La búsqueda con clave toma
 | Lista de escuchas | Selección de 5, 10, 20 o 50 escuchas distintas en orden de reproducción. |
 | Exportar | Referencias que el servicio puede resolver. Comprueba el total confirmado antes de repetir una exportación parcial. |
 
+### Exportación de playlists a YouTube
+
+[showMix](../src/features/playlist/playlist.js) pasa a [showTransfer](../src/features/playlist/transfer.js) una copia de la selección y las referencias del reproductor. La cola temporal usa los enlaces disponibles y la búsqueda pública. Guardar una lista privada requiere [configurar el cliente de Google](../README.md#enviar-a-youtube).
+
+1. [youtubeExport](../src/services/youtube-export.js) carga Google Identity Services al abrir este destino. Al pulsar **Crear playlist privada**, abre el selector de cuenta, solicita `youtube.force-ssl` y comprueba el permiso. El acceso es temporal y nunca llega al servidor de Sonexo.
+2. [playlistVideo](../src/services/youtube-playback.js) consulta el enlace elegido por el oyente, la reproducción activa, la caché y el catálogo. Para el envío directo, las pistas restantes se buscan por artista y título con `search.list`. Se conservan las posiciones originales y se valida la disponibilidad con `videos.list`.
+3. Si quedan videos y el panel sigue abierto, `playlists.insert` crea una lista privada. Cada `playlistItems.insert` agrega un video después de confirmar el anterior. Un video repetido se añade una sola vez. Una vez creada, la operación continúa si cierras el panel y la página sigue activa.
+4. Ante un error de red o cuota, la interfaz muestra el total confirmado y el enlace si ya existe. Revisa la lista antes de repetir el envío. Las [pruebas de exportación](../tests/youtube-export.test.mjs) usan respuestas simuladas y verifican el orden, las cancelaciones y la transferencia parcial.
+
 ### Formato de una galaxia
 
 [galaxies.js L37–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/library/galaxies.js#L37-L54) solo admite una canción fuera de las vistas de atlas y disco. Cada arista contiene seis campos.

@@ -82,6 +82,23 @@ test('El catálogo distingue artista y canción. Un enlace elegido se conserva s
  assert.equal(api.link(other),'');
 });
 
+test('La exportación reutiliza la selección manual, el catálogo y los resultados previos sin alterar el visor',async()=>{
+ const {api,callbacks,requests,players}=setup({fetch:async()=>response(custom)});
+ assert.equal(api.playlistVideo(track),video);
+ assert.equal(api.playlistVideo(other),'');
+ assert.equal(requests.length,0);
+ await api.play(track,callbacks);
+ await api.candidates(other);
+ assert.equal(api.playlistVideo(other),custom);
+ assert.equal(api.playlistVideo(track),video);
+ api.assign(track,watch(custom));
+ assert.equal(api.playlistVideo(track),custom);
+ assert.equal(requests.length,1);
+ assert.equal(players.length,1);
+ assert.equal(api.url,watch(video));
+ api.stop();
+});
+
 test('El reproductor visible informa duración completa, progreso, pausa y fin, y libera el iframe al cerrar',async()=>{
  const {api,callbacks,players,requests,$,events,timers}=setup();
  await api.play(track,callbacks);
@@ -124,7 +141,7 @@ test('Busca por artista, canción y MBID, reutiliza el resultado y comunica las 
  await api.play(other,callbacks);
  const [[url,options]]=requests;
  assert.equal(url.pathname,'/api/youtube');
- assert.deepEqual(Object.fromEntries(url.searchParams),{artist:other.artist,title:other.title,mbid:other.a.ids.otra,details:'1'});
+ assert.deepEqual(Object.fromEntries(url.searchParams),{artist:other.artist,title:other.title,mbid:other.a.ids.otra,details:'1',search:'1'});
  assert.equal(options.credentials,'omit');
  assert.equal(api.url,watch(custom));
  assert.equal(api.allowPreviewFallback,false);
@@ -1272,6 +1289,7 @@ test('Verano tiene cinco opciones, con el capítulo del álbum limitado a la pri
  assert.equal(requests.length,0);
  assert(api.choose(v,'zxsw8j3hHFA'));
  await api.play(v,callbacks);
+ assert.equal(api.playlistVideo(v),'lvOqPo8T-Uo');
  const p=players.at(-1);
  assert.equal(new URL(p.frame.src).searchParams.get('end'),'184');
  p.ready();p.state(1);
@@ -1279,5 +1297,17 @@ test('Verano tiene cinco opciones, con el capítulo del álbum limitado a la pri
  api.seek(.5);assert.deepEqual(p.calls.at(-1),[92,true]);
  p.getCurrentTime=()=>185;p.state(1);p.state(0);
  assert.equal(events.filter(e=>e[0]==='ended').length,1);
+ api.stop();
+});
+
+test('Otro video permite elegir el segundo resultado sin repetir la búsqueda',async()=>{
+ const {api,callbacks,requests}=setup({youtubeSearch:true,fetch:async()=>Response.json({id:custom,alternatives:[video,'another_id2']})});
+ await api.play(other,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.deepEqual((await api.candidates(other,{},false,true)).map(row=>row.id),[custom,video,'another_id2']);
+ assert(api.choose(other,video));
+ await api.play(other,callbacks);
+ assert.equal(api.url,watch(video));
+ assert.equal(requests.length,1);
  api.stop();
 });

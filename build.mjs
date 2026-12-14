@@ -78,6 +78,7 @@ const scripts = [
   'data/youtube.js',
   'features/player/floating-video.js',
   'services/youtube-playback.js',
+  'services/youtube-export.js',
   'services/lyrics.js',
   'features/player/lyric-reader.js',
   'features/map/lyric-affinity.js',
@@ -143,8 +144,11 @@ function serviceConfig() {
     throw Error('Se requiere un JWT web de MusicKit');
   const appleServer = Boolean(process.env.SONEXO_MUSICKIT_TEAM_ID &&
     process.env.SONEXO_MUSICKIT_KEY_ID && process.env.SONEXO_MUSICKIT_PRIVATE_KEY);
-  const youtubeSearch=Boolean(process.env.SONEXO_YOUTUBE_API_KEY?.trim());
-  return {spotifyId, appleToken:appleServer?'':appleToken, appleServer, youtubeSearch};
+  const youtubeSearch=true;
+  const youtubeClientId = process.env.SONEXO_YOUTUBE_CLIENT_ID?.trim() || '';
+  if (youtubeClientId && !/^\d+(?:-[\w-]+)?\.apps\.googleusercontent\.com$/.test(youtubeClientId))
+    throw Error('Se requiere el ID público del cliente web de Google');
+  return {spotifyId, appleToken:appleServer?'':appleToken, appleServer, youtubeSearch, youtubeClientId};
 }
 
 // Cada URL cambia solo cuando cambia el archivo al que apunta.
