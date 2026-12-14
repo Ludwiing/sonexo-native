@@ -14,7 +14,7 @@
   will-change: scale;
 }
 
-#plane .node.loopIncoming :is(.winner,.label) {
+#plane .node.loopIncoming .label {
   opacity: var(--arrival-label, 1);
 }
 

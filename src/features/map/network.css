@@ -941,6 +941,10 @@ body:has(#player:not([hidden])) #details {
   stroke-width: 1.6;
 }
 
+/* La estrella de contorno distingue la mejor opción con evidencia limitada. */
+.winner.relativeMatch .ic path,
+#bestMatch.relativeMatch .ic path { fill: none; stroke: currentColor; stroke-width: 2.2 }
+
 .discMap .winner,
 .far .winner {
   top: -8px;

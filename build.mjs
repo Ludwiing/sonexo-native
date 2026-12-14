@@ -51,6 +51,7 @@ const scripts = [
   'data/chart-artists.js',
   'features/charts/global.js',
   'features/map/viewport.js',
+  'features/map/leader-visibility.js',
   'features/map/render.js',
   'features/map/history.js',
   'features/map/origin.js',

@@ -27,6 +27,7 @@ function fromStore(x){
   if(a.complete&&!a.tracks.includes(x.trackName))return a;
   if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}
   (a.artists||={})[clean(x.trackName)]=x.artistName;
+  if(Number.isSafeInteger(x.artistId)&&x.artistId>0)(a.storeArtists||={})[clean(x.trackName)]=x.artistId;
   if(Number.isSafeInteger(x.trackId))(a.storeIds||={})[clean(x.trackName)]=x.trackId;
  }
  return a;

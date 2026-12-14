@@ -59,30 +59,48 @@ test('Los dos extremos, los hijos y los enlaces laterales siguen la portada en 2
   assert(close(start(child),[300+(x-300)*.73,250+(y-250)*.73]));
  }
 });
-test('La estrella, el color y la descripción pasan del origen al siguiente tema y se restauran al salir',()=>{
- const render=read('map/render');
- const fn=render.slice(render.indexOf('function showLeader('),render.indexOf('function showBranches('));
+test('La estrella sigue el destino real del bucle, distingue la afinidad relativa y se restaura al salir',()=>{
+ const fn=['../core/affinity','map/network','map/render'].map(read).join('\n');
  function el(){
-  const bag=new Set(),btn={label:'Tema',dataset:{},getAttribute(){return this.label},setAttribute(k,v){this.label=v},insertAdjacentHTML(){}};
-  return {classList:{add:k=>bag.add(k),remove:k=>bag.delete(k),contains:k=>bag.has(k)},btn,
-   querySelector:sel=>sel==='.winner'?{remove(){}}:btn};
+  const bag=new Set(),btn={label:'Tema',dataset:{},getAttribute(){return this.label},setAttribute(k,v){this.label=v},
+   insertAdjacentHTML(where,html){this.star=html}};
+  return {classList:{add:k=>bag.add(k),remove:k=>bag.delete(k),contains:k=>bag.has(k),toggle:(k,on)=>on?bag.add(k):bag.delete(k)},btn,
+   querySelector:sel=>sel==='.winner'?{remove(){delete btn.star}}:btn};
  }
- const badge={setAttribute(){}},wires=[el(),el()];
+ const badge={classList:el().classList,setAttribute(){}},wires=[el(),el()];
  const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
- const graph={leaders:[0],records:['Origen','Nueva'].map((title,i)=>({v:{title,artist:'Test'},origin:i===0,el:el(),score:12,criteria:['genre','tempo']}))};
- const show=spanishModule('graph','$','ic','retained','qualifies',fn+';return showLeader')(graph,$,()=>'',6,p=>p?.criteria.length>=2);
- for(const i of [undefined,1,0,-1,undefined,1]){
-  if(i===-1)graph.records[1].criteria=['genre'];
+ const graph={root:{t:'Actual'},leaders:[0],records:['Origen','Nueva'].map((title,i)=>({
+  v:{t:title,title,artist:'Test'},origin:i===0,el:el(),parent:-1,linked:true,score:12,starEligible:true,criteria:['genre','tempo']
+ }))};
+ const show=spanishModule('graph','$','ic','read','matchMedia',fn+'\nreturn showLeader')
+  (graph,$,()=>'',(_,fallback)=>fallback,()=>({matches:false}));
+ function check(i,chosen,relative=false){
   graph.loopIndex=i;show(0);
-  const chosen=i==null?0:i===1&&graph.records[1].criteria.length>1?1:-1;
   assert.equal(badge.hidden,chosen===-1);
+  assert.equal(badge.classList.contains('relativeMatch'),relative);
   assert.equal(graph.leader,chosen);
   for(const [j,p] of graph.records.entries()){
    assert.equal(wires[j].classList.contains('best'),chosen===j);
    assert.equal(p.el.classList.contains('best'),chosen===j);
+   assert.equal(!!p.el.btn.star,chosen===j);
+   if(chosen===j)assert.equal(p.el.btn.star.includes('relativeMatch'),relative);
+   else assert.equal(p.el.btn.label,'Tema');
   }
-  if(chosen===1)assert.match(badge.title,/Siguiente en Affinity Loop · Nueva/);
+  if(i===1&&chosen===1)assert.match(badge.title,/Siguiente en Affinity Loop · Nueva/);
  }
+ check(undefined,0);
+ check(1,1);
+ check(0,-1);
+ check(-1,-1);
+ check(undefined,0);
+ const next=graph.records[1];
+ Object.assign(next,{criteria:['genre'],starEligible:false,score:8});
+ check(1,1,true);
+ next.linked=false;check(1,-1);
+ next.linked=true;next.score=0;check(1,-1);
+ next.score=8;graph.leaders[0]=1;check(undefined,1,true);
+ assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
+ graph.leaders[0]=0;check(undefined,0);
 });
 
 test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',()=>{

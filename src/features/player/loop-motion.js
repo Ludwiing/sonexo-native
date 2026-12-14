@@ -238,7 +238,9 @@ const loopMotion=(()=>{
    const net=graph;
    requestAnimationFrame(()=>{
     if(net!==graph||!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
-    active=[match(cur,next),...active.filter(p=>keyOf(p.v)!==keyOf(next))].slice(0,8);
+    const remaining=active.filter(p=>keyOf(p.v)!==keyOf(next));
+    const origin=remaining.find(p=>p.origin);
+    active=[{...match(cur,next),planned:true},...(origin?[origin]:[]),...remaining.filter(p=>!p.origin)].slice(0,8);
     draw(false);
    });
   }

@@ -1167,3 +1167,31 @@ test('El visor distingue las opciones de Garrix por canal desde el inicio sin bu
  assert.match(rows[0].title,/Lyrics/);
  api.stop();
 });
+
+test('Timide de Poom abre el visualizador del artista y ofrece una segunda versión sin esperar la red',async()=>{
+ const {api,callbacks,players,requests}=setup();
+ let rows;callbacks.options=options=>{rows=options};
+ const v={artist:'Poom',title:'Timide',t:'Timide',a:{title:'2026',artist:'Poom',storeArtist:418130355}};
+ await api.play(v,callbacks);
+ assert.equal(requests.length,0);
+ assert.equal(api.url,watch('iKEaHPCwT-Q'));
+ const url=new URL(players[0].frame.src);
+ assert.equal(url.searchParams.get('autoplay'),'1');
+ assert.notEqual(url.searchParams.get('mute'),'1');
+ assert.deepEqual(rows.map(row=>row.id),['iKEaHPCwT-Q','_g8WkBTsp_s']);
+ api.stop();
+});
+
+test('Las búsquedas de una recopilación usan el ID del artista de la pista y nunca el de otro intérprete',async()=>{
+ for(const [a,expected] of [
+  [{artist:other.artist,storeArtist:101},'101'],
+  [{artist:'Varios',storeArtist:101,storeArtists:{otra:202}},'202'],
+  [{artist:'Varios',storeArtist:101},null],
+  [{artist:other.artist,storeArtist:-1},null]
+ ]){
+  const {api,callbacks,requests}=setup({fetch:async()=>response(custom)});
+  await api.play({...other,a},callbacks);
+  assert.equal(requests[0][0].searchParams.get('artistId'),expected);
+  api.stop();
+ }
+});

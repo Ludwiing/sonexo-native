@@ -472,10 +472,15 @@ const explorer3d=(()=>{
   // Conservar cuáles portadas tapan a otras mientras dure esta proyección.
   if(!pose.covers){
    const r=graph.center.s*limit(zoom,.32,1)/2,covers=pose.covers=[];
+   const central=(x,y)=>Math.abs(x-camera.center.x)<r&&Math.abs(y-camera.center.y)<r;
    for(const row of rows){
     const {q,p}=row,a=p.s*q.size/2;
-    row.behind=Math.abs(q.x-camera.center.x)<r&&Math.abs(q.y-camera.center.y)<r||
+    const under=central(q.x,q.y);
+    row.behind=under||
      covers.some(b=>b.z>q.z&&Math.abs(b.x-q.x)<b.a-2&&Math.abs(b.y-q.y)<b.b-2);
+    // La estrella está en la esquina superior derecha de la portada.
+    if(p===graph.records[graph.leader]&&typeof watchLeader==='function')
+     watchLeader.covered(under||central(q.x+a,q.y-a));
     p.el.classList.toggle('behind3d',row.behind);
     covers.push({x:q.x,y:q.y,a:a+2,b:a+2,z:q.z});
    }
@@ -521,6 +526,7 @@ const explorer3d=(()=>{
   }
  }
  function leave(){
+  if(typeof watchLeader==='function')watchLeader.covered(false);
   if(typeof motion!=='undefined')motion.orient?.(0,0,1);
   loopMotion.release();
   lastGraph=null;reset();

@@ -242,8 +242,10 @@ function overviewLabels(level,first,depth){
 function showLeader(depth){
  const guided=graph.loopIndex!==undefined&&!graph.atlas;
  const next=graph.records[graph.loopIndex];
- // El recorrido puede continuar aunque se agoten las coincidencias múltiples.
- const i=guided?(qualifies(next)&&!next.origin?graph.loopIndex:-1):(graph.leaders[graph.artistTree&&depth?1:0]??-1);
+ // El bucle marca el destino real, incluso si solo hay una coincidencia
+ // relativa. Nunca presentar como próxima una pista agotada o de origen.
+ const i=guided?(next&&!next.origin&&(qualifies(next)||directSongMatch(next))?graph.loopIndex:-1)
+  :(graph.leaders[graph.artistTree&&depth?1:0]??-1);
  const p=graph.records[i],old=graph.records[graph.leader];
  const badge=$('bestMatch');
  const pin=graph.centerEl?.querySelector?.('.bestPin');
@@ -259,9 +261,15 @@ function showLeader(depth){
  $('wires').querySelector('.wire.best')?.classList.remove('best');
  graph.guided=guided;graph.leader=i;
  badge.hidden=!p;
- if(!p)return;
- const label=guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):tr('Mayor afinidad','Best match');
- const star='<span aria-hidden="true" class="winner">'+ic('star')+'</span>';
+ const relative=!!p&&!qualifies(p);
+ badge.classList?.toggle('relativeMatch',relative);
+ if(!p){
+  if(typeof watchLeader==='function')watchLeader(null);
+  return;
+ }
+ const label=guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):
+  relative?tr('Mayor afinidad disponible','Best available match'):tr('Mayor afinidad','Best match');
+ const star='<span aria-hidden="true" class="winner'+(relative?' relativeMatch':'')+'">'+ic('star')+'</span>';
  if(p.el){
   const btn=p.el.querySelector('.coverlink');
   btn.dataset.originalLabel=btn.getAttribute('aria-label');
@@ -283,6 +291,7 @@ function showLeader(depth){
  if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
+ if(typeof watchLeader==='function')watchLeader(graph.root?.t&&p.v.t?p.el:null);
 }
 // En 3D el centro de la cámara puede estar sobre una órbita lejana. La
 // distancia en radios de órbita permite estimar su nivel sin recorrer el
@@ -464,6 +473,7 @@ function draw(animate=true,depth=-1,stored=null){
  plane.classList.toggle('tightDisc',!!graph.tight);
  plane.classList.toggle('compactDisc',!!graph.compact);
  initLayers(graph);
+ graph.lyricsRevision=typeof lyricRevision==='function'?lyricRevision():0;
  graph.restoreDepth=depth;
  $('bestMatch').hidden=graph.leaders[0]<0;
  graph.measure=document.createElement('canvas').getContext('2d');

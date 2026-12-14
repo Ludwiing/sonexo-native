@@ -4,17 +4,42 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 // La identidad musical gobierna las recomendaciones. El reproductor y el
 // buscador mantienen el identificador exacto de cada edición.
 const keyOf=v=>v.key??=(v.t?(recordingKey(v)||v.id):'album|'+clean(v.artist)+'|'+clean(v.title));
+// Una canción puede tener una mejor conexión relativa aunque falten
+// señales para certificar una coincidencia fuerte. La puntuación no cambia.
+function directSongMatch(p){
+ return !!p?.v?.t&&p.parent===-1&&!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0;
+}
 function chartRoot(g,root,direct,w,h){
  // Las posiciones ya reservan sitio para el texto y los controles. Se
  // reparten por distancia real en pantalla, sin reordenar el índice de
  // reproducción, las claves del historial ni el caché de recomendaciones.
  const slots=g.spots.slice().sort((a,b)=>Math.hypot(a.x-g.cx,a.y-g.cy)-Math.hypot(b.x-g.cx,b.y-g.cy));
- const records=direct.slice(0,slots.length).map(row=>{
+ const records=direct.map(row=>{
   // El recuento de escuchas de ListenBrainz no es un porcentaje. Usar
   // la misma comparación local que la ficha para ordenar esas portadas.
   const local=row.reasons?.includes('ListenBrainz')?match(root,row.v):null;
-  return {...row,...local,parent:-1,depth:0};
+  const p={...row,...local,parent:-1,depth:0};
+  if(root.t&&directSongMatch(p)&&typeof p.starEligible!=='boolean'){
+   const comparison=match(root,p.v);
+   p.criteria=comparison.criteria;
+   p.starEligible=comparison.starEligible;
+  }
+  return p;
  });
+ if(records.length>slots.length){
+  // Un visor abierto puede dejar sitio para solo dos portadas. Resolver
+  // primero la ganadora de la lista completa, sin modificar la cola.
+  if(root.t&&slots.length){
+   let best;
+   for(const p of records)if(directSongMatch(p)&&(!best||compareGroupMatches(p,best)<0))best=p;
+   if(best&&records.indexOf(best)>=slots.length){
+    let replace=slots.length-1;
+    while(replace>=0&&(records[replace].origin||records[replace].planned))replace--;
+    if(replace>=0)records[replace]=best;
+   }
+  }
+  records.length=slots.length;
+ }
  const ordered=records.slice().sort((a,b)=>b.score-a.score);
  const max=ordered[0]?.score,min=ordered.at(-1)?.score;
  const pull=w<=680||h<580?.09:.19;
@@ -38,7 +63,7 @@ function weightBand(net,ids){
  const scores=rows.filter(p=>!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0);
  if(!scores.length)return -1;
  const min=Math.min(...scores.map(p=>p.score)),max=Math.max(...scores.map(p=>p.score));
- let leader;
+ let leader,available;
  const base=Math.max(...scores.map(p=>p.s));
  for(const p of scores){
   // ListenBrainz y AcousticBrainz aportan una puntuación propia. Comprobar
@@ -49,12 +74,14 @@ function weightBand(net,ids){
    p.starEligible=local.starEligible;
   }
   if(qualifies(p)&&(!leader||p.score>leader.score))leader=p;
+  if(net.root?.t&&!net.atlas&&directSongMatch(p)&&(!available||p.score>available.score))available=p;
   const strength=max===min?1:(p.score-min)/(max-min);
   p.strength=strength;
   // Solo reducimos el espacio reservado. Los círculos numerados conservan su tamaño.
   const size=p.depth||net.disc?p.s:base;
   p.s=Math.round(size*(1-(1-strength)*(p.depth?.15:net.disc?.24:.32)));
  }
+ leader??=available;
  return leader?ids[rows.indexOf(leader)]:-1;
 }
 function initLayers(net){

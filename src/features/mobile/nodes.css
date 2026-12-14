@@ -1,3 +1,25 @@
+/* La miniatura comparte el espacio del icono, incluso en la barra más estrecha. */
+#bestMatch [data-ic="star"] { position: relative }
+#bestMatch .leaderThumb {
+  position: absolute;
+  pointer-events: none;
+  width: 23px;
+  height: 23px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-65%, -50%);
+  font-style: normal;
+  outline: 1px solid var(--gold);
+}
+#bestMatch .leaderThumb canvas { width: 100%; height: 100%; display: block }
+#bestMatch :has(> .leaderThumb) > .ic {
+  position: relative;
+  z-index: 1;
+  transform: translate(4px,-7px) scale(.76);
+  border-radius: 50%;
+  background: #211d17;
+}
+
 /* Los tres servicios muestran su nombre cuando la órbita deja espacio. */
 #plane .focus-actions .musicLink {
   gap: 6px;
@@ -134,6 +156,11 @@
     /* El título y el artista siguen visibles en el reproductor inferior. */
     #plane:not(.artistTree,.wide) .node .label { display: none }
     #plane:not(.discMap,.artistTree,.wide) .center .focus-actions { margin-top: 8px }
+    /* En una sola fila hay espacio a un lado, sin cubrir la estrella. */
+    #plane:not(.discMap,.artistTree) .band[data-depth="0"] .coverPlay {
+      right: calc(100% + 4px);
+      top: calc(var(--s) * .5 - 13px);
+    }
     #plane.discMap.tightDisc .indexDisc {
       font-size: min(11px, var(--s) * .6);
       box-shadow: 0 0 0 1px #0e1013;

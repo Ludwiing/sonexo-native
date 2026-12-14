@@ -48,8 +48,10 @@ function settings(){
   const composition='<p class="compositionNote"><strong>'+evidence+'</strong><br>'+tr(
    'La secuencia compara los acordes en orden. La progresión reconoce cambios de tono. La estructura compara las secciones. En <b>Comparar</b> puedes completar las fichas.',
    'Chord sequence compares chords in order. Progression recognizes the same pattern in different keys. Structure compares song sections. Add missing profiles in <b>Compare</b>.')+'</p>';
-  const rule=tr('La estrella requiere un 50 % de afinidad como mínimo y al menos dos criterios musicales activos. La época solo ayuda a ordenar.',
-   'A star requires at least 50% affinity and a match on at least two active musical criteria. Era only affects the ranking.');
+  const rule=tr('La estrella llena requiere un mínimo del 50 % y al menos dos criterios musicales. La época solo ayuda a ordenar.',
+   'A solid star requires at least 50% affinity and two musical criteria. Era only affects the ranking.')+
+   (cur.t?tr(' La estrella de contorno señala la mejor canción disponible cuando ninguna cumple todos los requisitos.',
+    ' An outlined star marks the closest available song when none meets all requirements.'):'');
   const extra=cur.t?'<h3>'+tr('Escuchas en común','Played together')+'</h3><p>'+
    tr('Explora otras grabaciones que aparecen en las mismas sesiones de escucha según ListenBrainz.','Explore other recordings that appear in the same listening sessions on ListenBrainz.')+
    '</p><button id="social" class="chip">'+ic('earth')+tr('Explorar con ListenBrainz','Explore with ListenBrainz')+'</button><h3>'+tr('Afinidad acústica','Acoustic affinity')+'</h3><p>'+
@@ -134,7 +136,8 @@ function settings(){
 }
 function topMatch(){
  const p=graph.records[graph.leader];
- if(!qualifies(p))return;
+ const relative=!qualifies(p);
+ if(relative&&(!cur.t||graph.atlas||!directSongMatch(p)))return;
  if(graph.atlas&&!graph.artistTree)return inspectArtistMatch(p);
  const from=graph.records[p.parent]?.v||cur,v=p.v;
  const affinity=branchDetails(graph,graph.leader).affinity;
@@ -184,11 +187,16 @@ function topMatch(){
   :p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
   :tr('entre las conexiones directas','among direct connections');
  const metadata=p.catalogOnly?'<p>'+tr('Estimación basada en el estilo y el género de dos lanzamientos del catálogo.','Estimate based on the style and genre of two catalog releases.')+'</p>':'';
- const matches=p.criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
+ const criteria=p.criteria||[];
+ const matches=criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
+ const count=criteria.length===1?tr('1 criterio en común','1 shared criterion'):
+  criteria.length+tr(' criterios en común',' shared criteria');
+ const limited=relative?'<p>'+tr('Es la mejor conexión disponible con tus ajustes. La estrella de contorno indica que faltan coincidencias para destacarla con una estrella llena.',
+  'This is the closest available match with your settings. The outlined star means there is not enough supporting evidence for a solid star.')+'</p>':'';
  const why=p.reasons.map(musicTerm).map(cap).map(x=>'<span>'+esc(x)+'</span>').join('');
  const body='<div class="instructions affinity"><p>'+origin+'</p><h3>'+esc(from.title)+'</h3><p>'+esc(from.artist)+'</p>'+
   '<div class="hero">'+picture(v.a)+'<div><h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(affinity)+'</strong></div></div>'+
-  '<p><b>'+p.criteria.length+tr(' criterios en común',' shared criteria')+'</b><br>'+esc(cap(matches))+'</p><div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
+  limited+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
   '<button class="primary" id="followBest">'+ic('map')+(v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album'))+'</button></div>'+
   metadata+more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
   tr('. Las líneas más gruesas y luminosas indican mayor afinidad.','. Thicker, brighter lines indicate closer matches.')+'</p>'+

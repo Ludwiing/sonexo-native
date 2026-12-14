@@ -527,3 +527,70 @@ test('Las alternativas de This Dream of You se identifican aun sin clave ni red'
   assert.equal(data.candidates[0].id,data.id);
   assert.equal(calls.length,0);
 });
+
+const channel='UCEmpKqsVvBTVohFVV-JUZnw';
+const artistIndex=(...rows)=>({results:{bindings:rows}});
+const withChannel={channel:{value:channel}};
+const entry=(id,title,owner=channel,type='watch?v=')=>'<entry><yt:videoId>'+id+'</yt:videoId>'+
+  '<yt:channelId>'+owner+'</yt:channelId><title>'+title+'</title>'+
+  '<link rel="alternate" href="https://www.youtube.com/'+type+id+'"/><author><name>Poom Music</name></author></entry>';
+const poom='?artist=Poom&artistId=418130355&details=1&title=';
+test('El canal de un artista resuelve varias pistas sin catálogo y conserva orden y alternativas',async t=>{
+  const first='58viYVe--2k',second='P9aDibfo7_E';
+  const feed='<feed>'+entry('invalid1234','Poom - Toi et Moi (Visualizer)',channel,'shorts/')+
+    entry('wrongOwner1','Poom - Toi et Moi','UC'+'a'.repeat(22))+
+    entry('reaction123','Poom - Toi et Moi (reaction)')+
+    entry('other_song1','Poom - Toi et Moi Toujours')+
+    entry('bad','Poom - Toi et Moi')+entry(first,'Poom - Toi et Moi (Official video)')+
+    entry(first,'Toi et Moi')+entry(video,'Toi et Moi (Official Audio)')+
+    entry(second,'Poom − Adagio (Official Video)')+'</feed>';
+  const {get,calls}=await mock(t,[artistIndex({channel:{value:'https://example.org'}},withChannel),new Response(feed)]);
+  const [a,b]=await Promise.all([get(poom+'Toi+et+Moi'),get(poom+'Adagio')]);
+  assert.deepEqual(a.data,{id:first,alternatives:[video],candidates:[
+    {id:first,title:'Poom - Toi et Moi (Official video)',channel:'Poom Music'},
+    {id:video,title:'Toi et Moi (Official Audio)',channel:'Poom Music'}]});
+  assert.equal(b.data.id,second);
+  assert.equal((await get(poom+'Toi+et+Moi&exclude='+first)).data.id,video);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url.origin,'https://query.wikidata.org');
+  assert.match(calls[0].url.searchParams.get('query'),/wdt:P2850 "418130355"/);
+  assert.equal(calls[1].url.href,'https://www.youtube.com/feeds/videos.xml?channel_id='+channel);
+  assert(calls.every(c=>c.options.redirect==='error'&&c.options.signal));
+});
+
+test('Una canción antigua con enlace directo omite el feed y descarta títulos e IDs no válidos',async t=>{
+  const {get,calls}=await mock(t,[artistIndex(withChannel,
+    {name:{value:'Adagio (Live)'},video:{value:'other_song1'}},
+    {name:{value:'Adagio'},video:{value:'https://example.org'}},
+    {name:{value:'Adagio'},video:{value:video}})]);
+  assert.deepEqual((await get(poom+'Adagio')).data,{id:video,candidates:[{id:video,title:'Adagio',channel:''}]});
+  assert.equal(calls.length,1);
+});
+
+test('El artista de una ficha verificada de MusicBrainz permite buscar su canal',async t=>{
+  const artistMbid='ce6f348b-42d5-4e3b-b5ef-41ed82112812';
+  const {get,calls}=await mock(t,[
+    {id:mbid,title:'Adagio','artist-credit':[{name:'Poom',artist:{id:artistMbid}}]},
+    {recordings:[]},artistIndex(withChannel),new Response(entry(video,'Poom - Adagio'))]);
+  const {data}=await get('?artist=Poom&title=Adagio&mbid='+mbid);
+  assert.equal(data.id,video);
+  assert(calls[2].url.searchParams.get('query').includes('wdt:P434 "'+artistMbid+'"'));
+});
+
+test('Un índice no disponible no impide obtener el enlace de otra fuente',async t=>{
+  const {get,calls}=await mock(t,[new Response(null,{status:429}),{recordings:[]},
+    {track:[{strArtist:'Poom',strTrack:'Adagio',strMusicVid:'https://youtu.be/'+video}]}]);
+  assert.equal((await get(poom+'Adagio')).data.id,video);
+  assert.equal(calls.length,3);
+  for(const value of ['0','-123','null','12%22a','1&artistId=2','1234567890123456'])
+    assert.equal((await get(query+'&artistId='+value)).statusCode,400);
+  assert.equal(calls.length,3);
+});
+
+test('La búsqueda de YouTube conserva prioridad y comparte cuota aunque cambie el identificador del artista',async t=>{
+  const {get,calls}=await mock(t,[{items:[item('Toi et Moi','Poom')]},{items:[playable(video)]}],'test');
+  assert.equal((await get(poom+'Toi+et+Moi')).data.id,video);
+  assert.equal((await get('?artist=Poom&title=Toi+et+Moi')).data.id,video);
+  assert.equal(calls.length,2);
+  assert(calls.every(c=>c.url.origin==='https://www.googleapis.com'));
+});

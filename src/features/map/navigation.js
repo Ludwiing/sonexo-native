@@ -17,12 +17,15 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
  recent=[v,...recent.filter(x=>x.id!==v.id)].slice(0,50);save('recent',recent.map(pack));
  const view=!push&&views[at],sameSize=view&&view.w===app.clientWidth&&view.h===app.clientHeight;
- const stored=sameSize&&view.weights===weights&&view.net;
+ const refreshLyrics=view&&view.weights===weights&&v.t&&!disc&&!trail[at]?.atlas&&
+  typeof lyricRevision==='function'&&(weights.lyrics||affinityLanguage!=='any')&&view.lyricsRevision!==lyricRevision();
+ const stored=sameSize&&view.weights===weights&&!refreshLyrics&&view.net;
  const selection=!push&&trail[at]?.selection?.weights===weights&&trail[at].selection;
- active=stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,related(cur),origin);
+ active=refreshLyrics?refreshViewLyrics(view,v,selection,origin):
+  stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,related(cur),origin);
  if(selection)mode=selection.mode;
  if(!push&&trail[at]?.atlas)mode=trail[at].atlas.kind;
- if(stored){mode=view.mode;savedGraphs.delete(view);delete view.net}
+ if(stored||refreshLyrics){mode=view.mode;savedGraphs.delete(view);delete view.net}
  if(sameSize){
   level=view.level;tx=view.tx;ty=view.ty;
  }else{
@@ -43,7 +46,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
   to.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+start.width/r.width+')'},{transform:'none'}],{duration:510,easing:'cubic-bezier(.2,.72,.24,1)'});
  }
  if(push&&v.t&&!disc&&!via&&!resetZoom&&!graph.atlas&&typeof followServiceSelection==='function')followServiceSelection(v);
- if(disc||stored||selection||graph.atlas)return;
+ if(disc||stored||refreshLyrics||selection||graph.atlas)return;
  if(v.t&&v.a.i==null&&active.length<5)listen(id,false);
  if(!v.t&&v.a.mbid&&v.a.i==null&&active.length<5)moreAlbums(v,id);
  if(v.a.i==null&&v.a.storeArtist&&active.length<5&&!v.t){
@@ -61,7 +64,18 @@ async function listen(id=renderId,manual=true){
  try{
   const matches=await neighbors(v,()=>renderId!==id);if(id!==renderId)return;
   if(!matches.length)throw Error('empty');
-  mode='community';active=keepOrigin(v,matches.slice(0,8),trail[at]?.origin,true);draw();notify(tr('Conexiones de ListenBrainz','ListenBrainz connections'));
+  const rows=keepOrigin(v,matches.slice(0,8),trail[at]?.origin,true);
+  // Una búsqueda automática no debe borrar afinidades verificables con
+  // resultados que solo tienen un recuento de escuchas.
+  if(!manual&&active.some(m=>m.linked!==false&&m.score>0)){
+   const hasStar=active.some(qualifies);
+   if(!rows.some(m=>{
+    if(m.origin)return false;
+    const local=match(v,m.v);
+    return hasStar?qualifies(local):local.linked;
+   }))return;
+  }
+  mode='community';active=rows;draw();notify(tr('Conexiones de ListenBrainz','ListenBrainz connections'));
  }catch{
   if(id!==renderId)return;
   if(manual)notify(tr('Sin coincidencias disponibles en ListenBrainz. Se mantiene el mapa actual.','No matches on ListenBrainz. Your current map is unchanged.'),4000);

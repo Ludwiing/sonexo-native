@@ -24,12 +24,79 @@ function setup(){
   cur=root;graph={root,records,leader:0,...options.graph};active=options.active||records;
   mode=options.mode||'style';trail=[options.step||{}];loopOn=!!graph.guided;topMatch();
  }
- return {open,item,related,match,keyOf,qualifies,loopVisited,loopUnavailable,affinityGroups};
+ function phone(root,rows,h){
+  const net=chartRoot(phoneGeometry(390,h,rows.length),root,rows,390,h);
+  initLayers(net);
+  return net;
+ }
+ const song=title=>item(SEED.find(a=>a.tracks.includes(title)),title);
+ return {open,item,related,match,keyOf,qualifies,loopVisited,loopUnavailable,affinityGroups,phone,song,weightBand};
  `)(...Object.values(env));
  return {...api,locale,SEED,view,visits,buttons};
 }
 const direct=m=>({...m,parent:-1,depth:0});
 const byScore=(a,b)=>b.score-a.score;
+
+test('MERCURIO muestra Cosa Guapa al 73 % y explica la estrella de contorno',()=>{
+ const {song,related,phone,open,view,buttons,visits,locale,qualifies}=setup();
+ const root=song('MERCURIO'),rows=related(root);
+ assert(!rows.some(qualifies));
+ const {records,leaders}=phone(root,rows,339);
+ const p=records[leaders[0]];
+ assert.equal(p.v.title,'Cosa Guapa');
+ assert.equal(qualifies(p),false);
+ const show=()=>open(root,records,{graph:{leader:leaders[0]},active:rows});
+ show();
+ assert.match(view.body,/Cosa Guapa/);
+ assert.match(view.body,/73% de afinidad/);
+ assert.match(view.body,/estrella de contorno/);
+ assert(view.options.every(row=>row.percent<=73));
+ buttons.followBest.onclick();
+ assert.equal(visits[0][0],p.v);
+ assert.equal(visits[0][4],root);
+ locale.language='en';show();
+ assert.match(view.body,/73% affinity/);
+ assert.match(view.body,/outlined star/);
+});
+
+test('La afinidad relativa solo se ofrece para una canción directa con vínculo y puntuación positiva',()=>{
+ const {song,related,open,view,weightBand}=setup();
+ const root=song('MERCURIO'),row={...direct(related(root)[0]),s:42};
+ const winner=(records,options={})=>weightBand({root,records,...options},records.map((_,i)=>i));
+ for(const change of [{score:0},{score:-1},{score:NaN},{score:Infinity},{linked:false},{number:1},
+  {parent:0,depth:1},{v:{...row.v,t:''}}]){
+  const invalid={...row,...change};
+  assert.equal(winner([invalid]),-1);
+  open(root,[invalid]);
+  assert.equal(view.body,undefined);
+ }
+ assert.equal(winner([{...row}],{atlas:{kind:'genres'}}),-1);
+ assert.equal(winner([{...row}],{root:{...root,t:''}}),-1);
+ assert.equal(winner([{...row,score:5},{...row,score:8}]),1);
+ assert.equal(winner([{...row,score:21},{...row,score:14,starEligible:true}]),1);
+});
+
+test('El mapa móvil puntúa todas las sugerencias antes de elegir dos o cuatro portadas',()=>{
+ const {song,related,phone,qualifies}=setup();
+ for(const title of ['Yellow','MERCURIO']){
+  const root=song(title),ranked=related(root);
+  assert.equal(qualifies(ranked[0]),title==='Yellow');
+  for(const [height,count] of [[230,2],[339,4]]){
+   // El proveedor devuelve primero las mayores escuchas y al final el
+   // mejor vínculo musical. Conservar los puestos de origen y del bucle.
+   const rows=Object.freeze(ranked.slice().reverse().map(({v},i)=>Object.freeze({
+    v,score:9000-i,reasons:['ListenBrainz'],origin:i===count-1,planned:count===4&&i===2
+   })));
+   const {records,leaders}=phone(root,rows,height);
+   assert.equal(records.length,count);
+   const winner=records[leaders[0]];
+   assert.equal(winner.v,ranked[0].v);
+   assert.equal(winner.score,ranked[0].score);
+   assert.equal(qualifies(winner),title==='Yellow');
+   for(const [i,row] of rows.entries())if(row.origin||row.planned)assert.equal(records[i].v,row.v);
+  }
+ }
+});
 
 test('El detalle mantiene los motivos, muestra el porcentaje real y ordena las cinco siguientes opciones',()=>{
  const {open,item,SEED,related,view,match,visits,buttons,qualifies}=setup();

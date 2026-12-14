@@ -12,7 +12,8 @@ function query(raw) {
   if (typeof raw !== 'string' || raw.length > 3200) return;
   const params = new URL(raw, 'http://localhost').searchParams;
   for (const [k,v] of params) {
-    if (!['artist','title','mbid','details','exclude'].includes(k) || params.getAll(k).length !== 1 ||
+    if (!['artist','title','artistId','mbid','details','exclude'].includes(k) || params.getAll(k).length !== 1 ||
+        (k==='artistId' && !/^[1-9]\d{0,14}$/.test(v)) ||
         (k==='details' && v!=='1') ||
         v.length > 200 || /[\x00-\x1f\x7f\ufffd]/.test(v)) return;
   }
@@ -21,7 +22,7 @@ function query(raw) {
   const song=videoIdentity(params.get('artist'),params.get('title'));
   const mbid=params.get('mbid')?.toLowerCase() ?? null;
   if (song.artist && song.title && (mbid === null || recordingId.test(mbid))) {
-    return {song:{...song,mbid},displayTitle:params.get('title'),details:params.has('details'),exclude:new Set(excluded)};
+    return {song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),exclude:new Set(excluded)};
   }
 }
 
@@ -52,24 +53,27 @@ function sameTrack(row, song) {
     !/\b(live|remix|cover|karaoke|en vivo|directo|instrumental|acoustic|teaser|excerpt|preview|sped up|slowed)\b/i.test(row.disambiguation || '');
 }
 
-async function json(url, headers, deadline, timeout) {
+async function request(url, headers, deadline, timeout) {
   const ms=Math.min(timeout,deadline-Date.now());
   if (ms <= 0) throw Error();
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(ms),headers});
   if (!response.ok) throw Object.assign(Error(),{status:response.status,retryAfter:response.headers?.get('Retry-After')});
-  return response.json();
+  return response;
+}
+async function json(...args) {
+  return (await request(...args)).json();
 }
 
 // Cada fuente tiene su propio presupuesto. Compartir resultados y peticiones
 // en curso por canción incluso si cambian el MBID o los vídeos excluidos.
-function publicLookup(search) {
+function publicLookup(search,keyOf=song=>JSON.stringify([song.artist,song.title,song.guest])) {
   const saved=new Map(),requests=[];
   let retry=0;
   function failed(error) {
     if(error?.status===429 || error?.status===503)retry=Date.now()+60000;
   }
   return (song,deadline)=>{
-    const now=Date.now(),key=JSON.stringify([song.artist,song.title,song.guest]);
+    const now=Date.now(),key=keyOf(song);
     const cached=saved.get(key);
     if(cached?.expires>now)return cached.promise;
     while(requests.length && requests[0]<=now-60000)requests.shift();
@@ -140,6 +144,64 @@ const fromWikipedia=publicLookup(async(song,deadline,failed)=>{
   return rows.filter(Boolean);
 });
 
+// Una consulta por artista, compartida entre todas sus pistas. Solo se
+// interpolan los identificadores validados de Apple Music o MusicBrainz.
+const artistIndex=publicLookup(async(id,deadline)=>{
+  const property=recordingId.test(id)?'P434':'P2850';
+  const query='SELECT ?channel ?name ?video WHERE { ?artist wdt:'+property+' "'+id+'" . '+
+    '{ ?artist wdt:P2397 ?channel } UNION { ?song wdt:P175 ?artist ; wdt:P1651 ?video ; '+
+    'rdfs:label ?name . FILTER (LANG(?name)="en") } } LIMIT 500';
+  const data=await json('https://query.wikidata.org/sparql?'+new URLSearchParams({format:'json',query}),
+    {'User-Agent':'Sonexo/1.0 (https://www.sonexo.app)',Accept:'application/sparql-results+json'},deadline,2450);
+  const rows=[];
+  for(const row of data?.results?.bindings||[]){
+    const channel=row?.channel?.value,video=row?.video?.value;
+    if(typeof channel==='string'&&/^UC[\w-]{22}$/.test(channel))rows.push({channel});
+    if(typeof video==='string'&&videoId.test(video)&&label(row.name?.value))
+      rows.push({id:video,title:label(row.name.value),channel:''});
+  }
+  return rows;
+},id=>id);
+
+// El feed Atom del canal incluye las últimas publicaciones en orden.
+// No seguir enlaces ni usar descripciones o avances como títulos.
+const channelUploads=publicLookup(async(channel,deadline)=>{
+  const response=await request('https://www.youtube.com/feeds/videos.xml?channel_id='+channel,
+    {Accept:'application/atom+xml'},deadline,1550);
+  const xml=await response.text();
+  if(xml.length>262144)return [];
+  const rows=[];
+  for(const [,body] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)){
+    const id=body.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1];
+    if(!id||!body.includes('<yt:channelId>'+channel+'</yt:channelId>')||
+       /<link\b[^>]*href="https:\/\/www\.youtube\.com\/shorts\//.test(body))continue;
+    const title=unescapeTitle(body.match(/<title>([^<]*)<\/title>/)?.[1]);
+    const name=unescapeTitle(body.match(/<name>([^<]*)<\/name>/)?.[1]);
+    if(title)rows.push({id,title,channel:name});
+    if(rows.length===15)break;
+  }
+  return rows;
+},channel=>channel);
+
+async function artistVideos(song,artistId,deadline,exclude) {
+  const index=await artistIndex(artistId,deadline);
+  const matches=new Map(),channels=new Set();
+  function add(row){
+    // El identificador vincula al intérprete incluso si el canal usa
+    // otro nombre. El título debe identificar la canción completa.
+    if(!matches.has(row.id)&&videoScore(row.title,song.artist,song)>0)matches.set(row.id,row);
+  }
+  for(const row of index){
+    if(row.id)add(row);
+    else channels.add(row.channel);
+  }
+  for(const channel of [...channels].slice(0,2)){
+    if([...matches.keys()].some(id=>!exclude.has(id)))break;
+    for(const row of await channelUploads(channel,deadline))add(row);
+  }
+  return [...matches.values()];
+}
+
 // Un único turno por segundo y por proceso, sin colas largas en ráfagas.
 async function musicBrainz(path, params, deadline) {
   const now=Date.now(), at=Math.max(nextMB,now);
@@ -170,6 +232,8 @@ async function fromRecording(song,deadline,exclude,state) {
     state.visited.add(id);
     const row=await musicBrainz('/'+id,{inc:'artist-credits url-rels recording-rels'},deadline);
     if (row.id?.toLowerCase() !== id.toLowerCase() || !sameTrack(row,song)) return;
+    const artist=row['artist-credit'][0]?.artist?.id;
+    if(recordingId.test(artist))state.artistMbid=artist.toLowerCase();
     for (const rel of row.relations || []) {
       // La pista de audio puede apuntar a una ficha de videoclip separada.
       // Validar de nuevo sus créditos antes de aceptar el enlace de YouTube.
@@ -301,10 +365,22 @@ async function resolve(song,deadline,exclude,entry) {
     const videos=await fromYouTube(song,key,deadline,entry);
     if(videos.length)return videos;
   }
+  // Para un álbum de Apple Music se puede consultar el canal una sola vez
+  // en lugar de buscar cada grabación por separado.
+  if(!key&&song.artistId&&!song.mbid){
+    const videos=await artistVideos(song,song.artistId,deadline,exclude);
+    if(videos.some(row=>!exclude.has(row.id)))return videos;
+  }
   // Reservar las demás consultas para búsquedas vacías o sin cuota.
   const state={links:new Map()};
   if(!key)entry.recordings=state;
   const rows=await fromRecording(song,deadline,exclude,state).catch(()=>[]);
+  const artistId=song.artistId||state.artistMbid;
+  if(!key&&artistId&&(song.mbid||!song.artistId)&&!rows.some(row=>!exclude.has(row.id))){
+    const videos=await artistVideos(song,artistId,deadline,exclude);
+    for(const row of videos)state.links.set(row.id,row);
+    return [...state.links.values()];
+  }
   return rows.filter(row=>!entry.rejected?.has(row.id));
 }
 
@@ -357,7 +433,7 @@ export default async function handler(req,res) {
   const deadline=Date.now()+5000;
   // La caché conserva también los IDs omitidos por este cliente. Cambiar
   // exclude no crea claves nuevas ni consume otra búsqueda de YouTube.
-  const k=JSON.stringify(song);
+  const k=JSON.stringify(publicOnly?song:{...song,artistId:null});
   let entry=cache.get(k);
   if (!entry || entry.expires<=Date.now()) {
     if (cache.size>=256) cache.delete(cache.keys().next().value);

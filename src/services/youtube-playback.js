@@ -73,6 +73,8 @@ const youtubePlayback=(()=>{
   const signal=job.abort.signal;
   const field=text=>String(text).replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,200);
   const params=new URLSearchParams({artist:field(v.artist),title:field(v.title),details:'1'});
+  const artistId=v.a?.storeArtists?.[clean(v.t)]??(clean(v.a?.artist||'')===clean(v.artist)?v.a?.storeArtist:null);
+  if(Number.isSafeInteger(artistId)&&artistId>0&&artistId<1e15)params.set('artistId',artistId);
   if(job.exclude.length)params.set('exclude',job.exclude.join(','));
   const mbid=v.a?.ids?.[clean(v.t)];
   if(/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(mbid||''))params.set('mbid',mbid);
@@ -387,7 +389,7 @@ const youtubePlayback=(()=>{
   if(!first){
    lastIssue={key:k,reason:lookupIssue||'noMatch'};
    stop();
-   throw Error(tr('No hay videos de YouTube disponibles para esta búsqueda.','No YouTube videos available for this search.'));
+   throw Error(tr('Sonexo no encontró un enlace de YouTube para esta canción.','Sonexo couldn’t find a YouTube link for this song.'));
   }
   let yt=window.YT;
   if(!yt?.Player){

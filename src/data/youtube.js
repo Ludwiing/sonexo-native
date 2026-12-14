@@ -2,6 +2,16 @@
 // La disponibilidad depende de YouTube y del país.
 const youtubePicks=[
   ["Shubh","Moves","raaqmralEZw"],
+  ["Poom","Timide","iKEaHPCwT-Q","_g8WkBTsp_s"],
+  ["Poom","Sans Filtre","iB78eaewhH0"],
+  ["Poom","Imposteur","3JftRDyKSfI"],
+  ["Poom","Carpe Diem","DSb51gQRrgQ"],
+  ["Poom","Comme un Homme","G3ultbxfaec"],
+  ["Poom","Sexy","KARSvKZEOOM"],
+  ["Poom","Se Taire","Bfi2nlRrXXU"],
+  ["Poom","En Solo","CFVK2sTEBJA"],
+  ["Poom","Drifting","N2Hq37dX_Lk"],
+  ["Poom","Je t'aime encore","u0X2LZAw9mo"],
   ["Martin Garrix","This Dream of You","zzCGlkpn3Vc","e1wuXSQFbQ0","nV2_ehKrjHg"],
   ["Ytram, Elderbrook & Martin Garrix","Fire","Pe_170rl0XI","HutrjE2GLcM"],
   ["Martin Garrix & Zedd","Follow","SpIgOm5vFkE","kHDoNY3d3UU"],
@@ -505,6 +515,17 @@ const youtubePicks=[
 // Fichas públicas ya comprobadas. Permiten identificar las versiones
 // en el móvil antes de reproducirlas, sin una petición por alternativa.
 const catalogVideoInfo=new Map([
+  ["iKEaHPCwT-Q",{"title":"Poom - Timide (Visualizer)","channel":"Poom Music"}],
+  ["iB78eaewhH0",{"title":"Poom - Sans Filtre (Visualizer)","channel":"Poom Music"}],
+  ["3JftRDyKSfI",{"title":"Poom - Imposteur (Visualizer)","channel":"Poom Music"}],
+  ["DSb51gQRrgQ",{"title":"Poom - Carpe Diem (Visualizer)","channel":"Poom Music"}],
+  ["G3ultbxfaec",{"title":"Poom - Comme un Homme (Visualizer)","channel":"Poom Music"}],
+  ["KARSvKZEOOM",{"title":"Poom - Sexy (Visualizer)","channel":"Poom Music"}],
+  ["Bfi2nlRrXXU",{"title":"Poom - Se Taire (Visualizer)","channel":"Poom Music"}],
+  ["CFVK2sTEBJA",{"title":"Poom - En Solo (Visualizer)","channel":"Poom Music"}],
+  ["N2Hq37dX_Lk",{"title":"Poom - Drifting (Visualizer)","channel":"Poom Music"}],
+  ["u0X2LZAw9mo",{"title":"Poom - Je t'aime encore (Visualizer)","channel":"Poom Music"}],
+  ["_g8WkBTsp_s",{"title":"[WRP] Poom - Timide","channel":"WMG Radio"}],
   ["zzCGlkpn3Vc",{"title":"Martin Garrix - This Dream Of You (Lyrics)","channel":"WaveMusic"}],
   ["e1wuXSQFbQ0",{"title":"Martin Garrix - This Dream of You","channel":"Colorave Records"}],
   ["nV2_ehKrjHg",{"title":"This Dream Of You","channel":"Martin Garrix - Topic"}],
