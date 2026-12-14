@@ -7,7 +7,7 @@ function settings(language='es',storage={}){
  const dataset={},buttons=[],panel={querySelectorAll:q=>q==='[data-look]'?buttons:[]};
  const factory=localizedModule({language},'document','panel','read','save',file('features/settings/appearance.js')+'\nreturn appearance');
  const brand={src:'red',dataset:{spotify:'green'}},icon={href:brand.src,dataset:{neon:'cyan'}};
- const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,k=>storage[k],(k,v)=>storage[k]=v);
+ const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,(k,v)=>storage[k]=v);
  const html=look.controls();
  for(const [,look,pick,value] of html.matchAll(/data-look="(\w+)" data-pick="(\w+)" aria-pressed="(\w+)"/g))
   buttons.push({dataset:{look,pick},pressed:value,setAttribute(name,x){assert.equal(name,'aria-pressed');this.pressed=x}});
@@ -18,17 +18,23 @@ function settings(language='es',storage={}){
 }
 test('Tema y portadas se ajustan por separado, se recuerdan y se revierten sin cambiar la afinidad',()=>{
  const s=settings();
- assert.deepEqual(s.active(),['classic','original']);
- assert.match(s.html,/Circulares/);
- s.select('neon');assert.deepEqual(s.dataset,{theme:'neon',covers:'original'});
- s.select('round');assert.deepEqual(s.active(),['neon','round']);
- assert.deepEqual(s.storage,{theme:'neon',covers:'round'});
+ assert.deepEqual(s.active(),['classic','round']);
+ assert.deepEqual(s.dataset,{theme:'classic',covers:'round'});
+ assert.deepEqual(s.storage,{});
+ assert.match(s.html,/data-pick="round"[^<]*<i[^>]*><\/i>Circulares/);
+ assert.match(s.html,/data-pick="original"[^<]*<i[^>]*><\/i>Cuadradas/);
+ s.select('neon');assert.deepEqual(s.dataset,{theme:'neon',covers:'round'});
+ s.select('original');assert.deepEqual(s.active(),['neon','original']);
+ assert.deepEqual(s.storage,{theme:'neon',covers:'original'});
  const t=settings('en',s.storage);
+ assert.match(t.html,/Square/);
  assert.match(t.html,/Round/);
  assert.deepEqual(t.active(),s.active());
- t.select('classic');assert.deepEqual(t.active(),['classic','round']);
- t.select('original');assert.deepEqual(t.active(),['classic','original']);
- assert.deepEqual(settings('es',{theme:'bad',covers:123}).active(),['classic','original']);
+ assert.equal(t.dataset.covers,'original');
+ t.select('classic');assert.deepEqual(t.active(),['classic','original']);
+ t.select('round');assert.deepEqual(t.active(),['classic','round']);
+ assert.equal(settings('es',s.storage).dataset.covers,'round');
+ assert.deepEqual(settings('es',{theme:'bad',covers:123}).active(),['classic','round']);
 });
 
 test('El isotipo y la pestaña respetan el tema guardado antes y después de conectar Spotify',()=>{
@@ -38,7 +44,7 @@ test('El isotipo y la pestaña respetan el tema guardado antes y después de con
  s.service('spotify');check('cyan');
  s.select('classic');check('green');
  s.select('neon');check('cyan');
- s.select('round');check('cyan');
+ s.select('original');check('cyan');
  s.service('apple');check('cyan');
  s.select('classic');check('red');
  s.service('youtube');check('red');

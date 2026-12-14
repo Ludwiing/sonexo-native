@@ -1,8 +1,9 @@
 // La apariencia es independiente del servicio de música y de los pesos.
 const appearance=(()=>{
- const choices={theme:['classic','neon'],covers:['original','round']};
+ const choices={theme:['classic','neon'],covers:['round','original']};
  const value=(key,id)=>choices[key].includes(id)?id:choices[key][0];
- const prefs={theme:value('theme',read('theme','classic')),covers:value('covers',read('covers','original'))};
+ const preference=key=>value(key,read(key,choices[key][0]));
+ const prefs={theme:preference('theme'),covers:preference('covers')};
  const brand=document.querySelector('.logo img');
  const tabIcon=document.querySelector('link[rel="icon"][type="image/svg+xml"]');
  const original=brand.src;
@@ -27,7 +28,7 @@ const appearance=(()=>{
      '" aria-pressed="'+(prefs[key]===id)+'"><i aria-hidden="true"></i>'+items[i]+'</button>').join('')+'</div></div>';
   }
   return '<div class="lookPrefs">'+row('theme',tr('Tema','Theme'),[tr('Clásico','Classic'),tr('Neón','Neon')])+
-   row('covers',tr('Portadas','Covers'),[tr('Originales','Original'),tr('Circulares','Round')])+'</div>';
+   row('covers',tr('Portadas','Covers'),[tr('Circulares','Round'),tr('Cuadradas','Square')])+'</div>';
  }
  function bind(){
   const buttons=panel.querySelectorAll('[data-look]');

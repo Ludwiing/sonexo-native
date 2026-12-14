@@ -34,7 +34,7 @@ El selector de idioma de la cabecera o de **Más opciones** permite usar españo
 
 **Language and zoom.** Use the language selector in the header or under **More options** to select English, Spanish or **Device language**. The map keeps its zoom when you pick a new song or Affinity Loop moves to the next one. Select the zoom percentage to return to 100%.
 
-En **Ajustar afinidad** puedes combinar el tema **Clásico** o **Neón** con portadas **Originales** o **Circulares**. Se aplican al instante. La opción clásica usa el rojo de Sonexo o el verde de Spotify si ese servicio está activo. Neón usa cian para las conexiones directas y violeta para las secundarias. La afinidad destacada sigue en dorado. Cambiar estas opciones conserva el mapa, la música, los pesos y la cámara.
+Las portadas son **Circulares** por defecto. Para verlas con esquinas redondeadas, selecciona **Cuadradas** en **Ajustar afinidad → Portadas**. El navegador recuerda tu elección. En el mismo panel puedes elegir el tema **Clásico** o **Neón**. La opción clásica usa el rojo de Sonexo o el verde de Spotify si ese servicio está activo. Neón usa cian para las conexiones directas y violeta para las secundarias. La afinidad destacada sigue en dorado. Cambiar estas opciones conserva el mapa, la música, los pesos y la cámara.
 
 En 2D y en 3D, el mapa centra la nueva canción con el mismo zoom. El historial restaura la vista guardada de cada paso. El porcentaje de zoom y el botón de centrar restablecen la vista.
 
