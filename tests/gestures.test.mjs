@@ -10,7 +10,7 @@ function setup(enabled=true,withViewport=false,configure){
  let now=1,resizeMap;
  function element(){
   const handlers={},classes=new Set(),capture=new Set();
-  return {hidden:true,setAttribute(){},addEventListener(k,fn){handlers[k]=fn},handlers,
+  return {hidden:true,setAttribute(k,v){this[k]=v},addEventListener(k,fn){handlers[k]=fn},handlers,
    style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},
    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),
     toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
@@ -23,6 +23,7 @@ function setup(enabled=true,withViewport=false,configure){
  const cover={inside:true,isConnected:true,dataset:{i:'0'},closest:s=>s==='.node'||s==='.coverlink'?cover:null,
   querySelector:()=>cover,getBoundingClientRect:()=>({})};
  const ctx={$,stage,nodes,window,document:element(),app:element(),graph:{records:[{v:{id:1,a:'A'}}]},
+  read:()=>'pan',save:()=>{},
   explorer3d:{enabled,orbit:(...args)=>rotations.push(args),reset:()=>rotations.push('reset')},magnifyBy:(...args)=>pinches.push(args),
   ResizeObserver:class {constructor(fn){resizeMap=fn}observe(){}},performance:{now:()=>now},limit:(v,a,b)=>Math.max(a,Math.min(b,v)),
   setTimeout:(fn,ms)=>{timers.set(fn,now+ms);return fn},clearTimeout:key=>timers.delete(key),
@@ -57,6 +58,45 @@ function setup(enabled=true,withViewport=false,configure){
  function paint(){for(const fn of [...frames.values()]){frames.delete(fn);fn()}}
  return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint,resize,...fixture};
 }
+test('3D y Girar se activan de inicio. El mapa plano desplaza sin olvidar la preferencia de arrastre',()=>{
+ const prefs=new Map();
+ function start(){
+  const page=setup(true,false,(ctx,element)=>{
+   delete ctx.explorer3d;
+   Object.assign(ctx,{plane:element(),graph:{w:800,h:600,mounted:new Map()},
+    read:(k,d)=>prefs.get(k)??d,save:(k,v)=>prefs.set(k,v),
+    loopMotion:{release(){}},refreshMotion(){},setTransform(){}});
+   return {script:readFileSync(new URL('../src/features/explore3d/explore3d.js',import.meta.url),'utf8'),plane:ctx.plane};
+  });
+  const view=page.$('explore3d'),rotate=page.$('rotateMap');
+  return {toggle:view.onclick,rotate:rotate.onclick,check(space,spin){
+   assert.equal(page.plane.classList.contains('spaceView'),space);
+   assert.equal(view['aria-pressed'],String(space));
+   assert.equal(page.stage.classList.contains('rotating'),spin);
+   assert.equal(rotate['aria-pressed'],String(spin));
+  },drag(){
+   page.fire('pointerdown',100,100);
+   page.fire('pointermove',140,115);
+   page.fire('pointerup',140,115);
+   return page.position();
+  }};
+ }
+ const first=start();
+ first.check(true,true);
+ assert.deepEqual(first.drag(),[0,0]);
+ assert.equal(prefs.size,0);
+ first.toggle();first.check(false,false);
+ assert.deepEqual(first.drag(),[40,15]);
+ const second=start();
+ second.check(false,false);
+ second.toggle();second.check(true,true);
+ second.rotate();second.check(true,false);
+ assert.deepEqual(second.drag(),[40,15]);
+ second.toggle();second.toggle();second.check(true,false);
+ const third=start();
+ third.check(true,false);
+ third.rotate();start().check(true,true);
+});
 test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle sin perder el último cambio',()=>{
  const {fire,stage,frames,renders,paint}=setup(false,true);
  let measurements=0;
@@ -474,16 +514,19 @@ test('La escala y el brillo de los enlaces siguen el pellizco en 2D y 3D sin rec
   let prev=1,brightness=1,relative=1;
   for(const x of [270,240,210,180,150,120]){
    fire('pointermove',x,300,2);paint();
-   assert(style['--wireScale']<prev&&style['--wireScale']>.4);
-   assert(style['--wireLight']<brightness&&style['--wireLight']>.15);
-   assert(style['--indirectLight']<relative&&style['--indirectLight']>.5);
+   assert(style['--wireScale']<prev&&style['--wireScale']>.9);
+   assert(style['--wireLight']<brightness&&style['--wireLight']>.79);
+   assert(style['--indirectLight']<relative&&style['--indirectLight']>.93);
    relative=style['--indirectLight'];
    prev=style['--wireScale'];brightness=style['--wireLight'];
   }
-  assert(brightness<.33,'A 25 % de zoom queda menos de un tercio del brillo inicial');
-  assert(brightness*relative<.21,'Las ramas de las afines se atenúan más rápido que las del centro');
+  assert(brightness>.80&&brightness<.90,'Al 25 % se conserva la trama sin saturar el centro');
+  assert(brightness*relative>.75&&brightness*relative<brightness,'La luz secundaria sigue visible bajo la primaria');
+  fire('pointermove',82,300,2);paint();
+  assert(style['--wireScale']>.90&&style['--wireScale']<prev);
+  assert(style['--wireLight']<brightness&&style['--wireLight']*style['--indirectLight']>.75);
   const total=calls;
-  fire('pointerup',120,300,2);fire('pointerup',60,300);paint();
+  fire('pointerup',82,300,2);fire('pointerup',60,300);paint();
   fire('pointerdown',100,150);fire('pointermove',160,180);paint();fire('pointerup',160,180);paint();
   assert.equal(calls,total);
  }

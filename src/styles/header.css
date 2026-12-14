@@ -1,4 +1,4 @@
-/* Todo el espacio bajo la barra pertenece al mapa. El cielo sobrepasa
+/* El mapa ocupa todo el espacio libre. El cielo sobrepasa
    el lienzo para llenar también el fondo de la cabecera al girar. */
 html { overflow: hidden }
 body { overflow: clip }
@@ -21,7 +21,7 @@ header {
   height: calc(var(--height) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right)) 0 max(var(--edge),env(safe-area-inset-left));
   column-gap: 0;
-  background: linear-gradient(180deg, #080914a6, #08091470 72%, #08091420);
+  background: linear-gradient(var(--bar-angle,180deg), #080914a6, #08091470 72%, #08091420);
 }
 @media (max-width: 680px) { header { --height: 52px } }
 @media (max-height: 500px) { header { --height: 46px } }
@@ -33,7 +33,7 @@ header {
     --soft-sky: blur(1.8px) brightness(1.35) saturate(1.16);
     -webkit-backdrop-filter: var(--soft-sky);
     backdrop-filter: var(--soft-sky);
-    background: linear-gradient(180deg, #08091466, #08091433 70%, transparent);
+    background: linear-gradient(var(--bar-angle,180deg), #08091466, #08091433 70%, transparent);
   }
   @media (pointer: coarse) {
     header { --soft-sky: blur(1.2px) brightness(1.25) }
@@ -288,4 +288,121 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   header { display: flex; justify-content: space-between; overflow-x: auto }
   header #searchZone { margin: auto }
   header #results { position: fixed; top: calc(var(--height) + env(safe-area-inset-top)) }
+}
+
+/* En el teléfono, las filas opcionales miden lo que ocupa su contenido.
+   Al cerrar el video o el reproductor, el mapa recupera ese espacio. */
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  body {
+    display: grid;
+    grid-template-areas: "map" "video" "player" "bar";
+    grid-template-rows: minmax(0,1fr) auto auto auto;
+    grid-template-columns: minmax(0,1fr);
+  }
+  main { grid-area: map; container-type: size }
+  main .soundscape {
+    top: -36px;
+    bottom: auto;
+    height: calc(100dvh + 72px);
+  }
+  .bottom { bottom: 6px }
+  header {
+    grid-area: bar;
+    height: calc(var(--height) + env(safe-area-inset-bottom));
+    padding-block: 0 env(safe-area-inset-bottom);
+    --bar-angle: 0deg;
+    z-index: 19;
+  }
+  header[inert] + #headerHint { display: none }
+  header.finding {
+    overflow: visible;
+    transform: translateY(calc(0px - var(--keyboard,0px)));
+  }
+  header #results {
+    position: absolute;
+    top: auto;
+    bottom: calc(100% + 10px);
+    max-height: min(560px, 64dvh, var(--visible-height,100dvh) - var(--height)
+      - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  }
+  #player, body:has(#backdrop:not([hidden])) #player {
+    grid-area: player;
+    place-self: center;
+    position: relative;
+    inset: auto;
+    transform: none;
+    z-index: 17;
+  }
+  #toast {
+    grid-area: map;
+    place-self: end center;
+    position: relative;
+    inset: auto;
+    transform: none;
+    margin-bottom: 54px;
+  }
+  /* El visor pequeño se puede alternar entre las esquinas opuestas.
+     El visor amplio ocupa su propia fila si queda sitio para el mapa. */
+  #youtubeDock, #youtubeDock.opposite {
+    grid-area: map;
+    position: relative;
+    place-self: start end;
+    inset: auto;
+    width: min(358px, 96vw);
+    margin: max(6px,env(safe-area-inset-top)) 6px 0;
+  }
+  #youtubeDock.opposite { place-self: end start; margin: 0 6px 54px }
+  #youtubeDock.compact { width: 232px }
+  #youtubeDock.compact #youtubeMove { display: inline-flex }
+  @media (min-height: 690px) {
+    #youtubeDock:not(.compact) {
+      grid-area: video;
+      place-self: center;
+      margin: 0 auto 6px;
+    }
+  }
+  @media (orientation: landscape) {
+    body {
+      grid-template-areas: "map video" "player video" "bar bar";
+      grid-template-columns: minmax(0,1fr) auto;
+      grid-template-rows: minmax(0,1fr) auto auto;
+      padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    }
+    body:has(#youtubeDock.opposite) {
+      grid-template-areas: "video map" "video player" "bar bar";
+      grid-template-columns: auto minmax(0,1fr);
+    }
+    main .soundscape {
+      width: calc(100vw + 72px);
+      left: calc(-36px - env(safe-area-inset-left));
+      right: auto;
+    }
+    body:has(#youtubeDock.opposite) main .soundscape {
+      left: auto;
+      right: calc(-36px - env(safe-area-inset-right));
+    }
+    header { padding-inline: var(--edge) }
+    #youtubeDock, #youtubeDock.opposite {
+      grid-area: video;
+      place-self: center;
+      width: clamp(206px,40vw,358px);
+      margin: 0 4px;
+    }
+    #youtubeDock.compact { width: clamp(206px,40vw,232px) }
+    #player, body:has(#backdrop:not([hidden])) #player {
+      width: min(570px, 100% - 10px);
+      gap: 2px;
+      padding: 6px;
+    }
+    #panel { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
+    #panel .scroll { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
+    @container (max-width: 410px) {
+      #full, #rotateMap span { display: none }
+      #rotateMap, #bestMatch { width: 38px; padding: 0; gap: 0; font-size: 0 }
+      .bottom { left: 6px; right: 6px; gap: 4px }
+    }
+    @container (max-height: 250px) {
+      #plane .center .label, #plane .center .focus-actions { margin-top: 4px }
+    }
+  }
 }

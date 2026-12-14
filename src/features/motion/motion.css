@@ -40,9 +40,11 @@
   display: block;
   opacity: .82;
 }
-.flowing .soundscape svg { animation: distantLight 26s ease-in-out infinite alternate }
-.flowing .sky::before {
-  animation: skyDrift 42s ease-in-out infinite alternate;
+/* El movimiento del fondo recorre pocos píxeles por segundo. Reservar
+   las tres capas animadas grandes para pantallas con puntero preciso. */
+.drifting .soundscape svg { animation: distantLight 26s steps(260) infinite alternate }
+.drifting .sky::before {
+  animation: skyDrift 42s steps(420) infinite alternate;
 }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
@@ -89,14 +91,17 @@
   0% { opacity: 0; transform: rotate(var(--course)) translateX(0) scaleX(.08) }
   2.8% { opacity: var(--starlight, .55); transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
   6% { opacity: .36; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
-  9.5%, 100% { opacity: 0; transform: rotate(var(--course)) translateX(354%) scaleX(.18) }
+  9.5%, 100% {
+    opacity: 0;
+    transform: rotate(var(--course)) translateX(354%) scaleX(.18);
+    animation-timing-function: step-end;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flowing .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
+  .meteorEnabled .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
 }
-.sleeping .soundscape .shootingStar,
-.sleeping .soundscape .sky::before,
-main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
+main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg),
+main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky::before {
   animation-play-state: paused;
 }
 
@@ -117,10 +122,10 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
   filter: blur(calc(var(--defocus, .4) * var(--radius)));
 }
 @media (prefers-reduced-motion: no-preference) and (pointer: fine) {
-  .flowing #stage:not(.quickMap) #plane .band .node .art {
+  .drifting #stage:not(.quickMap) #plane .band .node .art {
     transition: filter .2s ease, transform .23s var(--ease), box-shadow .2s;
   }
-  .flowing #stage:not(.quickMap) #plane.spaceView .band .node .art {
+  .drifting #stage:not(.quickMap) #plane.spaceView .band .node .art {
     transition: filter .2s ease, box-shadow .2s;
   }
 }
@@ -159,12 +164,13 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
 #plane.distant ~ .galacticMist { opacity: .55 }
 #plane.deep ~ .galacticMist { opacity: .72 }
 @media (prefers-reduced-motion: no-preference) {
-  .flowing .galacticMist {
-    animation: mistDrift 24s ease-in-out infinite alternate paused;
-    transition: opacity .48s ease;
+  .drifting .galacticMist { transition: opacity .48s ease }
+  .drifting #plane.wide ~ .galacticMist {
+    animation: mistDrift 24s ease-in-out infinite alternate;
   }
-  .flowing:not(.sleeping) #stage:not(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist {
-    animation-play-state: running;
+  .drifting.sleeping #plane.wide ~ .galacticMist,
+  .drifting #stage:is(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist {
+    animation-play-state: paused;
   }
 }
 @keyframes mistDrift {
@@ -172,7 +178,7 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
   to { transform: translate(9%, -20%) rotate(-9deg) }
 }
 
-/* Un máximo de cinco pulsos simultáneos, incluso en mapas muy extensos. */
+/* Una luz en móviles y vistas lejanas, hasta tres en el resto. */
 .signalLight {
   z-index: 0;
   left: 0;
@@ -198,9 +204,11 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
   0% {
     offset-distance: 0;
     opacity: 0;
+    animation-timing-function: step-end;
   }
 
   13% {
+    offset-distance: 20%;
     opacity: 0;
   }
 
@@ -212,6 +220,7 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
   63% {
     offset-distance: 100%;
     opacity: 0;
+    animation-timing-function: step-end;
   }
 
   100% {
@@ -225,6 +234,6 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
 }
 main:not(.flowing) #plane * { animation:none !important }
 main:not(.flowing) .soundscape { transform:none !important }
-.sleeping .soundscape svg, .sleeping .signalLight, #stage.drag .signalLight {
+.sleeping .signalLight, #stage:is(.drag,.gesturing) .signalLight {
   animation-play-state: paused;
 }

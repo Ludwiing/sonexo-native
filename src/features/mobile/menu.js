@@ -1,9 +1,29 @@
 // También conservar el campo al estrechar la ventana con una búsqueda abierta.
-function showSearchField(){document.querySelector('header').classList.add('finding')}
+function showSearchField(){
+ const header=document.querySelector('header');
+ header.classList.add('finding');
+ fitSearchViewport(header);
+}
+// En iOS y Android el teclado puede reducir solo el área visible. Mover
+// el buscador, sin redimensionar el mapa en cada paso de la animación.
+function fitSearchViewport(header){
+ const viewport=window.visualViewport;
+ if(!viewport)return;
+ const height=viewport.height;
+ const bottom=Math.max(0,window.innerHeight-height-viewport.offsetTop);
+ header.style.setProperty('--visible-height',Math.round(height)+'px');
+ header.style.setProperty('--keyboard',Math.round(bottom)+'px');
+}
+if(window.visualViewport){
+ const header=document.querySelector('header');
+ const resizeSearch=()=>{if(header.classList.contains('finding'))fitSearchViewport(header)};
+ window.visualViewport.addEventListener('resize',resizeSearch);
+ window.visualViewport.addEventListener('scroll',resizeSearch);
+}
 query.addEventListener('focus',showSearchField);
 function openMusicSearch(){
  showSearchField();
- query.focus();
+ query.focus({preventScroll:true});
  if(results.hidden)search();
 }
 $('mobileSearch').onclick=openMusicSearch;
@@ -43,7 +63,8 @@ function setupHeaderHints(){
   hint.hidden=false;
   const x=rect.left+(rect.width-hint.offsetWidth)/2;
   hint.style.left=Math.round(limit(x,8,window.innerWidth-hint.offsetWidth-8))+'px';
-  hint.style.top=Math.round(Math.min(rect.bottom+8,window.innerHeight-hint.offsetHeight-8))+'px';
+  const y=rect.bottom>window.innerHeight/2?rect.top-hint.offsetHeight-8:rect.bottom+8;
+  hint.style.top=Math.round(limit(y,8,window.innerHeight-hint.offsetHeight-8))+'px';
  }
  function show(control,brief=false){
   if(active!==control){

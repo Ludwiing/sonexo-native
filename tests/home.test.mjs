@@ -4,14 +4,28 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {engineFiles} from '../build.mjs';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
-function openHome(history=[]) {
- const app=spanishModule('SEED','matchMedia','localStorage','go','fetch','location','renderId',
+function openHome(history=[],entry=null) {
+ const app=spanishModule('SEED','matchMedia','localStorage','fetch','location','renderId',
   [...engineFiles.map(read),read('shared/ui.js'),'const ic=()=>"";',read('data/seasonal.js'),read('features/charts/global.js'),
-   'startChart();return {topSong,first:related(topSong)[0],chartBadge};'].join('\n'));
+   `const explorer3d={enabled:true,revision:0},visits=[],go=song=>visits.push(song.title);
+    const document={querySelector:()=>null},overlay={hidden:true},results=overlay,query={value:''};
+    const currentSample=null,level=0,tx=0,ty=0,views=[],savedGraphs=new Set();
+    let trail=[],at=-1;
+    const ready=startChart();
+    return {topSong,first:related(topSong)[0],chartBadge,ready,explorer3d,visits};`].join('\n'));
  return app(JSON.parse(read('data/catalog.json')),()=>({matches:false}),{
   getItem:key=>key.endsWith('.recent')?JSON.stringify(history):null
- },()=>{},()=>Promise.reject(Error('offline')),{hostname:'127.0.0.1'},1);
+ },()=>entry?Promise.resolve({ok:true,json:()=>entry}):Promise.reject(Error('offline')),{hostname:'127.0.0.1'},1);
 }
+test('En 3D llega el número uno actualizado sin interrumpir un giro iniciado antes de la respuesta',async()=>{
+ const entry={title:'All I Want for Christmas Is You',artist:'Mariah Carey',date:'2026-12-12',
+  source:'https://kworb.net/spotify/country/global_daily.html'};
+ const idle=openHome([],entry),moved=openHome([],entry);
+ moved.explorer3d.revision++;
+ await Promise.all([idle.ready,moved.ready]);
+ assert.deepEqual(idle.visits,['Last Christmas',entry.title]);
+ assert.deepEqual(moved.visits,['Last Christmas']);
+});
 test('La portada global conserva fecha, etiquetas y afinidad al recuperar ediciones anteriores',()=>{
  const a=openHome();
  const older={...a.topSong.a, tags:['pop'],topics:[],complete:true,tracks:['Last Christmas','Otro título']};

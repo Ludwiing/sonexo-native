@@ -212,16 +212,16 @@ function depthOfField(z){
 }
 const explorer3d=(()=>{
  const toggle=$('explore3d');
- let enabled=false,yaw=0,pitch=0,lastGraph,pose;
+ let enabled=read('mapDimension','3d')!=='2d',yaw=0,pitch=0,revision=0,lastGraph,pose;
  const widths=new WeakMap();
  const groups=new WeakMap();
  const lens=new WeakMap();
  // Evitar filtros sobre el plano nítido y no invalidar los estilos en
  // cada cuadro por cambios de desenfoque imperceptibles.
- function focusCover(el,amount){
+ function focusCover(el,paint,amount){
   const step=Math.round(amount*16);
-  if(step===(lens.get(el)||0))return;
-  lens.set(el,step);
+  if(step===paint.blur)return;
+  paint.blur=step;
   el.classList.toggle('outOfFocus',step>0);
   if(step)el.style.setProperty('--defocus',step/16);
   else el.style.removeProperty('--defocus');
@@ -232,6 +232,8 @@ const explorer3d=(()=>{
   yaw=pitch=0;pose=null;
  }
  function orbit(dx,dy){
+  if(!dx&&!dy)return;
+  revision++;
   const factor=Math.PI/Math.max(300,Math.min(graph.w,graph.h));
   yaw=(yaw+dx*factor)%(2*Math.PI);
   pitch=(pitch-dy*factor)%(2*Math.PI);
@@ -311,59 +313,98 @@ const explorer3d=(()=>{
    loopMotion.project();return;
   }
   loopMotion.release();
+  // Tras soltar un giro ya se trazó el último cuadro. Reutilizarlo para
+  // añadir rótulos, enfoque y órbitas sin reproyectar portadas ni curvas.
+  const settled=panOnly&&pose.previewLevel==null&&pose.points;
   pose={yaw,pitch,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
-  const projected=new Map();
+  const projected=settled||new Map();
   const {records}=graph;
   const rows=[];
   // La cámara proyecta los puntos con el zoom incluido. Eliminar la escala
   // de ambas capas en el DOM evita que SVG vuelva a aplicar el zoom plano.
   for(const [depth,{group,lines}] of graph.mounted){
-   group.style.removeProperty('transform');
-   lines.removeAttribute('transform');
+   if(group.style.transform){
+    group.style.removeProperty('transform');
+    lines.removeAttribute('transform');
+   }
    for(const i of graph.bands[depth]){
     const p=records[i],el=p.el;
     if(!el)continue;
-    const q=camera.point(p,i);
-    projected.set(i,q);if(!quick)rows.push({p,q});
-    el.style.transform='translate(-50%,-50%) translate('+number(q.x-p.x)+'px,'+number(q.y-p.y)+'px) scale('+q.size.toFixed(4)+')';
-    el.style.zIndex=String(1420+Math.round(q.z*820));
-    // El zoom y el tamaño en pantalla no son profundidad. Conservar el
-    // frente opaco y atenuar gradualmente al pasar detrás del plano central.
-    const back=limit(-q.z,0,1);
-    el.style.setProperty('--air',(1-.54*back*back*(3-2*back)).toFixed(3));
+    let paint=lens.get(el);
+    if(!paint){paint={blur:0};lens.set(el,paint)}
+    const q=settled?projected.get(i):camera.point(p,i);
+    if(!settled){
+     projected.set(i,q);
+     el.style.transform='translate(-50%,-50%) translate('+number(q.x-p.x)+'px,'+number(q.y-p.y)+'px) scale('+q.size.toFixed(4)+')';
+    }
+    // Durante el arrastre no hace falta reordenar todos los hermanos
+    // por diferencias de profundidad imperceptibles. Al soltar, restaurar
+    // la profundidad exacta incluso si se reutiliza la proyección final.
+    if(!settled||!quick){
+     const order=1420+Math.round(q.z*820);
+     if(order!==paint.order&&(!quick||paint.order==null||Math.abs(order-paint.order)>=80)){paint.order=order;el.style.zIndex=String(order)}
+     // El frente se mantiene opaco y el fondo pierde intensidad por tramos.
+     const back=limit(-q.z,0,1),air=(100-Math.round(54*back*back*(3-2*back)))/100;
+     if(air!==paint.air&&(!quick||paint.air==null||Math.abs(air-paint.air)>=.08)){paint.air=air;el.style.setProperty('--air',air)}
+    }
     if(quick&&!following)continue;
     if(!quick){
+     rows.push({p,q});
      q.defocus=depthOfField(q.z);
-     focusCover(el,q.defocus);
+     focusCover(el,paint,q.defocus);
     }
-    el.style.setProperty('--bandInverse',1/q.size);
-    el.style.setProperty('--tilt',limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg');
+    const inverse=1/q.size,tilt=limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg';
+    if(inverse!==paint.inverse){paint.inverse=inverse;el.style.setProperty('--bandInverse',inverse)}
+    if(tilt!==paint.tilt){paint.tilt=tilt;el.style.setProperty('--tilt',tilt)}
    }
   }
   for(const [depth,{lines}] of graph.mounted){
-   const {guide,items}=paths(lines);
+   const bundle=paths(lines),{guide,items}=bundle;
+   // En el giro denso, reutilizar el SVG de la órbita (oculto durante
+   // gestos) para dibujar en una única escritura todas las cúbicas de
+   // afinidad secundaria. Las directas y la estrella conservan su estilo.
+   const batch=quick&&!following&&depth>0&&items.length>=6&&
+    !items.some(w=>!w.side&&w.i===graph.leader);
+   if(Boolean(bundle.batch)!==batch){
+    bundle.batch=batch;
+    guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
+   }
+   let strokes='';
    if(!quick)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
-    const a=projected.get(side?j:records[i].parent)||camera.center,b=projected.get(i);
+    const b=projected.get(i);
     if(!b)continue;
-    // Una sola cúbica sirve también para los destellos y Affinity Loop.
-    const [u,v]=camera.controls(a,b,wire);
-    const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
-    path.setAttribute('d',d);
-    if(!side){
-     if(!quick){
-      const air=limit(.87+.25*b.z,.6,1)*(1-.28*b.defocus);
-      // Un enlace directo conserva contraste aun detrás del plano focal.
-      path.style.setProperty('--wireAir',(records[i].parent<0?.5+.5*air:air).toFixed(2));
+    if(!settled){
+     // Una sola cúbica sirve también para los destellos y Affinity Loop.
+     const a=projected.get(side?j:records[i].parent)||camera.center;
+     const [u,v]=camera.controls(a,b,wire);
+     const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
+     if(batch&&!side&&records[i].parent>=0){
+      strokes+=d;
+      wire.pending=d;
+     }else{
+      path.setAttribute('d',d);
+      wire.pending=null;
      }
-     b.route=d;
+     if(!side)b.route=d;
+    }else if(wire.pending){
+     path.setAttribute('d',wire.pending);
+     wire.pending=null;
+    }
+    if(!quick&&!side){
+     const air=limit(.95+.13*b.z,.84,1)*(1-.09*b.defocus);
+     // Un enlace directo conserva contraste aun detrás del plano focal.
+     const light=(records[i].parent<0?.5+.5*air:air).toFixed(2);
+     if(wire.light!==light){wire.light=light;path.style.setProperty('--wireAir',light)}
     }
    }
+   if(batch)guide.setAttribute('d',strokes);
   }
   // Los destellos están detenidos y ocultos durante el gesto táctil.
   // Al soltar recuperarán exactamente las curvas de la proyección final.
   if(quick){
+   pose.points=projected;
    if(following)loopMotion.project();
    return;
   }
@@ -433,6 +474,7 @@ const explorer3d=(()=>{
   if(typeof motion!=='undefined')motion.orient?.(0,0,1);
   loopMotion.release();
   lastGraph=null;pose=null;
+  if(!graph)return;
   for(const [depth,{lines}] of graph.mounted){
    lines.removeAttribute('transform');
    const bundle=groups.get(lines);
@@ -447,7 +489,8 @@ const explorer3d=(()=>{
    for(const i of graph.bands[depth]){
     const el=graph.records[i].el;
     if(!el)continue;
-    focusCover(el,0);
+    const paint=lens.get(el);
+    if(paint){focusCover(el,paint,0);lens.delete(el)}
     for(const name of ['transform','z-index','--air','--bandInverse','--tilt'])el.style.removeProperty(name);
     el.classList.remove('obscured3d');
     el.classList.remove('behind3d');
@@ -461,14 +504,20 @@ const explorer3d=(()=>{
   toggle.title=enabled?tr('Volver al mapa 2D','Back to the 2D map'):tr('Explorar en 3D','Explore in 3D');
   toggle.setAttribute('aria-label',toggle.title);
  }
- toggle.onclick=()=>{
-  enabled=!enabled;
-  cancelClick();$('trace').hidden=true;
+ function syncView(){
   syncLabel();
   plane.classList.toggle('spaceView',enabled);
+  syncMapGestures(enabled);
+ }
+ syncView();
+ toggle.onclick=()=>{
+  revision++;
+  enabled=!enabled;
+  save('mapDimension',enabled?'3d':'2d');
+  syncView();
   if(!enabled){leave();return}
   setTransform();
-  notify(tr('Activa Girar para explorar la galaxia o arrastra para moverte.','Turn on Rotate to explore the galaxy or drag to pan.'),3200);
+  notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
- return {get enabled(){return enabled},render,reset,orbit,syncLabel};
+ return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,syncLabel};
 })();

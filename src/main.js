@@ -20,9 +20,10 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='0')fit();
 });
 countVisit();
-startChart();
+const chartReady=startChart();
 restoreService();
 resumeTransfer();
+automaticVideo.start(chartReady);
 
 // Solo páginas públicas del dominio principal. No medir devoluciones de OAuth,
 // búsquedas ni cambios de canción. Una transición del mapa no es una visita.

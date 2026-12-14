@@ -19,7 +19,7 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
 });
 
-function menu(){
+function menu(visualViewport){
  const calls=[],elements={},view={};
  const $=id=>elements[id]??={
   id,attrs:{},textContent:id,style:{},visible:false,click:()=>calls.push(id),
@@ -48,7 +48,7 @@ function menu(){
   panel:{querySelectorAll:()=>view.buttons,querySelector:()=>view.picker={}},dismiss:()=>calls.push('close'),
   query:{addEventListener(){},focus:()=>calls.push('focus'),blur:()=>calls.push('blur')},
   document:Object.assign($('document'),{querySelector:()=>bar}),
-  window:Object.assign($('window'),{innerWidth:320,innerHeight:568}),
+  window:Object.assign($('window'),{innerWidth:320,innerHeight:568,visualViewport}),
   results:{hidden:true},search:()=>calls.push('search'),closeSearch:()=>calls.push('clear')
  };
  Function(...Object.keys(env),read('features/mobile/menu.js'))(...Object.values(env));
@@ -108,6 +108,41 @@ test('En pantallas estrechas, abrir la búsqueda habilita el campo antes de darl
  $('cancelFind').visible=true;
  $('searchZone').events.keydown({key:'Escape',preventDefault(){},stopPropagation(){calls.push('stop')}});
  assert.deepEqual(calls.slice(-4),['stop','clear','blur','return']);
+});
+
+test('La lupa sigue al teclado móvil sin desplazar el mapa y deja de hacerlo al cerrar',()=>{
+ const events={},viewport={height:568,offsetTop:0,addEventListener:(name,fn)=>events[name]=fn};
+ const {$}=menu(viewport),bar=$('header'),css={};
+ bar.style.setProperty=(name,value)=>css[name]=value;
+ bar.classList.contains=()=>false;
+ events.resize();
+ assert.deepEqual(css,{});
+ $('mobileSearch').onclick();
+ assert.deepEqual(css,{'--visible-height':'568px','--keyboard':'0px'});
+ bar.classList.contains=name=>name==='finding';
+ viewport.height=308;
+ events.resize();
+ assert.deepEqual(css,{'--visible-height':'308px','--keyboard':'260px'});
+ viewport.offsetTop=80;
+ events.scroll();
+ assert.equal(css['--keyboard'],'180px');
+ viewport.height=568;
+ events.resize();
+ assert.equal(css['--keyboard'],'0px');
+ bar.classList.contains=()=>false;
+ viewport.height=250;
+ events.resize();
+ assert.equal(css['--visible-height'],'568px');
+});
+
+test('La etiqueta queda sobre la barra móvil incluso con zona segura y bajo la barra de escritorio',()=>{
+ const {$}=menu(),hint=$('headerHint'),button=$('songs');
+ button.visible=true;
+ button.events.pointerenter({pointerType:'mouse'});
+ assert.equal(hint.style.top,'56px');
+ button.getBoundingClientRect=()=>({top:488,bottom:528,left:90,width:40,height:40});
+ $('header').events.click({target:button,pointerType:'touch'});
+ assert.equal(hint.style.top,'450px');
 });
 
 test('La etiqueta sigue al botón y a su idioma sin duplicar el título nativo',()=>{

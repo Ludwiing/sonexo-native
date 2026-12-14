@@ -8,7 +8,7 @@ const source=['previews','next-in-loop','affinity-loop','loop-motion','player'].
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
-function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -61,11 +61,12 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
   resumeAudio(){calls.at(-1).cb.playing()},
   seek(f){seek.push(f)}
  };
- const videos=[];
+ const videos=[],prepared=[],cancelled=[],stopped=[];
  const youtubePlayback={
   allowPreviewFallback:false,url:'https://www.youtube.com/watch?v=0123456789a',
   async play(v,cb){videos.push({v,cb});cb.playing()},
-  stop(){},pause(){videos.at(-1).cb.pause()},resumeAudio(){videos.at(-1).cb.playing()}
+  prepare(v){prepared.push(v.id)},cancelPreparation(){cancelled.push(true)},
+  stop(v){stopped.push(v?.id)},pause(){videos.at(-1).cb.pause()},resumeAudio(){videos.at(-1).cb.playing()}
  };
  const graph={records:[]};
  const env={
@@ -75,7 +76,7 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
   allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:()=>({criteria:["style","tempo"]}),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
   validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube'},serviceName:'apple',youtubePlayback,
-  currentService:()=>connected?provider:null,pendingService,appleSessionProblem
+  automaticVideo:auto==null?undefined:{enabled:()=>auto},currentService:()=>connected?provider:null,pendingService,appleSessionProblem
  };
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
@@ -86,7 +87,7 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
  return {...api,$,tracks,graph,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
-  videos,tapYouTube:()=>tapButton($('playYouTube'))};
+  prepared,cancelled,stopped,videos,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
 test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usada en la siguiente',async()=>{
@@ -108,16 +109,66 @@ test('YouTube sustituye la canción actual sin perder el álbum ni la cuenta usa
  assert.equal($('playYouTube').getAttribute('aria-pressed'),'false');
 });
 
-test('Un toque inicia el video sin esperar por Apple y reintentar conserva YouTube',async()=>{
+test('Un fallo de YouTube abre la muestra sin esperar la autorización de Apple',async()=>{
  const {tapYouTube,videos,$,audio,calls,messages}=setup({mobile:true,pendingService:new Promise(()=>{})});
  tapYouTube();await flush();
  assert.equal(videos.length,1);
- videos[0].cb.error('Abre YouTube');
- assert.equal(messages.at(-1),'Abre YouTube');
- $('toggleAudio').onclick();await flush();
+ videos[0].cb.error('Abre YouTube');await flush();
+ assert.match(messages.at(-1),/Apple Music/);
+ assert.match(audio.src,/api\/preview/);
+ assert.equal($('listenMore').textContent,'Videos');
+ assert.equal($('listenMore').hidden,false);
+ assert.equal(audio.paused,false);
+ assert.equal(calls.length,0);
+ tapYouTube();await flush();
  assert.equal(videos.length,2);
  assert.equal(audio.src,undefined);
- assert.equal(calls.length,0);
+});
+
+test('YouTube automático comienza con la selección y descarta errores de videos anteriores',async()=>{
+ const {tracks,followServiceSelection,videos,calls,audio,current,$}=setup({connected:false,auto:true});
+ await followServiceSelection(tracks[0]);await followServiceSelection(tracks[0]);
+ assert.equal(videos.length,1);
+ videos[0].cb.blocked();assert.equal(audio.src,undefined);
+ assert.equal($('toggleAudio').disabled,false);
+ await followServiceSelection(tracks[1]);
+ videos[0].cb.error('Error de la primera pista');
+ assert.equal(current(),tracks[1]);assert.equal(videos.length,2);
+ assert.equal(audio.src,undefined);assert.equal(calls.length,0);
+ videos[1].cb.error('Error');await flush();
+ assert.equal(audio.paused,false);
+ await followServiceSelection(tracks[2]);assert.equal(videos.length,3);
+ assert.equal(audio.paused,true);
+});
+
+test('Con YouTube automático desactivado, un video manual no reproduce otro al navegar',async()=>{
+ const {tracks,followServiceSelection,tapYouTube,videos}=setup({connected:false,auto:false});
+ await followServiceSelection(tracks[0]);assert.equal(videos.length,0);
+ tapYouTube();await flush();await followServiceSelection(tracks[1]);assert.equal(videos.length,1);
+});
+
+test('El loop prepara una sola vez el video que corresponde y lo entrega al visor al terminar',async()=>{
+ const {tracks,graph,$,followServiceSelection,prepared,stopped,videos,navigator,document}=setup({connected:false,auto:true});
+ const [one,two,three]=tracks;
+ graph.records=[{v:two,depth:0,parent:-1,score:6},{v:three,depth:0,parent:-1,score:9}];
+ await followServiceSelection(one);$('playerLoop').onclick();
+ const cb=videos[0].cb;
+ cb.progress(.2,215);
+ document.hidden=true;cb.progress(.45,215);document.hidden=false;
+ navigator.connection={saveData:true};cb.progress(.5,215);navigator.connection.saveData=false;
+ assert.deepEqual(prepared,[]);
+ cb.progress(.55,215);cb.progress(.9,215);
+ assert.deepEqual(prepared,[three.id]);assert.equal(videos.length,1);
+ cb.ended();await flush();
+ assert.equal(stopped.at(-1),three.id);assert.equal(videos[1].v,three);
+});
+
+test('Desactivar el loop cancela la preparación sin detener el video',async()=>{
+ const {tracks,graph,$,followServiceSelection,prepared,cancelled,videos,isRunning}=setup({connected:false,auto:true});
+ graph.records=[{v:tracks[1],depth:0,parent:-1,score:6}];
+ await followServiceSelection(tracks[0]);$('playerLoop').onclick();
+ videos[0].cb.progress(.7,180);$('playerLoop').onclick();
+ assert.equal(prepared.length,1);assert.equal(cancelled.length,1);assert.ok(isRunning());
 });
 
 test('El botón del álbum controla la sesión, el progreso y el avance de la cola',async()=>{

@@ -74,6 +74,7 @@ const scripts = [
   'features/player/lyric-reader.js',
   'features/map/lyric-affinity.js',
   'features/account/account.js',
+  'features/player/youtube-controls.js',
   'features/playlist/mix.js',
   'features/playlist/transfer.js',
   'features/playlist/playlist.js',

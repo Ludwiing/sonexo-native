@@ -122,7 +122,7 @@ test('Busca por artista, canción y MBID, reutiliza el resultado y comunica las 
  await api.play(other,callbacks);
  const [[url,options]]=requests;
  assert.equal(url.pathname,'/api/youtube');
- assert.deepEqual(Object.fromEntries(url.searchParams),{artist:other.artist,title:other.title,mbid:other.a.ids.otra});
+ assert.deepEqual(Object.fromEntries(url.searchParams),{artist:other.artist,title:other.title,mbid:other.a.ids.otra,details:'1'});
  assert.equal(options.credentials,'omit');
  assert.equal(api.url,watch(custom));
  assert.equal(api.allowPreviewFallback,false);
@@ -273,4 +273,178 @@ test('Ante una espera a cero, agota la búsqueda de otra edición antes de dar u
  players[1].ready();players[1].state(1);
  assert(!api.buffering);assert(!events.some(e=>e[0]==='error'));
  api.stop();
+});
+
+test('La lista reúne enlaces manuales, API, catálogo y reserva sin crear reproductores ni aceptar URLs del servidor',async()=>{
+ const song={artist:'Drake',title:'God’s Plan',t:'God’s Plan',a:{}};
+ const {api,players,requests,scriptsAdded}=setup({fetch:async()=>({ok:true,json:async()=>({
+  id:custom,alternatives:[video,'inválido',custom],
+  candidates:[{id:video,title:'  Video oficial ',channel:'  Canal ',url:'https://example.org'},
+   {id:custom,title:{text:'Falso'}},{id:'unknown1234',title:'Intruso'}]
+ })})});
+ assert.equal(api.assign(song,watch(custom)),true);
+ assert.equal(api.choose(song,'unknown1234'),false);
+ assert.equal(requests.length,0);
+ const items=await api.candidates(song);
+ assert.deepEqual(items.map(item=>item.id),[custom,video,'xpVfcZ0ZcFM','FrsOnNxIrg8']);
+ assert.deepEqual(items[0],{id:custom,title:song.title,channel:'',url:watch(custom)});
+ assert.deepEqual(items[1],{id:video,title:'Video oficial',channel:'Canal',url:watch(video)});
+ assert.deepEqual(await api.candidates(song),items);
+ assert.equal(requests.length,1);assert.equal(players.length,0);assert.equal(scriptsAdded.length,0);
+});
+
+test('Una selección es temporal y omite los videos restringidos al avanzar tras otro error',async()=>{
+ const store=new Map();
+ const {api,players,callbacks,timers}=setup({store,fetch:async()=>({ok:true,json:async()=>({
+  id:custom,alternatives:[video,'another_id2']
+ })})});
+ await api.candidates(other);
+ assert.equal(api.choose(other,video),true);
+ api.stop();
+ await api.play(other,callbacks);assert.equal(api.url,watch(video));
+ players.at(-1).ready();players.at(-1).state(1);
+ await api.play(other,callbacks);assert.equal(api.url,watch(custom));
+ players.at(-1).events.onError({data:100});
+ assert.deepEqual(api.failedIds(other),[custom]);
+ assert.deepEqual(api.failedIds(track),[]);
+ assert.equal(api.choose(other,'another_id2'),true);
+ await api.play(other,callbacks);
+ assert.equal(api.url,watch('another_id2'));
+ players.at(-1).events.onError({data:150});
+ assert.equal(api.url,watch(video));
+ assert.deepEqual(api.failedIds(other),[custom,'another_id2']);
+ assert.equal(store.size,0);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Affinity Loop prepara una sola búsqueda y el SDK, sin otro iframe, cuando se solicita',async()=>{
+ const {api,requests,window,players,scriptsAdded,timers,$}=setup({fetch:async()=>response(custom)});
+ const sdk=window.YT;delete window.YT;
+ const first=api.prepare(other),second=api.prepare(other);
+ assert.equal(first,second);
+ const list=api.candidates(other);
+ await flush();
+ assert.equal(requests.length,1);assert.equal(scriptsAdded.length,1);
+ window.YT=sdk;window.onYouTubeIframeAPIReady();
+ assert.equal(await first,true);assert.equal((await list)[0].id,custom);
+ assert.equal(players.length,0);assert.equal($('youtubeDock').hidden,true);
+ await api.prepare(other);
+ assert.equal(requests.length,1);assert.equal(scriptsAdded.length,1);assert.equal(timers.size,0);
+});
+
+test('Una preparación se puede cancelar, compartir con la lista o transferir al inicio de reproducción',async()=>{
+ let resolve;
+ const {api,requests,callbacks,players,timers}=setup({fetch:()=>new Promise(done=>resolve=done)});
+ const abandoned=api.prepare(other);
+ api.cancelPreparation();assert(requests[0][1].signal.aborted);
+ resolve(response(custom));assert.equal(await abandoned,false);
+ assert.equal(api.link(other),'');
+ const active=api.prepare(other);
+ api.stop(other);
+ const now=api.play(other,callbacks);
+ assert.equal(requests.length,2);
+ assert(!requests[1][1].signal.aborted);
+ resolve(response(video));await Promise.all([now,active]);
+ assert.equal(api.url,watch(video));assert.equal(players.length,1);
+ const next={...other,title:'Otro tema'};
+ const pending=api.prepare(next);
+ const list=api.candidates(next);
+ api.cancelPreparation();assert(!requests[2][1].signal.aborted);
+ resolve(response(custom));await pending;
+ assert.equal((await list)[0].id,custom);assert.equal(api.url,watch(video));
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('No hay preparación especulativa con ahorro de datos, conexión ausente o pestaña oculta',async()=>{
+ const {api,window,document,requests,scriptsAdded}=setup();
+ window.navigator={connection:{saveData:true}};
+ assert.equal(await api.prepare(other),false);
+ window.navigator={onLine:false};
+ assert.equal(await api.prepare(other),false);
+ window.navigator={};document.hidden=true;
+ assert.equal(await api.prepare(track),false);
+ assert.equal(requests.length,0);assert.equal(scriptsAdded.length,0);
+});
+
+test('Un bloqueo de autoplay sigue esperando al usuario aunque lleguen estados de carga tardíos',async()=>{
+ const {api,callbacks,players,timers,events,requests}=setup();
+ callbacks.blocked=()=>events.push(['blocked']);
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.events.onAutoplayBlocked();p.state(3);p.state(2);
+ assert.equal(events.at(-2)[0],'blocked');assert.match(events.at(-1)[1],/Pulsa/);
+ assert.equal(timers.size,0);assert.equal(requests.length,0);assert.deepEqual(api.failedIds(track),[]);
+ p.state(1);assert.equal(events.at(-2)[0],'playing');
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Un iframe debe superar la mitad visible antes de cargar el video y antes de reproducir',async()=>{
+ const {api,callbacks,document,window,players,listeners,timers,$}=setup();
+ let left=200,check;
+ Object.assign(window,{innerWidth:300,innerHeight:400,IntersectionObserver:class{
+  constructor(fn){check=fn}observe(){}disconnect(){check=null}
+ }});
+ document.hidden=true;
+ await api.play(track,callbacks);
+ const [frame]=$('youtubeFrame').children;
+ assert.equal(frame.src,undefined);assert.equal(players.length,0);
+ frame.getBoundingClientRect=()=>({left,top:0,right:left+200,bottom:200,width:200,height:200});
+ document.hidden=false;listeners.visibilitychange();
+ assert.equal(frame.src,undefined);assert.equal(players.length,0);
+ left=190;check();assert.equal(players.length,1);assert.equal(check,null);
+ left=201;players[0].ready();assert.deepEqual(players[0].calls,[]);
+ left=0;check();assert.deepEqual(players[0].calls,['play']);assert.equal(check,null);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Solo un video finalizado entrega el mismo visor al siguiente ID preparado sin adelantar la reproducción',async()=>{
+ const {api,callbacks,players,events,timers,requests}=setup({fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ const [p]=players;
+ let actual=video;
+ p.getVideoUrl=()=>watch(actual);
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ await api.prepare(other);
+ assert.deepEqual(p.calls,['play']);assert.equal(api.url,watch(video));assert.equal(players.length,1);
+ p.state(0);api.stop(other);await api.play(other,callbacks);
+ assert.deepEqual(p.calls,['play',['load',custom]]);
+ assert.equal(api.url,watch(custom));assert.equal(players.length,1);assert.equal(requests.length,1);
+ assert.match(p.frame.title,/Otra/);
+ events.length=0;
+ p.state(0);p.state(1);
+ assert.deepEqual(events,[]);
+ actual=custom;p.state(1);assert.equal(events.at(-2)[0],'playing');
+ api.stop(track);await api.play(track,callbacks);
+ assert.equal(players.length,2);assert.equal(p.calls.at(-1),'destroy');
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('El visor se libera al abandonar el relevo y se sustituye si el SDK no acepta el siguiente ID',async()=>{
+ for(const abandon of [true,false]){
+  const {api,callbacks,players,timers,$}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.loadVideoById=()=>{throw Error('Fallo del SDK')};
+  p.ready();p.state(1);p.state(0);api.stop(track);
+  if(abandon)await flush();else await api.play(track,callbacks);
+  assert.equal(players.length,abandon?1:2);assert.equal(p.calls.at(-1),'destroy');
+  assert.equal($('youtubeDock').hidden,abandon);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Cerrar un panel durante la preparación reanuda el inicio pendiente y detenerlo libera los observadores',async()=>{
+ const {api,callbacks,players,window,overlay,timers}=setup();
+ let panel;
+ window.MutationObserver=class{
+  constructor(fn){panel=fn}observe(){}disconnect(){panel=null}
+ };
+ overlay.hidden=false;await api.play(track,callbacks);
+ assert.equal(players.length,0);
+ overlay.hidden=true;panel();assert.equal(players.length,1);assert.equal(panel,null);
+ overlay.hidden=false;players[0].ready();
+ const late=panel;
+ api.stop();assert.equal(panel,null);assert.equal(timers.size,0);
+ overlay.hidden=true;late();assert.deepEqual(players[0].calls,['destroy']);
 });

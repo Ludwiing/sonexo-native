@@ -74,8 +74,8 @@ function startChart() {
   go(topSong);
   const endpoint = location.hostname.endsWith('.chatgpt.site') ?
     'https://sonexo-music.vercel.app/api/chart' : './api/chart';
-  const initial = renderId;
-  fetch(endpoint,{credentials:'omit', signal:AbortSignal.timeout(7000)})
+  const initial = renderId, camera = explorer3d.revision;
+  return fetch(endpoint,{credentials:'omit', signal:AbortSignal.timeout(7000)})
     .then(r=>r.ok?r.json():null)
     .then(async entry=>{
       if (!validChart(entry) || entry.date < topChart.date) return;
@@ -87,9 +87,10 @@ function startChart() {
       topChart=entry;topSong=song;
       const badge=document.querySelector('.chartBadge');
       if (badge) badge.outerHTML=chartBadge(cur);
-      // Una consulta lenta no debe interrumpir al usuario.
+      // Empezar en 3D permite actualizar el número uno. Una respuesta
+      // tardía respeta el giro o el cambio de vista que ya hizo el usuario.
       if (!same && initial===renderId && overlay.hidden && results.hidden &&
-          !currentSample && !level && !tx && !ty && !explorer3d.enabled && !query.value) {
+          !currentSample && !level && !tx && !ty && camera===explorer3d.revision && !query.value) {
         trail=[]; at=-1; views.length=0; savedGraphs.clear();
         go(song);
       }

@@ -78,11 +78,13 @@ La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](
 
 ### Navegación en 3D
 
+La primera visita abre el mapa en **3D** con **Girar** activo. El mapa gira cuando arrastras. Desactiva Girar para desplazar la cámara o pulsa 3D para volver a la vista plana. Sonexo conserva ambas preferencias por separado. En el teléfono, la barra de navegación está abajo, el buscador despliega los resultados hacia arriba y los controles del reproductor quedan justo encima de la barra.
+
 En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. En 2D se suavizan las capas muy comprimidas. En 3D el foco se sitúa en el plano central. Las imágenes que se acercan mucho a la cámara y las alejadas se desenfocan con una transición gradual. La portada central, la estrella, la selección y los nombres siguen nítidos. En gestos rápidos el filtro se suspende hasta que la cámara se estabiliza. El zoom por sí solo no reduce la opacidad de la carátula. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
 
 | Acción | Control |
 | --- | --- |
-| Desplazarte libremente | Arrastra con el botón izquierdo o con un dedo. En el trackpad desliza dos dedos. Con la rueda pulsada puedes desplazarte incluso en modo **Girar**. |
+| Desplazarte libremente | Desactiva **Girar** y arrastra con el botón izquierdo o con un dedo. En el trackpad desliza dos dedos. Con la rueda pulsada puedes desplazarte incluso en modo **Girar**. |
 | Girar 360° en ambos ejes | Arrastra con el botón derecho o activa **Girar** y arrastra con el mouse o un dedo. Mayús invierte el modo del botón izquierdo. También puedes girar dos dedos en pantalla o deslizar dos dedos en el trackpad con **Girar** o Alt. El giro evita seleccionar portadas. |
 | Cambiar el zoom | Usa la rueda o pellizca con dos dedos. El zoom sigue el puntero o el centro del gesto y permite acercarte hasta el 400 %. |
 | Volver al centro | Pulsa el porcentaje, el nivel o **Centrar mapa**. |
@@ -136,6 +138,7 @@ Sonexo guarda estos datos por sitio y navegador cuando el almacenamiento está d
 | Local | `language`, `stillMap`, `weights`, `affinityPreset` | Idioma automático o elegido, preferencia de movimiento y perfil con sus pesos de afinidad. |
 | Local | `saved`, `recent`, `lastMix` | Guardados, hasta 50 mapas recientes y última playlist con nombre, referencia y pistas. Las referencias externas pueden incluir metadatos del álbum para reconstruir la vista. |
 | Local | `chart`, `harmony` | Última edición identificada del ranking y correcciones personales de acordes y estructura. |
+| Local | `mapDimension`, `mapDrag`, `youtubeSize`, `youtubeAutoplay` | Vista y gesto del mapa, tamaño del visor e inicio automático de YouTube. |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Servicio elegido, indicador para intentar recuperar la sesión de Apple Music y hasta 200 asociaciones manuales de canción y video. |
 | Sesión | `sonexo.playback.pkce`, `sonexo.playback.session`, `sonexo.playback.client` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
 | Sesión | `sonexo.spotify.pending.v1` | [Exportación a Spotify](src/services/spotify.js) guarda la lista y los datos de autorización pendientes durante la redirección. |
@@ -373,7 +376,7 @@ Para mantener las conexiones al girar, `render` elimina las matrices de escala 2
 
 [events.js](src/features/map/events.js) registra los punteros por `pointerId`. El arrastre normal empieza a los 6 px. Con dos dedos calcula traslación por el cambio del punto medio, zoom por el cociente de distancias y giro por la diferencia angular, con una zona muerta de 0,12 radianes. En Safari convierte las escalas absolutas en incrementos y evita aplicar dos veces un gesto ya descrito por los punteros. El filtrado de clics sintéticos evita seleccionar una portada después de arrastrar.
 
-`scheduleMapTransform` agrupa eventos continuos mediante `requestAnimationFrame`. Durante el movimiento se genera a lo sumo una capa nueva por cuadro. Un desplazamiento puro reutiliza las curvas. En un pellizco rápido sin cambio de ángulo ni Affinity Loop activo, la vista 3D aplica una matriz por grupo HTML y SVG hasta la proyección definitiva. [motion.js](src/features/motion/motion.js) limita los destellos simultáneos a tres en móvil y cinco en escritorio, y respeta la preferencia de movimiento reducido.
+`scheduleMapTransform` agrupa eventos continuos mediante `requestAnimationFrame`. Durante el movimiento se genera a lo sumo una capa nueva por cuadro. Un desplazamiento puro reutiliza las curvas. En un pellizco rápido sin cambio de ángulo ni Affinity Loop activo, la vista 3D aplica una matriz por grupo HTML y SVG hasta la proyección definitiva. [motion.js](src/features/motion/motion.js) limita los destellos simultáneos a uno en equipos de menor capacidad o con varias capas abiertas y a tres en el resto. Se detiene al ocultar la pestaña y respeta las preferencias de movimiento reducido y ahorro de datos. El fondo móvil conserva el paralaje sin animar permanentemente las texturas grandes. La proyección reutiliza las propiedades de estilo y geometría que permanecen iguales entre dos cuadros. Al alejarse, los enlaces mantienen un mínimo de grosor y contraste. Los que parten del centro son más intensos y la mejor afinidad mantiene su estrella dorada.
 
 En los arrastres táctiles y en redes densas de cuatro capas visibles o más, la vista rápida aplaza el trazado de las guías orbitales y el ajuste de opacidad de los enlaces. Las conexiones principales siguen a las portadas. Al terminar el gesto se recupera el detalle. Con rueda o panel táctil, la pausa que cierra una ráfaga es de 130 ms. El [halo de color](src/features/motion/motion.css) acompaña el desenfoque al ocultarse las etiquetas. Al hacer clic en una canción en modo Girar, pasa al frente sin perder la escala. Desplazar el puntero durante el gesto permite girar sin seleccionar una canción.
 
@@ -403,9 +406,14 @@ La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth c
 
 ### Videos de YouTube
 
-Con un servicio activo y reproduciendo, seleccionar una nueva canción como centro en el mapa cambia la pista del mismo servicio. Si está en pausa, puedes seguir explorando. Abrir la ficha de afinidad o recorrer el historial tampoco empieza a reproducir audio.
 
-Pulsa **YouTube** junto a la portada central de la canción o selecciónalo en **Tu música**. Si hay un video disponible que permite la inserción, Sonexo lo reproduce en un [reproductor visible](src/services/youtube-playback.js). Pulsa ▶ dentro del video si el navegador bloquea el inicio. Abrir un panel u ocultar la pestaña pausa el video. Si el video falta o está restringido, abre YouTube o pega un enlace de YouTube o YouTube Music en **Tu música** y pulsa **Reproducir video**. Usa **Otro video** para cambiarlo.
+**Tu música → YouTube automático** controla el inicio al abrir el mapa y al confirmar otra canción. Está activo en la primera visita. Al iniciar, Sonexo espera hasta 1,25 segundos a que se actualice la lista global. Una búsqueda, un panel abierto o un cambio de selección cancela ese inicio. Mirar una ficha, girar o recorrer el historial no cambia la pista. Si has elegido Apple Music o Spotify, esa cuenta conserva la prioridad. Con esas cuentas, seleccionar una canción cambia la pista solo durante la reproducción. Con la opción automática desactivada todavía puedes pulsar **YouTube** en una canción concreta.
+
+El [visor](src/services/youtube-playback.js) intenta iniciar el video al estar visible en primer plano. Si el navegador impide el inicio con audio, pulsa ▶ dentro del video. Abrir un panel u ocultar la pestaña pausa el video. Usa los botones de la franja superior para reducir, ampliar, mover o cerrar el visor. La vista reducida conserva el video visible y los controles de YouTube.
+
+Cuando se agotan los videos disponibles, Sonexo avisa y busca un fragmento de Apple Music para la misma canción. **Videos** en el reproductor y **Otro video** en el visor abren las [alternativas](src/features/player/youtube-controls.js). Puedes elegir una versión para esta reproducción o guardar un enlace. Si tampoco hay fragmento, puedes reintentar o continuar la cola.
+
+**Affinity Loop** utiliza la misma siguiente canción que marca la estrella. Al llegar al 40 % del video o al quedar hasta 35 segundos, prepara los identificadores de la próxima pista y el reproductor oficial. Evita consultas anticipadas con ahorro de datos, en segundo plano o sin conexión. Al cambiar de destino descarta la preparación anterior. Si la pista ya se resolvió y el video acabó, el visor usa `loadVideoById` sobre el mismo reproductor. La reproducción del siguiente video comienza después de finalizar el actual. La duración de la transición depende de YouTube y de la conexión.
 
 Tu enlace se guarda en el navegador y tiene prioridad sobre el [catálogo incluido](src/data/youtube.js). Para otras canciones, [`/api/youtube`](api/youtube.js) consulta los enlaces de las grabaciones identificadas en MusicBrainz. Con una clave de YouTube Data API se amplía la búsqueda y se comprueban la privacidad y el permiso de inserción. Si el reproductor rechaza el video, Sonexo prueba otras coincidencias sin repetir las que ya fallaron. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
@@ -467,7 +475,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |
 | [`/api/musickit`](api/musickit.js) | GET desde la app | Token de desarrollador firmado y fecha de vencimiento. Si la firma no está disponible devuelve 503. La clave de firma se queda en el servidor. |
-| [`/api/youtube`](api/youtube.js) | GET con `artist`, `title` y, opcionalmente, `mbid` | Devuelve un identificador de video o `null`. Valida la entrada, rechaza consultas marcadas como externas al sitio y comparte solicitudes idénticas en curso. |
+| [`/api/youtube`](api/youtube.js) | GET con `artist`, `title` y, opcionalmente, `mbid` y `details=1` | Devuelve el ID preferido, si existe, y alternativas. Con `details=1` añade hasta cinco candidatos con título y canal cuando están disponibles. Valida la entrada, rechaza consultas marcadas como externas al sitio y comparte solicitudes idénticas en curso. |
 
 Con el servidor iniciado, consulta `curl -i http://127.0.0.1:3000/api/chart` y `curl -i http://127.0.0.1:3000/api/artists`. Comprueba la fecha de corte de cada lista y si la semanal procede del archivo.
 

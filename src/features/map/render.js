@@ -334,7 +334,7 @@ function showBranches(continuous=false){
   const z=layerScale(d,base);
   // La franja interior acumula más cruces. Atenuar por capa, sin
   // recorrer los enlaces individuales ni afectar la estrella.
-  if(!quickMap)lines.style.setProperty('--bandLight',(.45+.55*Math.min(1,z)).toFixed(3));
+  if(!quickMap)lines.style.setProperty('--bandLight',(.90+.10*Math.min(1,z)).toFixed(3));
   if(!explorer3d.enabled)group.style.transform='scale('+z+')';
   if(!quickMap||d===graph.records[graph.leader]?.depth)group.style.setProperty('--bandInverse',1/z);
   group.classList.toggle('tiny',z<.42);

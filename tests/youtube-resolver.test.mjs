@@ -24,7 +24,8 @@ async function mock(t,replies=[],key='') {
     calls.push({url:new URL(url),options,time:Date.now()});
     const data=replies.shift();
     if (data instanceof Error) throw data;
-    return Response.json(data || {});
+    if (data instanceof Response) return data;
+    return Response.json((await data) || {});
   });
   async function get(params=query,method='GET',headers={}) {
     const output={headers:{},setHeader(k,v){this.headers[k]=v},end(body){this.data=JSON.parse(body)}};
@@ -37,7 +38,8 @@ async function mock(t,replies=[],key='') {
 test('YouTube rechaza entradas no válidas y no hace consultas externas',async t=>{
   const {calls,get}=await mock(t);
   for (const suffix of ['?artist=ACDC','?artist=&title=Song',query+'&artist=x',query+'&mbid=x',
-    query+'&key=xx','?artist=x&title=%00',query+'&other=1','?artist=a&title='+'z'.repeat(201)]) {
+    query+'&key=xx','?artist=x&title=%00',query+'&other=1','?artist=a&title='+'z'.repeat(201),
+    query+'&details=11',query+'&details=1&details=1']) {
     assert.equal((await get(suffix)).statusCode,400);
   }
   assert.equal((await get(query,'POST')).statusCode,405);
@@ -90,6 +92,12 @@ test('No filtra errores de los proveedores ni agota la cuota durante una ráfaga
   await get();
   assert.equal(calls.length,2);
 });
+test('Respeta el plazo de MusicBrainz antes de buscar más alternativas tras una respuesta 429',async t=>{
+  const {get,calls}=await mock(t,[new Response(null,{status:429,headers:{'Retry-After':'30'}})]);
+  assert.deepEqual((await get(direct+'&details=1')).data,{id:null});
+  assert.deepEqual((await get(query)).data,{id:null});
+  assert.equal(calls.length,1);
+});
 test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia',async t=>{
   const {get,calls}=await mock(t,[],'dummy-key');
   const results=await Promise.all(Array.from({length:15},(_,i)=>get(query+i)));
@@ -110,6 +118,45 @@ test('Sin clave acepta enlaces alternativos de la grabación correcta y permite 
   for(const origin of ['https://otherchatgpt.site','https://sonexo.chatgpt.site.evil','http://sonexo.chatgpt.site'])
     assert.equal((await get(direct,'GET',{...headers,origin})).statusCode,403);
   assert.equal(calls.length,1);
+});
+test('Con details=1 comparte la consulta breve y describe cada vínculo de MusicBrainz sin inventar el canal',async t=>{
+  const {get,calls}=await mock(t,[{...row,relations:[
+    rel('https://youtu.be/'+video),rel('https://music.youtube.com/watch?v=also_valid1'),
+    rel('https://www.youtube.com/watch?v='+video),rel('https://youtu.be/hidden_id01',{ended:true})
+  ]}]);
+  const [brief,details]=await Promise.all([get(direct),get(direct+'&details=1')]);
+  assert.deepEqual(brief.data,{id:video,alternatives:['also_valid1']});
+  assert.deepEqual(details.data,{...brief.data,candidates:[
+    {id:video,title,channel:''},{id:'also_valid1',title,channel:''}
+  ]});
+  assert.deepEqual((await get(direct+'&details=1')).data,details.data);
+  assert.equal(calls.length,1);
+});
+test('Consulta en paralelo y devuelve solo los metadatos insertables, en el orden de reproducción',async t=>{
+  let resolve;
+  const promise=new Promise(done=>{resolve=done});
+  const other='also_valid1',unlisted='not_listed1',upcoming='forthcoming',label='Band & Label';
+  const {get,calls}=await mock(t,[promise,{items:[
+    item(artist+' - '+title,'Band &amp; Label',other),
+    item(title,artist,unlisted),item(title+' (Official Video)',artist)
+  ]},{items:[
+    playable(other),playable(unlisted,{privacyStatus:'unlisted'}),
+    {...playable(upcoming),snippet:{title,channelTitle:artist,liveBroadcastContent:'upcoming'}},
+    {...playable(video),snippet:{title:artist+' – '+title,channelTitle:artist}}
+  ]}],'dummy-key');
+  const pending=get(direct+'&details=1');
+  const inFlight=calls.map(c=>c.url.hostname);
+  resolve({...row,relations:[rel('https://youtu.be/'+video),rel('https://youtu.be/'+upcoming)]});
+  const result=await pending;
+  assert.deepEqual(inFlight,['musicbrainz.org','www.googleapis.com']);
+  assert.equal(calls.length,3);
+  assert.match(calls[2].url.searchParams.get('fields'),/snippet\(title,channelTitle,liveBroadcastContent\)/);
+  assert.deepEqual(result.data,{id:video,alternatives:[other],candidates:[
+    {id:video,title:artist+' – '+title,channel:artist},
+    {id:other,title:artist+' - '+title,channel:label}
+  ]});
+  assert.deepEqual((await get(direct)).data,{id:video,alternatives:[other]});
+  assert.equal(calls.length,3);
 });
 test('Sin clave prueba la siguiente ficha si la primera no contiene el videoclip',async t=>{
   const next={...row,id:mbid.slice(0,-1)+'3',video:false};

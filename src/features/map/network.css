@@ -397,6 +397,11 @@
   opacity: .14;
 }
 
+/* Al explorar una portada lejana el resto del mapa ya está atenuado.
+   Mantener la continuidad de las ramas, especialmente las del centro. */
+#plane.far .wire.muted:not(.best) { opacity: .67 }
+#plane.far .wire.muted:not(.best,.indirect) { opacity: .82 }
+
 #plane .branch:not(.muted):not(.near) {
   stroke: #cba7ae;
   opacity: .23;
@@ -1081,6 +1086,10 @@ body:has(#player:not([hidden])) #details {
 #plane .center .bestPin .art { width: 100%; height: 100%; box-shadow: none; border-radius: 5px }
 #plane .bestPin .winner { width: 17px; right: -9px; top: -9px }
 #plane .band .node.best { z-index: 2310 !important }
+/* La referencia tiene un tamaño mínimo. Cuando se comprimen las órbitas
+   no debe tapar la estrella. En 2D la capa escalada apila sus propios nodos. */
+#plane.deep .band .node.best { z-index: 2600 !important }
+#plane.deep:not(.spaceView) .band:has(.node.best) { z-index: 2590 }
 #plane .band .node.best .coverlink .art { outline: max(2px,calc(1.7px * var(--bandInverse,1))) solid var(--gold); outline-offset: 1px }
 #plane .wire.best .route { stroke: var(--gold); stroke-opacity: 1 }
 #plane .wire.best.muted { opacity: .86 }

@@ -103,3 +103,16 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
 #stage.gesturing #nodes * {
   pointer-events: none !important;
 }
+
+/* En movimiento todas las ramas siguen presentes. Agrupar únicamente las
+   secundarias permite cambiar sus coordenadas una sola vez por capa. */
+#plane.spaceView .movingRoutes {
+  fill: none;
+  pointer-events: none;
+  stroke: var(--red);
+  stroke-width: calc(1.36 * var(--wireScale, 1));
+  stroke-opacity: calc(.40 * var(--wireLight, 1) * var(--bandLight, 1));
+  vector-effect: non-scaling-stroke;
+}
+[data-theme="neon"] #plane.spaceView .movingRoutes { stroke: #a79aff }
+#plane.spaceView .movingRoutes ~ .wire.indirect { display: none }

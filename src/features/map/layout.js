@@ -103,15 +103,15 @@ function flatArc(graph,a,p,deep){
 // La escala absoluta evita que una coincidencia débil parezca intensa
 // solo porque los demás vecinos del nivel tienen la misma puntuación.
 function wireAppearance(p,indirect,genres){
- if(p.rank)return indirect?{width:1.05,opacity:.32}:{width:1.6,opacity:.58};
- if(p.number)return {width:1.4,opacity:.45};
+ if(p.rank)return indirect?{width:1.3,opacity:.38}:{width:1.9,opacity:.65};
+ if(p.number)return {width:1.8,opacity:.60};
  const value=genres?p.strength:p.score/(Number.isFinite(p.seedBpm)?1:24);
  const affinity=Number.isFinite(value)?limit(value,0,1):0;
  const pressure=affinity*affinity;
  // La relación con el centro manda, incluso cuando otra rama tiene
  // una coincidencia local más alta o pertenece al mismo nivel visual.
- const width=indirect?.66+.62*pressure:1.4+2.5*pressure;
- const opacity=indirect?.16+.18*affinity**1.5:.45+.41*affinity**1.5;
+ const width=indirect?1.12+.40*pressure:1.8+2.1*pressure;
+ const opacity=indirect?.31+.12*affinity**1.5:.60+.30*affinity**1.5;
  return {width,opacity};
 }
 function routes(graph,indices,collapsed=false){

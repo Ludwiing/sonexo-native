@@ -21,7 +21,7 @@
 #restoreAffinity .ic { width: 18px; height: 18px }
 
 @media (max-width: 680px) {
-  .bottom { left: 14px; right: 14px; bottom: max(10px,env(safe-area-inset-bottom)) }
+  .bottom { left: 14px; right: 14px }
   .zoom { padding: 0; background: #191a20; border-color: #ffffff10 }
   .zoom .icon { width: 34px; height: 37px }
   .zoom #zoomVal { width: 40px; height: 37px }
@@ -74,7 +74,6 @@
     padding: 8px 9px;
     border: 1px solid #ffffff1c;
     background: #1c1d24fa;
-    bottom: max(7px,env(safe-area-inset-bottom));
     box-shadow: 0 8px 30px #0006;
     gap: 3px;
     border-radius: 19px;
@@ -85,8 +84,6 @@
   #player #seek { height: 13px; margin: 2px 0 0 }
   #player #listenMore { font-weight: 560; max-width: 49px; font-size: 11px }
   #player .icon:not(.sample) { width: 32px; height: 36px }
-  body:has(#player:not([hidden])) main { margin-bottom: 73px }
-  body:has(#player:not([hidden])) #toast { bottom: 130px }
   #toast { max-width: 93vw; min-width: min(250px,82vw); font-size: 13px }
 }
 @keyframes phonePanel {
@@ -107,7 +104,6 @@
 }
 
 @media (max-width:680px) and (orientation:portrait) {
-  main { container-type: size }
   @container (max-height: 654px) {
     #plane:not(.far):has(.chartBadge) .band .node.up .label span { display: none }
     #plane:not(.far) .chartBadge {
@@ -118,6 +114,8 @@
     }
   }
   @container (max-height: 526px) {
+    #plane:not(.far) .chartBadge span { display: none }
+    #plane:not(.far) .chartBadge { padding: 3px 7px; font-size: 11px }
     #plane:not(.far) .band .node .label span { display: none }
     .center .label { margin-top: 10px }
     .center .focus-actions { margin-top: 7px }

@@ -68,8 +68,9 @@ function syncRotationLabel(active){
 }
 // Los gestos pertenecen al mapa. Los paneles y la búsqueda conservan el
 // desplazamiento, el zoom del navegador y la selección de texto habituales.
-(()=>{
+const syncMapGestures=(()=>{
  const points=new Map(),rotateControl=$('rotateMap');
+ let preferRotation=read('mapDrag','rotate')!=='pan';
  let rotating=false,dragging=false,held,blockedUntil=0,gesture=null,twist=0,gestureRect;
  // Solo una portada táctil queda abierta. Se guarda el elemento del mapa,
  // no el ID de la canción, para no confirmar una rama que ya se redibujó.
@@ -124,9 +125,11 @@ function syncRotationLabel(active){
   rotateControl.setAttribute('aria-pressed',String(active));
   syncRotationLabel(active);
  }
- $('explore3d').addEventListener('click',()=>setRotation(false));
  rotateControl.onclick=()=>{
-  setRotation(!rotating);
+  if(!explorer3d.enabled)return;
+  preferRotation=!rotating;
+  save('mapDrag',preferRotation?'rotate':'pan');
+  setRotation(preferRotation);
   notify(rotating?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
  // El clic sintético tras un gesto puede llegar a un botón que acaba de
@@ -157,7 +160,6 @@ function syncRotationLabel(active){
  }
  function fingers(){
   const [a,b]=points.values();
-  if(!b)return {x:a.x,y:a.y,d:0};
   const dx=b.x-a.x,dy=b.y-a.y;
   return {x:a.x+dx/2,y:a.y+dy/2,d:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)};
  }
@@ -220,10 +222,19 @@ function syncRotationLabel(active){
   const p=points.get(ev.pointerId);if(!p)return;
   if(!dragging&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<6)return;
   if(!dragging)startDrag();
+  // Con un puntero no hay que calcular dos veces el centro del gesto
+  // ni crear objetos por cada evento de un ratón de alta frecuencia.
+  if(points.size===1){
+   const dx=ev.clientX-p.x,dy=ev.clientY-p.y;
+   if(!dx&&!dy)return;
+   p.x=ev.clientX;p.y=ev.clientY;
+   if(explorer3d.enabled&&p.spin)explorer3d.orbit(dx,dy);
+   else {tx+=dx;ty+=dy;scheduleMapTransform(true)}
+   return;
+  }
   const before=fingers();
   p.x=ev.clientX;p.y=ev.clientY;
   const after=fingers(),dx=after.x-before.x,dy=after.y-before.y;
-  if(points.size===1&&explorer3d.enabled&&p.spin){explorer3d.orbit(dx,dy);return}
   tx+=dx;ty+=dy;
   if(before.d>24&&after.d>24)turn(after.angle-before.angle);
   if(before.d>8&&after.d>8&&before.d!==after.d)zoomAt(after.d/before.d,after.x,after.y);
@@ -322,6 +333,9 @@ function syncRotationLabel(active){
   const sensitivity=pinch&&pixels ? .01 : .0029;
   if(y)zoomAt(Math.exp(-limit(y*unit,-140,140)*sensitivity),ev.clientX,ev.clientY);
  },{passive:false});
+ // El mapa plano siempre desplaza. Volver a 3D recupera el último gesto
+ // elegido, incluso cuando el navegador tiene el almacenamiento bloqueado.
+ return enabled=>setRotation(enabled&&preferRotation);
 })();
 let lastSize='';
 new ResizeObserver(()=>{

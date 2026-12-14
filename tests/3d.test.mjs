@@ -69,6 +69,7 @@ const noop=()=>{},toggle=attrs(),light={...attrs(),dataset:{routeIndex:'2'}};
 const elements={explore3d:toggle,plane:attrs(),nodes:{querySelectorAll:()=>[light]}};
 let frame,scheduled=0;
 const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}],item:v=>v,app:{...attrs(),clientWidth:800,clientHeight:600},
+ read:()=>'2d',save:noop,syncMapGestures:noop,
  $:id=>elements[id]??=attrs(),motion:{enabled:true,move:noop},
  matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{scheduled++;frame=fn;return scheduled},
  cancelAnimationFrame:noop,cancelClick:noop,refreshMotion:noop,notify:noop};
@@ -279,6 +280,27 @@ test('Pellizcar en 3D conserva los enlaces sin redibujar cada trayectoria ni med
  toggle.onclick();checkFlat(2.31);
 });
 
+test('Soltar un giro táctil recupera el detalle sin volver a escribir las trayectorias ya proyectadas',()=>{
+ travel(2);toggle.onclick();checkProjection();
+ const methods=edges.map(e=>e.path.setAttribute);
+ let writes=0;
+ for(const [i,{path}] of edges.entries())path.setAttribute=function(k,v){
+  if(k==='d')writes++;
+  methods[i].call(this,k,v);
+ };
+ try{
+  setQuickMap(true);
+  view.orbit(93,137);frame();
+  assert.equal(writes,edges.length);
+  setQuickMap(false);
+  assert.equal(writes,edges.length);
+  checkProjection();
+ }finally{
+  edges.forEach(({path},i)=>path.setAttribute=methods[i]);
+  toggle.onclick();checkFlat(2);
+ }
+});
+
 test('Los brazos se distinguen en cada cara y su orientación se invierte al dar la vuelta',()=>{
  for(const [w,h] of [[393,739],[1366,786]]){
   const g=geometry(w,h,8),n=g.spots.length;
@@ -373,6 +395,40 @@ test('Las ramas secundarias pierden intensidad al comprimirse y la estrella dora
  assert.match(css,/\.wire\.best \.route \{[^}]*stroke-opacity: 1/);
 });
 
+test('Al 21 % y al alejarse más, hasta las conexiones débiles conservan trazo y contraste en 2D y 3D',()=>{
+ const appearance=Function('limit',layout+';return wireAppearance')(limit);
+ const direct=appearance({score:0},false,false);
+ const indirect=appearance({score:0},true,false);
+ const css=readFileSync(new URL('../src/features/map/network.css',import.meta.url),'utf8');
+ assert.match(css,/--falloff: calc\(1.35 - .35 \* var\(--wireLight/);
+ assert.match(css,/#plane\.deep \.band \.node\.best \{ z-index: 2600/);
+ assert.match(css,/#plane\.deep:not\(\.spaceView\) \.band:has\(\.node\.best\)/);
+ graph.awaiting=true;graph.inheritedLevel=7;
+ try{
+  for(const space of [false,true]){
+   if(space)toggle.onclick();
+   for(const z of [.21,.115]){
+    travel(Math.log(z)/Math.log(.73));
+    const style=elements.wires.style,light=+style['--wireLight'],scale=+style['--wireScale'];
+    const inner=+graph.mounted.get(0).lines.style['--bandLight'];
+    assert(direct.width*scale>1.6);
+    assert(indirect.width*scale>1);
+    for(let i=0;i<(space?12:1);i++){
+     if(space){view.orbit(43,103);frame()}
+     const air=edges.map(({path})=>Number(path.style['--wireAir']??1));
+     const center=direct.opacity*light*(1.35-.35*light)*air[0];
+     const outer=indirect.opacity*light*style['--indirectLight']*inner*air[1];
+     assert(center>.45&&outer>.16&&center>outer*1.8);
+    }
+   }
+  }
+ }finally{
+  if(view.enabled)toggle.onclick();
+  delete graph.awaiting;delete graph.inheritedLevel;
+  travel(2);
+ }
+});
+
 test('Un lazo directo débil supera al secundario más fuerte incluso en la misma capa y al rotar en 3D',()=>{
  const source=readFileSync(new URL('../src/features/map/layout.js',import.meta.url),'utf8');
  const routes=Function('limit','projectPoint',source+';return routes')(limit,(_,p)=>p);
@@ -442,6 +498,29 @@ test('El paneo no vuelve a crear los trazos y las capas exteriores conservan por
  assert(remote.size<1.6);
 });
 
+test('El zoom conserva la profundidad sin reescribir opacidades ni registrar un giro',()=>{
+ travel(2);toggle.onclick();
+ const revision=view.revision;
+ const styles=[...graph.records.map(p=>p.el.style),...edges.map(e=>e.path.style)];
+ const set=styles.map(style=>style.setProperty);
+ let writes=0;
+ for(const [i,style] of styles.entries())style.setProperty=function(k,v){
+  if(k==='--air'||k==='--wireAir')writes++;
+  set[i].call(this,k,v);
+ };
+ try{
+  for(const step of [2.1,2.2,2.3,2])travel(step);
+  assert.equal(writes,0);
+  assert.equal(view.revision,revision);
+  view.orbit(100,200);frame();
+  assert(writes>0);
+  assert(view.revision>revision);
+ }finally{
+  styles.forEach((style,i)=>style.setProperty=set[i]);
+  toggle.onclick();checkFlat(2);
+ }
+});
+
 test('La orientación del fondo sigue al mapa y se restablece al volver a 2D',()=>{
  const angles=[];
  ctx.motion.orient=(...coords)=>angles.push(coords);
@@ -508,5 +587,28 @@ test('Durante el arrastre táctil en 3D no se miden títulos ni se reconstruyen 
   setQuickMap(false);
   pan(0,0);
   toggle.onclick();
+ }
+});
+
+test('En un giro denso las curvas secundarias comparten el SVG y se restauran al soltar',()=>{
+ const {lines}=graph.mounted.get(2),paths=lines.querySelectorAll();
+ const previous=[paths.length,edges.length,graph.records.length,graph.bands[2].length];
+ try{
+  for(let i=4;i<9;i++){
+   graph.bands[2].push(i);
+   graph.records.push({el:attrs(),depth:2,x:100+i*40,y:120+i*15,parent:1,v:{title:'B'+i},s:50,l:100});
+   paths.push(edge(i,1));
+  }
+  travel(2);toggle.onclick();checkProjection();
+  setQuickMap(true);view.orbit(170,54);frame();
+  assert.equal(lines.firstChild.attrs.class,'movingRoutes');
+  const grouped=lines.firstChild.attrs.d.match(/M[^M]+/g);
+  assert.equal(grouped.length,graph.bands[2].length);
+  setQuickMap(false);checkProjection();
+  assert.deepEqual(grouped,paths.filter(p=>!p.hasAttribute('data-between')).map(p=>p.attrs.d));
+ }finally{
+  setQuickMap(false);
+  if(view.enabled)toggle.onclick();
+  [paths.length,edges.length,graph.records.length,graph.bands[2].length]=previous;
  }
 });

@@ -83,3 +83,53 @@
   #youtubeDock { bottom: 77px }
   #youtubeDock.opposite { top: 4px; bottom: auto; left: 4px }
 }
+
+/* El recuadro reducido conserva el reproductor oficial y sus controles. */
+#youtubeDock.compact { width: 232px }
+#youtubeDock { container-type: inline-size }
+#youtubeDock .videoTools button { flex: none }
+@container (max-width: 324px) {
+  #youtubeDock .videoTools { gap: 1px; padding-inline: 5px }
+  #youtubeDock .videoTools a { font-size: 12px }
+  #youtubeDock .videoTools .icon { width: 32px }
+  #youtubeReplace { font-size: 0; padding: 0; width: 31px; height: 35px }
+  #youtubeReplace::before { content: '⋯'; font-size: 22px; line-height: 1 }
+}
+.videoPreference, .videoOption {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding-block: 13px;
+}
+.videoPreference { cursor: pointer; margin-bottom: 14px }
+.videoPreference span, .videoOption span { flex: 1; min-width: 0 }
+.videoPreference small, .videoOption small {
+  display: block; color: #bbbcc4; font-size: 13px; margin-top: 3px;
+}
+.videoPreference input {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 30px;
+  background: #53545e;
+  cursor: pointer;
+}
+.videoPreference input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.videoPreference input:checked { background: var(--accent) }
+.videoPreference input:checked::before { transform: translateX(18px) }
+.videoOption:not(:disabled):hover, .videoOption .ic { color: var(--accent) }
+.videoOption b { font-size: 14px; overflow-wrap: anywhere }
+.videoOption:disabled { opacity: .55 }
+#videoChoices { max-height: min(36dvh, 310px); overflow: auto; overscroll-behavior: contain }

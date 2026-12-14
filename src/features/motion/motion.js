@@ -1,17 +1,18 @@
 // Agrupar el polvo por brillo permite mover el fondo completo con dos
 // transformaciones, sin un elemento ni un cálculo por partícula y fotograma.
-function starField(random){
+function starField(random,compact=false){
  const path=(d,w,alpha,color='currentColor')=>'<path d="'+d.join('')+'" stroke="'+color+'" stroke-width="'+w+'" opacity="'+alpha+'"/>';
  const specks=[[],[],[],[]],dust=[[],[],[]],glints=[];
  const point=(x,y)=>'M'+x+' '+y+'h.01';
- for(let i=0;i<470;i++){
+ const count=compact?300:470,grains=compact?480:1050;
+ for(let i=0;i<count;i++){
   const x=Math.round(random()*1600),y=Math.round(random()*960);
   const mid=Math.hypot((x-800)/650,(y-480)/420)<.75;
   const k=random()**2*(mid?2:3.25);
   specks[Math.floor(k)].push(point(x,y));
   if(k>3.07)glints.push(point(x,y));
  }
- for(let i=0;i<1050;i++){
+ for(let i=0;i<grains;i++){
   const x=Math.round(random()*1600);
   const spread=(random()+random()+random()-1.5)*230;
   const y=Math.round((i%3?790:430)-.29*x+spread+44*Math.sin(x/230));
@@ -32,7 +33,7 @@ function haloTint(pair){
  return 'rgb('+rgb.map(v=>Math.round(15+v*gain)).join(',')+')';
 }
 
-function addHalo(node,album,tints){
+function addHalo(node,album,tints,compact){
  if(node.classList.contains('trackPoint'))return;
  // Un género comparte datos con su primer álbum, pero tiene su propio
  // espectro de color. Respetar su matiz incluso si coincide con un disco local.
@@ -42,7 +43,9 @@ function addHalo(node,album,tints){
  const tint=hue?'hsl('+hue+' 80% 65%)':palette;
  node.style.setProperty('--coverTint',tint||art?.style.getPropertyValue('--c1')||'#94b5e4');
  node.classList.add('coverGlow');
- if(tint)return;
+ // En móviles se conserva el tinte que ya usa la portada. Evitar un
+ // contexto de lienzo y una máscara por cada resultado externo.
+ if(tint||compact)return;
  // En búsquedas externas el color de sustitución no identifica al disco.
  // La miniatura de 2 × 2 se interpola en CSS. No se leen píxeles ni se
  // solicitan permisos de origen cruzado. Los fallos conservan la paleta.
@@ -66,12 +69,17 @@ function addHalo(node,album,tints){
 }
 
 const motion=(()=>{
+ const device=window.navigator||{};
+ const compactView=window.matchMedia?.('(max-width: 680px), (pointer: coarse), (update: slow)');
+ const reducedData=window.matchMedia?.('(prefers-reduced-data: reduce)');
+ const saving=()=>!!(device.connection?.saveData||reducedData?.matches);
+ const compact=()=>saving()||compactView?.matches||device.deviceMemory<=2||device.hardwareConcurrency<=2;
  const background=document.createElement('div');
  background.className='soundscape';
  background.setAttribute('aria-hidden','true');
  let seed=4137;
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- background.innerHTML=starField(random);
+ background.innerHTML=starField(random,compact());
  const sky=document.createElement('div');
  sky.className='sky';
  const stars=background.firstElementChild;
@@ -112,38 +120,47 @@ const motion=(()=>{
  }
  let allowed=!read('stillMap',false);
  const tints=palettes.map(haloTint),lit=new WeakSet();
- function illuminate(){
+ function illuminate(lightweight){
   if(!graph||!plane.classList.contains('wide'))return;
   if(!lit.has(graph.centerEl)){
-   addHalo(graph.centerEl,graph.root.a,tints);
+   addHalo(graph.centerEl,graph.root.a,tints,lightweight);
    lit.add(graph.centerEl);
   }
   for(const [depth,{group}] of graph.mounted){
    if(lit.has(group))continue;
    for(const i of graph.bands[depth]){
     const {el,v}=graph.records[i];
-    if(el)addHalo(el,v.a,tints);
+    if(el)addHalo(el,v.a,tints,lightweight);
    }
    lit.add(group);
   }
  }
  const pulses=[];
  const active=()=>allowed&&!reduced.matches;
+ let deferred=false;
  function paint(){
-  illuminate();
+  if(document.hidden){deferred=true;return}
+  deferred=false;
+  const lightweight=compact()||graph?.w<681;
+  const animate=active()&&!saving();
+  illuminate(lightweight);
   app.classList.toggle('flowing',active());
+  app.classList.toggle('meteorEnabled',animate);
+  app.classList.toggle('drifting',animate&&!lightweight);
   if(!active())sky.style.transform=stars.style.transform='';
   while(pulses.length)pulses.pop().remove();
-  if(!active()||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")'))return;
+  if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")'))return;
   // La luz sigue la geometría exacta de la rama. Se monta en la misma capa que
   // la portada para que gestos y zoom la muevan sin recalcular el recorrido.
   const ids=graph.bands[visibleDepth]||[];
-  const budget=graph.w<681?3:5;
+  const budget=lightweight||visibleDepth>1?1:3;
   const selected=new Set();
-  if(graph.leader>=0)selected.add(graph.leader);
-  const candidates=ids.filter(i=>!selected.has(i)&&!graph.records[i].number);
-  const n=Math.min(candidates.length,budget-selected.size);
-  for(let j=0;j<n;j++)selected.add(candidates[Math.floor(j*candidates.length/n)]);
+  if(graph.leader>=0&&graph.mounted.has(graph.records[graph.leader].depth))selected.add(graph.leader);
+  if(selected.size<budget){
+   const candidates=ids.filter(i=>!selected.has(i)&&!graph.records[i].number);
+   const n=Math.min(candidates.length,budget-selected.size);
+   for(let j=0;j<n;j++)selected.add(candidates[Math.floor(j*candidates.length/n)]);
+  }
   for(const i of selected){
    const p=graph.records[i],band=graph.mounted.get(p.depth);
    const route=band?.lines.querySelector('[data-line="'+i+'"] .route');
@@ -159,21 +176,39 @@ const motion=(()=>{
    pulses.push(light);
   }
  }
- function visibility(){app.classList.toggle('sleeping',document.hidden)}
+ function visibility(){
+  app.classList.toggle('sleeping',document.hidden);
+  if(!document.hidden&&deferred)paint();
+ }
  visibility();
  document.addEventListener('visibilitychange',()=>{visibility();loopMotion.project()});
- reduced.addEventListener?.('change',()=>{paint();loopMotion.project()});
+ // Reenlazar el destello al trayecto móvil del loop si cambió su presupuesto.
+ function preferences(){loopMotion.release();paint();loopMotion.project()}
+ for(const source of [reduced,compactView,reducedData]){
+  source?.addEventListener?.('change',preferences);
+ }
+ // Los cambios de latencia o velocidad de red no cambian el mapa.
+ let saveData=device.connection?.saveData;
+ device.connection?.addEventListener?.('change',()=>{
+  if(saveData===device.connection.saveData)return;
+  saveData=device.connection.saveData;
+  preferences();
+ });
  function playing(){app.classList.toggle('audible',isRunning())}
  audio.addEventListener('playing',playing);
  audio.addEventListener('pause',playing);
  audio.addEventListener('ended',playing);
+ let lastX=0,lastY=0;
  return {
   orient,
   get enabled(){return active()},
   move(x,y){
-   background.style.transform='translate3d('+Math.round(limit(x*.045,-34,34))+'px,'+Math.round(limit(y*.045,-22,22))+'px,0)';
+   const dx=Math.round(limit(x*.045,-34,34)),dy=Math.round(limit(y*.045,-22,22));
+   if(dx===lastX&&dy===lastY)return;
+   lastX=dx;lastY=dy;
+   background.style.transform=dx||dy?'translate3d('+dx+'px,'+dy+'px,0)':'';
   },
-  setEnabled(value){allowed=!!value;save('stillMap',!allowed);paint();loopMotion.project()},
+  setEnabled(value){allowed=!!value;save('stillMap',!allowed);preferences()},
   refresh:paint
  };
 })();

@@ -92,6 +92,7 @@ function restoreService() {
 
 function accountPanel(action) {
   const videoMode=action==='video';
+  const auto=typeof automaticVideo!=='undefined'?automaticVideo:null;
   const connected=videoMode?youtubePlayback:currentService();
   const problem=videoMode?fullProblem:(singleVideo?'':fullProblem)||appleSessionProblem();
   const restoring=!videoMode&&!!pendingService;
@@ -121,7 +122,7 @@ function accountPanel(action) {
     '<button id="playYouTubeOnce" class="provider youtube">'+ic('youtube')+'<span><b>YouTube</b><small>'+
     tr('Reproducir solo esta canción completa','Play this full song only')+'</small></span>'+ic('play')+'</button>':'';
   const ytUrl=youtube&&v.t?youtubePlayback.link(v):'';
-  const videoChoice=youtube&&v.t?'<form id="youtubeForm">'+
+  const videoChoice=youtube&&v.t?'<div id="videoChoices" aria-live="polite">'+tr('Buscando videos…','Finding videos…')+'</div><form id="youtubeForm">'+
     '<div class="actions">'+(ytUrl?anchor(ytUrl,tr('Abrir video ↗','Open video ↗')):'')+
     anchor(youtubePlayback.search(v),tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</div>'+
     '<label for="videoAddress">'+tr('Usar otro video de esta canción','Use another video for this song')+'</label>'+
@@ -142,7 +143,7 @@ function accountPanel(action) {
   const body='<div class="instructions accountPanel">'+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
-    quickVideo+
+    (auto?.markup()||'')+quickVideo+
     (videoMode ? videoChoice : connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
       (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
       videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
@@ -157,6 +158,8 @@ function accountPanel(action) {
     '<p id="connectionStatus" role="status"></p></div>';
   const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
   const status=$('connectionStatus');
+  auto?.bind(v);
+  if(videoChoice&&typeof showVideoOptions==='function')showVideoOptions(v,version);
   if(quickVideo)$('playYouTubeOnce').onclick=()=>{dismiss();playOnYouTube(v)};
   if(videoChoice){
     $('youtubeForm').onsubmit=e=>{
@@ -228,7 +231,7 @@ function accountPanel(action) {
         if (await providers[name].connect(name==='spotify'?pack(v):undefined)) {
           if(name==='youtube'){
             if(version!==panelVersion)return;
-            dismiss();selectService(name);
+            auto?.set(true);dismiss();selectService(name);
             if(currentSample&&queue[position])playAt(position);
             else playSample(v);
             return;
@@ -252,13 +255,14 @@ function accountPanel(action) {
   }
   if ($('disconnectMusic')) $('disconnectMusic').onclick=async () => {
     busy(true); stopSample();
+    if(youtube)auto?.set(false);
     try { await connected.disconnect(); }
     catch { notify(tr('Se cerró la sesión local. Comprueba la cuenta en tu servicio.','Signed out on this device. Check your account with the music service.')); }
     selectService('');
     if (version===panelVersion) accountPanel();
   };
   if ($('forgetApple')) $('forgetApple').onclick=()=>{
-    stopSample(); if(playbackChoice()==='spotify')spotifyPlayback.disconnect(); selectService(''); accountPanel();
+    auto?.set(false);stopSample(); if(playbackChoice()==='spotify')spotifyPlayback.disconnect(); selectService(''); accountPanel();
   };
   if ($('retryMusic')) $('retryMusic').onclick=()=>{dismiss();playAt(position,1,false,videoMode)};
   if ($('choosePreview')) $('choosePreview').onclick=()=>{dismiss();playAt(position,1,true)};

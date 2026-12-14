@@ -1,7 +1,25 @@
 let streaming = null;
 // El acceso directo del mapa sustituye una pista, sin cambiar la cuenta
 // que se utiliza para las siguientes ni la preferencia del dispositivo.
-let singleVideo=false;
+let singleVideo=false,videoFallback=false,preparedVideo='';
+const autoVideoOn=()=>typeof automaticVideo!=='undefined'&&automaticVideo.enabled();
+function cancelVideoPlan(){
+ if(!preparedVideo)return;
+ preparedVideo='';
+ youtubePlayback.cancelPreparation?.();
+}
+function planNextVideo(fraction,seconds){
+ if(!loopOn||streaming!==youtubePlayback||!streamPlaying||document.hidden||
+    navigator.onLine===false||navigator.connection?.saveData||(!autoVideoOn()&&currentService()!==youtubePlayback))return;
+ if(!(fraction>0&&fraction<1)||fraction<.4&&(!(seconds>0)||seconds*(1-fraction)>35))return;
+ const next=loopCandidate();
+ if(!next){cancelVideoPlan();return}
+ if(next.id===preparedVideo)return;
+ cancelVideoPlan();
+ preparedVideo=next.id;
+ // Resolver la pista una vez. El reproductor activo sigue siendo el único.
+ Promise.resolve(youtubePlayback.prepare?.(next)).catch(()=>{});
+}
 const playbackSource=()=>singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
 let previewRetry=false;
 let previewPlan=null;
@@ -25,6 +43,7 @@ function refreshPlayerLanguage(){
  if(fullProblem)fullProblem=(names[playbackSource()]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
+ if(typeof syncVideoSize==='function')syncVideoSize();
  const frame=$('youtubeFrame').querySelector('iframe');
  if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
  syncPlayer();
@@ -33,14 +52,15 @@ function credit(v) {
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
  const by = prefix + v.artist + ' · ';
  if(streaming)setPlayerNote(by+names[playbackSource()]);
+ else if(videoFallback)setPlayerNote(by+'Apple Music · Fragmento',by+'Apple Music · Preview');
  else setPlayerNote(by+'Fragmento',by+'Preview');
 }
 
 function syncPlayer(){
- if(!loopOn)cancelPreviewPlan();
+ if(!loopOn){cancelPreviewPlan();cancelVideoPlan()}
  const running=isRunning();
  app.classList.toggle('audible',running);
- const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
+ const directApple=!videoFallback&&!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
   !services.appleServer&&!services.appleToken&&!services.spotifyId;
  const link=$('storeLink');
  if(directApple){
@@ -57,7 +77,10 @@ function syncPlayer(){
  else if(link.textContent===names[playbackSource()]){
   link.title=tr('Abrir en ','Open in ')+names[playbackSource()];link.setAttribute('aria-label',link.title);
  }
- $('listenMore').hidden=Boolean(streaming||directApple)||loadingSample;
+ const more=$('listenMore');
+ more.hidden=Boolean(streaming||directApple)||loadingSample;
+ more.textContent=videoFallback?tr('Videos','Videos'):tr('Escuchar más','Listen more');
+ more.setAttribute('aria-label',videoFallback?tr('Elegir otro video de YouTube','Choose another YouTube video'):tr('Escuchar más y conectar mi cuenta','Listen more and connect my account'));
  $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
  for(const b of document.querySelectorAll('[data-sample]')){
   const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
@@ -86,10 +109,12 @@ function syncPlayer(){
  $('nextAudio').disabled=position>=queue.length-1;
  $('prevAudio').hidden=queue.length<2;syncLoop();loopMotion.sync();
 }
-function resetAudio(handoff){
+function resetAudio(handoff,nextVideo){
  cancelPreviewPlan();
  ++sampleRequest;previewRetry=false;
- streaming?.stop();
+ if(!nextVideo||nextVideo.id!==preparedVideo)cancelVideoPlan();
+ else preparedVideo='';
+ streaming?.stop(nextVideo);
  audio.onended=null;audio.onerror=null;audio.pause();
  loopMotion.resetTrack();
  streaming=null;streamPlaying=false;
@@ -102,7 +127,7 @@ function resetAudio(handoff){
  }
 }
 function stopSample(){
- fullProblem='';singleVideo=false;
+ fullProblem='';singleVideo=false;videoFallback=false;
  resetLoop();
  resetAudio();loadingSample=false;queueId='';queue=[];position=-1;currentSample=null;
  playerNote=null;$('player').hidden=true;syncPlayer();
@@ -126,7 +151,7 @@ function planNextPreview(remaining){
  const next=loopCandidate();
  if(previewPlan&&previewPlan.id!==next?.id)cancelPreviewPlan();
  if(!next||!isRunning()||remaining===0)return next;
- if(navigator.onLine===false||navigator.connection?.saveData||currentService()){
+ if(navigator.onLine===false||navigator.connection?.saveData||currentService()||autoVideoOn()){
   cancelPreviewPlan();return next;
  }
  if(!previewPlan){
@@ -163,7 +188,7 @@ function skipMissing(token,dir){
   else setPlayerNote('Toca ▶ para reintentar','Tap ▶ to retry');
   syncPlayer();
   $('listenMore').hidden=false;
-  notify(navigator.onLine===false?tr('Sin conexión. Vuelve a intentarlo cuando tengas internet.','Offline. Try again when you are connected.'):tr('No se pudo abrir la muestra de «','Could not play a preview of “')+v.title+tr('». Puedes reintentar o pulsar Escuchar más.','”. Try again or select Listen more.'),4200);
+  notify(navigator.onLine===false?tr('Sin conexión. Vuelve a intentarlo cuando tengas internet.','Offline. Try again when you are connected.'):tr('No se pudo abrir la muestra de «','Could not play a preview of “')+v.title+(videoFallback?tr('». Pulsa Videos para ver alternativas.','”. Select Videos for alternatives.'):tr('». Puedes reintentar o pulsar Escuchar más.','”. Try again or select Listen more.')),4200);
   return;
  }
  stopSample();notify(tr('No hay más fragmentos disponibles en esta lista.','There are no more previews in this playlist.'),3400);
@@ -185,13 +210,16 @@ function playOnYouTube(v){
  resetLoop();queue=[v];queueId=v.id;
  return playAt(0,1,false,true);
 }
-async function playAt(index,dir=1,previewOnly=false,video=false){
+async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false){
  if(!queue[index])return stopSample();
  fullProblem='';
+ if(!previewOnly&&autoVideoOn())video=true;
+ const nextVideo=!previewOnly&&(video||currentService()===youtubePlayback)?queue[index]:undefined;
  const handoff=!video&&loopOn&&!streaming&&!currentService()&&
   !(typeof pendingService!=='undefined'&&pendingService)&&
   !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
- resetAudio(handoff);let token=sampleRequest;
+ resetAudio(handoff,nextVideo);let token=sampleRequest;
+ videoFallback=fromVideo;
  singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  $('player').hidden=false;$('now').textContent=v.title;
@@ -224,12 +252,21 @@ async function playAt(index,dir=1,previewOnly=false,video=false){
    const valid=()=>token===sampleRequest && streaming===provider;
    const fallback=message=>{
     if(!valid())return;
+    if(provider===youtubePlayback){
+     notify(tr('Video no disponible. Buscando un fragmento de Apple Music. Pulsa Videos para elegir otro.','Video unavailable. Looking for an Apple Music preview. Select Videos for alternatives.'),4900);
+     return playAt(index,dir,true,false,true);
+    }
     if(provider.allowPreviewFallback===false)return fullUnavailable(message);
     notify((message||tr('Canción no disponible.','Song unavailable.'))+tr(' Se intentará reproducir el fragmento.',' Trying a preview instead.'),4200);
     playAt(index,dir,true);
    };
    try{
     await provider.play(v,{
+     blocked(){
+      if(!valid())return;
+      loadingSample=false;streamPlaying=false;
+      setPlayerNote('Toca ▶ para iniciar YouTube','Tap ▶ to start YouTube');syncPlayer();
+     },
      ready(message,english){
       if(!valid()||streamPlaying)return;
       loadingSample=false;setPlayerNote(message,english);syncPlayer();
@@ -300,15 +337,18 @@ async function playAt(index,dir=1,previewOnly=false,video=false){
 function toggleAudio(){
  if(!currentSample||loadingSample)return;
  if(fullProblem){playAt(position,1,false,singleVideo);return}
- if(previewRetry){playAt(position,1,!currentService());return}
+ if(previewRetry){playAt(position,1,videoFallback||!currentService(),false,videoFallback);return}
  if(streaming){streamPlaying?streaming.pause():streaming.resumeAudio();return}
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
 }
 // Al confirmar una canción en el mapa, conservar la salida activa.
-// Inspeccionar, navegar por el historial o estar en pausa no inicia audio.
+// Solo la selección confirmada inicia YouTube. Inspeccionar o girar no inicia audio.
 function followServiceSelection(v){
- if(!v?.t||!currentSample||v.id===currentSample.id||!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering))return;
- const video=singleVideo;
+ if(!v?.t||v.id===currentSample?.id||loopOn&&!currentSample&&v.id===loopSeed?.id)return;
+ const autoplay=autoVideoOn();
+ if(!autoplay&&(!currentSample||!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering)))return;
+ if(!autoplay&&singleVideo&&typeof automaticVideo!=='undefined')return;
+ const video=autoplay||singleVideo;
  if(!video&&streaming!==currentService())return;
  const index=queue.findIndex(song=>song.id===v.id);
  if(index>=0&&!loopOn)return playAt(index,1,false,video);
@@ -355,6 +395,7 @@ $('playerLoop').onclick=()=>toggleLoop(currentSample);
 function playbackEnded(){loopMotion.finish();advanceAudio()}
 function setPlaybackPosition(fraction,seconds){
  $('seek').value=fraction*100;
+ if(loopOn&&streaming)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
 }
 function bindPreview(){
@@ -370,7 +411,7 @@ function bindPreview(){
  };
 }
 $('storeLink').onclick=()=>{if(isRunning())toggleAudio()};
-$('listenMore').onclick=()=>accountPanel(singleVideo?'video':undefined);
+$('listenMore').onclick=()=>accountPanel(singleVideo||videoFallback?'video':undefined);
 $('seek').oninput=()=>{
  const f=$('seek').value/100;
  if(streaming)streaming.seek(f);
