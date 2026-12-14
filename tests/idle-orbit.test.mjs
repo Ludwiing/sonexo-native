@@ -10,7 +10,8 @@ function setup(space=false){
  const listen={addEventListener:(name,callback)=>events[name]=callback};
  const classes=new Set();
  const env={
-  $:()=>({hidden:true}),window:listen,document:{...listen,hidden:false},app:listen,
+  $:()=>({hidden:true}),window:listen,document:{...listen,hidden:false},
+  app:{...listen,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   performance:{now:()=>now},MutationObserver:class{observe(){}},
   setTimeout:(fn,delay)=>{timers.set(++next,{fn,due:now+delay});return next},
   clearTimeout:id=>timers.delete(id),
@@ -37,7 +38,7 @@ function setup(space=false){
   for(const [id,fn] of [...frames]){frames.delete(id);fn(now)}
   return angle;
  }
- return {env,events,orbit,step,camera};
+ return {env,events,orbit,step,camera,classes};
 }
 
 for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera diez segundos libres y se detiene durante un gesto',()=>{
@@ -106,6 +107,41 @@ test('El vaivén 2D mueve las ramas a distintas velocidades y compensa la perspe
  orbit.reset();
  assert.equal(camera['--orbit-matrix'],undefined);
  assert.equal(camera['--orbit-inverse'],undefined);
+});
+
+test('La cámara se aligera con retrasos sostenidos, conserva el tempo y recupera la calidad',()=>{
+ const {orbit,step,camera,classes,events}=setup(true);
+ orbit.sync();step(10000);
+ for(let i=0;i<120;i++)step(1000/60);
+ assert(!classes.has('orbitLite'));
+ const before=camera.ms;
+ for(let i=0;i<12;i++)step(140);
+ assert(classes.has('orbitLite'));
+ assert(Math.abs(camera.ms-before-12*140*1.25)<1e-5);
+ for(let i=0;i<480;i++)step(1000/60);
+ assert(!classes.has('orbitLite'));
+ for(let i=0;i<10;i++)step(100);
+ assert(classes.has('orbitLite'));
+ events.pointerdown({pointerId:1});
+ assert(!classes.has('orbitLite'));
+ const paused=camera.ms;
+ step(5000);
+ assert.equal(camera.ms,paused);
+});
+
+test('Los equipos de baja capacidad espacian los dibujos y no acumulan trabajo al ocultar la pestaña',()=>{
+ const {env,orbit,step,camera,classes}=setup(true);
+ env.motion.limited=true;
+ orbit.sync();step(10000);
+ assert(classes.has('orbitLite'));
+ step(50);assert.equal(camera.ms,0);
+ step(17);assert(camera.ms>0);
+ const frozen=camera.ms;
+ env.document.hidden=true;orbit.sync();step(20000);
+ assert.equal(camera.ms,frozen);
+ assert(!classes.has('orbitLite'));
+ env.document.hidden=false;orbit.sync();step(10000);
+ step(67);assert(camera.ms-frozen<5);
 });
 
 test('Los fragmentos, la pausa, una canción distinta, el lector y el movimiento reducido detienen el vaivén',()=>{

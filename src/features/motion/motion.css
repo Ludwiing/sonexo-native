@@ -215,6 +215,18 @@ main:not(.flowing) .soundscape { transform:none !important }
   animation-play-state: paused;
 }
 
+/* Si el dispositivo pierde cuadros, reservar el dibujo para la galaxia,
+   sus conexiones y el reproductor. El cielo conserva la posición actual. */
+main.orbitLite .soundscape :is(.shootingStar,svg),
+main.orbitLite .soundscape .sky::before,
+main.orbitLite #plane.wide ~ .galacticMist {
+  animation-play-state: paused;
+}
+main.orbitLite header { --soft-sky: none }
+main.orbitLite #plane.wide .node.coverGlow::before,
+main.orbitLite #plane.wide .node .coverLight { display: none }
+main.orbitLite #stage #plane .band .node .art { filter: none; transition: none }
+
 /* En 2D, la malla completa y las conexiones giran en el mismo plano.
    Las portadas y sus rótulos conservan la orientación de lectura. */
 #plane.flatOrbit :is(#nodes, #wires) {

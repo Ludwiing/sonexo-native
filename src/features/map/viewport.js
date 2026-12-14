@@ -46,7 +46,7 @@ function syncWireZoom(){
  style.setProperty('--indirectLight',(.93+.07*Math.min(1,zoom)).toFixed(4));
 }
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
-function setTransform(continuous=false){
+function setTransform(continuous=false,automatic=false){
  if(mapFrame){cancelAnimationFrame(mapFrame);mapFrame=0}
  movePending=false;
  if(!explorer3d.enabled){
@@ -63,15 +63,18 @@ function setTransform(continuous=false){
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+close+')';
  // Esta propiedad se hereda en toda la malla. Durante el pellizco solo la
  // necesita el título central, el resto de los rótulos espera al final.
- const target=quickMap&&graph?graph.centerEl:plane,inverse=1/Math.max(.32,zoom);
+ const target=quickMap&&graph?graph.centerEl:plane;
+ // La escala de lectura y del trazo se heredan en cientos de elementos.
+ // El movimiento sigue siendo continuo entre cambios visibles de escala.
+ const ratio=1/Math.max(.32,zoom),inverse=automatic?Math.round(ratio*200)/200:ratio;
  if(target!==inverseTarget||inverse!==inverseValue){
   if(inverseTarget&&inverseTarget!==target&&inverseTarget!==plane)inverseTarget.style.removeProperty('--inverse');
   target.style.setProperty('--inverse',inverse);
   inverseTarget=target;inverseValue=inverse;
  }
  if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
- if(graph){showBranches(continuous);explorer3d.render()}
- syncWireZoom();
+ if(graph){showBranches(continuous,automatic);explorer3d.render(automatic)}
+ if(!automatic||lastWireZoom==null||Math.abs(lastWireZoom-zoom)>=.005)syncWireZoom();
  const badge=$('zoomVal');
  const caption=level<7.5?Math.round(zoom*100)+'%':tr('N ','L ')+Math.round(level);
  if(badge.textContent!==caption)badge.textContent=caption;
@@ -89,7 +92,7 @@ function orbitZoom(delta){
  const next=layerScale(0,Math.min(level,retained+1));
  const shift=(graph.center.y-graph.h/2)*(zoom-next);
  ty+=shift;lens.offset+=shift;
- setTransform();
+ setTransform(false,true);
 }
 function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;

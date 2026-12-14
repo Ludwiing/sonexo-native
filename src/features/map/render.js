@@ -273,7 +273,7 @@ function cameraDepth(){
  const ring=distance=>Math.floor(level-levelFor(distance)+.56);
  return Math.max(target,ring(radius+.66),Math.min(previous,ring(radius+1.8)));
 }
-function showBranches(continuous=false){
+function showBranches(continuous=false,automatic=false){
  let depth=Math.min(cameraDepth(),graph.orbitLens?.limit??Infinity);
  graph.restoreDepth=-1;
  // Al agotarse una consulta, no se dibujan capas vacías.
@@ -357,7 +357,9 @@ function showBranches(continuous=false){
   // recorrer los enlaces individuales ni afectar la estrella.
   if(!quickMap)lines.style.setProperty('--bandLight',(.90+.10*Math.min(1,z)).toFixed(3));
   if(!explorer3d.enabled)group.style.transform='scale('+z+')';
-  if(!quickMap||d===graph.records[graph.leader]?.depth)group.style.setProperty('--bandInverse',1/z);
+  if((!quickMap||d===graph.records[graph.leader]?.depth)&&(!automatic||!explorer3d.enabled)){
+   group.style.setProperty('--bandInverse',automatic?Math.round(200/z)/200:1/z);
+  }
   group.classList.toggle('tiny',z<.42);
   if(!explorer3d.enabled)lines.setAttribute('transform','translate('+graph.w/2*(1-z)+' '+graph.h/2*(1-z)+') scale('+z+')');
  }

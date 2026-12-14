@@ -138,11 +138,15 @@ test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir
  const motion=readFileSync(new URL('../src/features/motion/motion.js',import.meta.url),'utf8');
  const stars={style:{}},sky={style:{}},background={classList:{toggle:(_,value)=>background.deep=value}};
  const plane={classList:{contains:()=>true}};
- let active=true;
- const orient=Function('plane','sky','stars','background','active','limit',
+ let active=true,lite=false;
+ const app={classList:{contains:key=>key==='orbitLite'&&lite}};
+ const orient=Function('app','plane','sky','stars','background','active','limit',
   motion.slice(motion.indexOf('function orient('),motion.indexOf('let allowed='))+';return orient')(
-  plane,sky,stars,background,()=>active,(n,a,b)=>Math.max(a,Math.min(n,b)));
+  app,plane,sky,stars,background,()=>active,(n,a,b)=>Math.max(a,Math.min(n,b)));
  orient(0,0,1);const initial=sky.style.transform;
+ lite=true;orient(Math.PI/3,.6,.7);
+ assert.equal(initial,sky.style.transform);
+ lite=false;
  orient(Math.PI/3,.6,.7);
  assert.notEqual(initial,sky.style.transform);assert.notEqual(stars.style.transform,sky.style.transform);
  orient(2*Math.PI,0,1);

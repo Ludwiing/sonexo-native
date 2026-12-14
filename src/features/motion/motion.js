@@ -113,6 +113,7 @@ const motion=(()=>{
    sky.style.transform=stars.style.transform='';
    return;
   }
+  if(app.classList.contains('orbitLite'))return;
   const x=Math.sin(yaw),y=Math.sin(pitch),z=1-Math.cos(yaw);
   const depth=limit(Math.log2(Math.max(.05,zoom)),-2,1.5);
   const turn=(angle,dx,dy,k)=>'translate3d('+dx.toFixed(2)+'%,'+dy.toFixed(2)+'%,0) rotate('+angle.toFixed(2)+'deg) scale('+k.toFixed(3)+')';
@@ -267,6 +268,7 @@ const motion=(()=>{
   orient,
   get enabled(){return active()},
   get lightweight(){return compact()||graph?.w<681},
+  get limited(){return limited||saving()},
   get saving(){return saving()},
   refreshLights(){if(pulses.length)syncLights(this.lightweight)},
   get lights(){return pulses},

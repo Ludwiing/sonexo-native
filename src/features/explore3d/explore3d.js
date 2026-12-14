@@ -275,7 +275,7 @@ const explorer3d=(()=>{
   }
   return d+'Z';
  }
- function render(){
+ function render(automatic=false){
   if(!enabled||!graph)return;
   if(lastGraph!==graph){
    if(lastGraph&&lastGraph.root===graph.root)pose=null;else reset();
@@ -321,7 +321,15 @@ const explorer3d=(()=>{
   // Tras soltar un giro ya se trazó el último cuadro. Reutilizarlo para
   // añadir rótulos, enfoque y órbitas sin reproyectar portadas ni curvas.
   const settled=panOnly&&pose.previewLevel==null&&pose.points;
-  pose={yaw,pitch,shear,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first};
+  // Las curvas, los haces y las posiciones siguen cada cuadro. En la
+  // órbita lenta espaciamos el cálculo de colisiones, sombras y rótulos.
+  const far=plane.classList.contains('far');
+  const details=!automatic||!pose||pose.first!==first||pose.depth!==visibleDepth||
+   pose.far!==far||Math.abs(pose.detailLevel-levelNow)>.012||
+   Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
+  pose={yaw,pitch,shear,zoom,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
+   detailLevel:details?levelNow:pose.detailLevel,detailYaw:details?yaw:pose.detailYaw,
+   detailPitch:details?pitch:pose.detailPitch,detailShear:details?shear:pose.detailShear};
   const projected=settled||new Map();
   const {records}=graph;
   const rows=[];
@@ -345,6 +353,7 @@ const explorer3d=(()=>{
     // Durante el arrastre no hace falta reordenar todos los hermanos
     // por diferencias de profundidad imperceptibles. Al soltar, restaurar
     // la profundidad exacta incluso si se reutiliza la proyección final.
+    if(!details)continue;
     if(!settled||!quick){
      const order=1420+Math.round(q.z*820);
      if(order!==paint.order&&(!quick||paint.order==null||Math.abs(order-paint.order)>=80)){paint.order=order;el.style.zIndex=String(order)}
@@ -358,7 +367,8 @@ const explorer3d=(()=>{
      q.defocus=depthOfField(q.z);
      focusCover(el,paint,q.defocus);
     }
-    const inverse=1/q.size,tilt=limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg';
+    const inverse=automatic?Math.round(200/q.size)/200:1/q.size;
+    const tilt=limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg';
     if(inverse!==paint.inverse){paint.inverse=inverse;el.style.setProperty('--bandInverse',inverse)}
     if(tilt!==paint.tilt){paint.tilt=tilt;el.style.setProperty('--tilt',tilt)}
    }
@@ -397,7 +407,7 @@ const explorer3d=(()=>{
      path.setAttribute('d',wire.pending);
      wire.pending=null;
     }
-    if(!quick&&!side){
+    if(!quick&&!side&&details){
      const air=limit(.96+.20*b.z,.84,1)*(1-.09*b.defocus);
      // Un enlace directo conserva contraste aun detrás del plano focal.
      const light=(records[i].parent<0?.5+.5*air:air).toFixed(2);
@@ -417,8 +427,10 @@ const explorer3d=(()=>{
    if(following)loopMotion.project();
    return;
   }
-  pose.rows=rows.sort((a,b)=>b.q.z-a.q.z);
-  placeLabels(rows,camera);
+  if(details){
+   pose.rows=rows.sort((a,b)=>b.q.z-a.q.z);
+   placeLabels(rows,camera);
+  }
   loopMotion.project();
  }
  function placeLabels(rows,camera){
