@@ -2,7 +2,8 @@ function pushMapStep(v,disc,origin){
  rememberView();
  for(const view of views.splice(at+1))savedGraphs.delete(view);
  trail.splice(at+1);
- trail.push({v,disc,origin});
+ // Cambiar de pestaña o de filtro conserva el origen de la canción.
+ trail.push({v,disc,origin,suggested:trail[at]?.suggested&&v===cur});
  if(trail.length>80){trail.shift();savedGraphs.delete(views.shift())}
  at=trail.length-1;
 }
@@ -14,6 +15,8 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  if(shared||(push&&(v.id!==cur.id||disc!==(mode==='tracks')||trail[at]?.selection||trail[at]?.atlas))||at===-1){
   pushMapStep(v,disc,origin);
  }
+ // Elegir explícitamente la misma pista de portada también cuenta.
+ if(push)trail[at].suggested=false;
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
  recent=[v,...recent.filter(x=>x.id!==v.id)].slice(0,50);save('recent',recent.map(pack));
  const view=!push&&views[at],sameSize=view&&view.w===app.clientWidth&&view.h===app.clientHeight;

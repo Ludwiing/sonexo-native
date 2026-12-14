@@ -159,7 +159,7 @@ test('Las pestañas parten del tema, conservan la selección y permiten volver a
   location:{hostname:'localhost'},fetch:async()=>({ok:false})};
  const api=localizedModule({language:'es'},...Object.keys(env),source+'\n'+read('data/chart-artists.js')+'\n'+
   read('features/map/affinity-tabs.js')+`
-   const trail=[];
+   const trail=[],currentSample=null;
    let at=-1,graph,renderId=0,opening,mode,level,tx,ty;
    let cur=item(SEED[5],'Do I Wanna Know?');
    function pushMapStep(v){trail[++at]={v}}

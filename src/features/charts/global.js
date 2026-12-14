@@ -75,6 +75,7 @@ function showChartSong(edition,entry,song) {
   topChart={...entry,date:edition.date};
   topSong=song;
   go(song,true,null,false,null,true);
+  trail[at].suggested=true;
 }
 function readyChartSong() {
   // Siempre hay un mapa disponible, incluso en el primer arranque sin red.

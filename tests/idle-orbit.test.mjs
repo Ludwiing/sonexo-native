@@ -20,7 +20,8 @@ function setup(space=false,sample={id:'song',t:'A'}){
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
   currentSample:sample,streaming:{},streamPlaying:true,motion:{enabled:true},
   loopMotion:{duration:0,elapsed:()=>now/1000},
-  explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint)=>{
+  explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint,seconds)=>{
+   camera.time=(camera.time||0)+seconds;
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
   }},quickMap:false,orbitZoom:(ms,amount,returning)=>{camera.ms+=ms;camera.amount=amount;camera.returning=returning},
   stage:{classList:{contains:k=>classes.has(k)}},results:{hidden:true},overlay:{hidden:true},
@@ -68,6 +69,7 @@ test('La inclinación 3D recorre fases independientes sin acumular deriva',()=>{
  function until(phase){
   for(let i=0;i<15000&&(env.graph.planetTime||0)<phase;i++)step(100);
   assert(Math.abs(env.graph.planetTime-phase)<.04);
+  assert.equal(camera.time,env.graph.planetTime);
  }
  until(120);
  assert(Math.abs(camera.pitch+.10)<.001);

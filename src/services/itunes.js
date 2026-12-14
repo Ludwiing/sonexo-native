@@ -30,6 +30,10 @@ function fromStore(x){
   if(a.complete&&!a.tracks.includes(x.trackName))return a;
   if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}
   (a.artists||={})[clean(x.trackName)]=x.artistName;
+  // Una recopilación puede tener un género distinto para cada pista.
+  if(g&&clean(g)!==clean(a.storeGenre)){
+   (a.storeGenres??=Object.create(null))[clean(x.trackName)]=g;
+  }
   if(Number.isSafeInteger(x.artistId)&&x.artistId>0)(a.storeArtists||={})[clean(x.trackName)]=x.artistId;
   if(Number.isSafeInteger(x.trackId))(a.storeIds||={})[clean(x.trackName)]=x.trackId;
  }

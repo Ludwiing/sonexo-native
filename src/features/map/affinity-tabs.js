@@ -19,7 +19,7 @@ function syncMapTabs(disc){
   button.querySelector('.tabValue').textContent=label;
   button.setAttribute('aria-pressed',String(!!on));
   button.title=on&&graph.atlas?title+' · '+graph.atlas.node.name:groupHeading(kind);
-  if(on&&graph.atlas?.node.key&&!graph.atlas.step.week){
+  if(on&&graph.atlas?.node.key&&!graph.atlas.step.week&&!networkReference(kind)){
    button.title+=' · '+(kind==='artists'?tr('Ver el top 3 de Billboard','Show Billboard top 3'):
     tr('Ver todos los géneros','Show all genres'));
   }
@@ -83,6 +83,15 @@ async function checkArtistWeek(step){
   draw(false);
  }catch{checkingWeek=null}
 }
+function networkReference(kind){
+ // El reproductor puede avanzar en una cola o sonar desde otro mapa.
+ const song=currentSample?.t&&isRunning()?currentSample:
+  cur.t&&!trail[at]?.suggested?cur:null;
+ const atlas=graph?.atlas;
+ // Una segunda pulsación abre el índice solo si ya se ve esa canción.
+ if(atlas?.kind===kind&&atlas.step.reference?.id===song?.id)return null;
+ return song;
+}
 function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key){
  if(!groupKinds.includes(kind)||!cur)return;
  if(duringMix()){notify(tr('Espera a que termine el fundido.','Wait for the crossfade to finish.'));return}
@@ -90,9 +99,8 @@ function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key){
  cancelClick();dismiss();closeSearch(true);query.blur();
  ++renderId;opening=null;loopMotion.release();
  artistWeek??=initialWeek();
- // Solo las pestañas omiten la clave. Al repetir la pestaña activa se
- // abre el índice general. Las búsquedas y el top 3 eligen su propio nodo.
- const reference=key===undefined&&cur.t&&graph?.atlas?.kind!==kind?cur:null;
+ // Las búsquedas, las ramas del mapa y el top 3 eligen su propio nodo.
+ const reference=key===undefined?networkReference(kind):null;
  const ranked=kind==='artists'&&!key&&!reference;
  const step={kind,key:key||'',reference,expand};
  if(ranked){

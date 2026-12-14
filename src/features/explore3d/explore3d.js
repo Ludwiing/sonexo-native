@@ -37,7 +37,14 @@ function orbitArc(from,to){
  const depth=from?.depth??to.depth;
  const turn=2*Math.PI,delta=to.theta-start;
  const sweep=delta-turn*Math.round(delta/turn);
- const at=t=>orbitSample(start+sweep*t,depth+(to.depth-depth)*t);
+ const at=t=>{
+  const v=orbitSample(start+sweep*t,depth+(to.depth-depth)*t);
+  if(from?.passage||to.passage){
+   const startPassage=from?from.passage||0:to.passage;
+   v.passage=startPassage*(1-t)+(to.passage||0)*t;
+  }
+  return v;
+ };
  return {from,to,first:at(1/3),second:at(2/3)};
 }
 // La ordenación usa la misma perspectiva que la cámara frontal. Se resuelve
@@ -89,6 +96,11 @@ function orbitLayer(net,depth){
  for(let k=0;k<count;k++){
   const theta=shortDisc?entries[k].a:(start+k)*step+depth*.52;
   const v=sample(theta);
+  // En el teléfono compacto las órbitas ya pasan junto al centro.
+  // Con más espacio, inclinar solo una o dos trayectorias del primer anillo.
+  if(!depth&&count>=4&&(!phone||h>=500)){
+   v.crossing=k===0||(count>=6&&k===Math.floor(count/2));
+  }
   if(entries[k])orbit.set(entries[k].i,v);
   else v.reach=1;
   if(count>24)continue;
@@ -98,7 +110,7 @@ function orbitLayer(net,depth){
   for(let j=1;j<parts;j++)knots.push(sample(theta+arc*j/parts));
  }
  if(count>24)for(let k=0;k<20;k++)knots.push(sample(k*Math.PI/10));
- const a=short?.16:.24;
+ const a=initialTilt(h);
  const front=v=>orbitVector(v.x,v.y,v.z,Math.cos(a),Math.sin(a),mobile);
  if(phone&&entries.length){
   // Medir la inclinación y la perspectiva una vez. La cámara conserva el
@@ -136,6 +148,25 @@ function orbitLayer(net,depth){
  return layer;
 }
 
+// La inclinación inicial está incluida en el límite, en ambas direcciones.
+// En los extremos el seno frena y cambia de sentido sin detener la órbita.
+const maxOrbitTilt=35*Math.PI/180;
+const initialTilt=h=>h<460?.16:.24;
+function advanceTilt(state,angle,seconds){
+ if(state.phase==null){
+  // Volver por la cara que dejó el usuario, sin pasar de canto
+  // si el giro manual había mostrado el reverso.
+  state.face=Math.round(angle/Math.PI)*Math.PI;
+  angle-=state.face;
+  const distance=Math.abs(angle)-maxOrbitTilt;
+  if(distance>seconds*.65)return state.face+angle-Math.sign(angle)*seconds*.65;
+  // El redondeo al restar π puede dejar el cociente fuera de [-1,1].
+  state.phase=Math.asin(limit(angle/maxOrbitTilt,-1,1));
+ }
+ state.phase=(state.phase+seconds*.135)%(2*Math.PI);
+ return state.face+maxOrbitTilt*Math.sin(state.phase);
+}
+
 // La portada elegida permanece de frente. Solo giran las capas. Portadas,
 // extremos de cada curva y destellos reciben la misma proyección.
 function mapCamera(net,zoom,level,yaw,pitch,shear=0){
@@ -151,10 +182,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
  // El giro vertical atraviesa ambos polos y deja ver el reverso del disco.
  // Cerca de la vista de canto acentuamos su relieve para que las portadas
  // se distribuyan en profundidad en lugar de alinearse en una recta.
- // El mismo reloj que mueve los planetas inclina el disco hacia la cámara.
- // Al interrumpir la animación se conserva el ángulo que se ve en pantalla.
- const transit=net.planetTime&&!net.disc&&!net.atlas?Math.sin(net.planetTime*.135)**2:0;
- const inclination=(net.h<460?.16:.24)+pitch+1.2*transit;
+ const inclination=initialTilt(net.h)+pitch;
  const tiltY=Math.cos(inclination),tiltZ=Math.sin(inclination);
  const t=limit((Math.abs(tiltZ)-.48)/.52,0,1),edge=t*t*(3-2*t);
  const inner=net.slim?.68:.625;
@@ -207,10 +235,12 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   const cos=shear?Math.cos(angle):cyaw,sin=shear?Math.sin(angle):sy;
   const x=v.x*cos-v.y*sin,y=v.x*sin+v.y*cos;
   // Mantener relieve en los polos sin desviar el paso por el centro.
-  const height=v.z+edge*v.lift*(1-.7*transit);
-  const q=orbitVector(x,y,height,tiltY,tiltZ,net.w<=680);
+  const passage=v.passage||0;
+  const angleZ=inclination+(Math.PI/2-inclination)*passage;
+  const height=(v.z+edge*v.lift)*(1-passage);
+  const q=orbitVector(x,y,height,passage?Math.cos(angleZ):tiltY,passage?Math.sin(angleZ):tiltZ,net.w<=680);
   q.x=w+rx*q.x;
-  q.y=cy+offset+ry*q.y;
+  q.y=cy+offset*(1-passage)+ry*q.y;
   return q;
  }
  function onOrbit(v,ring){
@@ -259,6 +289,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
    const {turn,radius,ease}=planetMotion(net.planetTime,i,p.depth,layer.orbit.size);
    const moved=orbitSample(v.theta+turn,p.depth);
    moved.reach=(v.reach??1)*radius;
+   if(v.crossing)moved.passage=ease*.94;
    // Las cuatro esquinas del mapa vertical dejan más espacio que los
    // extremos horizontales. Limitar la elipse completa al espacio disponible.
    if(!p.depth&&net.w<=680){
@@ -284,6 +315,7 @@ function depthOfField(z){
 const explorer3d=(()=>{
  const toggle=$('explore3d');
  let enabled=read('mapDimension','3d')!=='2d',yaw=0,pitch=0,shear=0,revision=0,lastGraph,pose;
+ const tiltState={};
  const widths=new WeakMap();
  const groups=new WeakMap();
  const lens=new WeakMap();
@@ -311,13 +343,14 @@ const explorer3d=(()=>{
  }
  function reset(){
   clearPreview();
-  yaw=pitch=shear=0;pose=null;
+  yaw=pitch=shear=0;pose=null;tiltState.phase=null;
  }
  function orbit(dx,dy){
   if(!dx&&!dy)return;
   revision++;
   const factor=Math.PI/Math.max(300,Math.min(graph.w,graph.h));
   yaw=(yaw+dx*factor)%(2*Math.PI);
+  if(dy)tiltState.phase=null;
   pitch=(pitch-dy*factor)%(2*Math.PI);
   const trace=$('trace');
   if(!trace.hidden)trace.hidden=true;
@@ -693,10 +726,16 @@ const explorer3d=(()=>{
   notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
  // El avance automático no cuenta como un gesto ni programa otro cuadro.
- function drift(deltaYaw,deltaPitch=0,deltaShear=0,paint=true){
+ function drift(deltaYaw,deltaPitch=0,deltaShear=0,paint=true,seconds){
   if(!enabled||!graph)return;
   yaw=(yaw+deltaYaw)%(2*Math.PI);
-  pitch=(pitch+deltaPitch)%(2*Math.PI);
+  if(seconds!=null&&!graph.disc&&!graph.atlas){
+   const base=initialTilt(graph.h);
+   pitch=advanceTilt(tiltState,base+pitch,seconds)-base;
+  }else{
+   tiltState.phase=null;
+   pitch=(pitch+deltaPitch)%(2*Math.PI);
+  }
   // La pendiente del ángulo final es como mínimo 1 − .62 × .22.
   // Los vecinos conservan el orden aun después de muchos gestos.
   shear=limit(shear+deltaShear,-.22,.22);

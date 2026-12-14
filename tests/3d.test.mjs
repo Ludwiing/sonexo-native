@@ -682,17 +682,79 @@ test('En un giro denso las curvas secundarias comparten el SVG y se restauran al
  }
 });
 
-test('La órbita automática cruza el sol por delante y por detrás en móvil y escritorio',()=>{
+const {advanceTilt,initialTilt}=Function('limit',code.split('const explorer3d=')[0]+
+ ';return {advanceTilt,initialTilt}')(limit);
+const tiltLimit=35*Math.PI/180;
+
+test('La cámara automática frena a 35 grados a ambos lados sin acumular inclinación',()=>{
+ for(const h of [380,440,739,820]){
+  const state={};
+  let angle=initialTilt(h),low=angle,high=angle;
+  for(let i=0;i<12000;i++){
+   const seconds=i%3===0?.015:.045;
+   const next=advanceTilt(state,angle,seconds);
+   assert(Math.abs(next)<=tiltLimit);
+   assert(Math.abs(next-angle)<=.083*seconds);
+   if(Math.abs(angle)>tiltLimit-.001)assert(Math.abs(next-angle)<.007*seconds);
+   low=Math.min(low,next);high=Math.max(high,next);angle=next;
+  }
+  assert(low < -tiltLimit+.00001 && high > tiltLimit-.00001);
+ }
+});
+
+test('Al soltar una vista manual muy inclinada la cámara vuelve suavemente al intervalo',()=>{
+ for(const sign of [-1,1]){
+  const state={};
+  let angle=sign*1.48;
+  for(let i=0;i<160;i++){
+   const next=advanceTilt(state,angle,.02);
+   if(Math.abs(angle)>tiltLimit)assert(Math.abs(next)<Math.abs(angle));
+   assert(Math.abs(next-angle)<.014);
+   angle=next;
+  }
+  assert(Math.abs(angle)<tiltLimit);
+ }
+});
+
+test('Tras un giro manual al reverso la animación no vuelve a pasar de canto',()=>{
+ const original=ctx.motion.orient;
+ let angle;
+ ctx.motion.orient=(_,pitch)=>{angle=initialTilt(graph.h)+pitch};
+ travel(2);toggle.onclick();
+ try{
+  view.orbit(0,-330);frame();
+  assert(angle>Math.PI/2);
+  let low=Infinity,high=-Infinity;
+  for(let i=0;i<520;i++){
+   view.drift(.001,0,0,true,.1);
+   assert(angle>Math.PI/2);
+   if(i>15){
+    const tilt=angle-Math.PI;
+    assert(Math.abs(tilt)<=tiltLimit+1e-10);
+    low=Math.min(low,tilt);high=Math.max(high,tilt);
+   }
+  }
+  assert(low < -tiltLimit+.0001 && high > tiltLimit-.0001);
+ }finally{
+  toggle.onclick();ctx.motion.orient=original;
+ }
+});
+
+test('Hay cruces por delante y por detrás con el mapa abierto en móvil y escritorio',()=>{
  for(const [w,h] of [[393,440],[393,739],[1366,820]]){
   const g=geometry(w,h,8),records=g.spots.map(p=>({...p,depth:0}));
   const net={w,h,g,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)]};
-  const sides=new Set();
-  for(let j=0;j<=240;j++){
+  const sides=new Set(),state={};
+  let tilt=initialTilt(h);
+  for(let j=0;j<=480;j++){
    net.planetTime=j/10;
    const phase=net.planetTime*Math.PI/60;
-   const cam=mapCamera(net,1,0,.12*Math.sin(phase),.10*Math.sin(.75*phase),.07*Math.sin(1.25*phase));
-   for(const [i,p] of records.entries()){
-    const q=cam.point(p,i);
+   if(j)tilt=advanceTilt(state,tilt,.1);
+   const cam=mapCamera(net,1,0,.12*Math.sin(phase),tilt-initialTilt(h),.07*Math.sin(1.25*phase));
+   const points=records.map((p,i)=>cam.point(p,i));
+   const ys=points.map(q=>q.y);
+   assert(Math.max(...ys)-Math.min(...ys)>g.size*.8);
+   for(const q of points){
     if(Math.hypot(q.x-g.cx,q.y-g.cy)<g.size/2)sides.add(Math.sign(q.z));
    }
   }

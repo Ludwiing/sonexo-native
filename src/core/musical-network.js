@@ -135,7 +135,7 @@ function genreNetwork(tracks,recordingGenres,reference){
   ['Electrónica','Electronic','Electronica'],['R&B','R&B','R&B/Soul','Rhythm and blues'],
   ['Hip hop','Hip hop','Hip-Hop/Rap','Rap'],'Jazz','Country','Folk','Reggae','Blues',
   ['Música clásica','Classical','Classical music'],'Flamenco',
-  ['Música navideña','Christmas music','Christmas','Christmas: Pop','Christmas: Classic']);
+  ['Música navideña','Christmas music','Christmas','Holiday','Christmas: Pop','Christmas: Classic']);
  children('Pop',['Synth pop','Synth pop','Synthpop'],'Indie pop','Dance pop','Electropop',
   ['Pop psicodélico','Psychedelic pop'],'K-pop','J-pop');
  children('Indie pop','Dream pop','Chamber pop');
@@ -225,6 +225,13 @@ function genreNetwork(tracks,recordingGenres,reference){
   }
   return first;
  }
+ // Conservar la categoría publicada aunque no forme parte del árbol
+ // editorial. Solo se añade a esta vista, sin cambiar el índice inicial.
+ if(reference?.t){
+  const album=reference.a;
+  const category=album.storeGenres?.[clean(reference.t)]||album.storeGenre;
+  if(album.origin==='apple'&&clean(category)&&!aliases.has(clean(category)))register(null,category);
+ }
  const memberships=new Map();
  let focus;
  for(const track of tracks){
@@ -237,8 +244,10 @@ function genreNetwork(tracks,recordingGenres,reference){
    }
    memberships.set(album,groups);
   }
-  const groups=new Set(memberships.get(album));
-  const specific=recordingGenres.get(keyOf(track))||[];
+  const override=album.storeGenres?.[clean(track.t)];
+  const groups=override?new Set():new Set(memberships.get(album));
+  const labels=recordingGenres.get(keyOf(track))||[];
+  const specific=override?[override,...labels]:labels;
   if(track===reference){
    focus=preferred(specific)||preferred(track.profile)||preferred(musicalGenres(album))||
     (album.i!=null?preferred(album.tags):undefined);

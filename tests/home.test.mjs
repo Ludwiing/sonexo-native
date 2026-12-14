@@ -9,7 +9,7 @@ const snapshot=Function(read('data/chart-global.js')+'\nreturn chartSnapshot')()
 const script=[...engineFiles.map(read),read('shared/ui.js'),read('services/itunes.js'),read('data/seasonal.js'),
   read('data/chart-global.js'),read('features/charts/global.js'),
   `const explorer3d={enabled:true,revision:0},visits=[],plays=[];
-   const go=song=>{visits.push(song.title);cur=song;renderId++};
+   const go=song=>{visits.push(song.title);cur=song;trail[++at]={v:song};renderId++};
    const followServiceSelection=song=>plays.push(song.title);
    const ic=()=>'',rememberSample=()=>{},badge={},document={querySelector:()=>badge},overlay={hidden:true},results=overlay,query={value:''};
    const level=0,tx=0,ty=0,views=[],savedGraphs=new Set();

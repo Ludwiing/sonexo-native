@@ -99,7 +99,7 @@ const idleOrbit=(()=>{
    graph.planetTime=(graph.planetTime||0)+delta/1000;
    if(space){
     const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
-    explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false);
+    explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false,delta/1000);
    }else tiltMap();
    // Conservar el orden de las pistas y la jerarquía de los árboles.
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
