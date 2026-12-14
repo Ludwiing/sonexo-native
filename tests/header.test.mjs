@@ -13,6 +13,7 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
   assert.equal(html.split(tag).length,2,id);
  }
  assert.match(header,/id="lucky"[^]*?<\/button>\s*<button\s+class="round"\s+id="tune"/);
+ assert.match(header,/id="artists"[^]*?<\/button>\s*<\/div>\s*<button class="icon" id="mobileSearch"/);
  assert.doesNotMatch(html,/class="map-bar"/);
  assert.match(header,/class="wordmark">sonexo</);
  assert.doesNotMatch(header,/Everything sounds connected/i);

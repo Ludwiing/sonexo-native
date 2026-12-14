@@ -1,7 +1,6 @@
 /* El teclado y las pestañas comparten el espacio reservado al pie. */
 .touchNav .bottom .mapNav .zoom :is(#out,#zoomVal,#in,i) { display: none }
 .touchNav .bottom .mapNav .zoom { display: contents }
-.touchNav header .nav #mobileSearch { flex: none; order: 2 }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   header {
     --height: 68px;
@@ -19,6 +18,7 @@
   header:not(.finding) :is(.barStart, .barEnd, #mobileMap) { display: none }
   header:not(.finding) .segmented,
   header:not(.finding) #mobileSearch {
+    margin-inline-start: 0;
     height: var(--control);
     background: #181922f2;
     border: 1px solid #ffffff25;

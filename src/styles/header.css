@@ -22,7 +22,7 @@ header {
   --edge: clamp(8px, 1.4vw, 32px);
   --height: 58px;
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-columns: minmax(max-content,1fr) auto auto minmax(max-content,1fr);
   flex: none;
   align-items: center;
   z-index: 10;
@@ -63,7 +63,7 @@ header :is(.barStart, .barEnd, .pager, .side-tools, .nav) {
   gap: var(--separation, 8px);
 }
 .barStart, .barEnd { width: max-content }
-.barEnd { justify-self: end }
+.barEnd { justify-self: end; margin-inline-start: 8px }
 header .pager { background: transparent; border: none; padding: 0; box-shadow: none }
 header .nav { margin-left: 10px }
 header .logo {
@@ -91,7 +91,7 @@ header .logo img { width: 35px; height: 35px; margin: 0; display: block }
 /* El contorno de todas las acciones es circular. El resaltado se reserva
    para el estado activo. El menú contiene las acciones que ya no caben. */
 header :is(.barStart, .barEnd) button:not(.logo),
-header .languagePicker, header #cancelFind {
+header .languagePicker, header #mobileSearch, header #cancelFind {
   box-sizing: border-box;
   width: 40px;
   height: 40px;
@@ -104,13 +104,13 @@ header .languagePicker, header #cancelFind {
   background: #1a1b248c;
   box-shadow: none;
 }
-header :is(.barStart,.barEnd) :is(i[data-ic],span[data-ic],svg.ic) {
+header #mobileSearch .ic, header :is(.barStart,.barEnd) :is(i[data-ic],span[data-ic],svg.ic) {
   display: block;
   width: 19px;
   height: 19px;
 }
 header :is(.barStart,.barEnd) button:not(.logo,:disabled,[aria-pressed=true]):hover,
-header .languagePicker:hover, header #cancelFind:hover {
+header .languagePicker:hover, header #mobileSearch:hover, header #cancelFind:hover {
   color: #fff;
   background: #2a2c37eb;
   border-color: #ffffff3d;
@@ -175,6 +175,8 @@ header #savedText, header #languageCode { display: none }
   font-size: 16px;
 }
 
+
+header:not(.finding) #mobileSearch { margin-inline-start: 10px }
 /* Una celda por modo, de anchura constante al traducir o cambiar la selección. */
 header .segmented {
   display: grid;

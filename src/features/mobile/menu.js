@@ -49,9 +49,8 @@ $('searchZone').addEventListener('keydown',ev=>{
 const phoneTabs=window.matchMedia?.('(max-width: 680px), (pointer: coarse) and (max-height: 500px)');
 if(phoneTabs){
  const touch=window.matchMedia('(any-pointer: coarse), (pointer: coarse)');
- const home=$('home'),cube=$('explore3d'),more=$('mobileMore'),find=$('mobileSearch');
+ const home=$('home'),cube=$('explore3d'),more=$('mobileMore');
  const start=home.parentElement,tools=cube.parentElement,nav=more.parentElement;
- const header=document.querySelector('header'),end=header.querySelector('.barEnd');
  const row=document.querySelector('.bottom'),mapNav=document.querySelector('.mapNav');
  function arrangeToolbar(){
   const phone=phoneTabs.matches;
@@ -61,13 +60,10 @@ if(phoneTabs){
    row.prepend(home);
    mapNav.append(cube);
    row.append(more);
-   header.insertBefore(find,end);
   }else{
    start.prepend(home);
    tools.prepend(cube);
    nav.append(more);
-   if(tactile)nav.append(find);
-   else home.after(find);
   }
  }
  arrangeToolbar();
