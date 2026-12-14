@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const source=readFileSync(new URL('../src/features/motion/motion.js',import.meta.url),'utf8');
-function fixture({mobile=false,depth=0,saveData=false,memory=8}={}){
+function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const element=()=>{
   const classes=new Set(),handlers={};
   return {
@@ -31,7 +31,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8}={}){
  const records=Array.from({length:8},()=>({depth,parent:-1}));
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
   mounted:new Map([[depth,{group,lines}]])};
- const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,
+ const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,...clock,
   palettes:[],loopMotion:{project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
  const motion=Function(...Object.keys(env),source+';return motion')(...Object.values(env));
  motion.refresh();
@@ -138,4 +138,41 @@ test('El paralaje escribe solo al cambiar de píxel y en móvil los halos aprove
  f.motion.refresh();
  assert.equal(cover.style['--coverTint'],'#446688');
  assert.equal(f.canvases(),0);
+});
+
+test('Los haces móviles conservan fase y rutas distintas con un solo temporizador y se duermen al cubrir el mapa',()=>{
+ let timer,frame,now=100;
+ const clock={
+  setTimeout(fn,ms){assert(!timer&&!frame);assert(ms>=50);timer=fn;return 1},
+  clearTimeout(){timer=null},
+  requestAnimationFrame(fn){assert(!frame);frame=fn;return 1},
+  cancelAnimationFrame(){frame=null}
+ };
+ const f=fixture({mobile:true,clock}),lights=[...f.lights];
+ const positions=()=>lights.map(light=>light.style.offsetDistance);
+ function fire(){
+  const cb=timer;timer=null;cb();
+  const draw=frame;frame=null;draw(now+=67);
+ }
+ for(let n=0;n<10;n++)f.motion.refresh();
+ fire();const initial=positions();fire();
+ assert(positions().every((value,i)=>value!==initial[i]));
+ f.motion.setOrbit(true);
+ assert(!timer&&!frame);
+ const free=lights[1],old=free.dataset.routeIndex;
+ for(let n=0;n<30;n++)f.motion.advanceLights(now+=100);
+ assert.notEqual(free.dataset.routeIndex,old);
+ assert.equal(+lights[0].dataset.routeIndex,f.graph.leader);
+ assert.equal(new Set(lights.map(el=>el.dataset.routeIndex)).size,lights.length);
+ assert(!timer&&!frame);
+ f.motion.setOrbit(false);
+ const frozen=positions(),cb=timer;timer=null;cb();
+ assert(frame);
+ f.motion.cover(true);assert(!timer&&!frame);
+ f.motion.advanceLights(now+=12000);assert.deepEqual(positions(),frozen);
+ f.motion.cover(false);fire();assert.deepEqual(positions(),frozen);
+ f.document.hidden=true;f.document.emit('visibilitychange');assert(!timer&&!frame);
+ f.document.hidden=false;f.document.emit('visibilitychange');fire();
+ f.reduced.matches=true;f.reduced.emit();
+ assert(!timer&&!frame);assert.equal(f.lights.size,0);
 });

@@ -127,6 +127,7 @@ const loopMotion=(()=>{
   return {el,center,from,to,wire,edges};
  }
  function paint(f){
+  if(typeof motion!=='undefined'&&motion.suspended)return;
   if(!canMove()){release();return}
   binding??=bind();
   if(!binding||binding.f===f)return;
@@ -183,9 +184,11 @@ const loopMotion=(()=>{
   }
   applyGain(factor);
   paint(f);
-  // Un solo reloj. Con movimiento reducido solo hacen falta fotogramas
-  // durante los fundidos de audio. En segundo plano quedan los callbacks.
-  if(!frame&&running&&!document.hidden&&(binding||fade.gain<1)&&typeof requestAnimationFrame==='function'){
+  // En canciones completas el reloj del proveedor y la cámara ya mueven
+  // la portada en móvil. Reservar la interpolación rápida para los fundidos.
+  const interpolate=binding&&!motion.suspended&&(!streaming||!motion.lightweight);
+  const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
+  if(!frame&&running&&!document.hidden&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
    frame=requestAnimationFrame(tick);
   }
  }

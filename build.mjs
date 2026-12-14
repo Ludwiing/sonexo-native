@@ -129,7 +129,8 @@ function serviceConfig() {
     throw Error('Se requiere un JWT web de MusicKit');
   const appleServer = Boolean(process.env.SONEXO_MUSICKIT_TEAM_ID &&
     process.env.SONEXO_MUSICKIT_KEY_ID && process.env.SONEXO_MUSICKIT_PRIVATE_KEY);
-  return {spotifyId, appleToken:appleServer?'':appleToken, appleServer};
+  const youtubeSearch=Boolean(process.env.SONEXO_YOUTUBE_API_KEY?.trim());
+  return {spotifyId, appleToken:appleServer?'':appleToken, appleServer, youtubeSearch};
 }
 
 // Cada URL cambia solo cuando cambia el archivo al que apunta.

@@ -209,6 +209,10 @@ main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sk
 @media (max-width:680px) {
   .signalLight { width:9px; height:3px }
 }
+.pacedLights .signalLight {
+  animation-name: none;
+  box-shadow: 0 0 6px 2px currentColor;
+}
 main:not(.flowing) #plane * { animation:none !important }
 main:not(.flowing) .soundscape { transform:none !important }
 .sleeping .signalLight {

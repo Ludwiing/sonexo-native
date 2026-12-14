@@ -2,7 +2,7 @@
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
  const delay=10000,period=120000,held=new Set(),trace=$('trace');
- let timer=0,frame=0,due=0,last=0,started=0,phase=0,root,space;
+ let timer=0,wake=0,frame=0,due=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
  function simplify(on){
@@ -18,8 +18,10 @@ const idleOrbit=(()=>{
  }
  function stop(){
   clearTimeout(timer);
+  if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
-  frame=timer=0;
+  frame=wake=timer=0;
+  motion.setOrbit?.(false);
   simplify(false);
  }
  function reset(){
@@ -61,9 +63,13 @@ const idleOrbit=(()=>{
   if(!eligible()){stop();return}
   // Medir la proyección y el siguiente cuadro del navegador. Si se atrasa
   // repetidamente, dibujar menos veces sin cambiar la velocidad musical.
-  const minimum=graph.mounted.size>2||motion.limited?2:motion.lightweight?1:0;
+  const mobile=motion.lightweight;
+  // Al despertar, el sello de rAF puede ser el del refresco anterior.
+  // Leer el reloj actual evita pedir otro fotograma para la misma posición.
+  if(mobile)now=performance.now();
+  const minimum=graph.mounted.size>2||motion.limited||mobile?2:0;
   if(cost>=0){
-   const elapsed=now-last;
+   const elapsed=now-last-(mobile?intervals[Math.max(minimum,quality)]:0);
    if(cost>5||elapsed>Math.max(26,intervals[Math.max(minimum,quality)]*.78)){
     steady=0;
     if(++pressure>=3){quality=Math.min(3,Math.max(minimum,quality)+1);pressure=0}
@@ -73,9 +79,9 @@ const idleOrbit=(()=>{
    }else steady=0;
    cost=-1;
   }
-  simplify(quality>=2||!!motion.limited);
+  simplify(minimum===2||quality>=2);
   const interval=intervals[Math.max(minimum,quality)];
-  if(now-last+credit>=interval-1){
+  if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();
    // Compensar el redondeo al refresco de la pantalla. Nunca acumular
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
@@ -89,9 +95,16 @@ const idleOrbit=(()=>{
     explorer3d.drift(.21*wave(1),.16*wave(.75),.12*wave(1.25),false);
    }else tiltMap();
    orbitZoom(delta);
+   motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }
-  frame=requestAnimationFrame(tick);
+  // Dormir hasta el siguiente dibujo en vez de descartar 45–105
+  // llamadas por segundo en pantallas móviles de 60 y 120 Hz.
+  const wait=interval-credit-(performance.now()-last);
+  if(mobile&&wait>0){
+   frame=0;
+   wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);
+  }else frame=requestAnimationFrame(tick);
  }
  function start(){
   timer=0;
@@ -99,6 +112,7 @@ const idleOrbit=(()=>{
   const now=performance.now();
   if(now<due){timer=setTimeout(start,due-now);return}
   last=started=now;cost=-1;quality=pressure=steady=credit=0;
+  motion.setOrbit?.(true);
   frame=requestAnimationFrame(tick);
  }
  function sync(){
@@ -106,13 +120,13 @@ const idleOrbit=(()=>{
    reset();root=graph?.root;space=explorer3d.enabled;
   }
   if(!eligible()){stop();return}
-  if(!frame&&!timer){
+  if(!frame&&!wake&&!timer){
    due=performance.now()+delay;
    timer=setTimeout(start,delay);
   }
  }
  function activity(){
-  if(frame)stop();
+  if(frame||wake)stop();
   if(timer)due=performance.now()+delay;
   else sync();
  }
@@ -129,7 +143,10 @@ const idleOrbit=(()=>{
  window.addEventListener('blur',()=>{held.clear();activity()});
  window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',sync);
- const changes=new MutationObserver(sync);
+ const changes=new MutationObserver(()=>{
+  motion.cover?.(!overlay.hidden||!results.hidden);
+  sync();
+ });
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
  return {sync,reset};

@@ -1,3 +1,30 @@
+function musicLink(id,icon,name,v){
+ const label=esc(tr('Escuchar en ','Listen on ')+name+' · '+v.title+' · '+v.artist);
+ return '<a class="chip musicLink" id="'+id+'" target="_blank" rel="noopener noreferrer" title="'+label+'" aria-label="'+label+'">'+ic(icon)+name+'</a>';
+}
+function bindMusicLinks(v){
+ const {applePage,spotifyPage}=musicDestinations(v);
+ function bind(link,service,url){
+  link.href=url;
+  link.onclick=ev=>{
+   // Puede haberse resuelto el ID de Apple al cargar el fragmento desde el mapa.
+   if(service===providers.apple)link.href=musicDestinations(v).applePage();
+   if(ev.defaultPrevented||ev.button>0||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+   cancelClick();
+   if(currentService()===service){
+    ev.preventDefault();
+    // Conservar la cola al volver de un video puntual a la cuenta conectada.
+    if((currentSample?.id===v.id||queueId===v.id)&&queue[position]&&streaming!==service)return playAt(position);
+    return playSample(v);
+   }
+   // La apertura externa mantiene la preferencia y permite retomar el audio al volver.
+   if(loadingSample||streaming?.buffering||!currentSample)stopSample();
+   else if(isRunning())toggleAudio();
+  };
+ }
+ bind($('playApple'),providers.apple,applePage());
+ bind($('playSpotify'),providers.spotify,spotifyPage);
+}
 function box(v,j,x,y,size,width,reasons=[],via=''){
  if(graph.atlas&&(!graph.artistTree||j<0))return networkBox(j,x,y,size,width);
  const rank=j>=0&&graph.records[j].rank;
@@ -11,8 +38,9 @@ function box(v,j,x,y,size,width,reasons=[],via=''){
  const albumAction=v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs');
  const videoLabel=tr('Reproducir canción completa en YouTube','Play full song on YouTube');
  const video=center&&v.t?'<button id="playYouTube" class="chip" title="'+videoLabel+'" aria-label="'+videoLabel+'">'+ic('youtube')+'YouTube</button>':'';
+ const links=center?musicLink('playApple','appleMusic','Apple Music',v)+musicLink('playSpotify','spotify','Spotify',v):'';
  return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+(center?chartBadge(v):'')+'<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a)+badge+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
- (center?'<div class="focus-actions">'+sampleButton(v)+video+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
+ (center?'<div class="focus-actions">'+sampleButton(v)+video+links+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
 }
 function lightPath(i){
  const chain=new Set();
@@ -264,7 +292,9 @@ function cameraDepth(){
  const target=Math.max(0,Math.floor(level+.56));
  if(graph.orbitLens){
   const depth=graph.orbitLens.depth;
-  return motion.saving?depth:Math.max(depth,Math.min(depth+1,target));
+  // Durante el vaivén móvil conservar las ramas que eligió el usuario.
+  // El pellizco manual sigue abriendo todos los niveles del mapa.
+  return motion.saving||motion.lightweight?depth:Math.max(depth,Math.min(depth+1,target));
  }
  if(Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035)return target;
  const previous=Math.max(visibleDepth,target,graph.restoreDepth??-1);
@@ -444,6 +474,7 @@ function draw(animate=true,depth=-1,stored=null){
  if(loopOn&&cur.id===currentSample?.id)graph.centerEl.classList.add('loopLanded');
  loadArt(nodes);
  if(depth<=retained)addBranch(0,graph.bands[0],animate);
+ if($('playApple'))bindMusicLinks(cur);
  if($('showLyrics'))$('showLyrics').onclick=()=>openLyricReader(cur);
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
  syncPlayer();

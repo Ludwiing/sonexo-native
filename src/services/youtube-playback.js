@@ -19,7 +19,7 @@ const youtubePlayback=(()=>{
  const catalog=v=>catalogVideos(videoIdentity(v.artist,v.title));
  const manual=new Map(),recent=new Map(),failures=new Map(),lookups=new Map();
  const watch=id=>'https://www.youtube.com/watch?v='+id;
- const search=v=>'https://www.youtube.com/results?search_query='+encodeURIComponent(v.artist+' '+v.title+' official audio');
+ const search=v=>'https://www.youtube.com/results?search_query='+encodeURIComponent(v.artist+' '+v.title);
  const valid=id=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
  for(const row of [].concat(read('youtubeVideos',[])).slice(-200))
   if(Array.isArray(row)&&typeof row[0]==='string'&&valid(row[1]))manual.set(row[0],row[1]);
@@ -40,6 +40,12 @@ const youtubePlayback=(()=>{
  function idsOf(v){
   const k=key(v);
   return [...new Set([manual.get(k),...(cached(v)?.ids||[]),...catalog(v)].filter(valid))];
+ }
+ // Una elección guardada sigue teniendo prioridad. Cuando el servicio está
+ // configurado, consultar el orden actual incluso para temas del catálogo.
+ function needsSearch(v){
+  if(cached(v)||manual.has(key(v)))return false;
+  return (typeof services!=='undefined'&&services.youtubeSearch)||!catalog(v).length;
  }
  function failedIds(v){
   if(!v?.t)return [];
@@ -77,8 +83,8 @@ const youtubePlayback=(()=>{
    if(!r.ok||signal.aborted)return 'lookup';
    const row=await r.json();
    if(signal.aborted)return;
-   // Las sugerencias nunca forman parte de la cola automática, ni siquiera
-   // después de que el oyente haya probado una de ellas.
+   // También admitir una respuesta antigua con versiones alternativas
+   // cuando es lo único que devolvió la consulta para esta canción.
    const ids=valid(row?.id)?[...new Set([row.id,...(Array.isArray(row.alternatives)?row.alternatives:[])].filter(valid))].slice(0,5):[];
    const prior=cached(v);
    const details=new Map(prior?.details);
@@ -92,6 +98,7 @@ const youtubePlayback=(()=>{
     suggestions.add(item.id);
     details.set(item.id,{title:label(item.title),channel:label(item.channel)});
    }
+   if(!ids.length&&!prior?.ids?.length&&!job.exclude.length)ids.push(...suggestions);
    for(const id of prior?.suggestions||[])suggestions.add(id);
    if(recent.size>=100)recent.delete(recent.keys().next().value);
    // Conservar también los enlaces anteriores para abrirlos fuera del visor.
@@ -161,7 +168,7 @@ const youtubePlayback=(()=>{
   const plan=preparation={key:key(v)};
   // Nunca se crea un segundo iframe ni se pide contenido audiovisual.
   plan.promise=(async()=>{
-   if(!idsOf(v).length)await find(v,plan);
+   if(needsSearch(v))await find(v,plan);
    if(preparation!==plan||document.hidden||!idsOf(v).length)return false;
    await load();
    return preparation===plan;
@@ -371,7 +378,7 @@ const youtubePlayback=(()=>{
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
-  const pending=!selected&&!idsOf(v).length?find(v,run,failed.slice(0,5)):null;
+  const pending=!selected&&needsSearch(v)?find(v,run,failed.slice(0,5)):null;
   cancelPreparation();
   const lookupIssue=pending&&await pending;
   if(current!==run)return;
@@ -380,7 +387,7 @@ const youtubePlayback=(()=>{
   if(!first){
    lastIssue={key:k,reason:lookupIssue||'noMatch'};
    stop();
-   throw Error(tr('No encontré un video confirmado. Búscalo en YouTube y pega su enlace para reproducirlo aquí.','No verified video found. Search YouTube and paste the link to play it here.'));
+   throw Error(tr('No hay videos de YouTube disponibles para esta búsqueda.','No YouTube videos available for this search.'));
   }
   let yt=window.YT;
   if(!yt?.Player){
@@ -565,8 +572,6 @@ const youtubePlayback=(()=>{
       run.started=true;run.paused=run.blocked=run.ended=false;
       soundControl(run.silent);
       failures.get(k)?.delete(id);
-      const list=cached(v);
-      if(!selected&&list?.ids.includes(id))list.ids=[id,...list.ids.filter(i=>i!==id)];
       cb.playing();progress();
       if(alive())run.timer=setInterval(progress,500);
      }else if(e.data===0){run.ended=true;cb.ended()}

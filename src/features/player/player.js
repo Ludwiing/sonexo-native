@@ -24,7 +24,7 @@ const playbackSource=()=>singleVideo?'youtube':typeof playbackChoice==='function
 function videoFailureText(issue){
  let text;
  switch(issue?.reason){
-  case 'noMatch':text=tr('No encontramos una coincidencia exacta.','No exact match found.');break;
+  case 'noMatch':text=tr('No hay videos disponibles para esta búsqueda.','No videos available for this search.');break;
   case 'lookup':text=tr('No se pudo consultar el catálogo de videos.','Could not reach the video catalog.');break;
   case 'embed':text=tr('El canal no permite reproducir este video aquí.','This channel only allows playback on YouTube.');break;
   case 'identity':text=tr('YouTube no pudo identificar esta página.','YouTube could not identify this page.');break;

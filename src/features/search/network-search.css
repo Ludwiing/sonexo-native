@@ -141,15 +141,15 @@
 }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   /* La zona segura inferior ya queda detrás del teclado abierto. */
-  header.finding #searchZone { top: min(var(--keyboard, 0px), env(safe-area-inset-bottom)) }
+  header.finding #searchZone { top: min(var(--keyboard, 0px), var(--nav-bottom)) }
   header.finding #searchZone::before {
     top: auto;
-    bottom: calc((44px - var(--height)) / 2 - env(safe-area-inset-bottom));
+    bottom: calc((44px - var(--height)) / 2 - var(--nav-bottom));
   }
   header.finding #results {
     bottom: calc(100% + 6px);
     max-height: min(560px, 64dvh, var(--visible-height, 100dvh) - var(--height)
-      - env(safe-area-inset-top) - max(0px, env(safe-area-inset-bottom) - var(--keyboard, 0px)) - 10px);
+      - env(safe-area-inset-top) - max(0px, var(--nav-bottom) - var(--keyboard, 0px)) - 10px);
   }
 }
 /* En horizontal el pie y las guías no deben desplazar la primera canción.

@@ -27,7 +27,7 @@ test('La canción central tiene un botón de YouTube visible y traducido junto a
  assert.doesNotMatch(box(item(track.a),-1,150,200,90,70),/playYouTube/);
 });
 
-function setup({fetch=async()=>response(null),store=new Map()}={}){
+function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=false}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];
  const $=id=>nodes[id]??={hidden:true,focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
  const document={
@@ -49,7 +49,7 @@ function setup({fetch=async()=>response(null),store=new Map()}={}){
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,window,document,overlay,videoIdentity,catalogVideos,location:{origin:'https://sonexo.app'},
+  $,clean,window,document,overlay,videoIdentity,catalogVideos,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
@@ -809,13 +809,14 @@ test('Volver a buscar conserva las sugerencias seleccionables si se corta la red
  const {api,callbacks,players,requests}=setup({fetch:async()=>{
   if(!first)throw Error('Sin conexión');
   first=false;
-  return {ok:true,json:async()=>({id:null,suggestions:[{id:custom,title:'Otra (Live)',channel:'Grupo'}]})};
+  return {ok:true,json:async()=>({id:null,suggestions:[{id:custom,title:'Otra (Live)',channel:'Grupo'},{id:video,title:'Otra'}]})};
  }});
- await assert.rejects(api.play(other,callbacks));
+ await api.play(other,callbacks);
+ players[0].events.onError({data:150});
  const before=await api.candidates(other);
  assert(api.retry(other));
  assert.deepEqual(await api.candidates(other,{},true),before);
- assert.equal(requests.length,2);assert.equal(players.length,0);
+ assert.equal(requests.length,2);assert.equal(players.length,1);
  assert(api.choose(other,custom));
  await api.play(other,callbacks);
  assert.equal(api.url,watch(custom));
@@ -1019,27 +1020,43 @@ test('El rechazo de la primera versión comparte la búsqueda del panel y no rea
  }
 });
 
-test('Sin coincidencia exacta las sugerencias requieren elección, incluso al volver a la misma pista',async()=>{
+test('Se reproduce la primera sugerencia válida sin exigir coincidencia exacta ni repetir la búsqueda',async()=>{
  const {api,callbacks,requests,players}=setup({fetch:async()=>({ok:true,json:async()=>({
   id:null,suggestions:[
    {id:custom,title:'Otra (Live)',channel:'Grupo',url:'https://example.org'},
    {id:custom,title:'Duplicada'},{id:'invalido'},{id:video,title:'Otra acústica'}
   ]
  })})});
- await assert.rejects(api.play(other,callbacks),/YouTube/);
- assert.equal(api.issue(other).reason,'noMatch');
- assert.equal(api.link(other),'');
- assert.equal(await api.prepare(other),false);
+ await api.play(other,callbacks);
+ assert.equal(api.issue(other),null);
+ assert.equal(api.link(other),watch(custom));
  const rows=await api.candidates(other);
  assert.deepEqual(rows.map(row=>row.id),[custom,video]);
  assert.deepEqual(rows[0],{id:custom,title:'Otra (Live)',channel:'Grupo',url:watch(custom)});
- assert.equal(players.length,0);
- assert(api.choose(other,custom));
- await api.play(other,callbacks);players[0].ready();players[0].state(1);
+ assert.equal(players.length,1);
+ players[0].ready();players[0].state(1);
  assert.equal(api.url,watch(custom));
  api.stop();
- await assert.rejects(api.play(other,callbacks),/YouTube/);
- assert.equal(players.length,1);assert.equal(requests.length,1);
+ assert.equal(await api.prepare(other),true);
+ await api.play(other,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.equal(requests.length,1);
+ api.stop();
+});
+
+test('Con búsqueda oficial la primera respuesta precede al catálogo, pero respeta la selección guardada',async()=>{
+ const {api,callbacks,requests}=setup({youtubeSearch:true,fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.deepEqual((await api.candidates(track)).map(x=>x.id).slice(0,2),[custom,video]);
+ assert.equal(requests.length,1);
+ api.stop();
+ const saved=setup({youtubeSearch:true,fetch:async()=>response(custom)});
+ assert(saved.api.assign(track,watch(video)));
+ await saved.api.play(track,saved.callbacks);
+ assert.equal(saved.api.url,watch(video));
+ assert.equal(saved.requests.length,0);
+ saved.api.stop();
 });
 
 test('La lista tras una búsqueda vacía o un fallo de red no repite la consulta automáticamente',async()=>{

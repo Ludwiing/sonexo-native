@@ -120,7 +120,20 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const controller=spanishModule(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
  const first={style:{}},second={style:{}};
  env.motion.lightFor=i=>i===0?first:null;
+ // En móvil los avisos del SDK mueven la rama sin otro bucle de dibujo.
+ // Abrir la letra congela la imagen, sin alterar el reloj de la canción.
+ env.motion.lightweight=true;
+ controller.sync();controller.seek(.1,180);
+ assert(!frame);
+ const firstPose=route.d;
+ env.motion.suspended=true;
+ controller.seek(.25,180);
+ assert(!frame);assert.equal(route.d,firstPose);
+ env.motion.suspended=false;controller.project();
+ assert(!frame);assert.notEqual(route.d,firstPose);
  controller.sync();controller.seek(.95,30);
+ assert(frame);
+ env.motion.lightweight=false;
  assert.equal(first.style.offsetPath,'path("'+route.d+'")');
  const before=first.style.offsetPath;
  env.motion.lightFor=i=>i===0?second:null;

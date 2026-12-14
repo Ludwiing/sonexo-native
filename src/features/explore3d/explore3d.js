@@ -417,7 +417,7 @@ const explorer3d=(()=>{
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
+   if(!quick&&(details||!motion.lightweight))guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);

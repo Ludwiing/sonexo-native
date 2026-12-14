@@ -1,3 +1,48 @@
+/* Los tres servicios muestran su nombre cuando la órbita deja espacio. */
+#plane .focus-actions .musicLink {
+  gap: 6px;
+  padding-inline: 11px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#plane .focus-actions .musicLink .ic { display: block; width: 22px; height: 22px }
+#playSpotify .ic { color: #1ed760 }
+#plane.discMap .focus-actions .musicLink {
+  width: 37px;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
+}
+@media (max-width: 1880px), (max-height: 920px) {
+  #plane .node.center:not(.entity) .focus-actions {
+    --touch: 37px;
+    gap: 5px;
+  }
+  #plane .node.center:not(.entity) .focus-actions > :is(button,a,#seeTracks) {
+    padding: 0;
+    gap: 0;
+    min-width: 0;
+    width: var(--touch);
+    height: var(--touch);
+    flex: none;
+    justify-content: center;
+    font-size: 0;
+  }
+  #plane .node.center .focus-actions #centerLoop::after { content: none }
+  #plane .node.center:not(.entity) .focus-actions .ic {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  #plane .node.center:not(.entity) .focus-actions .musicLink .ic { width: 22px; height: 22px }
+}
+@media (min-width: 681px) and (max-width: 1200px) {
+  #plane .node.center:not(.entity) .focus-actions {
+    --touch: min(35px, 3.7vw);
+    gap: 3px;
+  }
+}
+
 /* El ancho y el alto útiles cambian al abrir, mover o minimizar el video.
    Las dimensiones aquí corresponden a las filas de phoneGeometry. */
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px),
@@ -24,27 +69,17 @@
     gap: 6px;
   }
   #plane.discMap.slimDisc:not(.far,.tightDisc) .trackPoint .label {
-    width: min(var(--lw), 18cqw);
+    width: min(var(--lw), 14cqw);
   }
-  @container (max-height: 579px) or (max-width: 385px) {
-    /* Los seis botones conservan sus nombres accesibles y sus iconos. */
+  @container (max-height: 579px) or (max-width: 680px) {
+    /* Hasta ocho acciones, incluidos los tres servicios de música. */
     #plane .node.center:not(.entity) .focus-actions {
-      --touch: min(40px, 14cqw);
-      gap: min(7px, 1.8cqw);
+      --touch: min(40px, 11cqw);
+      gap: min(6px, 1cqw);
     }
-    #plane .node.center:not(.entity) .focus-actions > button {
-      padding: 0;
-      gap: 0;
-      width: var(--touch);
-      height: var(--touch);
-      flex: none;
-      justify-content: center;
-      font-size: 0;
-    }
-    #plane .node.center:not(.entity) .focus-actions > button .ic {
-      display: block;
-      width: 19px;
-      height: 19px;
+    #plane.discMap .node.center:not(.entity) .focus-actions {
+      --touch: min(36px, 7.7cqw);
+      gap: 2px;
     }
   }
   @container (max-height: 499px) {
@@ -60,8 +95,6 @@
     }
     /* Las pistas del disco dejan libre la columna de acciones centrales. */
     #plane.discMap .node.center:not(.entity) .focus-actions {
-      --touch: min(36px, 10cqw);
-      gap: 4px;
       margin-top: 6px;
     }
     #plane.discMap.slimDisc:not(.wide) .node.center .label {

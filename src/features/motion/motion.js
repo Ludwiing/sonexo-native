@@ -139,7 +139,42 @@ const motion=(()=>{
  }
  const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduced.matches;
- let deferred=false;
+ let deferred=false,covered=false,paced=false,orbiting=false;
+ let timer=0,frame=0,last=0;
+ const asleep=()=>document.hidden||covered;
+ // En móvil, mover todos los destellos juntos. Mientras la cámara gira
+ // aprovechamos su propio fotograma en vez de despertar otra vez la pantalla.
+ function advanceLights(now){
+  if(!paced||asleep())return;
+  const delta=last?limit(now-last,0,150):0;
+  last=now;
+  for(const light of pulses){
+   const period=+light.dataset.period;
+   light.elapsed+=delta;
+   if(light.elapsed>=period){light.elapsed%=period;redirect(light)}
+   const f=light.elapsed/period;
+   light.style.offsetDistance=(f*100).toFixed(2)+'%';
+   light.style.opacity=(.25+.73*Math.min(1,f*10,(1-f)*10)).toFixed(2);
+  }
+ }
+ function scheduleLights(){
+  if(!paced||!pulses.length||asleep()||orbiting){
+   if(timer)clearTimeout(timer);
+   if(frame)cancelAnimationFrame(frame);
+   timer=frame=0;
+   if(!paced||asleep())last=0;
+   return;
+  }
+  if(timer||frame)return;
+  timer=setTimeout(()=>{
+   timer=0;
+   frame=requestAnimationFrame(now=>{
+    frame=0;
+    advanceLights(now);
+    scheduleLights();
+   });
+  },limited?75:58);
+ }
  function paint(){
   if(document.hidden){deferred=true;return}
   deferred=false;
@@ -149,19 +184,23 @@ const motion=(()=>{
   app.classList.toggle('flowing',active());
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
+  paced=animate&&lightweight&&typeof requestAnimationFrame==='function';
+  app.classList.toggle('pacedLights',paced);
   if(!active())sky.style.transform=stars.style.transform='';
   if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")')){
    byRoute.clear();
    while(pulses.length)pulses.pop().remove();
+   scheduleLights();
    return;
   }
   syncLights(lightweight);
+  scheduleLights();
  }
  // Elegir una conexión libre de la misma capa. El navegador conserva el
  // reloj CSS del haz y solo se lee el SVG al completar cada recorrido.
  function redirect(light){
   const previous=+light.dataset.routeIndex;
-  if(document.hidden||byRoute.get(previous)!==light||previous===graph.leader||
+  if(asleep()||byRoute.get(previous)!==light||previous===graph.leader||
      (typeof quickMap!=='undefined'&&quickMap))return;
   const depth=graph.records[previous]?.depth,band=graph.mounted.get(depth);
   if(!band||band.group!==light.parentNode)return;
@@ -233,7 +272,8 @@ const motion=(()=>{
    if(light.parentNode!==band.group||+light.dataset.period!==period){
     light.dataset.period=period;
     const phase=(slot+.25+.5*Math.random())/count;
-    light.style.animationDelay=-Math.round(period*phase)+'ms';
+    light.elapsed=Math.round(period*phase);
+    light.style.animationDelay=-light.elapsed+'ms';
     light.style.animationDuration=period+'ms';
     if(light.parentNode!==band.group)band.group.prepend(light);
    }
@@ -242,8 +282,9 @@ const motion=(()=>{
   while(pulses.length>slot)pulses.pop().remove();
  }
  function visibility(){
-  app.classList.toggle('sleeping',document.hidden);
-  if(!document.hidden&&deferred)paint();
+  app.classList.toggle('sleeping',asleep());
+  if(!asleep()&&deferred)paint();
+  else scheduleLights();
  }
  visibility();
  document.addEventListener('visibilitychange',()=>{visibility();loopMotion.project()});
@@ -265,7 +306,19 @@ const motion=(()=>{
  audio.addEventListener('ended',playing);
  let lastX=0,lastY=0;
  return {
-  orient,
+  orient,advanceLights,
+  cover(on){
+   if(on===covered)return;
+   covered=on;
+   visibility();
+   loopMotion.project();
+  },
+  setOrbit(on){
+   if(on===orbiting)return;
+   orbiting=on;
+   scheduleLights();
+  },
+  get suspended(){return asleep()},
   get enabled(){return active()},
   get lightweight(){return compact()||graph?.w<681},
   get limited(){return limited||saving()},

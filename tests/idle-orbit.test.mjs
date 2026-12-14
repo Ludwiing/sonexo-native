@@ -6,16 +6,16 @@ const source=readFileSync(new URL('../src/features/motion/idle-orbit.js',import.
 
 function setup(space=false){
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
- let now=0,next=0,angle=0;
+ let now=0,next=0,angle=0,requests=0;
  const listen={addEventListener:(name,callback)=>events[name]=callback};
  const classes=new Set();
  const env={
   $:()=>({hidden:true}),window:listen,document:{...listen,hidden:false},
   app:{...listen,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
-  performance:{now:()=>now},MutationObserver:class{observe(){}},
+  performance:{now:()=>now},MutationObserver:class{constructor(fn){events.changed=fn}observe(){}},
   setTimeout:(fn,delay)=>{timers.set(++next,{fn,due:now+delay});return next},
   clearTimeout:id=>timers.delete(id),
-  requestAnimationFrame:fn=>{frames.set(++next,fn);return next},
+  requestAnimationFrame:fn=>{requests++;frames.set(++next,fn);return next},
   cancelAnimationFrame:id=>frames.delete(id),
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
   currentSample:{id:'song',t:'A'},streaming:{},streamPlaying:true,motion:{enabled:true},
@@ -38,7 +38,7 @@ function setup(space=false){
   for(const [id,fn] of [...frames]){frames.delete(id);fn(now)}
   return angle;
  }
- return {env,events,orbit,step,camera,classes};
+ return {env,events,orbit,step,camera,classes,pending:()=>timers.size+frames.size,requests:()=>requests};
 }
 
 for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera diez segundos libres y se detiene durante un gesto',()=>{
@@ -153,4 +153,35 @@ test('Los fragmentos, la pausa, una canción distinta, el lector y el movimiento
  env.currentSample.id='song';env.overlay.hidden=false;still();
  env.overlay.hidden=true;env.motion.enabled=false;still();
  env.motion.enabled=true;orbit.sync();step(10000);assert(step(100)>0);
+});
+
+test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros a 60 y 120 Hz',()=>{
+ for(const hz of [60,120]){
+  const {env,step,events,orbit,camera,classes,pending,requests}=setup(true);
+  let lights=0,orbiting=false,covered=false;
+  Object.assign(env.motion,{
+   lightweight:true,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
+  });
+  orbit.sync();step(10000);
+  assert(orbiting&&classes.has('orbitLite'));
+  for(let n=0;n<hz*6;n++){
+   orbit.sync();
+   step(1000/hz);
+   assert.equal(pending(),1);
+  }
+  assert(lights>=88&&lights<=91);
+  assert(requests()<=92);
+  assert(camera.ms>6400&&camera.ms<6800);
+  const frozen=camera.ms;
+  events.pointerdown({pointerId:1});
+  assert.equal(pending(),0);assert(!orbiting);
+  events.pointerup({pointerId:1});step(10000);
+  env.overlay.hidden=false;events.changed();
+  assert(covered&&!orbiting);
+  assert.equal(pending(),0);
+  step(30000);assert.equal(camera.ms,frozen);
+  env.overlay.hidden=true;events.changed();
+  assert(!covered);assert.equal(pending(),1);
+  step(10000);step(67);assert(camera.ms>frozen&&camera.ms-frozen<5);
+ }
 });

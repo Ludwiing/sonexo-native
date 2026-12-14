@@ -85,6 +85,17 @@ function restoreService() {
   return pendingService;
 }
 
+// El mapa y el panel comparten destinos. Renderizar los accesos no hace búsquedas.
+function musicDestinations(v) {
+  const term=encodeURIComponent(v.title+' '+v.artist);
+  const country=applePlayback.region || navigator.language?.match(/-([a-z]{2})$/i)?.[1].toLowerCase() || 'us';
+  const base='https://music.apple.com/'+country+'/';
+  const id=v.t && (samples.get(v.id)?.appleId || v.a.storeIds?.[clean(v.t)]);
+  const appleId=/^[1-9]\d*$/.test(id) ? String(id) : '';
+  const applePage=(song=appleId)=>song ? base+'song/'+song :
+    (!v.t && /^[1-9]\d*$/.test(v.a.id) ? base+'album/'+v.a.id : base+'search?term='+term);
+  return {country,appleId,applePage,spotifyPage:'https://open.spotify.com/search/'+term};
+}
 function accountPanel(action) {
   const videoMode=action==='video';
   const auto=typeof automaticVideo!=='undefined'?automaticVideo:null;
@@ -130,13 +141,7 @@ function accountPanel(action) {
     '<input type="url" id="videoAddress" required autocomplete="off" placeholder="https://youtu.be/…">'+
     '<small class="note">'+tr('Sonexo recordará el enlace en este dispositivo.','Sonexo will remember this link on this device.')+'</small>'+
     '<button class="primary" type="submit">'+ic('play')+tr('Reproducir video','Play video')+'</button></form>':'';
-  const term=encodeURIComponent(v.title+' '+v.artist);
-  const country=applePlayback.region || navigator.language?.match(/-([a-z]{2})$/i)?.[1].toLowerCase() || 'us';
-  const appleBase='https://music.apple.com/'+country+'/';
-  const id=samples.get(v.id)?.appleId || v.a.storeIds?.[clean(v.t)];
-  let appleId=/^\d+$/.test(id) ? String(id) : '';
-  const applePage=()=>appleId ? appleBase+'song/'+appleId :
-    (!v.t && /^\d+$/.test(v.a.id) ? appleBase+'album/'+v.a.id : appleBase+'search?term='+term);
+  let {country,appleId,applePage,spotifyPage}=musicDestinations(v);
   const openApple='<a id="openApple" class="'+(connected&&!problem?'smallLink':'primary')+'" href="'+safeUrl(applePage())+'" target="_blank" rel="noopener noreferrer">'+ic('music')+tr('Abrir en Apple Music ↗','Open in Apple Music ↗')+'</a>';
   const retry=problem && currentSample ? '<div class="playbackOptions">'+
     (connected ? '<button class="chip" id="retryMusic">'+tr('Reintentar','Try again')+'</button>':'')+
@@ -151,7 +156,7 @@ function accountPanel(action) {
       (restoring || gettingToken ? '<p role="status" id="accountLoading">'+(restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>' :
       (choices ? '<h3>'+tr('Escuchar canciones completas en Sonexo','Play full songs in Sonexo')+'</h3>'+choices : ''))+
       (!services.appleToken && !gettingToken && !restoring ? '<p class="note">'+tr('La reproducción directa con Apple Music requiere activar MusicKit en Sonexo. Mientras tanto, puedes abrir la canción en Apple Music.','Direct Apple Music playback requires setting up MusicKit in Sonexo. You can open the song in Apple Music meanwhile.')+'</p>' : ''))+
-    '<div class="externalMusic">'+openApple+anchor('https://open.spotify.com/search/'+term,'Spotify ↗')+'</div>'+
+    '<div class="externalMusic">'+openApple+anchor(spotifyPage,'Spotify ↗')+'</div>'+
     (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
       '<p class="note">'+tr('La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.','Signing in here only works inside this player. The map is not yet connected to Apple Music.')+'</p>' : '')+
@@ -280,7 +285,7 @@ function accountPanel(action) {
     resolving=resolvePreview(v,sampleRequest).then(sample=>{
       if (version!==panelVersion || !/^\d+$/.test(sample?.appleId)) return;
       appleId=String(sample.appleId);
-      $('openApple').href=applePage();
+      $('openApple').href=applePage(appleId);
     }).catch(()=>{});
   }
   if (!$('moreListening')) return;

@@ -63,9 +63,16 @@ async function showVideoOptions(v,version,offer,refresh=false){
  try{options=await youtubePlayback.candidates(v,offer,refresh)}catch{}
  if(!valid())return;
  const failed=new Set(youtubePlayback.failedIds(v));
- const choices=options.some(row=>!failed.has(row.id));
+ const first=options.find(row=>!failed.has(row.id));
+ const choices=!!first;
+ // Si la primera búsqueda estaba vacía, el botón de reintento puede
+ // iniciar el primer resultado. Un video fallido deja la elección al oyente.
+ const emptySearch=!issue?.id&&['lookup','noMatch'].includes(issue?.reason);
+ if(refresh&&offer&&emptySearch&&first&&youtubePlayback.choose(v,first.id)){
+  start();return;
+ }
  const heading=offer&&choices?'<b>'+tr('Elige un video','Choose a video')+'</b>':'';
- const warning=issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
+ const warning=emptySearch&&choices?heading:issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
   '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
  // Mostrar primero los videos que se pueden probar en el reproductor.
  options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));

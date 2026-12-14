@@ -12,6 +12,7 @@ const glyphs={
  infinity:'<path d="M12 12c-2.4-3.5-3.8-5.4-6-5.4-5.85 0-5.85 10.8 0 10.8 4 0 8-10.8 12-10.8 5.85 0 5.85 10.8 0 10.8-2.2 0-3.6-1.9-6-5.4Z" stroke-width="2"/>',
  compare:'<path d="M3 7h17l-4-4M21 17H4l4 4"/>',
  spotify:'<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path stroke="#121214" d="M6 9Q12 7 18 10M7 12Q12 10.5 17 13M8 15Q12 14 16 16"/>',
+ appleMusic:'<rect x="2" y="2" width="20" height="20" rx="5" fill="#fa3455" stroke="none"/><path d="M9 16V8l8-1.6V14M9 10l8-1.6" stroke="#fff"/><g stroke="none" fill="#fff"><ellipse cx="7.5" cy="16.4" rx="2.3" ry="2"/><ellipse cx="15.5" cy="14.6" rx="2.3" ry="2"/></g>',
  cube:'<path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10"/>',
  mix:'<path d="M3 5h17M3 11h10M3 17h7M18 13v8m-4-4h8"/>',
  skip:'<path d="M5 5 15 12 5 19Z" fill="currentColor"/><path d="M18.5 5v14" stroke-width="2.5"/>',

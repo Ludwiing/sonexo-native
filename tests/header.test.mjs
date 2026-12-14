@@ -213,3 +213,12 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal($('headerHint').hidden,true);
  assert.equal(view.timeout,null);
 });
+
+test('La app instalada compacta solo el margen inferior en vertical y el buscador sigue la misma barra',()=>{
+ const css=read('styles/header.css'),search=read('features/search/network-search.css');
+ assert.match(css,/--nav-bottom: env\(safe-area-inset-bottom, 0px\)/);
+ assert.match(css,/@media \(display-mode: standalone\) and \(max-width: 680px\) and \(orientation: portrait\) \{\s*header \{ --nav-bottom: min\(12px, env\(safe-area-inset-bottom, 0px\)\)/);
+ assert.match(css,/height: calc\(var\(--height\) \+ var\(--nav-bottom\)\);\s*padding-block: 0 var\(--nav-bottom\)/);
+ assert.match(search,/min\(var\(--keyboard, 0px\), var\(--nav-bottom\)\)/);
+ assert.match(search,/max\(0px, var\(--nav-bottom\) - var\(--keyboard, 0px\)\)/);
+});

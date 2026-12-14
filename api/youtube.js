@@ -244,68 +244,68 @@ function videoScore(title,channelTitle,song) {
      /\b(?:audio|visuali[sz]er)\b/.test(raw)?8:0);
 }
 
-async function fromYouTube(song,key,deadline,linked,entry) {
+// El orden de search.list es el que verá el oyente. No volver a puntuar
+// por canal, categoría, título o edición. Verificar solo la reproducción.
+async function fromYouTube(song,key,deadline,entry) {
   const now=Date.now();
-  while (searches.length && searches[0]<now-86400000) searches.shift();
-  if (now>=deadline || now<retryYT || searches.length>=90 || searches.at(-8)>now-60000) return linked;
+  while(searches.length && searches[0]<now-86400000) searches.shift();
+  if(now>=deadline || now<retryYT || searches.length>=90 || searches.at(-8)>now-60000)return [];
   searches.push(now);
-  const params=new URLSearchParams({
-    part:'snippet',type:'video',videoCategoryId:'10',videoEmbeddable:'true',videoSyndicated:'true',
-    q:song.artist+' '+song.title,maxResults:'15',
-    fields:'items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))'
-  });
-  const request=(path,p,limit)=>json('https://www.googleapis.com/youtube/v3/'+path+'?'+p,
+  const request=(path,p,limit)=>json('https://www.googleapis.com/youtube/v3/'+path+'?'+new URLSearchParams(p),
     {'X-Goog-Api-Key':key},deadline,limit);
-  try {
-    const data=await request('search',params,2400);
-    const ranked=(data.items||[]).filter(i=>i?.snippet?.liveBroadcastContent==='none')
-      .map(({id,snippet})=>({id:id?.videoId,score:videoScore(snippet.title,snippet.channelTitle,song),snippet}))
-      .filter(x=>x.score&&typeof x.id==='string'&&videoId.test(x.id)).sort((a,b)=>b.score-a.score);
-    // La ficha de MusicBrainz prima sobre canales ajenos al artista. Si
-    // coincide también la búsqueda, conserva sus datos de título y canal.
-    const candidates=new Map();
-    for (const row of ranked) if(row.score>=100) candidates.set(row.id,row);
-    for (const row of await linked) if(!candidates.has(row.id)) candidates.set(row.id,row);
-    for (const row of ranked) if(!candidates.get(row.id)?.snippet) candidates.set(row.id,row);
-    if(!candidates.size)return [];
-    // Verificar en una sola consulta el estado actual de todos los candidatos.
-    const rows=await request('videos',new URLSearchParams({
-      part:'status,contentDetails,snippet',id:[...candidates.keys()].join(','),
-      fields:'items(id,status(privacyStatus,embeddable,uploadStatus),contentDetails(contentRating/ytRating),snippet(title,channelTitle,liveBroadcastContent))'
-    }),1600);
+  try{
+    const data=await request('search',{
+      part:'snippet',type:'video',order:'relevance',videoEmbeddable:'true',videoSyndicated:'true',
+      q:song.artist+' '+song.title,maxResults:'15',
+      fields:'items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))'
+    },2400);
+    const results=new Map();
+    for(const item of data.items||[]){
+      const id=item?.id?.videoId,info=item?.snippet;
+      if(typeof id!=='string'||!videoId.test(id)||results.has(id))continue;
+      if(info?.liveBroadcastContent==='upcoming')continue;
+      results.set(id,{id,title:unescapeTitle(info?.title),channel:unescapeTitle(info?.channelTitle)});
+    }
+    if(!results.size)return [];
+    // videos.list puede devolver los IDs desordenados. Conservar el orden
+    // de búsqueda y verificar todas las opciones en una sola petición.
+    let rows;
+    try{
+      rows=await request('videos',{
+        part:'status,contentDetails,snippet',id:[...results.keys()].join(','),
+        fields:'items(id,status(privacyStatus,embeddable,uploadStatus),contentDetails(contentRating/ytRating),snippet(title,channelTitle,liveBroadcastContent))'
+      },1600);
+    }catch{
+      // La búsqueda ya se limitó a videos insertables. Si la comprobación
+      // tarda demasiado, dejar que el reproductor determine la disponibilidad.
+      return [...results.values()].slice(0,maxVideos*2);
+    }
     const usable=new Map((rows.items||[]).filter(r=>r?.status?.privacyStatus==='public'&&
       r.status.embeddable===true&&r.status.uploadStatus==='processed'&&
       r.contentDetails?.contentRating?.ytRating!=='ytAgeRestricted'&&
-      (!r.snippet?.liveBroadcastContent||r.snippet.liveBroadcastContent==='none')).map(r=>[r.id,r.snippet]));
-    // Una fuente de respaldo tampoco debe iniciar automáticamente un
-    // resultado que YouTube identifica como otra versión.
+      r.snippet?.liveBroadcastContent!=='upcoming').map(r=>[r.id,r.snippet]));
     entry.rejected=new Set();
-    entry.suggestions=[];
-    const exact=[];
-    for(const row of candidates.values()){
-      if(!usable.has(row.id)||row.score<0)entry.rejected.add(row.id);
-      if(!usable.has(row.id))continue;
-      const snippet=usable.get(row.id);
-      const info={
-        id:row.id,
-        title:label(snippet?.title)||unescapeTitle(row.snippet?.title)||row.title||'',
-        channel:label(snippet?.channelTitle)||unescapeTitle(row.snippet?.channelTitle)
-      };
-      if(row.score<0)entry.suggestions.push(info);
-      else exact.push(info);
+    const ordered=[];
+    for(const [id,row] of results){
+      if(!usable.has(id)){entry.rejected.add(id);continue}
+      const info=usable.get(id);
+      ordered.push({id,title:label(info?.title)||row.title,channel:label(info?.channelTitle)||row.channel});
     }
-    return exact.slice(0,maxVideos*2);
-  } catch { retryYT=Date.now()+60000; return linked; }
+    return ordered.slice(0,maxVideos*2);
+  }catch{retryYT=Date.now()+60000;return []}
 }
 
 async function resolve(song,deadline,exclude,entry) {
   const key=process.env.SONEXO_YOUTUBE_API_KEY?.trim();
-  // Ambas búsquedas pueden iniciarse en paralelo. Solo la verificación final
-  // necesita esperar los enlaces de MusicBrainz.
+  if(key){
+    const videos=await fromYouTube(song,key,deadline,entry);
+    if(videos.length)return videos;
+  }
+  // Reservar las demás consultas para búsquedas vacías o sin cuota.
   const state={links:new Map()};
   if(!key)entry.recordings=state;
-  const linked=fromRecording(song,deadline-(key?2400:0),exclude,state).catch(()=>[]);
-  return key ? fromYouTube(song,key,deadline,linked,entry) : linked;
+  const rows=await fromRecording(song,deadline,exclude,state).catch(()=>[]);
+  return rows.filter(row=>!entry.rejected?.has(row.id));
 }
 
 export default async function handler(req,res) {
@@ -378,7 +378,7 @@ export default async function handler(req,res) {
     entry.promise=fromRecording(song,deadline,exclude,state).catch(()=>found);
   }
   let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,maxVideos);
-  let suggestions=details?(entry.suggestions||[]).filter(row=>!exclude.has(row.id)).slice(0,maxVideos):[];
+  const suggestions=[];
   // Un MBID puede aportar solo uno de los vídeos conocidos. Conservar
   // las otras opciones del catálogo en la lista sin cambiar el primero.
   if(!candidates.length)candidates=bundled;

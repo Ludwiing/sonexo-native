@@ -80,6 +80,7 @@ test('El visor deja elegir una sugerencia sin cerrar la letra ni sustituir la co
  assert.equal($('youtubeDock').hidden,false);
  assert.equal($('youtubeSize').hidden,true);
  assert.match(box.innerHTML,/Elige un video/);
+ assert.doesNotMatch(box.innerHTML,/Sin coincidencias/);
  assert.match(box.innerHTML,/Nom \(en vivo\)/);
  assert.deepEqual(calls,[]);
  box.onclick({target:{closest:selector=>selector==='button[data-index]'?{dataset:{index:'0'}}:null}});
@@ -99,14 +100,13 @@ test('Cerrar la lista impide que una búsqueda anterior vuelva a mostrarla',asyn
  assert.equal(box.innerHTML,'');
 });
 
-test('Volver a buscar actualiza la lista sin reproducir el nuevo resultado',async()=>{
+test('Volver a buscar inicia el primer resultado si la consulta anterior estaba vacía',async()=>{
  const {list,v,box,calls}=chooser(async(song,owner,refresh)=>refresh?[{id:'A',title:'Nueva edición'}]:[]);
  await list.offer(v,{reason:'noMatch'});
  assert.match(box.innerHTML,/Busca en YouTube/);
  box.onclick({target:{closest:selector=>selector==='[data-video-retry]'}});
  await Promise.resolve();
- assert.match(box.innerHTML,/Nueva edición/);
- assert.deepEqual(calls,[]);
+ assert.deepEqual(calls,[['song','A'],[0,1,false,true]]);
 });
 
 test('Videos mantiene un motivo legible y el reintento manual respeta la canción y la cola',async()=>{

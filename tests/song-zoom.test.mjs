@@ -49,6 +49,17 @@ test('El vaivén se aleja y vuelve a la escala elegida sin desplazar la canción
   c.jump();assert.equal(c.state().level,1.6);
  }
 });
+test('El zoom automático móvil mantiene las capas actuales y el pellizco sigue abriendo ramas',()=>{
+ const render=read('render');
+ const depth=Function('motion','graph','level','tx','ty',
+  render.slice(render.indexOf('function cameraDepth('),render.indexOf('function showBranches('))+';return cameraDepth()');
+ const graph={w:390,h:844,orbitLens:{depth:1}};
+ assert.equal(depth({lightweight:true},graph,1.8,0,0),1);
+ assert.equal(depth({saving:true},graph,1.8,0,0),1);
+ assert.equal(depth({lightweight:false},graph,1.8,0,0),2);
+ delete graph.orbitLens;
+ assert.equal(depth({lightweight:true},graph,1.8,0,0),2);
+});
 test('La carátula vuela desde el punto pulsado hasta el primer plano incluso con el zoom mínimo',()=>{
  for(const space of [false,true])for(const level of [-1,0,2.5,8.1]){
   const c=camera(space);

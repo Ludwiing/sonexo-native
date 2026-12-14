@@ -300,8 +300,9 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   .bottom { top: calc(8px - var(--map-tools-height)); bottom: auto }
   header {
     grid-area: bar;
-    height: calc(var(--height) + env(safe-area-inset-bottom));
-    padding-block: 0 env(safe-area-inset-bottom);
+    --nav-bottom: env(safe-area-inset-bottom, 0px);
+    height: calc(var(--height) + var(--nav-bottom));
+    padding-block: 0 var(--nav-bottom);
     --bar-angle: 0deg;
     z-index: 19;
   }
@@ -315,7 +316,7 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     top: auto;
     bottom: calc(100% + 10px);
     max-height: min(560px, 64dvh, var(--visible-height,100dvh) - var(--height)
-      - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+      - env(safe-area-inset-top) - var(--nav-bottom) - 16px);
   }
   #player, body:has(#backdrop:not([hidden])) #player {
     grid-area: player;
@@ -403,4 +404,10 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
       #plane .center .label, #plane .center .focus-actions { margin-top: 4px }
     }
   }
+}
+
+/* La barra instalada ya tiene margen dentro de cada pestaña. Conservar
+   sitio para el indicador de inicio sin duplicar toda la franja de iOS. */
+@media (display-mode: standalone) and (max-width: 680px) and (orientation: portrait) {
+  header { --nav-bottom: min(12px, env(safe-area-inset-bottom, 0px)) }
 }
