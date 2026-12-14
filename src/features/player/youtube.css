@@ -56,7 +56,7 @@
   width: 100%;
 }
 #youtubeForm .primary { margin: 10px 0 }
-#youtubeForm .actions { margin: 4px 0 10px; gap: 12px; flex-wrap: wrap }
+#youtubeForm .actions { display: flex; align-items: center; margin: 4px 0 10px; gap: 12px; flex-wrap: wrap }
 #youtubeForm .actions a { color: var(--accent) }
 #youtubeForm .note { margin-top: 4px }
 @media (max-width: 1200px) { #youtubeDock { bottom: 145px } }

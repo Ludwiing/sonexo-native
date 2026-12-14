@@ -32,3 +32,27 @@ test('Reducir y restaurar el visor solo cambia el tamaño y su botón',()=>{
  button.onclick();assert.equal(saved.youtubeSize,'small');assert.equal(button['aria-label'],'Maximizar video');
  button.onclick();assert.equal(saved.youtubeSize,'full');assert.equal(button['aria-label'],'Minimizar video');
 });
+
+test('La lista muestra títulos, canales y versiones distintas y elige la opción solicitada',async()=>{
+ const v={id:'snow',title:'Snowman',t:'Snowman'},p=page();
+ const calls=[];
+ const youtubePlayback={
+  candidates:async()=>[
+   {id:'A',title:'Snowman',channel:'',url:'a'},
+   {id:'B',title:'Snowman',channel:'',url:'b'},
+   {id:'C',title:'Snowman (Official Video)',channel:'Sia',url:'c'}
+  ],
+  url:'a',failedIds:()=>['A'],choose:(song,id)=>{calls.push([song.id,id]);return true}
+ };
+ const vars={...p.env,youtubePlayback,streaming:youtubePlayback,panelVersion:4,esc:x=>x,
+  dismiss:()=>{},playOnYouTube:song=>calls.push(['play',song.id])};
+ const render=Function(...Object.keys(vars),code+';return showVideoOptions')(...Object.values(vars));
+ await render(v,4);
+ const box=p.$('videoChoices');
+ assert.match(box.innerHTML,/disabled[^]*Snowman · Opción 1/);
+ assert.match(box.innerHTML,/Snowman · Opción 2/);
+ assert.match(box.innerHTML,/Snowman \(Official Video\)<\/b><small>Sia/);
+ box.onclick({target:{closest:()=>({dataset:{index:'1'}})}});
+ assert.deepEqual(calls,[['snow','B'],['play','snow']]);
+ box.innerHTML='nuevo';await render(v,3);assert.equal(box.innerHTML,'nuevo');
+});

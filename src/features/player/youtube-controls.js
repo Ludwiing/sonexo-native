@@ -68,9 +68,12 @@ async function showVideoOptions(v,version){
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
  box.innerHTML=options.length?options.map(({id,title,channel,url},i)=>{
   const unavailable=failed.has(id);
+  const caption=title||v.title;
+  const repeated=options.some((item,j)=>i!==j&&(item.title||v.title)===caption&&item.channel===channel);
+  const videoTitle=repeated?caption+' · '+tr('Opción ','Option ')+(i+1):caption;
   const note=unavailable?tr('No disponible aquí','Unavailable here'):url===current?tr('Video actual','Current video'):channel||'YouTube';
   return '<button type="button" class="videoOption" data-index="'+i+'"'+(unavailable?' disabled':'')+'>'+
-   ic('youtube')+'<span><b>'+esc(name)+'</b><small>'+esc(note)+'</small></span>'+ic('play')+'</button>';
+   ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+esc(note)+'</small></span>'+ic('play')+'</button>';
  }).join(''):'<p class="note">'+tr('Sin más resultados. Puedes pegar un enlace.','No other results. You can paste a link.')+'</p>';
  box.onclick=e=>{
   const b=e.target.closest('button[data-index]');
