@@ -87,7 +87,7 @@ test('El reproductor visible informa duración completa, progreso, pausa y fin, 
  const [p]=players,url=new URL(p.frame.src);
  assert.equal(url.origin+url.pathname,'https://www.youtube-nocookie.com/embed/'+video);
  assert.equal(url.searchParams.get('origin'),'https://sonexo.app');
- for(const key of ['controls','playsinline','enablejsapi'])assert.equal(url.searchParams.get(key),'1');
+ for(const key of ['controls','playsinline','enablejsapi','autoplay'])assert.equal(url.searchParams.get(key),'1');
  assert.equal($('youtubeDock').hidden,false);
  assert.equal($('youtubeOpen').href,watch(video));
  assert.equal(api.url,watch(video));
@@ -129,6 +129,7 @@ test('Busca por artista, canción y MBID, reutiliza el resultado y comunica las 
  players[0].events.onError({data:150});
  assert.equal(events[0][0],'error');
  assert.match(events[0][1],/YouTube/);
+ assert.equal(events[0][2],'embed');
  await api.play(other,callbacks);
  assert.equal(requests.length,1);
  api.stop();
@@ -397,7 +398,7 @@ test('Un iframe debe superar la mitad visible antes de cargar el video y antes d
  api.stop();assert.equal(timers.size,0);
 });
 
-test('Solo un video finalizado entrega el mismo visor al siguiente ID preparado sin adelantar la reproducción',async()=>{
+test('El visor se conserva al acabar un video o elegir otro, sin adelantar el cambio en el loop',async()=>{
  const {api,callbacks,players,events,timers,requests}=setup({fetch:async()=>response(custom)});
  await api.play(track,callbacks);
  const [p]=players;
@@ -416,8 +417,8 @@ test('Solo un video finalizado entrega el mismo visor al siguiente ID preparado 
  assert.deepEqual(events,[]);
  actual=custom;p.state(1);assert.equal(events.at(-2)[0],'playing');
  api.stop(track);await api.play(track,callbacks);
- assert.equal(players.length,2);assert.equal(p.calls.at(-1),'destroy');
- api.stop();assert.equal(timers.size,0);
+ assert.equal(players.length,1);assert.deepEqual(p.calls.at(-1),['load',video]);
+ api.stop();assert.equal(timers.size,0);assert.equal(p.calls.at(-1),'destroy');
 });
 
 test('El visor se libera al abandonar el relevo y se sustituye si el SDK no acepta el siguiente ID',async()=>{
@@ -447,4 +448,144 @@ test('Cerrar un panel durante la preparación reanuda el inicio pendiente y dete
  const late=panel;
  api.stop();assert.equal(panel,null);assert.equal(timers.size,0);
  overlay.hidden=true;late();assert.deepEqual(players[0].calls,['destroy']);
+});
+
+test('El bloqueo de audio permite arrancar silenciado y recuperar el sonido con un gesto',async()=>{
+ const {api,callbacks,players,$,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ let muted=false;
+ p.mute=()=>{muted=true};p.unMute=()=>{muted=false};p.isMuted=()=>muted;
+ p.ready();p.events.onAutoplayBlocked();
+ assert.equal(muted,true);assert.equal($('youtubeSound').hidden,false);
+ assert.equal(p.calls.at(-1),'play');
+ p.state(1);
+ p.getPlayerState=()=>1;
+ $('youtubeSound').onclick();
+ assert.equal(muted,false);
+ for(const tick of [...timers])tick();
+ assert.equal($('youtubeSound').hidden,true);
+ assert.equal($('youtubeOpen').hidden,false);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('El segundo bloqueo necesita un gesto y Play vuelve a pedir la misma grabación sin recrear el visor',async()=>{
+ const {api,callbacks,players,timers,events}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.mute=()=>p.calls.push('mute');p.unMute=()=>p.calls.push('sound');
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.events.onAutoplayBlocked();p.ready();
+ p.events.onAutoplayBlocked();p.events.onAutoplayBlocked();
+ assert.equal(p.calls.filter(k=>k==='mute').length,1);
+ assert.equal(timers.size,0);assert.match(events.at(-1)[1],/Pulsa/);
+ api.resumeAudio();
+ assert.deepEqual(p.calls.slice(-2),['sound',['load',video]]);
+ assert.equal(players.length,1);p.state(1);assert.equal(events.at(-2)[0],'playing');
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Un 3 → 2 inicial no puede cancelar la vigilancia ni repetir Play indefinidamente',async()=>{
+ const {api,callbacks,players,timers,events}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(3);p.state(2);
+ assert.equal(timers.size,1);
+ assert.deepEqual(p.calls,['play','play']);
+ p.state(2);assert.equal(timers.size,0);assert.match(events.at(-1)[1],/Pulsa/);
+ p.state(3);p.state(2);assert.deepEqual(p.calls,['play','play']);
+ api.stop();
+});
+
+test('Un toque dentro del reproductor bloqueado reanuda la vigilancia de la carga',async()=>{
+ const {api,callbacks,players,timers,document}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.events.onAutoplayBlocked();
+ document.activeElement=p.frame;
+ p.state(3);assert.equal(timers.size,1);
+ p.state(1);p.state(2);assert.equal(timers.size,0);
+ api.stop();
+});
+
+test('No duplica el arranque nativo ni reanuda una pausa explícita al cargar',async()=>{
+ for(const state of [1,3,-1]){
+  const {api,callbacks,players,timers}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.getPlayerState=()=>state;p.ready();
+  if(state===-1){api.pause();p.state(2)}
+  const kick=[...timers].at(-1);
+  if(kick)kick();
+  assert.ok(!p.calls.includes('play'));
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Una búsqueda pendiente conserva un único visor pausado y cerrarlo también cancela la consulta',async()=>{
+ let resolve;
+ const {api,callbacks,players,timers,requests}=setup({fetch:()=>new Promise(r=>resolve=r)});
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ const wait=api.play(other,callbacks);
+ assert.equal(p.calls.at(-1),'pause');
+ api.stop();assert.equal(p.calls.at(-1),'destroy');assert.ok(requests[0][1].signal.aborted);
+ resolve(response(custom));await wait;
+ assert.equal(players.length,1);assert.equal(timers.size,0);
+});
+
+test('Una pausa antes de onReady permite volver con Play sin reproducir a escondidas',async()=>{
+ const {api,callbacks,players,events,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ api.pause();p.ready();
+ assert.deepEqual(p.calls,['pause']);assert.equal(timers.size,0);
+ assert.equal(events.at(-1)[0],'ready');assert.match(events.at(-1)[1],/Pulsa/);
+ api.resumeAudio();assert.equal(p.calls.at(-1),'play');
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('PLAYING con duración desconocida o reloj congelado tampoco queda esperando',async()=>{
+ for(const [duration,time] of [[0,0],[185,.12],[200,40]]){
+  const {api,callbacks,players,timers,events}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.getDuration=()=>duration;p.getCurrentTime=()=>time;
+  p.ready();p.state(1);
+  const [tick]=timers;tick();
+  assert.equal(api.buffering,true);
+  const alarm=[...timers].find(f=>f!==tick);
+  timers.delete(alarm);alarm();await flush();
+  assert.equal(events.at(-1)[0],'error');
+  assert.equal(events.at(-1)[2],'stall');assert.equal(timers.size,0);
+ }
+});
+
+test('El avance del reloj cancela el aviso de atasco y un segundo atasco se vigila',async()=>{
+ const {api,callbacks,players,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ let time=0;
+ p.getCurrentTime=()=>time;
+ p.ready();p.state(1);
+ const [tick]=timers;tick();assert(api.buffering);
+ time=1;tick();assert(!api.buffering);
+ tick();assert(api.buffering);
+ p.state(2);assert.equal(timers.size,0);
+ api.stop();
+});
+
+test('YouTube silenciado o con volumen cero ofrece Activar sonido aunque no avise del bloqueo',async()=>{
+ for(const muted of [true,false]){
+  const {api,callbacks,players,$,timers}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  let silent=muted,vol=muted?65:0;
+  p.isMuted=()=>silent;p.unMute=()=>silent=false;
+  p.getVolume=()=>vol;p.setVolume=v=>vol=v;p.getPlayerState=()=>1;
+  p.ready();p.state(1);assert.equal($('youtubeSound').hidden,false);
+  $('youtubeSound').onclick();assert(!silent&&vol>0);
+  const [tick]=timers;tick();assert.equal($('youtubeSound').hidden,true);
+  api.stop();assert.equal(timers.size,0);
+ }
 });

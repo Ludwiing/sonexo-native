@@ -191,7 +191,9 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
  api.stop();
 });
 
-const accountSource=readFileSync(new URL('../src/features/account/account.js',import.meta.url),'utf8');
+const accountSource=['settings/appearance','account/account'].map(path=>
+ readFileSync(new URL('../src/features/'+path+'.js',import.meta.url),'utf8')
+).join('\n');
 function accountUI({configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};

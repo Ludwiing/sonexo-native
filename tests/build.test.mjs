@@ -36,11 +36,11 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const output = compile();
   const html = output['index.html'];
   assert.doesNotMatch(html, /<style\b|\sstyle=|<script>|__\w+__/i);
-  const assets = [...html.matchAll(/(?:src|href|data-spotify)="(\.\/[^"]+)"/g)]
+  const assets = [...html.matchAll(/(?:src|href|data-spotify|data-neon)="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
     'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
-    'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg',
+    'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
   const dir = new URL('../src/', import.meta.url);
@@ -113,6 +113,10 @@ test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado
   assert.equal(geometry(green),geometry(header));
   assert.equal(geometry(files['assets/sonexo-green.svg']),geometry(original));
   assert.match(green,/#1ed760/);
+  const neon=files[checkedPath(html.match(/data-neon="([^"]+)"/)[1],files)];
+  assert.equal(geometry(neon),geometry(header));
+  assert.match(neon,/xlink:href="#wave" color="#ffffff"/);
+  assert.match(neon,/#29e5de[\s\S]+#4787fb[\s\S]+#aa79ff/);
   assert.doesNotMatch(files['assets/sonexo.css'], /content:\s*url\([^)]*sonexo/);
   const ico = files[checkedPath(fallback, files)];
   assert.equal(ico.readUInt16LE(2),1);

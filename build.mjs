@@ -152,7 +152,7 @@ export function compile() {
   ].join('\n');
   new Script(js, {filename: 'sonexo.js'});
   // El acceso de inicio conserva el calado. La pestaña usa el mismo
-  // símbolo blanco que la cabecera, también al cambiar a Spotify.
+  // símbolo blanco que la cabecera en cada paleta.
   const logo = source('assets/sonexo-squircle.svg');
   function headerMark(svg) {
     return svg.replace('viewBox="0 0 330 330"', 'viewBox="-14 -14 358 358"')
@@ -161,6 +161,8 @@ export function compile() {
       .replace('</svg>', '  <use xlink:href="#wave" color="#ffffff"/>\n</svg>');
   }
   const green = logo.replace('#ff714f', '#73f6a1').replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50');
+  // Un azul más profundo en el centro mantiene nítida la onda blanca a 16 px.
+  const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
   const files = {
     'robots.txt': source('robots.txt'),
     'sitemap.xml': source('sitemap.xml'),
@@ -170,6 +172,7 @@ export function compile() {
     'assets/sonexo-green.svg': green,
     'assets/sonexo-header.svg': headerMark(logo),
     'assets/sonexo-header-green.svg': headerMark(green),
+    'assets/sonexo-header-neon.svg': headerMark(neon),
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',

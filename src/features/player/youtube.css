@@ -129,7 +129,24 @@
 }
 .videoPreference input:checked { background: var(--accent) }
 .videoPreference input:checked::before { transform: translateX(18px) }
-.videoOption:not(:disabled):hover, .videoOption .ic { color: var(--accent) }
+.videoOption:hover, .videoOption .ic { color: var(--accent) }
 .videoOption b { font-size: 14px; overflow-wrap: anywhere }
-.videoOption:disabled { opacity: .55 }
+#videoChoices a.videoOption { color: inherit; text-decoration: none }
+#videoChoices a.videoOption small { color: var(--accent) }
 #videoChoices { max-height: min(36dvh, 310px); overflow: auto; overscroll-behavior: contain }
+
+/* El gesto de sonido queda fuera del iframe. No tapa el video ni los
+   controles de YouTube y cabe también en la vista reducida. */
+#youtubeDock #youtubeSound {
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.05;
+  background: var(--accent);
+  color: #111;
+  min-height: 30px;
+  padding: 4px 9px;
+}
+@container (max-width: 260px) {
+  #youtubeDock #youtubeSound { width: 64px; font-size: 11px; padding: 2px }
+}

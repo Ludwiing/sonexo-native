@@ -21,9 +21,6 @@ function appleSessionProblem() {
   if(!services.appleToken&&!services.appleServer)return tr('La conexión con MusicKit aún no está configurada.','MusicKit is not configured yet.');
   return tr('La sesión de Apple Music ha caducado. Vuelve a conectar tu cuenta.','Your Apple Music session has expired. Reconnect your account.');
 }
-const brandImage = document.querySelector('.logo img');
-const defaultLogo = brandImage.src;
-const tabIcon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
 function selectService(name) {
   serviceName = name;
   restoreChoice = '';
@@ -32,9 +29,7 @@ function selectService(name) {
   const button = $('musicAccount');
   const green = name === 'spotify';
   document.documentElement.dataset.music = name;
-  const logo = green ? brandImage.dataset.spotify : defaultLogo;
-  brandImage.src = logo;
-  tabIcon.href = logo;
+  appearance.syncBrand();
   button.innerHTML = ic(name==='youtube'?'youtube':name ? (green ? 'spotify' : 'music') : 'account');
   button.classList.toggle('connected', Boolean(name));
   syncServiceLabels();

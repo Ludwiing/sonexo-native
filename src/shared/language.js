@@ -34,7 +34,7 @@ const interfaceText={
  'Por ahora faltan datos para vincular esta selección con otros títulos.':'There isn’t enough data yet to find connections for this selection.',
  'Alejar':'Zoom out','Acercar':'Zoom in','Restablecer zoom':'Reset zoom','Centrar mapa':'Center map',
  'Girar al arrastrar':'Drag to rotate','Girar':'Rotate','Mayor afinidad':'Best match','Pantalla completa':'Full screen',
- 'Video de YouTube':'YouTube video','Otro video':'Change video','Minimizar video':'Minimize video','Mover video':'Move video','Cerrar video':'Close video',
+ 'Video de YouTube':'YouTube video','Otro video':'Change video','Minimizar video':'Minimize video','Mover video':'Move video','Activar sonido':'Unmute','Cerrar video':'Close video',
  'Reproductor de Sonexo':'Sonexo player','Fragmento anterior':'Previous preview','Reproducir':'Play',
  'Fragmento siguiente':'Next preview','Posición del fragmento':'Preview position',
  'Escuchar más y conectar mi cuenta':'Listen more and connect my account','Escuchar más':'Listen more',

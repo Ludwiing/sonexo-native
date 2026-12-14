@@ -49,7 +49,8 @@ test('La lista muestra títulos, canales y versiones distintas y elige la opció
  const render=Function(...Object.keys(vars),code+';return showVideoOptions')(...Object.values(vars));
  await render(v,4);
  const box=p.$('videoChoices');
- assert.match(box.innerHTML,/disabled[^]*Snowman · Opción 1/);
+ assert.match(box.innerHTML,/<a class="videoOption" href="a" target="_blank" rel="noopener noreferrer"[^]*Snowman · Opción 1[^]*Abrir en YouTube ↗/);
+ assert.doesNotMatch(box.innerHTML,/data-index="0"/);
  assert.match(box.innerHTML,/Snowman · Opción 2/);
  assert.match(box.innerHTML,/Snowman \(Official Video\)<\/b><small>Sia/);
  box.onclick({target:{closest:()=>({dataset:{index:'1'}})}});

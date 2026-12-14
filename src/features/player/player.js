@@ -250,10 +250,13 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
    streaming=provider;
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
-   const fallback=message=>{
+   const fallback=(message,reason)=>{
     if(!valid())return;
     if(provider===youtubePlayback){
-     notify(tr('Video no disponible. Buscando un fragmento de Apple Music. Pulsa Videos para elegir otro.','Video unavailable. Looking for an Apple Music preview. Select Videos for alternatives.'),4900);
+     const why=reason==='embed'?tr('YouTube no permite reproducir este video aquí.','YouTube won’t play this video here.'):
+      reason==='stall'?tr('El video de YouTube no avanza.','The YouTube video stalled.'):
+      tr('Video no disponible.','Video unavailable.');
+     notify(why+tr(' Buscando un fragmento de Apple Music. Pulsa Videos para ver opciones.',' Looking for an Apple Music preview. Select Videos for options.'),5200);
      return playAt(index,dir,true,false,true);
     }
     if(provider.allowPreviewFallback===false)return fullUnavailable(message);

@@ -3,8 +3,21 @@ const appearance=(()=>{
  const choices={theme:['classic','neon'],covers:['original','round']};
  const value=(key,id)=>choices[key].includes(id)?id:choices[key][0];
  const prefs={theme:value('theme',read('theme','classic')),covers:value('covers',read('covers','original'))};
+ const brand=document.querySelector('.logo img');
+ const tabIcon=document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+ const original=brand.src;
+ let currentLogo=original;
+ function syncBrand(){
+  const spotify=document.documentElement.dataset.music==='spotify';
+  const logo=prefs.theme==='neon'?tabIcon.dataset.neon:spotify?brand.dataset.spotify:original;
+  if(currentLogo===logo)return;
+  currentLogo=logo;
+  brand.src=logo;
+  tabIcon.href=logo;
+ }
  function apply(){
   for(const [key,id] of Object.entries(prefs))document.documentElement.dataset[key]=id;
+  syncBrand();
  }
  apply();
  function controls(){
@@ -27,5 +40,5 @@ const appearance=(()=>{
    if(!save(key,id))notify(tr('El cambio solo durará esta sesión.','This change will last for this session only.'));
   };
  }
- return {controls,bind};
+ return {controls,bind,syncBrand};
 })();
