@@ -9,7 +9,9 @@ function nextInLoop(seed,visited,missing,direct=[]){
    if(!m.v.t||m.origin||m.linked===false||!(m.score>0)||best&&m.score<=best.score)continue;
    const key=keyOf(m.v);
    if(excluded.has(key)||visited.has(key)||missing.has(key)||!allowsSong(seed,m.v))continue;
-   if(qualifies(m.criteria?m:match(seed,m.v)))best=m;
+   const comparison=m.criteria?m:match(seed,m.v);
+   if(comparison.linked===false)continue;
+   if(qualifies(comparison))best=m;
    else if(!fallback||m.score>fallback.score)fallback=m;
   }
   return best?.v;

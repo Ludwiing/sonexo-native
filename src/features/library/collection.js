@@ -3,7 +3,8 @@ function collection(which){
  const body=src.length?src.map((v,i)=>'<div class="book">'+row(v,i)+(bookmarks?'<button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(v.title)+tr(' de guardados',' from Saved')+'" data-remove="'+i+'">'+ic('x')+'</button>':'')+'</div>').join(''):
  '<div class="empty">'+(bookmarks?tr('Aquí aparecerán los álbumes y canciones que guardes con el marcador del centro del mapa.','Albums and songs you save with the bookmark at the center of the map will appear here.'):tr('El historial se llena al explorar mapas de canciones y álbumes.','Your history will appear here as you explore song and album maps.'))+'</div>';
  const mix=bookmarks&&savedMix();
- showPanel(bookmarks?tr('Guardados','Saved'):tr('Historial','History'),bookmarks?'bookmark':'history',(mix?'<button class="result" id="lastMix">'+ic('mix')+'<span class="desc"><b>'+esc(mix.title)+'</b><small>'+tr('Última playlist','Latest playlist')+' · '+mixCount(mix.tracks.length)+'</small></span></button>':'')+(mix&&!src.length?'':body));
+ showPanel(bookmarks?tr('Guardados','Saved'):tr('Historial','History'),bookmarks?'bookmark':'history','<button class="profileEntry" id="openLibrary">'+ic('rotate')+'<span><b>'+tr('Mis galaxias y playlists','My galaxies and playlists')+'</b><small>'+tr('Crear playlist con mis últimas escuchas','Create a playlist from recently played songs')+'</small></span>'+ic('next')+'</button>'+(mix?'<button class="result" id="lastMix">'+ic('mix')+'<span class="desc"><b>'+esc(mix.title)+'</b><small>'+tr('Última playlist','Latest playlist')+' · '+mixCount(mix.tracks.length)+'</small></span></button>':'')+(mix&&!src.length?'':body));
+ $('openLibrary').onclick=()=>libraryPanel();
  if(mix)$('lastMix').onclick=()=>showMix(mix);
  panel.querySelectorAll('[data-num]').forEach(el=>{
   const v=src[+el.dataset.num];

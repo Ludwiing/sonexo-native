@@ -1,0 +1,28 @@
+.libraryPanel, .libraryPanel form, .libraryPanel label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+}
+.libraryPanel { padding: 0 4px 20px; max-width: 540px; margin: auto }
+.libraryPanel h3 { font-size: 18px; margin: 12px 0 0 }
+.libraryPanel p, .libraryPanel small, .profileEntry small {
+  font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0;
+}
+.libraryPanel :is(button,input,select,summary), .profileEntry { min-height: 44px }
+.libraryPanel :is(.chip,.primary) { justify-content: center; width: 100%; height: auto; white-space: normal }
+.libraryPanel :is(input,select) {
+  width: 100%; border: 1px solid var(--line); background: #101116;
+  border-radius: 13px; color: var(--ink); font-size: 16px; padding: 10px 12px;
+}
+.libraryPanel form { background: #ffffff06; border: 1px solid var(--line); border-radius: 18px; padding: 15px }
+.libraryPanel label { font-size: 14px; font-weight: 550; gap: 6px }
+.libraryPanel summary { color: var(--accent); padding-block: 12px; cursor: pointer }
+.libraryRow,.libraryRow button,.profileEntry,.galaxySong { display: flex; align-items: center; gap: 12px; text-align: left }
+.libraryRow { border-bottom: 1px solid var(--line); padding-block: 6px }
+.libraryRow button:first-child,.profileEntry span,.libraryRow span,.libraryRow>b { min-width: 0; flex: 1 }
+.libraryRow b,.profileEntry b,.libraryRow small,.profileEntry small { display: block; overflow-wrap: anywhere }
+.profileEntry,.galaxySong { width: 100%; padding: 13px; background: #ffffff08; border: 1px solid var(--line); border-radius: 18px; margin-bottom: 4px }
+.profileEntry .ic,.libraryRow .ic { color: var(--accent); flex: none }
+.galaxySong .art { width: 64px; flex: none }
+.libraryPanel :is(#authMsg,#galaxyStatus):empty { display: none }
+.libraryPanel :is(#authMsg,#galaxyStatus) { color: var(--accent) }

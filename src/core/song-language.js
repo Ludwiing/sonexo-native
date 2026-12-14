@@ -38,6 +38,8 @@ const songLanguage=(()=>{
   // Las selecciones navideña y de listas solo aportan pistas concretas.
   // No extender esas etiquetas a futuras publicaciones de cada intérprete.
   for(const [artist,tracks,language='en'] of [
+   ['Thornhill',["Views from the Sun", "Nurture", "The Haze", "Red Summer", "In My Skin", "Lily & the Moon", "Coven", "Human", "Where We Go When We Die"]],['Loathe',['Two-Way Mirror']],
+   ['Spiritbox',['Circle With Me']],['ERRA',['Vanish Canvas']],['Invent Animate',['Without a Whisper']],
    ['Wham!',['Last Christmas']],['Mariah Carey',['All I Want for Christmas Is You']],
    ['Ariana Grande',['Santa Tell Me']],['Kelly Clarkson',['Underneath the Tree']],
    ['Sia',['Snowman']],['Brenda Lee',["Rockin' Around the Christmas Tree"]],['Bobby Helms',['Jingle Bell Rock']],

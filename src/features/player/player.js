@@ -418,6 +418,7 @@ async function playSample(v){
 }
 bindPreview();
 function followPlayback(){
+ if(typeof rememberListen==='function')rememberListen(currentSample);
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
  loopMotion.begin();

@@ -154,7 +154,7 @@ test('Respeta el plazo de MusicBrainz antes de buscar más alternativas tras una
   const {get,calls}=await mock(t,[new Response(null,{status:429,headers:{'Retry-After':'30'}})]);
   assert.deepEqual((await get(direct+withoutCatalog+'&details=1')).data,{id:null});
   assert.deepEqual((await get(query+withoutCatalog)).data,{id:null});
-  assert.deepEqual(calls.map(c=>c.url.hostname),['musicbrainz.org','www.theaudiodb.com','en.wikipedia.org']);
+  assert.deepEqual(calls.map(c=>c.url.hostname),['musicbrainz.org','www.theaudiodb.com','en.wikipedia.org','es.wikipedia.org']);
 });
 test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia',async t=>{
   const {get,calls}=await mock(t,[],'dummy-key');
@@ -174,10 +174,10 @@ test('TheAudioDB exige artista, canción y enlace seguro y comparte el respaldo 
     song,{...song,strMusicVid:'https://www.youtube.com/watch?v='+video}
   ]}]);
   const [brief,details]=await Promise.all([get(query+withoutCatalog),get(query+withoutCatalog+'&details=1')]);
-  assert.deepEqual(brief.data,{id:video});
-  assert.deepEqual(details.data,{id:video,candidates:[{id:video,title,channel:''}],
-    suggestions:[{id:'also_valid1',title:title+' (Live)',channel:''}]});
-  assert.deepEqual((await get(query+withoutCatalog+','+video)).data,{id:null});
+  assert.deepEqual(brief.data,{id:'also_valid1',alternatives:[video]});
+  assert.deepEqual(details.data,{...brief.data,candidates:[{id:'also_valid1',title:title+' (Live)',channel:''},
+    {id:video,title,channel:''}]});
+  assert.deepEqual((await get(query+withoutCatalog+','+video)).data,{id:'also_valid1'});
   assert.equal(calls.length,2);
   const {url,options}=calls[1];
   assert.equal(url.origin+url.pathname,'https://www.theaudiodb.com/api/v1/json/123/searchtrack.php');
@@ -219,8 +219,8 @@ test('Con details=1 comparte la consulta breve y describe cada vínculo de Music
   ]}]);
   const [brief,details]=await Promise.all([get(direct),get(direct+'&details=1')]);
   assert.deepEqual(brief.data,{id:video,alternatives:['also_valid1']});
-  assert.deepEqual(details.data,{...brief.data,candidates:[
-    {id:video,title,channel:''},{id:'also_valid1',title,channel:''}
+  assert.deepEqual(details.data,{id:video,alternatives:['also_valid1','bpOSxM0rNPM'],candidates:[
+    {id:video,title,channel:''},{id:'also_valid1',title,channel:''},{id:'bpOSxM0rNPM',title,channel:''}
   ]});
   assert.deepEqual((await get(direct+'&details=1')).data,details.data);
   assert.equal(calls.length,1);
@@ -292,15 +292,15 @@ test('El servidor recupera ambas referencias de Drake aunque no haya vínculos e
   assert.equal(calls[1].url.searchParams.get('t'),'laugh now cry later');
 });
 
-test('Las búsquedas públicas separan al invitado sin aceptar otra versión o intérprete',async t=>{
+test('Las búsquedas públicas separan al invitado y aceptan otra versión del mismo intérprete',async t=>{
   const guest='Invitado';
   const song={strArtist:'Grupo',strTrack:'Mi tema',strMusicVid:'https://youtu.be/'+video};
   const {get,calls}=await mock(t,[{recordings:[]},{track:[
     {...song,strTrack:'Mi tema (feat. Otro)',strMusicVid:'https://youtu.be/also_valid1'},
     {...song,strTrack:'Mi tema (feat. Invitado) (Live)',strMusicVid:'https://youtu.be/another_id2'},song]}]);
   const search=(artist,title)=>get('?'+new URLSearchParams({artist,title}));
-  assert.deepEqual((await search('Grupo','Mi tema (feat. '+guest+')')).data,{id:video});
-  assert.deepEqual((await search('Grupo ft. '+guest,'Mi tema')).data,{id:video});
+  assert.deepEqual((await search('Grupo','Mi tema (feat. '+guest+')')).data,{id:'another_id2',alternatives:[video]});
+  assert.deepEqual((await search('Grupo ft. '+guest,'Mi tema')).data,{id:'another_id2',alternatives:[video]});
   assert.equal(calls.length,2);
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams),{s:'grupo',t:'mi tema'});
 });
@@ -363,14 +363,14 @@ test('Acepta versiones de otros canales, deduplica y conserva las exclusiones de
   assert.deepEqual(calls[1].url.searchParams.get('id').split(','),ids);
 });
 
-test('Sin clave, los datos ya verificados con oEmbed ofrecen una versión en vivo sin iniciarla',async t=>{
+test('Sin clave, los datos ya verificados con oEmbed permiten iniciar la versión en vivo',async t=>{
   const live=title+' (Live)';
   const {get,calls}=await mock(t,[{recordings:[]},{track:[]},
     {query:{pages:[{extlinks:[{url:'https://youtu.be/'+video}]}]}},
     {title:live,author_name:artist}]);
   const base=query+withoutCatalog+'&details=1';
-  assert.deepEqual((await get(base)).data,{id:null,suggestions:[{id:video,title:live,channel:artist}]});
-  assert.deepEqual((await get(base+','+video)).data,{id:null});
+  assert.deepEqual((await get(base)).data,{id:video,candidates:[{id:video,title:live,channel:artist}]});
+  assert.deepEqual((await get(query+withoutCatalog+','+video+'&details=1')).data,{id:null});
   assert.equal(calls.length,4);
 });
 
@@ -402,7 +402,7 @@ test('Wikipedia solo amplía la lista sin clave y confirma como máximo dos IDs 
   assert.deepEqual((await get(base+','+video+'&details=1')).data,{id:null});
   assert.equal(calls.length,5);
   assert.equal(calls[2].url.origin+calls[2].url.pathname,'https://en.wikipedia.org/w/api.php');
-  assert.equal(calls[2].url.searchParams.get('gsrsearch'),'intitle:"do i wanna know" arctic monkeys');
+  assert.equal(calls[2].url.searchParams.get('gsrsearch'),'do i wanna know arctic monkeys');
   assert.match(calls[2].options.headers['User-Agent'],/sonexo.app/);
   assert.deepEqual(calls.slice(3).map(c=>c.url.searchParams.get('url')),[link('also_valid1').url,link(video).url]);
   for(const {url,options} of calls.slice(3)){
@@ -471,16 +471,19 @@ test('El catálogo y la búsqueda conservan las opciones al cambiar las etiqueta
   assert.equal(calls.length,0);
 });
 
-test('No confunde Single como título ni mezcla invitados o versiones distintas bajo la etiqueta de vídeo',async t=>{
+test('Acepta ediciones similares pero distingue títulos, intérpretes e invitados',async t=>{
   const {get,calls}=await mock(t,[new Response(null,{status:429})]);
-  for(const title of ['Single','Arkangel Single','Arkangel (Live) - Single','Arkangel (Remix) [Official Video]',
-    'Arkangel (Acoustic) [Official Audio]','Arkangel (Instrumental) - Single',
+  for(const title of ['Arkangel (Live) - Single','Arkangel (Remix) [Official Video]','Arkangel (Acoustic) [Official Audio]']){
+    const {data}=await get('?'+new URLSearchParams({artist:'Thornhill',title,details:1}));
+    assert.equal(data.id,'ew04Md9YUvk');
+  }
+  for(const title of ['Single','Arkangel Single','Arkangel (Instrumental) - Single',
     'Arkangel ft. Otro - En Directo','Arkangel ft. Otro - Acústico','Arkangel ft. Otro - Karaoke']){
     const {data}=await get('?'+new URLSearchParams({artist:'Thornhill',title,details:1}));
     assert.equal(data.id,null);
     assert.equal(data.candidates,undefined);
   }
-  assert.match(calls[0].url.searchParams.get('query'),/recording:"single"/);
+  assert.match(calls[0].url.searchParams.get('query'),/recording:\(single\)/);
   const title='Laugh Now Cry Later (feat. Otro) - Single';
   assert.deepEqual((await get('?'+new URLSearchParams({artist:'Drake',title,details:1}))).data,{id:null});
 });
@@ -496,7 +499,7 @@ test('Un MBID que aporta un único enlace conserva la otra opción del catálogo
   assert.equal(calls.length,1);
 });
 
-test('TheAudioDB permite elegir una versión en vivo sin iniciarla ni confundir temas con el mismo prefijo',async t=>{
+test('TheAudioDB inicia una versión en vivo sin confundir temas con el mismo prefijo',async t=>{
   const live=title+' (Live in London)';
   const track=(strTrack,id)=>({strArtist:artist,strTrack,strMusicVid:'https://youtu.be/'+id});
   const {get,calls}=await mock(t,[{recordings:[]},{track:[
@@ -504,20 +507,20 @@ test('TheAudioDB permite elegir una versión en vivo sin iniciarla ni confundir 
   ]},{query:{pages:[{extlinks:[{url:'https://youtu.be/'+video}]}]}},{title,author_name:artist}]);
   const base=query+withoutCatalog;
   const suggestions=[{id:video,title:live,channel:''},{id:'another_id2',title:title+' (Remix)',channel:''}];
-  assert.deepEqual((await get(base+'&details=1')).data,{id:null,suggestions});
-  assert.deepEqual((await get(base+','+video+'&details=1')).data,{id:null,suggestions:suggestions.slice(1)});
-  assert.deepEqual((await get(base)).data,{id:null});
-  assert.equal(calls.length,4);
+  assert.deepEqual((await get(base+'&details=1')).data,{id:video,alternatives:['another_id2'],candidates:suggestions});
+  assert.deepEqual((await get(base+','+video+'&details=1')).data,{id:'another_id2',candidates:suggestions.slice(1)});
+  assert.deepEqual((await get(base)).data,{id:video,alternatives:['another_id2']});
+  assert.equal(calls.length,2);
 });
 
-test('Una reedición sin video propone el original solo para elección manual y respeta los descartes',async t=>{
+test('Una reedición sin video reproduce el original y respeta los descartes',async t=>{
   const {get}=await mock(t,[new Response(null,{status:429})]);
   const base='?'+new URLSearchParams({artist:'Thornhill',title:'Arkangel (2024 Remaster)'});
   const {data}=await get(base+'&details=1&exclude=ew04Md9YUvk');
-  assert.deepEqual(data,{id:null,suggestions:[{id:'87DbU_dHJTg',title:'Arkangel',channel:''}]});
-  assert.deepEqual((await get(base)).data,{id:null});
+  assert.deepEqual(data,{id:'87DbU_dHJTg',candidates:[{id:'87DbU_dHJTg',title:'Arkangel (2024 Remaster)',channel:''}]});
+  assert.equal((await get(base)).data.id,'ew04Md9YUvk');
   assert.deepEqual((await get('?artist=Other&title=Arkangel+%28Live%29&details=1')).data,{id:null});
-  assert.deepEqual((await get('?artist=Thornhill&title=Arkangel+Live&details=1')).data,{id:null});
+  assert.equal((await get('?artist=Thornhill&title=Arkangel+Live&details=1')).data.id,'ew04Md9YUvk');
 });
 
 test('Las alternativas de This Dream of You se identifican aun sin clave ni red',async t=>{
@@ -563,7 +566,7 @@ test('Una canción antigua con enlace directo omite el feed y descarta títulos 
     {name:{value:'Adagio (Live)'},video:{value:'other_song1'}},
     {name:{value:'Adagio'},video:{value:'https://example.org'}},
     {name:{value:'Adagio'},video:{value:video}})]);
-  assert.deepEqual((await get(poom+'Adagio')).data,{id:video,candidates:[{id:video,title:'Adagio',channel:''}]});
+  assert.deepEqual((await get(poom+'Adagio')).data,{id:'other_song1',alternatives:[video],candidates:[{id:'other_song1',title:'Adagio (Live)',channel:''},{id:video,title:'Adagio',channel:''}]});
   assert.equal(calls.length,1);
 });
 
@@ -593,4 +596,13 @@ test('La búsqueda de YouTube conserva prioridad y comparte cuota aunque cambie 
   assert.equal((await get('?artist=Poom&title=Toi+et+Moi')).data.id,video);
   assert.equal(calls.length,2);
   assert(calls.every(c=>c.url.origin==='https://www.googleapis.com'));
+});
+
+test('Acepta acentos, palabras invertidas y errores tipográficos en un catálogo público sin clave',async t=>{
+ const {get}=await mock(t,[{recordings:[]},{track:[
+  {strArtist:'Mi banda',strTrack:'Mi secreot canción',strMusicVid:'https://youtu.be/'+video},
+  {strArtist:'Mi banda',strTrack:'Canción mi secreto (en vivo)',strMusicVid:'https://youtu.be/also_valid1'},
+  {strArtist:'Otra banda',strTrack:'Mi canción secreto',strMusicVid:'https://youtu.be/another_id2'}
+ ]}]);
+ assert.deepEqual((await get('?artist=Mi+banda&title=Mi+cancion+secreto')).data,{id:video,alternatives:['also_valid1']});
 });

@@ -1,3 +1,4 @@
+indexRelatedReleases();
 // Eventos globales y arranque de Sonexo.
 $('saved').onclick=()=>collection('saved');$('history').onclick=()=>collection('history');
 $('help').onclick=help;$('tune').onclick=settings;
@@ -22,7 +23,8 @@ document.addEventListener('keydown',ev=>{
 });
 countVisit();
 const chartReady=startChart();
-openGuideExample();
+if(!galaxies.fromUrl())openGuideExample();
+window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
 restoreService();
 resumeTransfer();
 automaticVideo.start(chartReady);

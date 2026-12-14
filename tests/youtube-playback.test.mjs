@@ -127,12 +127,15 @@ test('Busca por artista, canción y MBID, reutiliza el resultado y comunica las 
  assert.equal(options.credentials,'omit');
  assert.equal(api.url,watch(custom));
  assert.equal(api.allowPreviewFallback,false);
- players[0].events.onError({data:150});
- assert.equal(events[0][0],'error');
- assert.match(events[0][1],/YouTube/);
- assert.equal(events[0][2],'embed');
- await api.play(other,callbacks);
- assert.equal(requests.length,1);
+ await players[0].events.onError({data:150});
+ assert.equal(events.at(-1)[0],'error');
+ assert.match(events.at(-1)[1],/YouTube/);
+ assert.equal(events.at(-1)[2],'embed');
+ assert.equal(requests.length,2);
+ assert.equal(requests[1][0].searchParams.get('exclude'),custom);
+ assert.equal(players.length,1);
+ assert.equal((await api.candidates(other))[0].id,custom);
+ assert.equal(requests.length,2);
  api.stop();
 });
 
@@ -215,22 +218,19 @@ test('Los bloqueos de autoplay, el inicio de la canción y las pausas cancelan l
  api.stop();
 });
 
-test('Una restricción detiene la reproducción y ofrece alternativas únicas sin iniciar ninguna',async()=>{
+test('Avanza por alternativas únicas al recibir restricciones y descarta los eventos de visores anteriores',async()=>{
  const {api,callbacks,players,events,requests,timers}=setup({fetch:async()=>({
   ok:true,json:async()=>({id:custom,alternatives:[custom,'x',video,'another_id2']})
  })});
  await api.play(other,callbacks);
  const first=players[0];
  first.ready();first.events.onError({data:101});
- assert.equal(api.url,'');assert.equal(players.length,1);
+ assert.equal(api.url,watch(video));assert.equal(players.length,2);
  assert.equal(first.calls.at(-1),'destroy');first.state(0);first.events.onError({data:101});
- assert.equal(events.filter(([type])=>type==='error').length,1);
- assert(!events.some(([type])=>type==='ended'));
+ assert(!events.some(([type])=>type==='error'||type==='ended'));
  assert.deepEqual((await api.candidates(other)).map(row=>row.id),[custom,video,'another_id2']);
- assert(api.choose(other,video));await api.play(other,callbacks);
  players[1].events.onError({data:100});
- assert.equal(api.url,'');assert.equal(players.length,2);
- assert(api.choose(other,'another_id2'));await api.play(other,callbacks);
+ assert.equal(players.length,3);
  assert.equal(api.url,watch('another_id2'));
  players[2].ready();players[2].state(1);
  await api.play(other,callbacks);
@@ -245,9 +245,10 @@ test('Si el vídeo incluido falla, busca otra edición en el servidor una sola v
  players[0].events.onError({data:150});
  const owner={},pending=api.candidates(track,owner);
  assert.equal(requests.length,1);
- api.cancelCandidates(owner);assert(requests[0][1].signal.aborted);
+ api.cancelCandidates(owner);assert(!requests[0][1].signal.aborted);
+ api.stop();assert(requests[0][1].signal.aborted);
  resolve(response(custom));await pending;
- assert.equal(players.length,1);assert.equal(events.filter(([type])=>type==='error').length,1);
+ assert.equal(players.length,1);assert.equal(events.filter(([type])=>type==='error').length,0);
  assert.equal(api.link(track),watch(video));
 });
 
@@ -265,9 +266,8 @@ test('Drake conserva una segunda edición si el canal restringe el videoclip pri
  await api.play(song,callbacks);
  assert.equal(api.url,watch('xpVfcZ0ZcFM'));
  players[0].events.onError({data:150});
- assert.equal(api.url,'');assert.equal(players.length,1);
- assert.deepEqual((await api.candidates(song)).map(row=>row.id),['xpVfcZ0ZcFM','FrsOnNxIrg8']);
- assert(api.choose(song,'FrsOnNxIrg8'));await api.play(song,callbacks);
+ assert.equal(players.length,2);
+ assert.equal(api.link(song),watch('xpVfcZ0ZcFM'));
  assert.equal(api.url,watch('FrsOnNxIrg8'));
  assert.equal(requests.length,0);
  api.stop();
@@ -324,7 +324,7 @@ test('Una selección es temporal y espera otra elección tras un segundo error',
  await api.play(other,callbacks);
  assert.equal(api.url,watch('another_id2'));
  players.at(-1).events.onError({data:150});
- assert.equal(api.url,'');assert.equal(players.length,3);
+ assert.equal(api.url,'');assert.equal(players.length,4);
  assert.deepEqual(api.failedIds(other),[custom,'another_id2']);
  assert.equal(store.size,0);
  api.stop();assert.equal(timers.size,0);
@@ -813,10 +813,12 @@ test('Volver a buscar conserva las sugerencias seleccionables si se corta la red
  }});
  await api.play(other,callbacks);
  players[0].events.onError({data:150});
+ assert.equal(api.url,watch(video));
+ await players[1].events.onError({data:150});
  const before=await api.candidates(other);
  assert(api.retry(other));
  assert.deepEqual(await api.candidates(other,{},true),before);
- assert.equal(requests.length,2);assert.equal(players.length,1);
+ assert.equal(requests.length,3);assert.equal(players.length,2);
  assert(api.choose(other,custom));
  await api.play(other,callbacks);
  assert.equal(api.url,watch(custom));
@@ -934,8 +936,7 @@ test('Laugh Now Cry Later admite el crédito de Lil Durk en la canción o el art
  await api.play(v,callbacks);
  assert.equal(api.url,watch('JFm7YDVlqnI'));
  players[0].events.onError({data:150});
- assert.equal(api.url,'');assert.equal(players.length,1);
- assert(api.choose(v,'zbWpjizpJfI'));await api.play(v,callbacks);
+ assert.equal(players.length,2);
  assert.equal(api.url,watch('zbWpjizpJfI'));
  assert.equal(requests.length,0);
  api.stop();
@@ -1009,13 +1010,13 @@ test('El rechazo de la primera versión comparte la búsqueda del panel y no rea
   await api.play(track,callbacks);
   players[0].events.onError({data:101});
   const owner={},list=api.candidates(track,owner),second=api.candidates(track);
-  if(close)api.cancelCandidates(owner);
+  if(close){api.cancelCandidates(owner);api.stop()}
   finish(response(custom));await Promise.all([list,second]);
   assert.equal(requests.length,1);
   assert.equal(requests[0][0].searchParams.get('exclude'),video);
-  assert.equal(lists,1);
-  assert.equal(api.url,'');assert.equal(players.length,1);
-  assert.equal(events.filter(([name])=>name==='error').length,1);
+  assert.equal(lists,close?1:2);
+  assert.equal(api.url,close?'':watch(custom));assert.equal(players.length,close?1:2);
+  assert.equal(events.filter(([name])=>name==='error').length,0);
   api.stop();
  }
 });
@@ -1194,4 +1195,33 @@ test('Las búsquedas de una recopilación usan el ID del artista de la pista y n
   assert.equal(requests[0][0].searchParams.get('artistId'),expected);
   api.stop();
  }
+});
+
+test('Conserva el video que realmente sonó y su segundo al bloquear el dispositivo',async()=>{
+ const {api,callbacks,players,document,listeners,$}=setup();
+ const song={artist:'Wham!',title:'Everything She Wants',t:'Everything She Wants',a:{}};
+ await api.play(song,callbacks);
+ players[0].events.onError({data:150});
+ const second=players[1];
+ second.getCurrentTime=()=>83.95;
+ second.ready();second.state(1);
+ document.hidden=true;listeners.visibilitychange();
+ assert.equal(api.lastVideo().url,watch('7clk5w5g6bE')+'&t=83s');
+ assert.equal(api.lastVideo().time,83);
+ assert.equal(api.lastVideo().title,song.title);
+ assert.equal(second.calls.at(-1),'pause');
+ api.stop();
+});
+test('El visor limita los reintentos automáticos sin repetir videos rechazados',async()=>{
+ const ids=['abcdefgh_12','abcdefgh_13','abcdefgh_14','abcdefgh_15','abcdefgh_16'];
+ const {api,callbacks,players,requests,events}=setup({fetch:async()=>Response.json({id:ids[0],alternatives:ids.slice(1)})});
+ await api.play(other,callbacks);
+ for(const [i,id] of ids.entries()){
+  assert.equal(api.url,watch(id));
+  await players[i].events.onError({data:150});
+ }
+ assert.equal(requests.length,1);
+ assert.equal(players.length,5);
+ assert.equal(events.filter(e=>e[0]==='error').length,1);
+ assert.equal(api.url,'');
 });

@@ -1,6 +1,18 @@
 // Referencias públicas a videoclips, grabaciones y videos con letra.
 // La disponibilidad depende de YouTube y del país.
 const youtubePicks=[
+  ["Loathe","Two-Way Mirror","MSUGmeWqbCY"],
+  ["Invent Animate","Without a Whisper","7xeFcjtnAQ0"],
+  ["Spiritbox","Circle With Me","I0WzT0OJ-E0"],
+  ["ERRA","Vanish Canvas","W9Mr0Z8nIHg","UC0gsXvs2OQ"],
+  ["Polaris","Masochist","jmU2HH0LHmY"],
+  ["Northlane","Bloodline","jGba1gDibw4"],
+  ["Caramelos de Cianuro","Sanitarios","ttwaz6_rMXE"],
+  ["Toto","Africa","FTQbiNvZqaY","5yi2tmWDuj4"],
+  ["a-ha","Take on Me","djV11Xbc914","HzdD8kbDzZA"],
+  ["Soda Stereo","De Música Ligera","T_FkEw27XJ0","OX-us7PEfkc"],
+  ["Fleetwood Mac","Dreams","swJOIjjW69U","5oWyMakvQew"],
+  ["Queen","Bohemian Rhapsody","fJ9rUzIMcZQ","BSTsnWoslP4"],
   ["Shubh","Moves","raaqmralEZw"],
   ["Poom","Timide","iKEaHPCwT-Q","_g8WkBTsp_s"],
   ["Poom","Sans Filtre","iB78eaewhH0"],
@@ -106,6 +118,8 @@ const youtubePicks=[
   ["Still Woozy","Little Things","gcvjnYGewxg","L3vSvOY7jMs"],
   ["Still Woozy","Houston","ryKKOjEwwQk"],
   ["Wham!","Last Christmas","E8gmARGvPlI","STuLEs-QOi4"],
+  ["Wham!","Everything She Wants","Yf_Lwe6p-Cg","7clk5w5g6bE","OtVuivhlwEg"],
+  ["Caramelos de Cianuro","Verano","lvOqPo8T-Uo","b10jbEc-1jo"],
   ["Mariah Carey","All I Want for Christmas Is You","yXQViqx6GMY","bXlk2q_kt3I"],
   ["Ariana Grande","Santa Tell Me","nlR0MkrRklg","jnXxxKZ57Tw"],
   ["Kelly Clarkson","Underneath the Tree","EM2Fnp_qnE8"],
@@ -531,6 +545,29 @@ const youtubePicks=[
 // Fichas públicas ya comprobadas. Permiten identificar las versiones
 // en el móvil antes de reproducirlas, sin una petición por alternativa.
 const catalogVideoInfo=new Map([
+  ["MSUGmeWqbCY",{"title":"Loathe - Two-Way Mirror (Official Music Video)","channel":"SharpTone Records"}],
+  ["7xeFcjtnAQ0",{"title":"Invent Animate - Without A Whisper [Official Music Video]","channel":"UNFD"}],
+  ["I0WzT0OJ-E0",{"title":"Spiritbox - Circle With Me (Official Music Video)","channel":"riserecords"}],
+  ["W9Mr0Z8nIHg",{"title":"ERRA - Vanish Canvas","channel":"UNFD"}],
+  ["UC0gsXvs2OQ",{"title":"Vanish Canvas","channel":"Erra - Topic"}],
+  ["jmU2HH0LHmY",{"title":"Polaris - MASOCHIST [Official Music Video]","channel":"PolarisAus"}],
+  ["jGba1gDibw4",{"title":"Northlane - Bloodline [Official Music Video]","channel":"UNFD"}],
+  ["ttwaz6_rMXE",{"title":"Caramelos de Cianuro - Sanitarios","channel":"Caramelos De Cianuro"}],
+  ["FTQbiNvZqaY",{"title":"Toto - Africa (Official HD Video)","channel":"TotoVEVO"}],
+  ["5yi2tmWDuj4",{"title":"TOTO - Africa (Sub. Español + Lyrics)","channel":"sweetblue."}],
+  ["djV11Xbc914",{"title":"a-ha - Take On Me (Official Video) [4K]","channel":"a-ha"}],
+  ["HzdD8kbDzZA",{"title":"Take on Me","channel":"a-ha - Topic"}],
+  ["T_FkEw27XJ0",{"title":"Soda Stereo - De Música Ligera (Official Video)","channel":"SodaStereoVEVO"}],
+  ["OX-us7PEfkc",{"title":"Soda Stereo - De Musica Ligera (El Último Concierto)","channel":"SodaStereoVEVO"}],
+  ["swJOIjjW69U",{"title":"Dreams (2004 Remaster)","channel":"Fleetwood Mac - Topic"}],
+  ["5oWyMakvQew",{"title":"Dreams (2004 Remaster)","channel":"Fleetwood Mac - Topic"}],
+  ["fJ9rUzIMcZQ",{"title":"Queen – Bohemian Rhapsody (Official Video Remastered)","channel":"Queen Official"}],
+  ["BSTsnWoslP4",{"title":"Bohemian Rhapsody","channel":"Queen - Topic"}],
+  ["Yf_Lwe6p-Cg",{"title":"Wham! - Everything She Wants (Official Video)","channel":"WhamVEVO"}],
+  ["7clk5w5g6bE",{"title":"Everything She Wants","channel":"Wham! - Topic"}],
+  ["OtVuivhlwEg",{"title":"Everything She Wants (Remastered)","channel":"Wham! - Topic"}],
+  ["lvOqPo8T-Uo",{"title":"Caramelos de Cianuro - Verano ᴴᴰ","channel":"Caramelos De Cianuro"}],
+  ["b10jbEc-1jo",{"title":"Verano","channel":"Caramelos de Cianuro - Topic"}],
   ["E8gmARGvPlI",{"title":"Wham! - Last Christmas (Official Video)","channel":"WhamVEVO"}],
   ["yXQViqx6GMY",{"title":"Mariah Carey - All I Want For Christmas Is You (Official Video)","channel":"MariahCareyVEVO"}],
   ["Z0ajuTaHBtM",{"title":"Jingle Bell Rock","channel":"Bobby Helms - Topic"}],
@@ -660,8 +697,15 @@ const catalogVideos=(()=>{
     index.set(song.artist+'|'+song.title,row);
     if(song.guest)index.set(song.artist+' '+song.guest+'|'+song.title,row);
   }
-  return ({artist,title,guest})=>{
+  return ({artist,title,guest},similar)=>{
     const row=index.get(artist+'|'+title) || (guest&&index.get(artist+' '+guest+'|'+title));
+    if(!row&&similar){
+      const prefix=artist+'|';
+      for(const [key,other] of index){
+        if(!key.startsWith(prefix)||guest&&other.guest&&guest!==other.guest)continue;
+        if(similar(key.slice(prefix.length),title))return other.ids;
+      }
+    }
     if(!row || guest&&row.guest&&guest!==row.guest)return [];
     return row.ids;
   };

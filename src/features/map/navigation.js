@@ -6,12 +6,12 @@ function pushMapStep(v,disc,origin){
  if(trail.length>80){trail.shift();savedGraphs.delete(views.shift())}
  at=trail.length-1;
 }
-function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
+function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=null){
  if(!v)return;
- const origin=disc?null:push?(via||previousNode(graph,v)):trail[at]?.origin;
+ const origin=disc||shared?null:push?(via||previousNode(graph,v)):trail[at]?.origin;
  if(opening){opening=null;$('toast').hidden=true}
  cancelClick();dismiss();closeSearch(true);$('query').blur();
- if((push&&(v.id!==cur.id||disc!==(mode==='tracks')||trail[at]?.selection||trail[at]?.atlas))||at===-1){
+ if(shared||(push&&(v.id!==cur.id||disc!==(mode==='tracks')||trail[at]?.selection||trail[at]?.atlas))||at===-1){
   pushMapStep(v,disc,origin);
  }
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
@@ -20,7 +20,8 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
  const refreshLyrics=view&&view.weights===weights&&v.t&&!disc&&!trail[at]?.atlas&&
   typeof lyricRevision==='function'&&(weights.lyrics||affinityLanguage!=='any')&&view.lyricsRevision!==lyricRevision();
  const stored=sameSize&&view.weights===weights&&!refreshLyrics&&view.net;
- const selection=!push&&trail[at]?.selection?.weights===weights&&trail[at].selection;
+ if(shared)trail[at].selection={weights,active:shared,mode:'galaxy'};
+ const selection=shared?trail[at].selection:!push&&trail[at]?.selection?.weights===weights&&trail[at].selection;
  active=refreshLyrics?refreshViewLyrics(view,v,selection,origin):
   stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,related(cur),origin);
  if(selection)mode=selection.mode;

@@ -17,5 +17,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sr3m/sonexo.git"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
   }
 }

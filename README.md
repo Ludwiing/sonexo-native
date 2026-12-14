@@ -42,19 +42,20 @@ La [cabecera](src/styles/header.css) centra los modos entre la marca y los boton
 
 El selector de idioma de la cabecera o de **Más opciones** permite usar español, inglés o el idioma del dispositivo. En modo automático se toma el primer idioma compatible de las preferencias del navegador. Si ninguno coincide, Sonexo abre en español. La selección manual se conserva en este navegador cuando el almacenamiento local está disponible. Cambiar de idioma no interrumpe la música ni cambia las puntuaciones o los nombres del catálogo.
 
-**Language and zoom.** Use the language selector in the header or under **More options** to select English, Spanish or **Device language**. The map keeps its zoom when you pick a new song or Affinity Loop moves to the next one. Select the zoom percentage to return to 100%.
+**Language and zoom.** Use the language selector in the header or under **More options** to select English, Spanish or **Device language**. The map keeps its zoom when you pick a new song or Affinity Loop moves to the next one. On phones, pinch with two fingers or use the controls in **More**. Tap **Center map** to reset.
 
 Las portadas son **Circulares** por defecto. Para verlas con esquinas redondeadas, selecciona **Cuadradas** en **Ajustar afinidad → Portadas**. El navegador recuerda tu elección. En el mismo panel puedes elegir el tema **Clásico** o **Neón**. La opción clásica usa el rojo de Sonexo o el verde de Spotify si ese servicio está activo. Neón usa cian para las conexiones directas y violeta para las secundarias. La afinidad destacada sigue en dorado. Cambiar estas opciones conserva el mapa, la música, los pesos y la cámara.
 
-En 2D y en 3D, el mapa centra la nueva canción con el mismo zoom. El historial restaura la vista guardada de cada paso. El porcentaje de zoom y el botón de centrar restablecen la vista.
+En 2D y en 3D, el mapa centra la nueva canción con el mismo zoom. El historial restaura la vista guardada de cada paso. En el teléfono puedes pellizcar con dos dedos, usar los controles de **Más** o tocar **Centrar mapa** para restablecer la vista.
 
 ## Ejecutarlo con Node.js
 
-Necesitas Node.js 20.1 o posterior y npm. El servidor y las pruebas usan la biblioteca estándar de Node. No hay dependencias que instalar.
+Necesitas Node.js 20.1 o posterior y npm. Instala las dependencias del servidor con npm. El servidor local conserva las cuentas de prueba en memoria hasta que lo reinicies.
 
 ```sh
 git clone https://github.com/sr3m/sonexo.git
 cd sonexo
+npm ci
 npm start
 ```
 
@@ -77,6 +78,14 @@ La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](
 
 ## Cómo explorar
 
+Para una búsqueda por artista, Sonexo incluye sus éxitos cuando hay un informe de escuchas. Entre coincidencias de texto equivalentes prioriza las reproducciones publicadas y el Top 20. Cuando faltan cifras se guía por el orden del proveedor. Escribir título y artista permite buscar una grabación concreta.
+
+### Compartir y guardar galaxias
+
+Abre una canción y pulsa **Compartir**. El enlace público contiene la canción central y hasta ocho conexiones de la primera órbita, con sus indicadores de afinidad. La distribución se adapta a la pantalla de quien lo recibe. Para conservar la selección pulsa **Guardar galaxia**. Puedes volver a ella desde **Guardados → Mis galaxias y playlists**.
+
+En **Tu música → Mi perfil** puedes crear una cuenta de Sonexo con usuario y contraseña. Guarda la contraseña en un gestor, ya que no hay recuperación por correo. Desde la biblioteca puedes abrir o quitar mapas y playlists y eliminar tu cuenta. Elige 5, 10, 20 o 50 canciones para crear una playlist con las últimas escuchas distintas, en orden de reproducción.
+
 1. Al abrir Sonexo o pulsar el logo aparece una canción aleatoria del **Top 20 mundial de Spotify**. Pulsa la insignia para ver la clasificación completa.
 2. Busca una canción, artista o álbum. En la red, un clic centra la portada. Con el dedo, el primer toque sobre una canción afín muestra su ficha y el siguiente sobre la misma portada la lleva al centro. La reproducción continúa. Un doble clic o doble toque en un álbum despliega las pistas numeradas, cada una con una recomendación cuando hay datos suficientes.
 3. Arrastra para moverte y aléjate para descubrir nuevas ramas. En un álbum, cada pista y su recomendación comparten la misma dirección. Las vistas [Artistas y Géneros](#explorar-por-género-y-artista) abren sus propios mapas. Pulsa un artista para desplegar su árbol o el botón **Canciones** para consultar la lista.
@@ -88,7 +97,7 @@ La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](
 
 ### Navegación en 3D
 
-La primera visita abre el mapa en **3D** con **Girar** activo. El mapa gira cuando arrastras. Desactiva Girar para desplazar la cámara o pulsa 3D para volver a la vista plana. Sonexo conserva ambas preferencias por separado. En el teléfono, el zoom, **Girar** y **Mayor afinidad** aparecen arriba del mapa. En vertical, la barra inferior ofrece **Buscar**, **Álbumes**, **Canciones**, **Géneros**, **Artistas** y **Más**. El buscador ajusta la lista al espacio sobre el teclado. El botón del porcentaje restablece el zoom. El video ocupa una fila propia, o una columna lateral en horizontal. El mapa adapta la cantidad de portadas y el tamaño de las acciones al espacio disponible. En tabletas verticales el video comparte la fila inferior con la portada y los controles de la canción.
+La primera visita abre el mapa en **3D** con **Girar** activo. El mapa gira cuando arrastras. Desactiva Girar para desplazar la cámara o pulsa 3D para volver a la vista plana. Sonexo conserva ambas preferencias por separado. En el teléfono aparecen arriba **Compartir**, **Centrar mapa**, **Girar** y **Mayor afinidad**. En vertical, la barra inferior ofrece **Buscar**, **Álbumes**, **Canciones**, **Géneros**, **Artistas** y **Más**. El buscador ajusta la lista al espacio sobre el teclado. El video ocupa una fila propia, o una columna lateral en horizontal. El mapa adapta la cantidad de portadas y el tamaño de las acciones al espacio disponible. En tabletas verticales el video comparte la fila inferior con la portada y los controles de la canción.
 
 En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. En 2D se suavizan las capas muy comprimidas. En 3D el foco se sitúa en el plano central. Las imágenes que se acercan mucho a la cámara y las alejadas se desenfocan con una transición gradual. La portada central, la estrella, la selección y los nombres siguen nítidos. En gestos rápidos el filtro se suspende hasta que la cámara se estabiliza. El zoom por sí solo no reduce la opacidad de la carátula. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
 
@@ -99,7 +108,7 @@ Mientras suena una canción completa en el centro del mapa, las ramas empiezan a
 | Desplazarte libremente | Desactiva **Girar** y arrastra con el botón izquierdo o con un dedo. En el trackpad desliza dos dedos. Con la rueda pulsada puedes desplazarte incluso en modo **Girar**. |
 | Girar 360° en ambos ejes | Arrastra con el botón derecho o activa **Girar** y arrastra con el mouse o un dedo. Mayús invierte el modo del botón izquierdo. También puedes girar dos dedos en pantalla o deslizar dos dedos en el trackpad con **Girar** o Alt. El giro evita seleccionar portadas. |
 | Cambiar el zoom | Usa la rueda o pellizca con dos dedos. El zoom sigue el puntero o el centro del gesto y permite acercarte hasta el 400 %. |
-| Volver al centro | Pulsa el porcentaje, el nivel o **Centrar mapa**. |
+| Volver al centro | Pulsa **Centrar mapa**. En pantallas grandes también puedes pulsar el porcentaje o el nivel. |
 
 ### Transiciones de Affinity Loop
 
@@ -144,7 +153,11 @@ Si cambia la lista, la interfaz busca en iTunes al intérprete que falte. Para c
 
 ### Almacenamiento y privacidad
 
-Sonexo guarda estos datos por sitio y navegador cuando el almacenamiento está disponible. Las claves de [`localStorage`](src/core/storage.js) llevan el prefijo `sonexo.v1.`. Las de `sessionStorage` figuran completas y corresponden a la sesión de la pestaña.
+Al explorar como invitado, los guardados permanecen en el navegador. Una cuenta de Sonexo guarda sus propios favoritos, galaxias, playlists, enlaces de video elegidos y ajustes de personalización en un almacén privado. El historial reciente de la cuenta queda en la pestaña. Las escuchas solo se envían al servidor si guardas una playlist con ellas. El último enlace para retomar un video se muestra durante 24 horas mientras siga disponible en el dispositivo.
+
+El servidor usa scrypt con sal aleatoria y una cookie de sesión HttpOnly de 30 días. Borrar la cuenta requiere la contraseña. Las credenciales de servicios de música se administran por separado.
+
+El navegador utiliza las siguientes claves cuando el almacenamiento está disponible. Las claves de [`localStorage`](src/core/storage.js) llevan el prefijo `sonexo.v1.`. Las de `sessionStorage` figuran completas y corresponden a la sesión de la pestaña.
 
 | Almacenamiento | Claves | Uso |
 | --- | --- | --- |
@@ -272,6 +285,8 @@ El [análisis](src/core/lyric-profile.js) omite marcas de sección, normaliza el
 En **Comparar mis textos**, el [comparador de vocabulario](src/features/compare/vocabulary.js) convierte el texto a minúsculas, elimina marcas de acentuación y cuenta las palabras. El coseno entre los dos vectores de frecuencias sustituye la similitud temática en ese informe. Las palabras frecuentes tienen más influencia y el orden no cuenta. Dos textos pueden compartir vocabulario y expresar ideas distintas. El navegador procesa los textos sin guardarlos ni enviarlos a un servicio externo.
 
 ### Cuándo aparece una conexión y cuándo recibe la estrella
+
+Con el peso de género en 70 o más, los instrumentos genéricos compartidos entre géneros distintos aportan menos al estilo. El mapa y el bucle mantienen el metal y sus subgéneros dentro de su familia. Baja el control de género para explorar conexiones más amplias. El [catálogo complementario](src/data/related-releases.js) incluye temas de Thornhill, Loathe, Spiritbox, Invent Animate y ERRA.
 
 Una puntuación alta con poca información puede ser frágil. El mapa aplica filtros adicionales antes de destacar una recomendación.
 
@@ -430,9 +445,11 @@ En la aplicación instalada en vertical, la barra inferior reserva hasta 12 px a
 
 El [visor](src/services/youtube-playback.js) abre el primer video disponible con sonido. Si el navegador bloquea el inicio, pulsa **Reproducir con sonido**. Este botón también aparece si el visor queda preparado o pausado al inicio sin notificar un bloqueo. Sonexo respeta los cambios de volumen durante la canción. La franja junto al video muestra las [opciones](src/features/player/youtube-controls.js) disponibles y permite cambiar de versión sin perder la cola. Los títulos y los canales se aprovechan cuando ya están disponibles en los resultados.
 
-Si hay resultados, se inicia el primer video disponible, incluso si el título o el canal difieren. Si el video falla, se muestran las alternativas para elegir. Tras una búsqueda vacía, **Volver a buscar** inicia el primer resultado que encuentre. Se conservan las opciones encontradas si falla la conexión durante el reintento. Si falta una edición concreta, se puede reproducir el original. Si no hay resultados, puedes volver a buscar o usar un enlace de YouTube. **Videos** en la barra o **Otro video** en el visor permiten reintentar, elegir una versión o guardar un enlace.
+Si hay resultados, se inicia el primer video disponible, incluso si el título o el canal difieren. Las fuentes públicas aceptan títulos parecidos, errores de escritura y otras ediciones. Si YouTube rechaza un video antes de que empiece la reproducción, Sonexo prueba las alternativas en orden, con un máximo de cinco intentos. Una pausa o una elección manual detienen el cambio automático. Tras una búsqueda vacía, **Volver a buscar** inicia el primer resultado que encuentre. Se conservan las opciones encontradas si falla la conexión durante el reintento. Si falta una edición concreta, se puede reproducir el original. Si no hay resultados, puedes volver a buscar o usar un enlace de YouTube. **Videos** en la barra o **Otro video** en el visor permiten reintentar, elegir una versión o guardar un enlace.
 
 **Letra** mantiene visible el video junto al texto, o encima en pantallas estrechas. Si estaba minimizado, recupera la misma sesión y respeta una pausa manual. Con YouTube automático activo, el toque en **Letra** también inicia la canción si el navegador bloqueó el arranque o si aún no hay reproducción. Si escuchas otra pista, conserva la cola actual. Los demás paneles pausan el visor. **Minimizar** conserva solo la barra de Sonexo y pausa el video. **Maximizar** recupera el mismo visor y reanuda la pista si estaba sonando. Al cambiar de aplicación, Sonexo pausa el video según las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) e intenta reanudarlo al volver. Para continuar en la aplicación de YouTube pulsa **Segundo plano ↗** o **YouTube ↗**. El enlace incluye el segundo actual.
+
+Antes de bloquear el teléfono o salir, toca **Seguir en YouTube**. El enlace lleva el identificador del video y el tiempo transcurrido en segundos. Una web que ya está suspendida no puede lanzar otra aplicación de forma fiable. Si el navegador avisó antes de ocultarse, **Tu música** ofrece el último punto guardado.
 
 **Tu música → Iniciar sesión en YouTube ↗** abre la página oficial de YouTube. Si hay un video activo, el enlace de inicio de sesión incluye el regreso a ese video. YouTube administra la sesión y la suscripción. Sonexo no recibe credenciales ni verifica el plan. Para [escuchar en segundo plano con Premium](https://support.google.com/youtube/answer/6308116?hl=es), usa la cuenta suscrita en la aplicación móvil de YouTube.
 
@@ -442,7 +459,7 @@ Los demás servicios mantienen sus propios reproductores. Sonexo solicita el mod
 
 Un enlace guardado manualmente tiene prioridad para esa canción. Con la clave de YouTube Data API, [el servidor](api/youtube.js) consulta videos insertables por relevancia, incluso para temas del catálogo. Respeta el orden de YouTube al verificar la disponibilidad de los videos en una sola consulta adicional. La búsqueda de la API puede diferir de los resultados personalizados de la app de YouTube.
 
-Sin clave, el [catálogo incluido](src/data/youtube.js) permite iniciar videos conocidos al instante. Para otras pistas, el servidor cruza el identificador del artista de Apple Music o MusicBrainz con Wikidata y consulta los enlaces de las canciones y las publicaciones recientes de sus canales de YouTube. Las consultas al índice y al canal se comparten entre pistas del artista durante 15 minutos si dan resultados. Esta vía excluye Shorts y no equivale a una búsqueda completa de YouTube. También se utilizan vínculos públicos de MusicBrainz, [TheAudioDB](https://www.theaudiodb.com/free_music_api) y Wikipedia, con hasta dos comprobaciones por YouTube oEmbed para esta última fuente. El cliente envía hasta cinco identificadores ya probados para descartarlos. Ante una restricción de inserción se ofrece abrir el enlace en YouTube. Ante un fallo de carga, **Videos** muestra el motivo y permite volver a intentarlo en el reproductor estándar de YouTube. El visor inicial usa el dominio de privacidad mejorada. El estándar, que puede usar cookies de YouTube, se activa solo al elegir esa opción. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
+Sin clave, el [catálogo incluido](src/data/youtube.js) permite iniciar videos conocidos al instante. Para otras pistas, el servidor cruza el identificador del artista de Apple Music o MusicBrainz con Wikidata y consulta los enlaces de las canciones y las publicaciones recientes de sus canales de YouTube. Las consultas al índice y al canal se comparten entre pistas del artista durante 15 minutos si dan resultados. Esta vía excluye Shorts y no equivale a una búsqueda completa de YouTube. También se utilizan vínculos públicos de MusicBrainz, [TheAudioDB](https://www.theaudiodb.com/free_music_api) y Wikipedia en inglés y español, con hasta dos comprobaciones por YouTube oEmbed para esta última fuente. El cliente envía hasta cinco identificadores ya probados para descartarlos. Ante una restricción de inserción se ofrece abrir el enlace en YouTube. Ante un fallo de carga, **Videos** muestra el motivo y permite volver a intentarlo en el reproductor estándar de YouTube. El visor inicial usa el dominio de privacidad mejorada. El estándar, que puede usar cookies de YouTube, se activa solo al elegir esa opción. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
 ### Configuración del proyecto
 
@@ -450,6 +467,7 @@ Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. 
 
 | Variable | Uso |
 | --- | --- |
+| `BLOB_READ_WRITE_TOKEN` | Token privado de Vercel Blob para las cuentas de producción. Vincula un almacén privado al proyecto. La variable solo se usa en el servidor. |
 | `SONEXO_SPOTIFY_CLIENT_ID` | ID público de [Spotify for Developers](https://developer.spotify.com/dashboard). Registra cada retorno exacto que uses, como `https://www.sonexo.app/`, `https://sonexo-music.vercel.app/` o `http://127.0.0.1:3000/`. |
 | `SONEXO_MUSICKIT_TEAM_ID` | Identificador del equipo de Apple Developer. |
 | `SONEXO_MUSICKIT_KEY_ID` | Identificador de la clave de Media Services asociada a MusicKit. |
@@ -502,7 +520,8 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |
 | [`/api/musickit`](api/musickit.js) | GET desde la app | Token de desarrollador firmado y fecha de vencimiento. Si la firma no está disponible devuelve 503. La clave de firma se queda en el servidor. |
-| [`/api/youtube`](api/youtube.js) | GET con `artist`, `title` y, opcionalmente, `artistId` (artista de Apple Music), `mbid`, `details=1` y `exclude` (hasta cinco IDs separados por coma) | Devuelve el ID preferido, si existe, y alternativas. Con `details=1` añade hasta cinco candidatos con título y canal cuando están disponibles. Las sugerencias solo se inician si la búsqueda inicial no obtuvo otros videos. Valida la entrada, rechaza consultas marcadas como externas al sitio y comparte solicitudes idénticas en curso. |
+| [`/api/profile`](api/profile.js) | POST JSON del mismo origen | Registro, sesión y preferencias privadas por usuario. Las escrituras comprueban la revisión para evitar sobrescribir cambios de otro dispositivo. |
+| [`/api/youtube`](api/youtube.js) | GET con `artist`, `title` y, opcionalmente, `artistId` (artista de Apple Music), `mbid`, `details=1` y `exclude` (hasta cinco IDs separados por coma) | Devuelve el ID preferido, si existe, y alternativas. Con `details=1` añade hasta cinco candidatos con título y canal cuando están disponibles. Valida la entrada, rechaza consultas marcadas como externas al sitio y comparte solicitudes idénticas en curso. |
 
 Con el servidor iniciado, consulta `curl -i http://127.0.0.1:3000/api/chart` y `curl -i http://127.0.0.1:3000/api/artists`. Comprueba la fecha de corte de cada lista y si la semanal procede del archivo.
 

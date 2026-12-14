@@ -7,6 +7,7 @@ import preview from './api/preview.js';
 import search from './api/search.js';
 import musicKit from './api/musickit.js';
 import youtube from './api/youtube.js';
+import {profileHandler} from './server/profiles.js';
 import {compile} from './build.mjs';
 
 const port = Number(process.env.PORT || 3000);
@@ -24,9 +25,20 @@ const types = {
   webmanifest: 'application/manifest+json',
 };
 let files = compile();
+// El servidor local de desarrollo no escribe en cuentas de producción.
+const users=new Map();
+const profile=profileHandler({
+  async load(id){return structuredClone(users.get(id))},
+  async write(id,data,etag){
+    if(users.get(id)?.etag!==etag)throw Error('already exists');
+    users.set(id,{data,etag:(etag||0)+1});
+  },
+  async remove(id){users.delete(id)}
+},true);
 
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0];
+  if (path === '/api/profile') return profile(req, res);
   if (path === '/api/chart') return chart(req, res);
   if (path === '/api/lyrics') return lyrics(req, res);
   if (path === '/api/streams') return streams(req, res);

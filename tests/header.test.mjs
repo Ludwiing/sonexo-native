@@ -74,18 +74,18 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['prev','musicAccount','compare','explore3d','restoreAffinity','lucky','tune','saved','history','help']);
+ assert.deepEqual(actions(),['prev','musicAccount','compare','explore3d','restoreAffinity','lucky','tune','saved','history','in','out','help']);
  view.buttons[0].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['compare','mix','shuffleAffinity','lucky','tune','saved','history','help']);
+ assert.deepEqual(actions(),['compare','mix','shuffleAffinity','lucky','tune','saved','history','in','out','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['history','help']);
+ assert.deepEqual(actions(),['history','in','out','help']);
 });
 
 test('El selector de idioma oculto sigue disponible sin duplicar su identificador',()=>{

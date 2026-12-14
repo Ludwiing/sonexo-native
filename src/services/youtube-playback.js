@@ -100,15 +100,13 @@ const youtubePlayback=(()=>{
     suggestions.add(item.id);
     details.set(item.id,{title:label(item.title),channel:label(item.channel)});
    }
-   if(!ids.length&&!prior?.ids?.length&&!job.exclude.length)ids.push(...suggestions);
-   for(const id of prior?.suggestions||[])suggestions.add(id);
+   ids.push(...suggestions);
    if(recent.size>=100)recent.delete(recent.keys().next().value);
    // Conservar también los enlaces anteriores para abrirlos fuera del visor.
    const merged=[...new Set([...ids,...(prior?.ids||[])])].slice(0,10);
-   const manualOnly=[...suggestions].filter(id=>!merged.includes(id)).slice(0,10);
-   for(const id of details.keys())if(!merged.includes(id)&&!manualOnly.includes(id))details.delete(id);
-   recent.set(job.key,{ids:merged,suggestions:manualOnly,details,expanded:!!job.exclude.length,
-    expires:Date.now()+(merged.length||manualOnly.length?900000:15000)});
+   for(const id of details.keys())if(!merged.includes(id))details.delete(id);
+   recent.set(job.key,{ids:merged,details,expanded:!!job.exclude.length,
+    expires:Date.now()+(merged.length?900000:15000)});
   }catch{return 'lookup'}finally{
    clearTimeout(job.timer);
    if(lookups.get(job.key)===job)lookups.delete(job.key);
@@ -129,7 +127,7 @@ const youtubePlayback=(()=>{
  }
  function options(v){
   const row=cached(v),details=row?.details;
-  return [...new Set([...idsOf(v),...(row?.suggestions||[])])].map(id=>{
+  return idsOf(v).map(id=>{
    const info=details?.get(id),fallback=catalogVideoInfo.get(id);
    return {id,title:info?.title||fallback?.title||v.title,channel:info?.channel||fallback?.channel||'',url:watch(id)};
   });
@@ -138,9 +136,10 @@ const youtubePlayback=(()=>{
   if(!v?.t)return [];
   const issue=lastIssue?.key===key(v)?lastIssue:null;
   const rows=options(v),failed=failedIds(v);
+  if(!refresh&&cached(v)&&rows.some(row=>!failed.includes(row.id)))return rows;
   // Una búsqueda vacía o fallida se repite solo al pulsar «Volver a buscar».
   // Si ya hay alternativas disponibles, presentarlas de inmediato.
-  if(!refresh&&issue&&(!issue.id||rows.some(row=>row.id!==issue.id&&!failed.includes(row.id))))return rows;
+  if(!refresh&&issue&&(issue.expanded||!issue.id||rows.some(row=>row.id!==issue.id&&!failed.includes(row.id))))return rows;
   await find(v,owner,failed.slice(0,5),refresh);
   return options(v);
  }
@@ -231,7 +230,7 @@ const youtubePlayback=(()=>{
   clearWatch(run);release(run);
   // Conservar el reproductor que el usuario ya autorizó. Si el nuevo ID
   // está resuelto, loadVideoById ocurre en el mismo gesto de selección.
-  if(next?.t&&run.ready&&run.player?.loadVideoById&&visible(run)&&!!choice?.standard===run.standard){
+  if(next?.t&&!run.recovering&&run.ready&&run.player?.loadVideoById&&visible(run)&&!!choice?.standard===run.standard){
    run.slot.events=null;
    if(!run.ended&&!idsOf(next).length)run.player.pauseVideo();
    const saved=handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
@@ -271,12 +270,32 @@ const youtubePlayback=(()=>{
  }
  // El enlace abre el mismo video en YouTube desde el segundo actual.
  // Es una salida deliberada, así que al volver no debe sonar dos veces.
+ function externalUrl(run){
+  const url=new URL(watch(run.id));
+  const seek=run.minimized?.seek;
+  let time=run.lastTime;
+  try{
+   time=(seek!=null?seek*run.player?.getDuration?.():run.player?.getCurrentTime?.())??time;
+  }catch{}
+  if(Number.isFinite(time)&&time>=1)url.searchParams.set('t',Math.floor(time)+'s');
+  return url;
+ }
+ function rememberPosition(run){
+  if(!run?.id||!run.started||run.ended)return;
+  const url=externalUrl(run);
+  save('lastVideo',{id:run.id,time:parseInt(url.searchParams.get('t'))||0,title:run.title,at:Date.now()});
+ }
+ function lastVideo(){
+  const row=read('lastVideo',null);
+  if(!valid(row?.id)||!Number.isSafeInteger(row.time)||row.time<0||typeof row.title!=='string'||
+     !(row.at>Date.now()-86400000))return;
+  return {...row,url:watch(row.id)+'&t='+row.time+'s'};
+ }
  function openExternal(link,signIn=false){
   if(!current?.id)return;
-  const player=current.player,state=current.minimized;
-  const t=Math.floor(state?.seek!=null?state.seek*player?.getDuration?.():player?.getCurrentTime?.());
-  const url=new URL(watch(current.id));
-  if(Number.isFinite(t)&&t>0)url.searchParams.set('t',t+'s');
+  const state=current.minimized;
+  const url=externalUrl(current);
+  rememberPosition(current);
   link.href=signIn?'https://www.youtube.com/signin?next='+encodeURIComponent(url.pathname+url.search):url.href;
   if(state)state.resume=false;
   pause();
@@ -376,7 +395,7 @@ const youtubePlayback=(()=>{
   const reuse=handoff;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
-  const run=current={standard,onPause:cb.pause};
+  const run=current={standard,onPause:cb.pause,title:v.title};
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
@@ -384,10 +403,13 @@ const youtubePlayback=(()=>{
   cancelPreparation();
   const lookupIssue=pending&&await pending;
   if(current!==run)return;
-  const ids=idsOf(v);
-  const first=selected||ids.find(id=>!failed.includes(id))||ids[0];
+  const tried=new Set(failed);
+  const nextId=()=>idsOf(v).find(id=>!tried.has(id));
+  const first=selected||nextId();
+  const automatic=!selected&&!manual.has(k);
+  let attempts=0,expanded=!!cached(v)?.expanded;
   if(!first){
-   lastIssue={key:k,reason:lookupIssue||'noMatch'};
+   lastIssue=failed.length&&idsOf(v).length?{key:k,reason:'video',id:failed.at(-1)}:{key:k,reason:lookupIssue||'noMatch'};
    stop();
    throw Error(tr('Sonexo no encontró un enlace de YouTube para esta canción.','Sonexo couldn’t find a YouTube link for this song.'));
   }
@@ -402,10 +424,34 @@ const youtubePlayback=(()=>{
   if(current!==run)return;
   function fail(message,reason,id=run.id){
    if(current!==run)return;
-   lastIssue={key:k,id,reason,code:run.code,standard};
+   lastIssue={key:k,id,reason,code:run.code,standard,expanded};
    stop();cb.error(message,reason,run.code);
   }
+  // Solo avanzar ante rechazos del video. Una pausa, un gesto pendiente,
+  // un fallo de red y una elección explícita conservan el control del oyente.
+  async function recover(message,reason,id){
+   if(!automatic||run.paused||run.blocked||run.started||attempts>=5)return fail(message,reason);
+   tried.add(id);
+   run.recovering=true;
+   clearWatch(run);
+   if(run.slot)run.slot.events=null;
+   let next=nextId();
+   if(!next&&!expanded){
+    expanded=true;
+    cb.ready?.('Buscando otra versión…','Finding another version…');
+    await find(v,run,[...tried].slice(-5));
+    if(current!==run)return;
+    next=nextId();
+   }
+   if(!next||run.paused||run.minimized)return fail(message,reason,id);
+   // El iframe anterior ya no admite ese video. Invalidar todos sus eventos
+   // antes de volver a montar el visor, incluso si el SDK los envía tarde.
+   removePlayer(run);
+   mount(next);
+  }
   function mount(id,previous){
+   attempts++;
+   run.recovering=false;
    run.id=id;
    run.code=undefined;
    run.started=run.blocked=run.ended=run.paused=run.retried=run.deferredBlock=run.resumeOnReturn=false;
@@ -415,7 +461,7 @@ const youtubePlayback=(()=>{
    run.advanced=false;
    soundControl(run.silent);
    // Solo el iframe vigente puede cambiar la cola o el estado de Sonexo.
-   const alive=()=>current===run&&run.id===id;
+   const alive=()=>current===run&&run.id===id&&!run.recovering;
    const frame=run.frame=previous?.frame||document.createElement('iframe');
    frame.title=v.title+' · '+v.artist+tr(' en YouTube',' on YouTube');
    if(!previous){
@@ -425,11 +471,12 @@ const youtubePlayback=(()=>{
     $('youtubeFrame').replaceChildren(frame);
    }
    $('youtubeDock').hidden=false;
+   run.second=null;
+   $('youtubeOpen').textContent='YouTube ↗';
    $('youtubeOpen').href=watch(id);
-   // Mostrar lo ya disponible sin consultas especulativas. Un error nunca
-   // inicia otra versión por cuenta propia.
+   // Los descartes siguen disponibles como enlaces externos en «Otro video».
    if(cb.options){
-    const rows=options(v).filter(row=>row.id===id||!failed.includes(row.id));
+    const rows=options(v).filter(row=>row.id===id||!tried.has(row.id));
     cb.options(rows,id);
    }
    const buffering=()=>{if(alive())cb.ready?.('Cargando video de YouTube…','Loading YouTube video…')};
@@ -500,6 +547,14 @@ const youtubePlayback=(()=>{
      }else run.monitor();
     }
     run.lastTime=Number.isFinite(t)?t:0;
+    const second=Math.floor(run.lastTime);
+    if(second!==run.second){
+     run.second=second;
+     const link=$('youtubeOpen');
+     link.href=watch(id)+'&t='+second+'s';
+     const label=window.innerWidth<380?'YouTube':tr('Seguir en YouTube','Continue on YouTube');
+     link.textContent=label+' · '+Math.floor(second/60)+':'+String(second%60).padStart(2,'0')+' ↗';
+    }
     if(d>0&&Number.isFinite(t))cb.progress(limit(t/d,0,1),d);
    }
    const timedOut=()=>{
@@ -599,7 +654,10 @@ const youtubePlayback=(()=>{
      const message=e.data===101||e.data===150?tr('El canal solo permite ver este video en YouTube. Puedes abrirlo allí o elegir otro.','The channel only allows playback on YouTube. Open it there or choose another video.'):
       tr('No se pudo reproducir este video aquí. Abre YouTube o elige otro enlace.','This video cannot play here. Open YouTube or choose another link.');
      const reason=[101,150].includes(e.data)?'embed':e.data===5?'html5':e.data===100?'missing':'video';
-     if([2,5,100,101,150].includes(e.data))rememberFailure(v,id,e.data===5?30000:180000);
+     if([2,5,100,101,150].includes(e.data)){
+      rememberFailure(v,id,e.data===5?30000:180000);
+      return recover(message,reason,id);
+     }
      fail(message,reason);
     }
    };
@@ -634,8 +692,10 @@ const youtubePlayback=(()=>{
  function dispatch(slot){
   return Object.fromEntries(Object.keys(slot.events).map(type=>[type,event=>slot.events?.[type](event)]));
  }
+ window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
   const run=current;
+  if(document.hidden)rememberPosition(run);
   if(!run||run.minimized)return;
   if(document.hidden){
    // Un visor oculto no puede seguir reproduciendo YouTube. Conservar
@@ -660,7 +720,7 @@ const youtubePlayback=(()=>{
  $('youtubeMaximize').onclick=()=>maximize();
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,assign,search,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
+  play,stop,pause,resumeAudio,seek,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,

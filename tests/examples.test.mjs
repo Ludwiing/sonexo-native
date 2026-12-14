@@ -13,7 +13,7 @@ const {searchLocal,networkChoices,musicNetwork}=spanishModule('SEED','matchMedia
 function start(path){
  const location=new URL(path,'https://localhost/'),query={value:''},events=[];
  const env={
-  location,query,$:()=>({}),document:{addEventListener(){}},help(){},settings(){},
+  indexRelatedReleases(){},galaxies:{fromUrl:()=>false},window:{addEventListener(){}},location,query,$:()=>({}),document:{addEventListener(){}},help(){},settings(){},
   startChart:()=>{events.push('chart');return 'ready'},
   enterNetwork:(kind,key)=>events.push([kind,key]),
   openMusicSearch:()=>events.push(['search',query.value]),

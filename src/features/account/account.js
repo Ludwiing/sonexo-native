@@ -146,7 +146,11 @@ function accountPanel(action) {
   const retry=problem && currentSample ? '<div class="playbackOptions">'+
     (connected ? '<button class="chip" id="retryMusic">'+tr('Reintentar','Try again')+'</button>':'')+
     '<button class="chip" id="choosePreview">'+ic('play')+tr('Escuchar fragmento','Play preview')+'</button></div>' : '';
+  const resume=youtubePlayback.lastVideo?.();
   const body='<div class="instructions accountPanel">'+
+    (!videoMode&&typeof accountEntry==='function'?accountEntry():'')+
+    (resume&&!videoMode?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
+      tr('Retomar en YouTube · ','Resume on YouTube · ')+esc(resume.title)+' · '+Math.floor(resume.time/60)+':'+String(resume.time%60).padStart(2,'0')+' ↗</a>':'')+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
     (auto?.markup()||'')+quickVideo+youtubeAccess+
@@ -163,6 +167,7 @@ function accountPanel(action) {
     (!videoMode&&appleSessionProblem() ? '<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>' : '')+
     '<p id="connectionStatus" role="status"></p></div>';
   const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
+  if($('openProfile'))$('openProfile').onclick=()=>profilePanel();
   const status=$('connectionStatus');
   auto?.bind(v);
   $('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);

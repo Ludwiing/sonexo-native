@@ -54,9 +54,12 @@ function highlight(n){
  matches.querySelectorAll('[data-num]').forEach((el,i)=>{el.classList.toggle('hi',i===index);el.setAttribute('aria-selected',String(i===index))});
  $('opt'+index).scrollIntoView({block:'nearest'})
 }
-function orderByQuery(vs,term){
- const q=musicQuery(term);
- return chart(vs).map(v=>({v,score:searchScore(v,q)})).sort((a,b)=>b.score-a.score).map(r=>r.v);
+function orderByQuery(vs,term,external=[]){
+ const q=musicQuery(term),positions=new Map();
+ external.forEach((v,i)=>{if(v&&!positions.has(searchKey(v)))positions.set(searchKey(v),i)});
+ // Preferir fichas completas a las provisionales del informe de escuchas.
+ const rows=chart([...vs.filter(v=>v.a.origin!=='kworb'),...vs.filter(v=>v.a.origin==='kworb')]);
+ return rows.map(v=>({v,score:searchScore(v,q,positions.get(searchKey(v)))})).sort((a,b)=>b.score-a.score).map(r=>r.v);
 }
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
@@ -79,7 +82,7 @@ function search(force=''){
    external=engine==='MusicBrainz'?await searchMB(parsed.joined,dead):await searchApple(term,dead);
   }catch{message=engine+tr(' no está disponible ahora.',' is currently unavailable.')}
   if(dead())return;
-  let sorted=orderByQuery([...base,...external],term);
+  let sorted=orderByQuery([...base,...external],term,external);
   // No dejar que coincidencias de una sola palabra bloqueen el segundo catálogo.
   if(!force&&(!sorted.length||!searchScore(sorted[0],parsed))){
    if(sorted.length)display(sorted,tr('Resultados','Results'),tr('Consultando MusicBrainz…','Checking MusicBrainz…'));
@@ -87,7 +90,7 @@ function search(force=''){
     const more=await searchMB(parsed.joined,dead);
     if(dead())return;
     if(more.length){
-     sorted=orderByQuery([...sorted,...more],term);
+     sorted=orderByQuery([...sorted,...more],term,[...external,...more]);
      source=external.length?'iTunes + MusicBrainz':'MusicBrainz';
      message='';
     }

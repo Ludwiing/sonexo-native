@@ -16,6 +16,7 @@ const songFilters=['any','same','es','en','es-en'];
 function validSongFilter(value){return songFilters.includes(value)?value:'any'}
 let affinityLanguage=validSongFilter(read('affinityLanguage','any'));
 function allowsSong(seed,v){
+ if(!genreCompatible(seed,v))return false;
  if(affinityLanguage==='any')return true;
  // Para un álbum mixto basta una pista válida. Su ficha y su lista de
  // canciones siguen completas aunque se filtren las recomendaciones.
@@ -42,6 +43,21 @@ const criterionLabels={
 // El proveedor puede usar otra escala, por ejemplo de 0 a 1.
 function qualifies(row){
  return row?.starEligible===true&&row.criteria.length>=2&&row.linked!==false&&row.score>0&&!row.number;
+}
+// El metal y el rock comparten guitarras y a veces una categoría superior.
+// En modo de alta afinidad de género un parentesco tan amplio no basta.
+// Al bajar el control se vuelve a permitir explorar entre géneros.
+const genericInstruments=new Set(['guitarras','guitarra','bajo','piano','percusión','sintetizadores']);
+const metalProfiles=new WeakMap();
+function metalProfile(a){
+ if(!metalProfiles.has(a)){
+  const labels=[...musicalGenres(a),...(a.tags||[])];
+  metalProfiles.set(a,labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(clean(t))));
+ }
+ return metalProfiles.get(a);
+}
+function genreCompatible(v,w){
+ return weights.genre<70||!v?.a||!w?.a||metalProfile(v.a)===metalProfile(w.a);
 }
 function traits(v){
  if(v.features)return v.features;
@@ -96,6 +112,10 @@ function evaluateMatch(v,w,details,words,scoreOnly){
   lyrics:words??themeSimilarity,
   chords:musical.chords,progression:musical.progression,structure:musical.structure
  };
+ // Entre géneros distintos un instrumento genérico compartido aporta
+ // poca evidencia de estilo. Conservarlo como último recurso en discos largos.
+ if(weights.genre>=70&&values.genre===0&&styles>0&&!(instrument>0)&&!same&&
+    !a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)))values.style*=.25;
  let sum=0,mass=0;
  for(const k in values){
   if(values[k]==null||!weights[k])continue;
@@ -110,8 +130,8 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  const lyricsMatch=weights.lyrics&&(words==null?themeSimilarity>0:words>=.4);
  const tempoMatch=weights.tempo&&dt!==null&&dt<=10;
  const eraMatch=weights.era&&years!==null&&years<=5;
- const aligned=chordMatch||progressionMatch||formMatch||styleMatch||genreMatch||lyricsMatch||tempoMatch
-  ||weights.style&&same&&style!=null||eraMatch&&!(weights.style||weights.lyrics||weights.genre);
+ const aligned=genreCompatible(v,w)&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch||lyricsMatch||tempoMatch
+  ||weights.style&&same&&style!=null||eraMatch&&!(weights.style||weights.lyrics||weights.genre));
  if(scoreOnly)return score>0&&aligned?score:0;
  const displayGenre=()=>musicalGenres(v.a).filter(tag=>genre.includes(clean(tag)));
  // Contar una sola vez cada control activo. Ni el artista ni los nombres
@@ -152,7 +172,7 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  const catalogOnly=!!(needsTrack&&!trackSignal&&v.a.i==null&&w.a.i==null&&v.a.id!==w.a.id&&
   !v.profile.length&&!w.profile.length&&dt===null&&musical.chords==null&&musical.progression==null&&musical.structure==null&&
   styleMatch&&genreMatch&&values.style>=.75&&values.genre>=.75&&score>=24*.8);
- const starEligible=!!(score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal||catalogOnly));
+ const starEligible=!!(aligned&&score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal||catalogOnly));
  const result={v:w,score,reasons,criteria,starEligible,linked:!!(score>0&&aligned)};
  if(catalogOnly)result.catalogOnly=true;
  if(measured!=null)result.lyricScore=measured;
@@ -192,7 +212,7 @@ function rankNeighbors(v,max){
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
- if(v.t&&v.a.i==null&&r.length<4){
+ if(v.t&&(v.a.i==null||metalProfile(v.a))&&r.length<4){
   const siblings=v.a.tracks.map(t=>item(v.a,t)).filter(u=>keyOf(u)!==keyOf(v)&&allowsSong(v,u)).slice(0,3).map(u=>({...match(v,u),reasons:['mismo álbum']}));
   rest.push(...siblings.filter(m=>m.linked));
  }

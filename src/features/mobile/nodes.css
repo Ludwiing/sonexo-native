@@ -167,3 +167,33 @@
     }
   }
 }
+
+/* Tres grupos de un toque. Reproducción, servicios y acciones de la canción. */
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  @container (min-width: 300px) {
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions {
+      --touch: min(40px, (100cqw - 30px) / 8);
+      gap: 0;
+    }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(a,button):not(.sample) {
+      border-radius: 0;
+      border: 0;
+      background: #1d1e26f7;
+      box-shadow: none;
+    }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(#playYouTube,#playApple:first-of-type,#showLyrics,#seeTracks:has(+ .fav):nth-child(4)) {
+      margin-left: 8px;
+      border-radius: 24px 0 0 24px;
+    }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > #playYouTube + #playApple {
+      margin-left: 0;
+      border-radius: 0;
+    }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(#playSpotify,.fav) { border-radius: 0 24px 24px 0 }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(.loopButton,#playYouTube,.fav)[aria-pressed=true] {
+      background: #41212b;
+      color: var(--accent);
+    }
+    #plane:not(.discMap) .node.center:not(.entity) .focus-actions > :is(a,button):active { background: #444452 }
+  }
+}

@@ -47,6 +47,7 @@ const scripts = [
   'features/player/loop-motion.js',
   'features/player/audio-session.js',
   'features/player/player.js',
+  'data/related-releases.js',
   'data/seasonal.js',
   'data/chart-artists.js',
   'data/chart-global.js',
@@ -93,6 +94,8 @@ const scripts = [
   'features/search/search.js',
   'features/mobile/menu.js',
   'features/motion/idle-orbit.js',
+  'features/library/galaxies.js',
+  'features/account/profile.js',
   'main.js',
 ];
 
@@ -119,6 +122,7 @@ const styles = [
   'styles/appearance.css',
   'features/mobile/compact.css',
   'features/mobile/nodes.css',
+  'features/account/profile.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
@@ -155,7 +159,8 @@ export function compile() {
     return '/* ' + file + ' */\n' + (file==='data/youtube.js' ? code.replace(/^export \{[^}]+\};$/m,'') : code);
   }).join('\n');
   const js = [
-    "(() => {\n'use strict';",
+    "(async () => {\n'use strict';",
+    bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
     'const services = ' + JSON.stringify(serviceConfig()) + ';',

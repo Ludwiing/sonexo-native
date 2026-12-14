@@ -49,6 +49,15 @@ function mixText(data){
  return data.tracks.map(t=>[t.artist,t.title].map(x=>x.replace(/[\r\n]+/g,' ').trim()).join(' - ')).join('\n');
 }
 function storeMix(list){
+ if(list.collectionId){
+  const rows=read('playlists'),row=rows.find(r=>r.id===list.collectionId);
+  if(row){
+   const tracks=list.tracks.map(galaxies.encodeTrack);
+   if(row.title===list.title&&JSON.stringify(row.tracks)===JSON.stringify(tracks))return;
+   save('playlists',rows.map(r=>r===row?{...r,title:list.title,tracks}:r));
+  }
+  return;
+ }
  // Guardar la referencia permite recalcular al cambiar los criterios, incluso
  // si la playlist se vuelve a abrir con otra canción en el centro del mapa.
  save('lastMix',{title:list.title,seed:list.seed?pack(list.seed):null,tracks:list.tracks.map(pack)});

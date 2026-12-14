@@ -12,7 +12,8 @@ function networkChoices(kind,net,term){
    const name=clean(node.name);
    return name===q||node.key===q?0:name.startsWith(q)?1:name.includes(q)?2:3;
   };
-  rows.sort((a,b)=>rank(a)-rank(b)||b.tracks.length-a.tracks.length);
+  const reach=node=>kind==='artists'&&typeof searchPopularity!=='undefined'?searchPopularity.artists.get(clean(node.name))||0:0;
+  rows.sort((a,b)=>rank(a)-rank(b)||reach(b)-reach(a)||b.tracks.length-a.tracks.length);
  }
  return rows.slice(0,kind==='artists'?60:rows.length).map(node=>({id:kind+'|'+node.key,networkKind:kind,node}));
 }

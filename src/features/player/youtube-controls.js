@@ -65,10 +65,9 @@ async function showVideoOptions(v,version,offer,refresh=false){
  const failed=new Set(youtubePlayback.failedIds(v));
  const first=options.find(row=>!failed.has(row.id));
  const choices=!!first;
- // Si la primera búsqueda estaba vacía, el botón de reintento puede
- // iniciar el primer resultado. Un video fallido deja la elección al oyente.
+ // Un reintento explícito usa la primera opción disponible.
  const emptySearch=!issue?.id&&['lookup','noMatch'].includes(issue?.reason);
- if(refresh&&offer&&emptySearch&&first&&youtubePlayback.choose(v,first.id)){
+ if(refresh&&offer&&(emptySearch||failed.size)&&first&&youtubePlayback.choose(v,first.id)){
   start();return;
  }
  const heading=offer&&choices?'<b>'+tr('Elige un video','Choose a video')+'</b>':'';
@@ -158,7 +157,9 @@ const videoList=(()=>{
   const {v,rows,id}=current;
   box.hidden=false;
   function label(b,row,i){
-   const name=row.channel?(i+1)+' · '+row.channel:tr('Opción ','Option ')+(i+1);
+   const detail=row.channel&&rows.filter(other=>other.channel===row.channel).length===1?row.channel:
+    row.title!==v.title?row.title:'';
+   const name=detail?(i+1)+' · '+detail:tr('Opción ','Option ')+(i+1);
    b.querySelector('span').textContent=name;
    b.title=name+' · '+row.title;
    b.setAttribute('aria-label',(row.id===id?tr('Video actual','Current video'):tr('Reproducir','Play'))+' · '+b.title);
@@ -172,8 +173,9 @@ const videoList=(()=>{
    '<a href="'+esc(youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+tr('Buscar ↗','Search ↗')+'</a>';
   const buttons=box.querySelectorAll('button');
   buttons.forEach((b,i)=>label(b,rows[i],i));
-  // Al cambiar de canción, mostrar de nuevo el inicio de la lista.
-  box.scrollLeft=0;
+  // Mantener visible la opción elegida también en la franja estrecha.
+  const picked=buttons[rows.findIndex(row=>row.id===id)];
+  box.scrollLeft=picked?Math.max(0,picked.offsetLeft-(box.clientWidth-picked.offsetWidth)/2):0;
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    const link=e.target.closest('a');

@@ -495,6 +495,12 @@ function draw(animate=true,depth=-1,stored=null){
  $('pager').hidden=trail.length<2;$('prev').disabled=at<=0;$('next').disabled=at>=trail.length-1;
  $('shuffleAffinity').hidden=!!atlas||!cur.t;
  $('mix').hidden=!!atlas;
+ const share=$('shareMap');
+ if(share){
+  share.hidden=!!atlas||!cur.t||disc;
+  share.title=tr('Compartir o guardar galaxia','Share or save galaxy');
+  share.setAttribute('aria-label',share.title);
+ }
  query.placeholder=!atlas?tr('Buscar canción, artista o álbum','Search for a song, artist or album'):
   atlas.kind==='artists'?tr('Buscar artista','Search artists'):tr('Buscar género','Search genres');
  query.setAttribute('aria-label',query.placeholder);

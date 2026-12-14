@@ -164,7 +164,7 @@ $('mobileMore').onclick=()=>{
   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
   ['musicAccount','account'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
   ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
-  ['saved','bookmark'],['history','history'],
+  ['saved','bookmark'],['history','history'],['in','plus'],['out','minus'],
   ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[]),
   ['help','help',$('help').title]
  ];

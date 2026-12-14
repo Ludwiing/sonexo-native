@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const makeEngine=spanishModule('SEED','matchMedia','limit','innerHeight',
- engineFiles.map(source).join('\n')+
+ engineFiles.map(source).join('\n')+source('data/related-releases.js')+'\nindexRelatedReleases();'+
  '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}');
 const catalog=JSON.parse(source('data/catalog.json'));
 const {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}=
