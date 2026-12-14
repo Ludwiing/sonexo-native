@@ -1,4 +1,5 @@
 const genres=[
+ [/\b(christmas|holiday|navidad)\b/,['navidad','música navideña']],
  [/bachata/,['bachata','guitarras','tropical','romántico']],
  [/merengue|salsa|tropical|caribe/,['tropical','percusión','merengue','salsa']],
  [/reggaeton|regueton|urbano|latin urban/,['reguetón','urbano','pop latino']],

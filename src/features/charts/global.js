@@ -1,55 +1,108 @@
-// Respaldo fechado del ranking diario. La fecha de publicación nunca se
-// sustituye por el reloj del navegador al fallar la conexión.
-const rankingUrl = 'https://kworb.net/spotify/country/global_daily.html';
-const chartSnapshot = {title:'Last Christmas', artist:'Wham!', date:'2026-12-11', source:rankingUrl};
-let topChart = chartSnapshot;
-let topSong;
+// Se comparte la clasificación diaria, nunca el sorteo del oyente.
+let homeChart=chartSnapshot, topChart, topSong;
+const chartKey=entry=>clean(entry.artist)+'|'+clean(entry.title);
+const chartSongs=new Map(chartSnapshot.tracks.filter(row=>row.song).map(row=>[chartKey(row),row.song]));
+const chartAlbums=new Map();
+const chartReadyLocally=row=>chartAlbums.has(chartKey(row))||chartSongs.has(chartKey(row));
+const chartLookups=new Set();
+let chartRotation=read('chartRotation',[]);
+if(!Array.isArray(chartRotation))chartRotation=[];
+
 function validChart(data) {
-  return data && data.source === rankingUrl && typeof data.title === 'string' &&
-    typeof data.artist === 'string' && data.title.length > 0 && data.title.length <= 250 &&
-    data.artist.length > 0 && data.artist.length <= 180 && /^\d{4}-\d{2}-\d{2}$/.test(data.date) &&
-    Number.isFinite(Date.parse(data.date)) && data.date >= chartSnapshot.date;
+  if(data?.source!==rankingUrl || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
+     data.date<chartSnapshot.date || !Number.isFinite(Date.parse(data.date)) ||
+     new Date(data.date).toISOString().slice(0,10)!==data.date ||
+     !Array.isArray(data.tracks) || data.tracks.length!==20)return false;
+  const valid=(s,n)=>typeof s==='string'&&s.length<=n&&s.trim();
+  return data.tracks.every((row,i)=>row?.rank===i+1&&valid(row.title,250)&&valid(row.artist,180))&&
+    new Set(data.tracks.map(chartKey)).size===20;
 }
 function chartBadge(v) {
   if (v.id !== topSong?.id) return '';
   const date = new Date(topChart.date + 'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'), {
     day:'numeric', month:'short', year:'numeric', timeZone:'UTC'
   });
-  const label = tr('N.º 1 global en Spotify según Kworb · ','#1 globally on Spotify according to Kworb · ') + date;
+  const rank=topChart.rank;
+  const label=tr('N.º '+rank+' global en Spotify según Kworb · ','#'+rank+' globally on Spotify according to Kworb · ')+date;
   return '<a class="chartBadge" target="_blank" rel="noopener noreferrer" href="' + rankingUrl +
     '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic('earth') +
-    '<b>#1 Global</b><span>Spotify · ' + esc(date) + '</span> ↗</a>';
+    '<b>#'+rank+' Global</b><span>Spotify · ' + esc(date) + '</span> ↗</a>';
 }
+
 function chartTrack(entry) {
-  const local = seasonalTracks.find(a=>a.artist===entry.artist && a.topicTrack===entry.title);
-  if (local) return item(byId.get(local.id),entry.title);
-  if (entry.song?.trackName && Number.isSafeInteger(entry.song.collectionId)) {
-    const album = fromStore(entry.song);
-    if (album) return item(album,entry.song.trackName);
-  }
-  return null;
+  const key=chartKey(entry);
+  const local=chartAlbums.get(key);
+  if(local)return item(local,local.topicTrack);
+  const row=chartSongs.get(key);
+  if(!row)return null;
+  const album=fromStore(row);
+  return album?item(album,row.trackName):null;
 }
 async function resolveTop(entry) {
-  const known = chartTrack(entry);
-  if (known) return known;
-  const matches = await apple('search',{term:entry.title+' '+entry.artist, entity:'song', limit:15});
+  const key=chartKey(entry);
+  if(chartLookups.has(key))return;
+  chartLookups.add(key);
+  const matches = await apple('search',{term:entry.title+' '+entry.artist,entity:'song',limit:15});
   const title = clean(entry.title.split(/\s+\(feat\./i)[0]);
-  const artist = clean(entry.artist.split(/, | & | feat\. /i)[0]);
+  const artist = clean(entry.artist);
   const row = matches.find(x => {
-    const who = clean(x.artistName);
-    return clean(x.trackName?.split(/\s+\(feat\./i)[0])===title &&
-      (who === clean(entry.artist) || who === artist || who.startsWith(artist+' '));
+    const who=clean(x.artistName);
+    return x.kind==='song'&&Number.isSafeInteger(x.collectionId)&&x.collectionName&&
+      clean(x.trackName?.split(/\s+\(feat\./i)[0])===title&&(who===artist||who.startsWith(artist+' '));
   });
-  if (!row) return null;
-  // No conservar en local las URL temporales de los fragmentos.
-  const {trackName,artistName,collectionName,collectionId,trackId,artworkUrl100,primaryGenreName,releaseDate} = row;
-  entry.song = {kind:'song',trackName,artistName,collectionName,collectionId,trackId,artworkUrl100,primaryGenreName,releaseDate};
-  return item(fromStore(row),row.trackName);
+  if (!row) return;
+  // Conservar solo metadatos de la canción elegida, sin URL de audio temporal.
+  const {trackName,artistName,artistId,collectionName,collectionArtistName,collectionId,trackId,artworkUrl100,primaryGenreName,releaseDate}=row;
+  entry.song={kind:'song',trackName,artistName,artistId,collectionName,collectionArtistName,collectionId,trackId,artworkUrl100,primaryGenreName,releaseDate};
+  chartSongs.set(key,entry.song);
+  save('chart',homeChart);
+}
+
+// La rotación usa título e intérprete, no el puesto, que cambia cada día.
+// Al agotar la lista empieza una nueva ronda sin repetir la última canción.
+function pickChartEntry(tracks) {
+  const unseen=tracks.filter(row=>!chartRotation.includes(chartKey(row)));
+  const choices=unseen.length?unseen:tracks.filter(row=>chartKey(row)!==chartRotation.at(-1));
+  return choices.length?choices[Math.floor(Math.random()*choices.length)]:null;
+}
+function showChartSong(edition,entry,song) {
+  const key=chartKey(entry);
+  const ranked=new Set(edition.tracks.map(chartKey));
+  chartRotation=chartRotation.filter(id=>ranked.has(id));
+  if(chartRotation.includes(key))chartRotation=[];
+  chartRotation.push(key);
+  save('chartRotation',chartRotation);
+  topChart={...entry,date:edition.date};
+  topSong=song;
+  go(song,true,null,false,null,true);
+}
+function readyChartSong() {
+  // Siempre hay un mapa disponible, incluso en el primer arranque sin red.
+  for(const edition of [homeChart,chartSnapshot]){
+    const ready=edition.tracks.filter(chartReadyLocally);
+    const entry=pickChartEntry(ready);
+    if(!entry)continue;
+    const song=chartTrack(entry);
+    if(song){showChartSong(edition,entry,song);return}
+  }
+}
+function openChartHome() {
+  readyChartSong();
+  followServiceSelection(topSong);
+  prepareChartSong();
+}
+// Una sola búsqueda en segundo plano para ampliar la rotación cuando
+// entra música nueva. No bloquear el inicio automático ni consultar 20 fichas.
+function prepareChartSong() {
+  const missing=homeChart.tracks.filter(row=>!chartReadyLocally(row)&&!chartLookups.has(chartKey(row)));
+  const next=pickChartEntry(missing);
+  if(next)resolveTop(next).catch(()=>{});
 }
 function startChart() {
   for (const a of seasonalTracks) {
     a.topicTrack=a.tracks[0];
     const record=addAlbum(a);
+    chartAlbums.set(chartKey({title:a.topicTrack,artist:a.artist}),record);
     if (record!==a) {
       // Mantener la lista completa obtenida en una visita anterior y actualizar
       // los perfiles editoriales aunque la edición ya figure en el historial.
@@ -65,34 +118,48 @@ function startChart() {
       }
     }
   }
-  const saved = read('chart',null);
-  if (validChart(saved)) {
-    const song = chartTrack(saved);
-    if (song) { topChart=saved; topSong=song; }
+  const saved=read('chart',null);
+  if(validChart(saved)){
+    homeChart=saved;
+    for(const row of saved.tracks){
+      const song=row.song;
+      if(song?.kind==='song'&&Number.isSafeInteger(song.collectionId)&&
+         [song.trackName,song.artistName,song.collectionName].every(s=>typeof s==='string'&&s.trim())&&
+         [song.primaryGenreName,song.artworkUrl100,song.collectionArtistName].every(s=>s==null||typeof s==='string'))
+        chartSongs.set(chartKey(row),song);
+    }
   }
-  topSong ||= chartTrack(chartSnapshot);
-  go(topSong);
-  const endpoint = location.hostname.endsWith('.chatgpt.site') ?
-    'https://sonexo-music.vercel.app/api/chart' : './api/chart';
-  const initial = renderId, camera = explorer3d.revision;
-  return fetch(endpoint,{credentials:'omit', signal:AbortSignal.timeout(7000)})
-    .then(r=>r.ok?r.json():null)
-    .then(async entry=>{
-      if (!validChart(entry) || entry.date < topChart.date) return;
-      const same = entry.title===topChart.title && entry.artist===topChart.artist;
-      const song = same ? topSong : await resolveTop(entry);
-      if (!song) return;
-      if (same && topChart.song) entry.song=topChart.song;
-      save('chart',entry);
-      topChart=entry;topSong=song;
-      const badge=document.querySelector('.chartBadge');
-      if (badge) badge.outerHTML=chartBadge(cur);
-      // Empezar en 3D permite actualizar el número uno. Una respuesta
-      // tardía respeta el giro o el cambio de vista que ya hizo el usuario.
-      if (!same && initial===renderId && overlay.hidden && results.hidden &&
-          !currentSample && !level && !tx && !ty && camera===explorer3d.revision && !query.value) {
-        trail=[]; at=-1; views.length=0; savedGraphs.clear();
-        go(song);
+  readyChartSong();
+  const initial=renderId,camera=explorer3d.revision,request=sampleRequest;
+  const endpoint=location.hostname.endsWith('.chatgpt.site')?
+    'https://sonexo-music.vercel.app/api/chart':'./api/chart';
+  return fetch(endpoint,{credentials:'omit',signal:AbortSignal.timeout(7000)})
+    .then(r=>r.ok?r.json():null).catch(()=>null)
+    .then(async data=>{
+      if(validChart(data)&&data.date>homeChart.date){
+        for(const row of data.tracks)row.song=chartSongs.get(chartKey(row));
+        homeChart=data;
+        save('chart',homeChart);
       }
-    }).catch(()=>{});
+      // Un cambio de puesto solo actualiza la insignia. No volver a sortear
+      // ni reiniciar el reproductor al recibir la lista del día.
+      const active=homeChart.tracks.find(row=>chartKey(row)===chartKey(topChart));
+      if(active&&(active.rank!==topChart.rank||topChart.date!==homeChart.date)){
+        topChart={...active,date:homeChart.date};
+        const badge=document.querySelector('.center .chartBadge');
+        if(badge&&cur.id===topSong.id)badge.outerHTML=chartBadge(cur);
+      }
+      if(active){prepareChartSong();return}
+      const next=pickChartEntry(homeChart.tracks);
+      if(!chartReadyLocally(next))await resolveTop(next).catch(()=>{});
+      if(initial!==renderId||request!==sampleRequest||!overlay.hidden||!results.hidden||currentSample||level||tx||ty||
+          camera!==explorer3d.revision||query.value||query===document.activeElement)return;
+      // La selección anterior salió del Top 20 antes de iniciar el audio.
+      const song=chartTrack(next);
+      if(!song&&!homeChart.tracks.some(chartReadyLocally))return;
+      trail=[];at=-1;views.length=0;savedGraphs.clear();
+      if(song)showChartSong(homeChart,next,song);
+      else readyChartSong();
+      followServiceSelection(topSong);
+    });
 }

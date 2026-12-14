@@ -25,9 +25,13 @@ export function parseChart(html) {
   if (!date || new Date(date).toISOString().slice(0, 10) !== date)
     throw Error('Fecha de la lista global no válida');
 
+  const tracks = new Map();
   for (const row of table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
-    if (!cells.length || plainText(cells[0][1]) !== '1') continue;
+    if (!cells.length) continue;
+    const position = plainText(cells[0][1]);
+    if (!/^(?:[1-9]|1\d|20)$/.test(position)) continue;
+    const rank = Number(position);
 
     // Los enlaces identifican el título y el artista principal aunque cambien
     // de orden, tengan guiones o aparezcan más artistas invitados.
@@ -35,10 +39,16 @@ export function parseChart(html) {
     const name = type => plainText(links.find(link => link[1].toLowerCase() === type)?.[2] ?? '');
     const title = name('track');
     const artist = name('artist');
-    if (title && artist) return {title, artist, date, source};
-    break;
+    if (!title || !artist || tracks.has(rank)) throw Error('Puesto global no válido');
+    tracks.set(rank,{rank,title,artist});
+    if (tracks.size===20) break;
   }
-  throw Error('Falta el primer puesto de la lista');
+  if (tracks.size!==20 || new Set([...tracks.values()].map(t=>t.artist+'|'+t.title)).size!==20)
+    throw Error('Top 20 global incompleto');
+  // El CDN comparte una sola lista. Cada dispositivo hace su propio sorteo.
+  // Mantener título y artista del primer puesto para clientes anteriores.
+  const {title,artist}=tracks.get(1);
+  return {title,artist,date,source,tracks:[...tracks.values()].sort((a,b)=>a.rank-b.rank)};
 }
 
 export default async function handler(req, res) {

@@ -23,7 +23,7 @@ const interfaceText={
  'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
  'Letra':'Lyrics',
  'Buscar':'Search','Más':'More',
- 'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
+ 'Sonexo, otra canción del Top 20 mundial':'Sonexo, another song from the global Top 20',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',
  'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',
  'Buscar música':'Search music','Comparar':'Compare','Comparar canciones o álbumes':'Compare songs or albums',

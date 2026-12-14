@@ -33,7 +33,7 @@ nodes.addEventListener('dblclick',ev=>{
  if(i===-1?graph.disc:graph.records[i]?.v.t)return;
  if(node.querySelector('.art'))doubleCover(ev,i===-1?cur:graph.records[i]?.v);
 });
-$('home').onclick=()=>go(topSong,true,null,false,null,true);
+$('home').onclick=()=>openChartHome();
 $('prev').onclick=()=>navigate(-1);$('next').onclick=()=>navigate(1);
 $('albums').onclick=()=>cur.t||graph.disc||mode==='genres'||mode==='artists'?go(item(cur.a)):fit();
 $('songs').onclick=()=>cur.t&&(mode==='genres'||mode==='artists')?go(cur):cur.t||graph.disc?fit():expandAlbum(cur);

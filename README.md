@@ -77,7 +77,7 @@ La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](
 
 ## Cómo explorar
 
-1. La pantalla de inicio muestra el número uno de la lista diaria global de Spotify con su fuente y fecha. La insignia abre el ranking. El logo vuelve a ese mapa.
+1. Al abrir Sonexo o pulsar el logo aparece una canción aleatoria del **Top 20 mundial de Spotify**. Pulsa la insignia para ver la clasificación completa.
 2. Busca una canción, artista o álbum. En la red, un clic centra la portada. Con el dedo, el primer toque sobre una canción afín muestra su ficha y el siguiente sobre la misma portada la lleva al centro. La reproducción continúa. Un doble clic o doble toque en un álbum despliega las pistas numeradas, cada una con una recomendación cuando hay datos suficientes.
 3. Arrastra para moverte y aléjate para descubrir nuevas ramas. En un álbum, cada pista y su recomendación comparten la misma dirección. Las vistas [Artistas y Géneros](#explorar-por-género-y-artista) abren sus propios mapas. Pulsa un artista para desplegar su árbol o el botón **Canciones** para consultar la lista.
 4. Las conexiones directas más afines ocupan los lugares más próximos al centro en la vista frontal. Cuanto mayor es la afinidad, más grueso y visible es el enlace. Al alejar el mapa se afina para reducir los cruces visuales. Al pasar el cursor, usar Tab o tocar una canción indirecta puedes consultar la afinidad con el centro y con la canción de su rama. La estrella y la línea dorada identifican la mejor conexión directa. Si ninguna canción cumple todos los requisitos de la estrella llena, la mejor opción disponible se marca con una estrella de contorno. Pulsa **Mayor afinidad** para ver los motivos y hasta cinco alternativas con sus porcentajes.
@@ -107,13 +107,15 @@ La portada elegida viaja hacia el centro durante la reproducción. Se prepara la
 
 ## De dónde salen los datos
 
-**La insignia de inicio muestra el día del número uno mundial de Spotify y la de Artistas identifica la semana de Billboard.** El buscador y el mapa pueden incorporar grabaciones en línea durante la sesión. Las fichas editoriales incluidas cambian al publicar una nueva versión. Por eso una canción recién encontrada puede tener portada y fragmento, pero carecer de tempo, acordes o temas de letra.
+**La insignia de inicio muestra el puesto de la canción y el día de la lista mundial de Spotify y la de Artistas identifica la semana de Billboard.** El buscador y el mapa pueden incorporar grabaciones en línea durante la sesión. Las fichas editoriales incluidas cambian al publicar una nueva versión. Por eso una canción recién encontrada puede tener portada y fragmento, pero carecer de tempo, acordes o temas de letra.
 
-### El número uno al abrir Sonexo
+### El Top 20 mundial al abrir Sonexo
 
-[El navegador](src/features/charts/global.js) abre la última edición válida que puede reconstruir. Si no tiene una, usa *Last Christmas*, de Wham!, del **11 de diciembre de 2026**. En paralelo, [`/api/chart`](api/chart.js) lee el primer puesto de la [lista diaria de Spotify publicada por Kworb](https://kworb.net/spotify/country/global_daily.html) y devuelve título, artista, fecha y fuente. El navegador puede reutilizar la respuesta cinco minutos. Vercel puede servirla una hora y hasta una hora adicional mientras la renueva.
+[El navegador](src/features/charts/global.js) elige al azar una canción entre las disponibles en los 20 primeros puestos. El sorteo se hace en cada dispositivo. Cada canción aparece una vez por ronda, aunque cambie de puesto. Al empezar otra ronda se evita la última canción de la anterior. Volver a la app desde segundo plano mantiene la sesión actual.
 
-Sonexo descarta ediciones anteriores y busca la grabación por título y artista en los datos de temporada o en iTunes. Si la fuente falla, cambia de formato o falta una coincidencia, conserva la edición conocida con su fecha original. Si ya empezaste a explorar o escuchar, pulsa el logo para ir al último número uno identificado. Recargar la página inicia otra consulta, sin garantizar que haya una edición nueva.
+[`/api/chart`](api/chart.js) lee la [lista diaria de Spotify publicada por Kworb](https://kworb.net/spotify/country/global_daily.html). El navegador puede reutilizar la respuesta cinco minutos. Vercel puede servirla una hora y hasta una hora adicional mientras la renueva. Si la lista llega incompleta, se usa la última edición válida o la [copia incluida](src/data/chart-global.js) con su fecha original.
+
+Si una canción sigue en el Top 20, solo se actualizan el puesto y la fecha de la insignia. Una edición nueva no interrumpe una reproducción ni una exploración en curso. Las fichas nuevas se consultan de una en una en iTunes y se reutilizan en las próximas visitas.
 
 ### Los tres artistas de Billboard
 
@@ -149,7 +151,7 @@ Sonexo guarda estos datos por sitio y navegador cuando el almacenamiento está d
 | Local | `theme`, `covers` | Paleta y forma de las portadas en este navegador. |
 | Local | `language`, `stillMap`, `weights`, `affinityPreset` | Idioma automático o elegido, preferencia de movimiento y perfil con sus pesos de afinidad. |
 | Local | `saved`, `recent`, `lastMix` | Guardados, hasta 50 mapas recientes y última playlist con nombre, referencia y pistas. Las referencias externas pueden incluir metadatos del álbum para reconstruir la vista. |
-| Local | `chart`, `harmony` | Última edición identificada del ranking y correcciones personales de acordes y estructura. |
+| Local | `chart`, `chartRotation`, `harmony` | Última lista global, canciones que ya han aparecido en la ronda y correcciones personales de acordes y estructura. |
 | Local | `mapDimension`, `mapDrag`, `youtubeAutoplay` | Vista y gesto del mapa e inicio automático de YouTube. |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Servicio elegido, indicador para intentar recuperar la sesión de Apple Music y hasta 200 asociaciones manuales de canción y video. |
 | Sesión | `sonexo.playback.pkce`, `sonexo.playback.session`, `sonexo.playback.client` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
@@ -496,7 +498,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 | --- | --- | --- |
 | [`/api/lyrics`](api/lyrics.js) | GET o HEAD con `artist`, `title` y `album` opcional | Letra, indicador instrumental y enlace a la fuente. Una consulta sin coincidencia devuelve 404. Se respeta la pausa del proveedor. |
 | [`/api/streams`](api/streams.js) | GET o HEAD con parámetro opcional `artist` | Reproducciones acumuladas de Spotify por artista y título, fuente y fecha. Solo se consultan informes individuales con un identificador registrado. |
-| [`/api/chart`](api/chart.js) | GET o HEAD | Artista, título, fecha y fuente de la lista global. La interfaz puede usar la última edición disponible si falla la consulta. |
+| [`/api/chart`](api/chart.js) | GET o HEAD | Los primeros 20 puestos de la lista global en `tracks` con `rank`, `title` y `artist`, junto con la fecha y la fuente. Se mantienen los campos del primer puesto para versiones anteriores. |
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |
 | [`/api/musickit`](api/musickit.js) | GET desde la app | Token de desarrollador firmado y fecha de vencimiento. Si la firma no está disponible devuelve 503. La clave de firma se queda en el servidor. |
@@ -528,7 +530,7 @@ Los ensayos de servicios simulan respuestas y errores. Una prueba satisfactoria 
 
 | Síntoma | Qué revisar |
 | --- | --- |
-| El número uno parece antiguo | Abre el enlace de la insignia y compara la fecha publicada con la respuesta de `/api/chart`. |
+| La clasificación parece antigua | Abre el enlace de la insignia y compara la fecha publicada con la respuesta de `/api/chart`. |
 | No hay estrella | En canciones, revisa los filtros de idioma y los criterios habilitados. Hace falta una conexión directa con puntuación positiva. En Affinity Loop comprueba si quedan canciones nuevas. |
 | El mapa muestra una portada tipográfica | La imagen externa falló o aún está cargando. La afinidad se calcula con los datos musicales. |
 | Solo suena un fragmento | Comprueba el proveedor en **Tu música**, la autorización de esta web y el acceso a esa edición. Una sesión en un reproductor externo es independiente. |

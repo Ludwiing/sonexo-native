@@ -49,6 +49,7 @@ const scripts = [
   'features/player/player.js',
   'data/seasonal.js',
   'data/chart-artists.js',
+  'data/chart-global.js',
   'features/charts/global.js',
   'features/map/viewport.js',
   'features/map/leader-visibility.js',
