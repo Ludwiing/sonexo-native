@@ -6,7 +6,7 @@ function page({service='',autoplay='on',restoring=false}={}){
  const saved={youtubeAutoplay:autoplay,playService:service},elements={},songs=[];
  const $=k=>elements[k]??={};
  const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
-  query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
+  query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},syncPlayer(){elements.selected=api.auto.enabled()},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
   playbackChoice:()=>service,playSample:v=>songs.push(service+':'+v.t),followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
  const api=Function(...Object.keys(env),code+';return {auto:automaticVideo,restore(){return pendingService=Promise.resolve().then(()=>{pendingService=null})},change(){renderId++}}')(...Object.values(env));
  if(restoring)api.restore();
@@ -17,6 +17,7 @@ test('El inicio muestra la selección y reserva la fuente para Play, sin iniciar
   const p=page({service,autoplay});
   p.auto.start();
   assert.equal(p.auto.enabled(),expected);
+  assert.equal(p.$("selected"),expected);
   assert.deepEqual(p.songs,[]);
  }
 });

@@ -8,6 +8,7 @@ const automaticVideo=(()=>{
  function start(){
   started=true;
   syncServiceLabels();
+  if(!currentSample)syncPlayer();
  }
  function markup(){
   if(!eligible())return '';
@@ -21,6 +22,7 @@ const automaticVideo=(()=>{
   button.onchange=()=>{
    const on=button.checked;
    set(on);
+   if(!currentSample)syncPlayer();
    if(!on){
     if(streaming===youtubePlayback||awaitingVideo)stopSample();
     if(serviceName==='youtube')selectService('');
