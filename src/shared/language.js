@@ -39,7 +39,7 @@ const interfaceText={
  'Por ahora faltan datos para vincular esta selección con otros títulos.':'There isn’t enough data yet to find connections for this selection.',
  'Alejar':'Zoom out','Acercar':'Zoom in','Restablecer zoom':'Reset zoom','Centrar mapa':'Center map','Compartir galaxia':'Share galaxy',
  'Girar al arrastrar':'Drag to rotate','Girar':'Rotate','Mayor afinidad':'Best match','Pantalla completa':'Full screen',
- 'Video de YouTube':'YouTube video','Otro video':'Change video','Minimizar video':'Minimize video','Maximizar video':'Maximize video',
+ 'Video de YouTube':'YouTube video','Imagen en imagen':'Picture-in-Picture','Otro video':'Change video','Minimizar video':'Minimize video','Maximizar video':'Maximize video',
  'Servicios de música':'Music services',
  'Arrastra para mover o toca para cambiar de esquina':'Drag to move or tap to switch corners',
  'Mover video con las flechas o cambiar de esquina':'Move video with the arrow keys or switch corners',

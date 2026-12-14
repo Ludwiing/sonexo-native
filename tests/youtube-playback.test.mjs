@@ -1311,3 +1311,39 @@ test('Otro video permite elegir el segundo resultado sin repetir la búsqueda',a
  assert.equal(requests.length,1);
  api.stop();
 });
+
+test('PiP nativo mantiene el visor al cambiar de pestaña',async()=>{
+ const {api,callbacks,players,document,listeners}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ document.pictureInPictureElement=p.frame;
+ document.hidden=true;listeners.visibilitychange();
+ assert.deepEqual(p.calls,['play']);
+ api.stop();
+});
+
+test('PiP automático abre el visor en el segundo actual y respeta la pausa al volver',async()=>{
+ for(const paused of [false,true]){
+  const {api,callbacks,players,document,listeners,window,$}=setup();
+  let enter,closed=false;
+  const win={YT:window.YT,addEventListener(){},setTimeout(){},close(){closed=true},
+   document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
+  window.documentPictureInPicture={requestWindow:async()=>win};
+  window.navigator={mediaSession:{setActionHandler:(name,fn)=>{if(name==='enterpictureinpicture')enter=fn}}};
+  await api.play(track,callbacks);
+  const [p]=players;p.ready();p.state(1);
+  assert.equal($('youtubePip').hidden,false);
+  document.hidden=true;listeners.visibilitychange();
+  await enter({enterPictureInPictureReason:'contentoccluded'});
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
+  mini.ready();mini.state(1);
+  mini.getCurrentTime=()=>74;
+  if(paused)mini.state(2);
+  document.hidden=false;listeners.visibilitychange();
+  assert(closed);
+  assert.deepEqual(p.calls.slice(-2),paused?['pause',[74,true]]:[[74,true],'play']);
+  api.stop();assert.equal(enter,null);
+ }
+});

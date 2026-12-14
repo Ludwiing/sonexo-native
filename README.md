@@ -596,3 +596,7 @@ Los ensayos de servicios simulan respuestas y errores. Una prueba satisfactoria 
 El código propio de Sonexo se distribuye bajo la [licencia MIT](LICENSE). Conserva el aviso de autoría y el texto de la licencia al redistribuir el software. El campo `private` de [package.json](package.json) previene la publicación accidental del paquete en npm.
 
 La licencia del código no concede derechos sobre grabaciones, letras, portadas, marcas ni catálogos externos. Las atribuciones y fuentes de datos se indican en [De dónde salen los datos](#de-dónde-salen-los-datos). Cada integración utiliza el servicio de su proveedor y está sujeta a su disponibilidad y condiciones.
+
+### Picture-in-Picture de YouTube
+
+Mientras suena un video, los navegadores con Document Picture-in-Picture muestran un botón de ventana flotante. Sonexo atiende la acción automática de Media Session cuando el navegador la autoriza al cambiar de pestaña. La ventana carga el reproductor oficial desde la posición actual y puede haber una breve interrupción. Al volver desde el modo automático se recupera la posición y se respeta la pausa. En Safari, utiliza el control PiP del reproductor nativo si está disponible. El sistema y YouTube deciden si permiten esta función y la continuidad del audio.

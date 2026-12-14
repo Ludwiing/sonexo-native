@@ -237,10 +237,11 @@ const youtubePlayback=(()=>{
   run.panelObserver=run.observer=run.pending=null;
  }
  function clearWatch(run){
-  clearInterval(run.timer);clearStall(run);clearTimeout(run.watchdog);clearTimeout(run.kick);
+  clearInterval(run.timer);clearStall(run);clearTimeout(run.watchdog);clearTimeout(run.kick);clearTimeout(run.hideTimer);
   clearPending(run);
  }
  function removePlayer(run,replacing=false){
+  closePip();bindPip(false);
   if(run.slot)run.slot.events=null;
   try{run.player?.destroy()}catch{}
   run.player=run.frame=run.slot=null;
@@ -258,6 +259,7 @@ const youtubePlayback=(()=>{
   handoff=null;
  }
  function stop(next){
+  closePip();bindPip(false);
   if(!next?.t||preparation?.key!==key(next))cancelPreparation();
   discardHandoff();
   const run=current;
@@ -299,6 +301,10 @@ const youtubePlayback=(()=>{
  }
  function pause(){
   if(!current)return;
+  if(pip){
+   pip.playing=false;
+   pip.player?.pauseVideo();
+  }
   current.resumeOnReturn=false;
   clearTimeout(current.kick);clearStall(current);
   current.paused=true;
@@ -353,6 +359,7 @@ const youtubePlayback=(()=>{
   if(autoplay&&run.blocked&&!run.paused&&visible(run))run.resume(true);
  }
  function visible(run=current){
+  if(nativePip(run))return true;
   if(!run?.frame||document.hidden||(!floatingVideo.active&&!overlay.hidden)||$('youtubeDock').hidden)return false;
   const rect=run.frame.getBoundingClientRect?.();
   if(!rect)return true;
@@ -380,6 +387,7 @@ const youtubePlayback=(()=>{
   }
  }
  function resumeAudio(){
+  if(pip){pip.playing=true;return closePip(true)}
   if(!visible())return;
   if(current.pending)return tryStart(current);
   if(!current.player?.playVideo)return;
@@ -639,7 +647,7 @@ const youtubePlayback=(()=>{
      }
      if(e.data===0||e.data===2||(e.data===1&&!run.started))clearStall(run);
      if(e.data===1){
-      if(!visible()){pause();return}
+      if(!visible()&&!nativePresentation(run)){pause();return}
       if(!run.started&&silent(run.player)){
        if(!run.blocked)requestTap();
        if(alive())run.player.pauseVideo();
@@ -647,6 +655,7 @@ const youtubePlayback=(()=>{
       }
       clearTimeout(run.watchdog);
       clearTimeout(run.kick);
+      if(!run.started)bindPip(true);
       run.started=true;run.paused=run.blocked=run.ended=false;
       soundControl(run.silent);
       failures.get(k)?.delete(id);
@@ -713,19 +722,141 @@ const youtubePlayback=(()=>{
  function dispatch(slot){
   return Object.fromEntries(Object.keys(slot.events).map(type=>[type,event=>slot.events?.[type](event)]));
  }
+ // El video pertenece a un iframe de otro origen. Si el navegador ofrece
+ // Document PiP, transferir la posición a un visor oficial en esa ventana.
+ const pipButton=$('youtubePip');
+ let pip,opening;
+ function nativePresentation(run){
+  return document.hidden&&run.started&&!!window.HTMLVideoElement?.prototype?.webkitSetPresentationMode;
+ }
+ function nativePip(run){
+  return !!run?.frame&&document.pictureInPictureElement===run.frame;
+ }
+ function closePip(restore=false){
+  const state=pip;
+  if(!state)return;
+  pip=null;
+  const {win,run,player}=state;
+  let seconds=state.start,playing=state.playing;
+  try{
+   const time=player?.getCurrentTime?.();
+   if(state.started&&Number.isFinite(time))seconds=time;
+   if(playerState(player)===2)playing=false;
+   player?.destroy();
+  }catch{}
+  if(!win.closed)win.close();
+  if(!restore||current!==run||run.id!==state.id)return;
+  try{run.player.seekTo(seconds,true)}catch{}
+  if(playing&&visible(run))run.resume();
+  else run.resumeOnReturn=playing&&document.hidden;
+ }
+ async function openPip(automatic=false){
+  const run=current;
+  if(pip)return closePip(true);
+  if(!run?.started||run.ended||run.blocked||run.recovering||opening||nativePip(run))return;
+  if(automatic&&run.paused&&!run.resumeOnReturn)return;
+  const id=run.id;
+  opening=run;
+  let win;
+  try{
+   win=await window.documentPictureInPicture.requestWindow({width:400,height:225});
+   if(run!==current||run.id!==id||run.ended||run.recovering||
+      (automatic&&((run.paused&&!run.resumeOnReturn)||!document.hidden&&run.returnedDuringPip))){
+    win.close();return;
+   }
+   const start=Number(run.player.getCurrentTime())||0;
+   const playing=!run.paused||run.resumeOnReturn;
+   pause();
+   const state=pip={win,run,id,start,playing,automatic};
+   const doc=win.document;
+   doc.title=run.title;
+   doc.body.style.cssText='margin:0;background:#000;color:white;font:14px system-ui;display:grid;place-items:center;height:100dvh';
+   doc.body.textContent=tr('Abriendo YouTube…','Opening YouTube…');
+   win.addEventListener('pagehide',()=>{if(pip===state)closePip(true)},{once:true});
+   const fail=()=>{if(pip===state)closePip(true)};
+   const script=doc.createElement('script');
+   script.src='https://www.youtube.com/iframe_api';
+   script.onerror=fail;
+   win.onYouTubeIframeAPIReady=()=>{
+    if(pip!==state)return;
+    try{
+     const frame=doc.createElement('iframe');
+     const host=run.standard?'https://www.youtube.com':'https://www.youtube-nocookie.com';
+     const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',controls:'1',origin:location.origin,start:String(Math.floor(start))});
+     if(run.end)opts.set('end',String(run.end));
+     frame.src=host+'/embed/'+id+'?'+opts;
+     frame.title=run.frame.title;
+     frame.allow=run.frame.allow;
+     frame.referrerPolicy=run.frame.referrerPolicy;
+     frame.style.cssText='border:0;width:100%;height:100%;min-width:200px;min-height:200px';
+     doc.body.replaceChildren(frame);
+     state.player=new win.YT.Player(frame,{host,events:{
+      onReady({target}){
+       if(pip!==state)return;
+       state.ready=true;
+       const volume=run.player.getVolume?.();
+       if(Number.isFinite(volume))target.setVolume(volume);
+       if(silent(run.player))target.mute();
+       if(state.playing)target.playVideo();
+      },
+      onStateChange({data}){
+       if(pip!==state)return;
+       if(data===1)state.started=state.playing=true;
+       if(data===2&&state.started)state.playing=false;
+       if(data===0&&state.started){
+        closePip();
+        run.slot?.events?.onStateChange({data:0,target:run.player});
+       }
+      },
+      onError:fail
+     }});
+    }catch{fail()}
+   };
+   doc.head.append(script);
+   win.setTimeout(()=>{if(!state.ready)fail()},14000);
+  }catch{
+   if(pip&&pip.win===win)closePip(true);
+   else win?.close();
+   if(!automatic&&run===current)pipButton.title=tr('Activa la ventana flotante en el navegador','Allow picture-in-picture in the browser');
+  }finally{opening=null;run.returnedDuringPip=false}
+ }
+ function bindPip(active){
+  const supported=!!window.documentPictureInPicture?.requestWindow;
+  pipButton.hidden=!active||!supported;
+  if(!supported)return;
+  try{
+   window.navigator?.mediaSession?.setActionHandler('enterpictureinpicture',active?event=>{
+    if(!pip)return openPip(event?.enterPictureInPictureReason==='contentoccluded'||document.hidden);
+   }:null);
+  }catch{}
+ }
+ pipButton.onclick=()=>openPip();
  window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
   const run=current;
   if(document.hidden)rememberPosition(run);
   if(!run)return;
+  clearTimeout(run.hideTimer);
+  if(!document.hidden&&opening)opening.returnedDuringPip=true;
+  if(pip){
+   if(!document.hidden&&pip.automatic)closePip(true);
+   return;
+  }
   if(document.hidden){
+   if(nativePip(run))return;
+   // En Safari el sistema gestiona PiP desde el reproductor nativo.
+   if(nativePresentation(run))return;
    // Un visor oculto no puede seguir reproduciendo YouTube. Conservar
    // la intención de reproducción si se vuelve a esta misma pantalla.
-   if(run.player&&!run.paused){
+   const suspend=()=>{
+    if(current!==run||!document.hidden||pip||nativePip(run)||!run.player||run.paused)return;
     const resume=run.started&&!run.blocked&&!run.ended;
     pause();
     run.resumeOnReturn=resume;
-   }
+   };
+   // La acción de Media Session puede llegar después de visibilitychange.
+   if(run.started&&window.documentPictureInPicture?.requestWindow)run.hideTimer=setTimeout(suspend,600);
+   else suspend();
    return;
   }
   if(run.resumeOnReturn&&visible(run)){
