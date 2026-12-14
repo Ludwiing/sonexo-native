@@ -51,6 +51,7 @@ function render(guide, lang, css) {
   <link rel="alternate" hreflang="es" href="${origin}${guide.es.path}">
   <link rel="alternate" hreflang="en" href="${origin}${guide.en.path}">
   <link rel="alternate" hreflang="x-default" href="${origin}${guide.es.path}">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/sonexo-192.png">
   <link rel="icon" type="image/svg+xml" href="/assets/sonexo-header.svg">
   <link rel="stylesheet" href="${css}">
   <meta property="og:type" content="article">

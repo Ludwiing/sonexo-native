@@ -155,6 +155,19 @@ test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir
  plane.classList.contains=()=>false;orient(0,0,1);assert.equal(background.deep,false);
 });
 
+test('La portada y las guías ofrecen el mismo favicon PNG con una URL estable', () => {
+  const files = compile();
+  const path = '/assets/sonexo-192.png';
+  const png = files[path.slice(1)];
+  assert.equal(png.readUInt32BE(16), 192);
+  assert.equal(png.readUInt32BE(20), 192);
+  for (const [name, html] of Object.entries(files)) {
+    if (!name.endsWith('.html')) continue;
+    const head = html.split('</head>')[0];
+    assert.ok(head.includes(`<link rel="icon" type="image/png" sizes="192x192" href="${path}">`), name);
+  }
+});
+
 test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado de respaldo', () => {
   const files = compile();
   const html = files['index.html'];
