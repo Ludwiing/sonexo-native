@@ -6,9 +6,17 @@ const savedGraphs=new Set();
 
 // Cada señal modifica la cámara de inmediato. En los gestos continuos basta
 // proyectar el último estado del cuadro, incluso al girar y ampliar a la vez.
-let quickMap=false,mapFrame=0,movePending=false;
+let quickMap=false,mapFrame=0,movePending=false,resumeTransform=false;
 let inverseTarget,inverseValue;
+function mapVisibility(hidden){
+ if(hidden&&mapFrame){
+  cancelAnimationFrame(mapFrame);
+  mapFrame=0;
+  resumeTransform=true;
+ }else if(!hidden&&resumeTransform)setTransform();
+}
 function scheduleMapTransform(continuous=false,orbitOnly=false){
+ if(motion.backgrounded){resumeTransform=true;return}
  if(!quickMap&&!continuous){setTransform();return}
  // El ratón y el trackpad también pueden enviar varios eventos en un
  // cuadro. Al combinar giro, nueva escala y paneo solo se proyecta una vez.
@@ -48,7 +56,7 @@ function syncWireZoom(){
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
 function setTransform(continuous=false,automatic=false){
  if(mapFrame){cancelAnimationFrame(mapFrame);mapFrame=0}
- movePending=false;
+ movePending=resumeTransform=false;
  if(!explorer3d.enabled){
   const w=graph?.w||app.clientWidth,h=graph?.h||app.clientHeight;
   const lens=graph?.orbitLens,base=lens?.base??level,offset=lens?.offset??0;

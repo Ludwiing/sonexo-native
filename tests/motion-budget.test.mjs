@@ -16,7 +16,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const app=element(),stage=element(),plane=element(),audio=element(),lights=new Set();
  const reduced=element(),coarse=element(),data=element(),connection=element();
  coarse.matches=mobile;connection.saveData=saveData;
- const window={navigator:{connection,deviceMemory:memory},CSS:{supports:()=>true},
+ const window={...element(),navigator:{connection,deviceMemory:memory},CSS:{supports:()=>true},
   matchMedia:q=>q.includes('prefers-reduced-data')?data:coarse};
  const document=element();
  let created=0,canvases=0;
@@ -31,13 +31,34 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const records=Array.from({length:8},()=>({depth,parent:-1}));
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
   mounted:new Map([[depth,{group,lines}]])};
+ const changes=[],record=name=>hidden=>changes.push([name,hidden]);
  const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,...clock,
-  palettes:[],loopMotion:{project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
+  idleOrbit:{visibility:record('orbit')},scheduleLyricAffinity:{visibility:record('lyrics')},mapVisibility:record('map'),
+  palettes:[],loopMotion:{visibility:record('loop'),project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
  const motion=Function(...Object.keys(env),source+';return motion')(...Object.values(env));
  motion.refresh();
- return {motion,app,lights,document,reduced,connection,data,background:app.first,plane,graph,
+ return {motion,app,lights,document,window,changes,reduced,connection,data,background:app.first,plane,graph,
   created:()=>created,canvases:()=>canvases,element};
 }
+
+test('Ocultar, congelar y restaurar la página suspenden el mapa una sola vez hasta estar visible',()=>{
+ const {window,document,motion,app,changes}=fixture();
+ window.emit('pagehide');
+ assert(motion.backgrounded&&app.classList.contains('backgrounded'));
+ document.hidden=true;document.emit('visibilitychange');
+ document.emit('freeze');
+ window.emit('pageshow');
+ document.hidden=false;document.emit('visibilitychange');
+ assert(motion.suspended);
+ assert.equal(changes.length,4);
+ document.emit('resume');
+ window.emit('pageshow');
+ assert(!motion.suspended&&!app.classList.contains('backgrounded'));
+ assert.deepEqual(changes,[true,false].flatMap(value=>['map','orbit','loop','lyrics'].map(k=>[k,value])));
+ motion.cover(true);
+ document.emit('freeze');document.emit('resume');
+ assert(motion.suspended&&!motion.backgrounded);
+});
 
 test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil',()=>{
  const full=fixture(),small=fixture({mobile:true});

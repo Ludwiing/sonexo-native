@@ -151,6 +151,15 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  assert(!frame);assert.notEqual(route.d,firstPose);
  controller.sync();controller.seek(.95,30);
  assert(frame);
+ const frozenPose=route.d;
+ env.motion.backgrounded=true;controller.visibility(true);
+ assert(!frame);
+ controller.seek(.96,30);
+ assert(!frame);assert.equal(route.d,frozenPose);
+ assert(levels.at(-1)<.5);
+ controller.seek(.95,30);
+ env.motion.backgrounded=false;controller.visibility(false);
+ assert(frame);
  env.motion.lightweight=false;
  assert.equal(first.style.offsetPath,'path("'+route.d+'")');
  const before=first.style.offsetPath;

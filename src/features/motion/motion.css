@@ -218,6 +218,12 @@ main:not(.flowing) .soundscape { transform:none !important }
 .sleeping .signalLight {
   animation-play-state: paused;
 }
+/* Incluye las entradas de portadas y líneas que ya estaban en curso.
+   El visor de video vive fuera del mapa y conserva su propia reproducción. */
+main.backgrounded #plane * {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
 
 /* Si el dispositivo pierde cuadros, reservar el dibujo para la galaxia,
    sus conexiones y el reproductor. El cielo conserva la posición actual. */

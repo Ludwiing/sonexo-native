@@ -32,7 +32,7 @@ function setup(){
  art.style['--c1']='#ff00ff';art.querySelector=()=>img;
  const graph={centerEl:element(),root:{a:{i:1}},bands:[[0,1]],mounted:new Map([[0,{group:element()}]]),
   records:[{el:local,v:{a:{i:0}}},{el:external,v:{a:{}}}]};
- const env={document,stage,plane,app,graph,palettes,read:()=>false,window:{CSS:{supports:()=>true}},
+ const env={document,stage,plane,app,graph,palettes,read:()=>false,window:{addEventListener(){},CSS:{supports:()=>true}},
   reduced:{matches:true},audio:element()};
  const {motion,haloTint}=Function(...Object.keys(env),code+';return {motion,haloTint}')(...Object.values(env));
  return {motion,haloTint,local,external,graph,stage,plane,tiles,draws,img,app,art};

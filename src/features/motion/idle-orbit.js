@@ -16,7 +16,7 @@ const idleOrbit=(()=>{
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&
+  return graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
    overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
@@ -186,10 +186,24 @@ const idleOrbit=(()=>{
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)held.clear();
-  sync();
- });
+ // Conservar el ángulo y descartar el tiempo oculto, incluso si la pestaña
+ // vuelve horas después. Una pista distinta mantiene su espera habitual.
+ let resumeRoot;
+ function visibility(hidden){
+  if(hidden){
+   held.clear();
+   resumeRoot=frame||wake?root:null;
+   stop();
+   return;
+  }
+  const continuing=resumeRoot&&resumeRoot===graph?.root&&space===explorer3d.enabled;
+  resumeRoot=null;
+  if(continuing&&eligible()&&!held.size){
+   stop();
+   idleDue=0;
+   start();
+  }else sync();
+ }
  const changes=new MutationObserver(()=>{
   motion.cover?.(!overlay.hidden||!results.hidden||!!pipGuide?.open);
   sync();
@@ -197,5 +211,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,get moving(){return !!(frame||wake)}};
+ return {sync,reset,activity,visibility,get moving(){return !!(frame||wake)}};
 })();

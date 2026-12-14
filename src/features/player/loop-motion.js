@@ -41,6 +41,18 @@ function loopEdge(d,atStart,atEnd,ratio=1){
 
 const loopMotion=(()=>{
  let binding=null,frame=0,last=0,progress=0,held=false;
+ let branchFrame=0,deferred=false;
+ const offscreen=()=>document.hidden||(typeof motion!=='undefined'&&motion.backgrounded);
+ function visibility(hidden){
+  if(hidden){
+   if(frame)cancelAnimationFrame(frame);
+   if(branchFrame){cancelAnimationFrame(branchFrame);deferred=true}
+   frame=branchFrame=last=0;
+  }else if(deferred){
+   deferred=false;
+   sync();
+  }else project();
+ }
  let duration=0,reportedAt=0,running=false,arriving=false;
  let gain=1,baseVolume,lastVolume,locked=false;
  function applyGain(factor){
@@ -77,7 +89,9 @@ const loopMotion=(()=>{
  function resetTrack(){
   applyGain(1);
   if(frame)cancelAnimationFrame(frame);
-  frame=last=duration=progress=reportedAt=0;
+  if(branchFrame)cancelAnimationFrame(branchFrame);
+  frame=branchFrame=last=duration=progress=reportedAt=0;
+  deferred=false;
   baseVolume=lastVolume=undefined;
   locked=running=false;
   arriving=loopOn&&held;
@@ -105,7 +119,7 @@ const loopMotion=(()=>{
  }
  function canMove(){
   return loopOn && graph?.loopIndex>=0 && cur.id===loopSeed?.id &&
-   graph.records[graph.loopIndex]?.el && motion.enabled && !document.hidden;
+   graph.records[graph.loopIndex]?.el && motion.enabled;
  }
  function bind(){
   const i=graph.loopIndex,point=graph.records[i],el=point.el;
@@ -139,7 +153,7 @@ const loopMotion=(()=>{
   return {el,center,from,to,wire,edges};
  }
  function paint(f){
-  if(typeof motion!=='undefined'&&motion.suspended)return;
+  if(offscreen()||typeof motion!=='undefined'&&motion.suspended)return;
   if(!canMove()){release();return}
   binding??=bind();
   if(!binding||binding.f===f)return;
@@ -170,7 +184,7 @@ const loopMotion=(()=>{
  }
  function tick(now){
   frame=0;
-  if(!loopOn||held||!isRunning()||document.hidden)return;
+  if(!loopOn||held||!isRunning()||offscreen())return;
   if(now-last<(gain<1?16:32)){frame=requestAnimationFrame(tick);return}
   last=now;
   project(now);
@@ -195,12 +209,14 @@ const loopMotion=(()=>{
    }
   }
   applyGain(factor);
+  // Aunque el mapa duerma, el fundido sigue al reloj del audio.
+  if(offscreen())return;
   paint(f);
   // En canciones completas el reloj del proveedor y la cámara ya mueven
   // la portada en móvil. Reservar la interpolación rápida para los fundidos.
   const interpolate=binding&&!motion.suspended&&(!streaming||!motion.lightweight);
   const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
-  if(!frame&&running&&!document.hidden&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
+  if(!frame&&running&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
    frame=requestAnimationFrame(tick);
   }
  }
@@ -235,6 +251,7 @@ const loopMotion=(()=>{
    return;
   }
   if(!graph?.mounted){project(now);return}
+  if(offscreen()){deferred=true;project(now);return}
   const following=!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
   const next=following?loopCandidate():null;
   const index=following?(next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1):undefined;
@@ -246,9 +263,12 @@ const loopMotion=(()=>{
   }
   // Si las ramas visibles ya se escucharon se incorpora la nueva candidata
   // a la primera capa. Mantener el origen como enlace de regreso.
+  if(branchFrame){cancelAnimationFrame(branchFrame);branchFrame=0}
   if(next&&index===-1){
    const net=graph;
-   requestAnimationFrame(()=>{
+   branchFrame=requestAnimationFrame(()=>{
+    branchFrame=0;
+    if(offscreen()){deferred=true;return}
     if(net!==graph||!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
     const remaining=active.filter(p=>keyOf(p.v)!==keyOf(next));
     const origin=remaining.find(p=>p.origin);
@@ -260,7 +280,7 @@ const loopMotion=(()=>{
   if(!following)release();
   project(now);
  }
- return {sync,seek,finish,begin,resetTrack,project,release,getVolume,setVolume,
+ return {sync,seek,finish,begin,resetTrack,project,release,getVolume,setVolume,visibility,
   get duration(){return duration},
   elapsed:now=>duration*readPosition(now)};
 })();

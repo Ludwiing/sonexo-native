@@ -2,6 +2,28 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=file=>readFileSync(new URL('../src/features/map/'+file+'.js',import.meta.url),'utf8');
+test('Al salir se descarta el fotograma del gesto y al volver se aplica solo el último encuadre',()=>{
+ let frame,draws=0;
+ const env={item:()=>null,SEED:[],$:()=>({}),motion:{backgrounded:false},
+  requestAnimationFrame(fn){frame=fn;return 1},
+  cancelAnimationFrame(){frame=null},
+  draw(){draws++}};
+ const source=read('viewport').split('function setQuickMap')[0];
+ const {scheduleMapTransform,mapVisibility}=Function(...Object.keys(env),source+`
+  function setTransform(){resumeTransform=false;draw()}
+  return {scheduleMapTransform,mapVisibility}`)(...Object.values(env));
+ scheduleMapTransform(true);
+ assert(frame);
+ env.motion.backgrounded=true;
+ mapVisibility(true);
+ for(let i=0;i<15;i++)scheduleMapTransform(true);
+ assert(!frame);
+ assert.equal(draws,0);
+ env.motion.backgrounded=false;
+ mapVisibility(false);
+ mapVisibility(false);
+ assert.equal(draws,1);
+});
 function camera(space){
  const app={clientWidth:430,clientHeight:856};
  const root={id:1,t:'First',a:{i:1}},other={id:2,t:'Second',a:{i:2}};

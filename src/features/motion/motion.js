@@ -141,7 +141,11 @@ const motion=(()=>{
  const active=()=>allowed&&!reduced.matches;
  let deferred=false,covered=false,paced=false,orbiting=false;
  let timer=0,frame=0,last=0;
- const asleep=()=>document.hidden||covered;
+ // Safari puede enviar pagehide antes de visibilitychange. Volver de la
+ // caché o descongelar el documento tampoco implica que la pestaña se vea.
+ let away=false,frozen=false,backgrounded=!!document.hidden;
+ const offscreen=()=>backgrounded||document.hidden;
+ const asleep=()=>offscreen()||covered;
  // En móvil, mover todos los destellos juntos. Mientras la cámara gira
  // aprovechamos su propio fotograma en vez de despertar otra vez la pantalla.
  function advanceLights(now){
@@ -176,7 +180,7 @@ const motion=(()=>{
   },limited?75:58);
  }
  function paint(){
-  if(document.hidden){deferred=true;return}
+  if(offscreen()){deferred=true;return}
   deferred=false;
   const lightweight=compact()||graph?.w<681;
   const animate=active()&&!saving();
@@ -286,8 +290,26 @@ const motion=(()=>{
   if(!asleep()&&deferred)paint();
   else scheduleLights();
  }
+ function pageVisibility(){
+  const hidden=away||frozen||!!document.hidden;
+  if(hidden===backgrounded)return;
+  backgrounded=hidden;
+  app.classList.toggle('backgrounded',hidden);
+  visibility();
+  // Suspender solo el dibujo. El proveedor, PiP y el reloj de la canción
+  // siguen recibiendo sus propios eventos de reproducción.
+  mapVisibility(hidden);
+  idleOrbit.visibility(hidden);
+  loopMotion.visibility(hidden);
+  scheduleLyricAffinity.visibility(hidden);
+ }
+ app.classList.toggle('backgrounded',backgrounded);
  visibility();
- document.addEventListener('visibilitychange',()=>{visibility();loopMotion.project()});
+ document.addEventListener('visibilitychange',pageVisibility);
+ window.addEventListener('pagehide',()=>{away=true;pageVisibility()});
+ window.addEventListener('pageshow',()=>{away=false;pageVisibility()});
+ document.addEventListener('freeze',()=>{frozen=true;pageVisibility()});
+ document.addEventListener('resume',()=>{frozen=false;pageVisibility()});
  // Reenlazar el destello al trayecto móvil del loop si cambió su presupuesto.
  function preferences(){loopMotion.release();paint();loopMotion.project()}
  for(const source of [reduced,compactView,reducedData]){
@@ -319,11 +341,12 @@ const motion=(()=>{
    scheduleLights();
   },
   get suspended(){return asleep()},
+  get backgrounded(){return offscreen()},
   get enabled(){return active()},
   get lightweight(){return compact()||graph?.w<681},
   get limited(){return limited||saving()},
   get saving(){return saving()},
-  refreshLights(){if(pulses.length)syncLights(this.lightweight)},
+  refreshLights(){if(offscreen())deferred=true;else if(pulses.length)syncLights(this.lightweight)},
   get lights(){return pulses},
   lightFor:i=>byRoute.get(i),
   move(x,y){

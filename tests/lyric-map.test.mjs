@@ -35,6 +35,24 @@ test('Cambiar de canción, ahorro de datos o desactivar letra evitan trabajo de 
  const g=fixture();g.env.navigator.connection={saveData:true};g.schedule();assert(!g.timers.size);
  const h=fixture(0);h.schedule();assert(!h.timers.size);
 });
+test('La afinidad no sondea la vista oculta y al volver solo actualiza la selección vigente',async()=>{
+ const f=fixture();
+ f.schedule();
+ f.env.document.hidden=true;f.schedule.visibility(true);
+ assert.equal(f.timers.size,0);
+ f.env.document.hidden=false;f.schedule.visibility(false);
+ await f.tick();
+ assert.equal(f.calls.length,4);
+ f.env.quickMap=true;await f.tick();
+ f.env.document.hidden=true;f.schedule.visibility(true);
+ f.schedule.changed(f.env.cur);
+ assert.equal(f.timers.size,0);
+ f.env.document.hidden=false;f.env.quickMap=false;f.schedule.visibility(false);
+ assert.equal(f.timers.size,1);
+ await f.tick();
+ assert.deepEqual(f.draws,[[false,3]]);
+ assert.equal(f.timers.size,0);
+});
 test('Los resultados manuales solo actualizan la selección vigente, una vez cerrado el lector',async()=>{
  const f=fixture();f.schedule.changed({id:-1});assert(!f.timers.size);
  f.env.overlay.hidden=false;f.schedule.changed(f.env.cur);await f.tick();assert(!f.draws.length);

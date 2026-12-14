@@ -205,6 +205,31 @@ test('Al tocar pausa antes de arrancar se esperan cinco segundos desde ese toque
  step(1);assert(orbit.moving);
 });
 
+test('Salir de la pestaña cancela el giro y sus despertares sin adelantar la cámara al volver',()=>{
+ for(const mobile of [false,true]){
+  const {env,orbit,step,camera,pending,events}=setup(true);
+  env.motion.lightweight=mobile;
+  orbit.sync();step(5000);step(100);
+  assert(orbit.moving);
+  const before=env.graph.planetTime,elapsed=camera.ms;
+  env.motion.backgrounded=true;orbit.visibility(true);
+  events.focus();events.changed();orbit.sync();
+  assert.equal(pending(),0);
+  step(3600000);
+  assert.equal(env.graph.planetTime,before);
+  env.motion.backgrounded=false;orbit.visibility(false);
+  assert(orbit.moving);assert.equal(pending(),1);
+  step(100);
+  assert.equal(camera.ms-elapsed,100);
+  assert(env.graph.planetTime>before&&env.graph.planetTime-before<.001);
+  env.motion.backgrounded=true;orbit.visibility(true);
+  env.graph.root={id:'other'};orbit.sync();step(20000);
+  assert.equal(pending(),0);
+  env.motion.backgrounded=false;orbit.visibility(false);
+  step(4999);assert(!orbit.moving);step(1);assert(orbit.moving);
+ }
+});
+
 test('Comenzar a reproducir sin tocar el mapa no retrasa una espera ya iniciada',()=>{
  const {orbit,step,pending}=setup();
  orbit.play({},false);step(3500);orbit.play({},true);

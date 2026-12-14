@@ -38,7 +38,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  }
  draw(true,sameSize?view.depth:-1,stored);
  if(start&&v.t)graph.centerEl.classList.add('pickedSong');
- if(start&&motion.enabled){
+ if(start&&motion.enabled&&!motion.backgrounded){
   const to=nodes.querySelector('.center .art'),r=to.getBoundingClientRect();
   // El desplazamiento se mide en pantalla, pero se anima dentro de la
   // escala de la portada y del plano. Compensar ambas también en 3D.

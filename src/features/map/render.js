@@ -409,6 +409,7 @@ function showBranches(continuous=false,automatic=false){
   (count===1?tr(' conexión visible. ',' visible connection. '):tr(' conexiones visibles. ',' visible connections. '))+tr('Nivel ','Level ')+depth+'.';
 }
 function draw(animate=true,depth=-1,stored=null){
+ if(motion.backgrounded)animate=false;
  loopMotion.release();
  const w=app.clientWidth,h=app.clientHeight,disc=mode==='tracks';
  let g;
