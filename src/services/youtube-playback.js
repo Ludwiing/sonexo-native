@@ -153,6 +153,7 @@ const youtubePlayback=(()=>{
     if(!next){cb.error(message);return}
     try{mount(next)}catch{if(current===run)cb.error(message)}
    }
+   const buffering=()=>{if(alive())cb.ready?.('Cargando video de YouTube…','Loading YouTube video…')};
    const prompt=()=>{if(alive())cb.ready?.('Pulsa ▶ en el video de YouTube','Press ▶ on the YouTube video')};
    // El iframe puede estar listo y mostrar la duración aunque el video no
    // consiga arrancar. No reiniciar el plazo en cada evento de buffering.
@@ -162,7 +163,7 @@ const youtubePlayback=(()=>{
      run.stall=null;
      if(!alive()||!visible())return;
      const message=tr('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.','The video stalled. Open it on YouTube, try again or choose a different link.');
-     if(!run.started&&run.queue.some(id=>!run.tried.has(id)))alternate(message);
+     if(!run.started&&(!run.searched||run.queue.some(id=>!run.tried.has(id))))return alternate(message);
      else fail(message);
     },20000);
    };
@@ -176,7 +177,7 @@ const youtubePlayback=(()=>{
     onReady(e){
      if(!alive())return;
      clearTimeout(run.watchdog);
-     prompt();
+     buffering();
      if(visible()){run.monitor();e.target.playVideo()}
     },
     onAutoplayBlocked(){if(alive()){clearStall(run);prompt()}},
@@ -193,7 +194,10 @@ const youtubePlayback=(()=>{
       cb.playing();progress();
       if(alive())run.timer=setInterval(progress,500);
      }else if(e.data===0){cb.ended()}
-     else if(e.data===2||e.data===3){cb.pause()}
+     else if(e.data===2||e.data===3){
+      cb.pause();
+      if(e.data===3)buffering();
+     }
     },
     onError(e){
      if(!alive())return;
@@ -216,6 +220,7 @@ const youtubePlayback=(()=>{
   play,stop,pause,resumeAudio,seek,assign,search,
   link(v){const id=known(v);return valid(id)?watch(id):''},
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,
+  get buffering(){return current?.stall!=null},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}
  };
 })();

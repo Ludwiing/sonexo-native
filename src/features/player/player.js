@@ -307,7 +307,7 @@ function toggleAudio(){
 // Al confirmar una canción en el mapa, conservar la salida activa.
 // Inspeccionar, navegar por el historial o estar en pausa no inicia audio.
 function followServiceSelection(v){
- if(!v?.t||!currentSample||v.id===currentSample.id||!streaming||(!streamPlaying&&!loadingSample))return;
+ if(!v?.t||!currentSample||v.id===currentSample.id||!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering))return;
  const video=singleVideo;
  if(!video&&streaming!==currentService())return;
  const index=queue.findIndex(song=>song.id===v.id);

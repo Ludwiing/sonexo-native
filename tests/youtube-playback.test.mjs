@@ -191,7 +191,7 @@ test('Un video que carga sin avanzar ofrece una salida, sin confundir la espera 
  p.state(3);
  assert.equal(timers.size,1);
  assert(timers.has(alarm));
- alarm();
+ alarm();await flush();
  assert.equal(events.at(-1)[0],'error');
  assert.match(events.at(-1)[1],/directamente en YouTube/);
  assert.equal(api.link(track),watch(video));
@@ -258,5 +258,19 @@ test('Drake conserva una segunda edición si el canal restringe el videoclip pri
  players[0].events.onError({data:150});
  assert.equal(api.url,watch('FrsOnNxIrg8'));
  assert.equal(requests.length,0);
+ api.stop();
+});
+
+test('Ante una espera a cero, agota la búsqueda de otra edición antes de dar un error',async()=>{
+ const {api,callbacks,players,timers,requests,events}=setup({fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ players[0].ready();players[0].state(3);
+ assert.equal(api.buffering,true);
+ assert.match(events.at(-1)[1],/Cargando video/);
+ const [alarm]=timers;alarm();await flush();
+ assert.equal(requests.length,1);
+ assert.equal(players.length,2);assert.equal(api.url,watch(custom));
+ players[1].ready();players[1].state(1);
+ assert(!api.buffering);assert(!events.some(e=>e[0]==='error'));
  api.stop();
 });
