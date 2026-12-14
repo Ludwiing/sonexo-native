@@ -20,6 +20,22 @@ const idleOrbit=(()=>{
   plane.style.removeProperty('--orbit-matrix');
   plane.style.removeProperty('--orbit-inverse');
  }
+ // Variar la velocidad, nunca el ángulo de golpe. Un cambio de posición
+ // en el reproductor no debe desplazar la portada bajo los dedos.
+ function pace(now){
+  const bpm=graph.tempo||currentSample.bpm;
+  if(Number.isFinite(bpm)&&bpm>0){
+   const cycle=Math.max(76,Math.min(106,96*Math.sqrt(108/bpm)));
+   // Un impulso suave cada 16 pulsos, con el reloj que ya envía el servicio.
+   const pulse=loopMotion.duration?Math.cos(2*Math.PI*loopMotion.elapsed(now)*bpm/960):0;
+   return 120/cycle*(1+.085*pulse);
+  }
+  // Sin BPM, ajustar el número de vaivenes a la duración disponible.
+  const span=loopMotion.duration-delay/1000;
+  if(!(span>0&&Number.isFinite(span)))return 1.25;
+  const cycles=Math.max(1,Math.round(span/96));
+  return 120/Math.max(80,Math.min(106,span/cycles));
+ }
  function tiltMap(){
   // La misma proyección en el SVG y en las portadas da velocidades
   // angulares distintas según la posición, sin separar los enlaces.
@@ -39,7 +55,7 @@ const idleOrbit=(()=>{
   // mueve las portadas unos pocos píxeles por segundo.
   const interval=graph.mounted.size>2?80:motion.lightweight?64:48;
   if(now-last>=interval){
-   const delta=Math.min(now-last,100)*Math.min(1,(now-started)/1500);
+   const delta=Math.min(now-last,100)*Math.min(1,(now-started)/1500)*pace(now);
    const before=phase;
    phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;

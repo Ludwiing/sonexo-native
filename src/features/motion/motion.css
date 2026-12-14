@@ -178,7 +178,7 @@ main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sk
   to { transform: translate(9%, -20%) rotate(-9deg) }
 }
 
-/* Dos haces alternados en móvil y vistas lejanas, hasta tres en el resto. */
+/* Haces escalonados que cambian de conexión al llegar a la portada. */
 .signalLight {
   z-index: 0;
   left: 0;

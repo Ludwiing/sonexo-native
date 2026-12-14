@@ -27,7 +27,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8}={}){
  };
  const group=element();
  group.prepend=child=>{child.parentNode=group;child.remove=()=>lights.delete(child);lights.add(child)};
- const lines={querySelector:()=>({getAttribute:()=>'M0 0L1 1'})};
+ const lines={querySelector:selector=>({getAttribute:()=>'M0 0L1 '+selector.match(/\d+/)[0]})};
  const records=Array.from({length:8},()=>({depth,parent:-1}));
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
   mounted:new Map([[depth,{group,lines}]])};
@@ -41,10 +41,10 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8}={}){
 
 test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil',()=>{
  const full=fixture(),small=fixture({mobile:true});
- assert.equal(full.lights.size,3);
+ assert.equal(full.lights.size,6);
  assert(full.app.classList.contains('drifting'));
  for(const f of [small,fixture({memory:2}),fixture({depth:3})]){
-  assert.equal(f.lights.size,2);
+  assert.equal(f.lights.size,f===small?4:3);
   assert.match([...f.lights][0].className,/goldenLight/);
   assert(f.app.classList.contains('meteorEnabled'));
  }
@@ -56,14 +56,13 @@ test('Los haces se alternan sin recrearse ni reiniciar su reloj en cada actualiz
  const f=fixture({mobile:true});
  const [a,b]=f.lights;
  assert.notEqual(a.dataset.routeIndex,b.dataset.routeIndex);
- assert.equal(a.style.animationDuration,b.style.animationDuration);
- const duration=parseFloat(a.style.animationDuration);
- const gap=Math.abs(parseFloat(a.style.animationDelay)-parseFloat(b.style.animationDelay));
- assert(Math.abs(gap-duration/2)<20);
+ assert.notEqual(a.style.animationDuration,b.style.animationDuration);
+ const phase=el=>-parseFloat(el.style.animationDelay)/parseFloat(el.style.animationDuration);
+ assert(phase(a)<phase(b));
  const initial=[a.style.animationDelay,b.style.animationDelay];
  for(let i=0;i<40;i++){f.graph.leader=i%8;f.motion.refresh()}
- assert.equal(f.created(),2);
- assert.deepEqual([...f.lights].map(el=>el.style.animationDelay),initial);
+ assert.equal(f.created(),4);
+ assert.deepEqual([a,b].map(el=>el.style.animationDelay),initial);
  assert.equal(+a.dataset.routeIndex,7);
  const css=readFileSync(new URL('../src/features/motion/motion.css',import.meta.url),'utf8');
  const flow=css.slice(css.indexOf('@keyframes flowAlong'),css.indexOf('@media (max-width:680px)',css.indexOf('@keyframes flowAlong')));
@@ -80,16 +79,45 @@ test('La visibilidad aplaza el trabajo y las preferencias desactivan las animaci
  assert(f.app.classList.contains('sleeping'));
  assert.equal(f.created(),0);
  f.document.hidden=false;f.document.emit('visibilitychange');
- assert.equal(f.created(),3);
+ assert.equal(f.created(),6);
  f.connection.emit();
- assert.equal(f.created(),3);
+ assert.equal(f.created(),6);
  for(const setting of [f.reduced,f.data]){
   setting.matches=true;setting.emit();
   assert.equal(f.lights.size,0);
   assert(!f.app.classList.contains('drifting'));
   assert(!f.app.classList.contains('meteorEnabled'));
   setting.matches=false;setting.emit();
-  assert.equal(f.lights.size,3);
+  assert.equal(f.lights.size,6);
+ }
+});
+
+test('La luz dorada permanece en la mejor rama y cada haz libre elige otra ruta sin duplicados',()=>{
+ for(const mobile of [false,true]){
+  const f=fixture({mobile});
+  const pool=[...f.lights];
+  for(let n=0;n<10;n++)for(const light of pool){
+   const previous=+light.dataset.routeIndex;
+   light.emit('animationiteration');
+   const next=+light.dataset.routeIndex;
+   if(previous===f.graph.leader)assert.equal(previous,next);
+   else assert.notEqual(previous,next);
+   assert.equal(f.motion.lightFor(next),light);
+   assert.equal(light.style.offsetPath,'path("M0 0L1 '+next+'")');
+   assert.equal(new Set(pool.map(el=>+el.dataset.routeIndex)).size,pool.length);
+  }
+  const routes=pool.map(el=>el.dataset.routeIndex);
+  f.document.hidden=true;
+  for(const light of pool)light.emit('animationiteration');
+  assert.deepEqual(pool.map(el=>el.dataset.routeIndex),routes);
+  f.document.hidden=false;
+  f.graph.tempo=120;
+  f.motion.refresh();
+  assert.deepEqual(pool.map(el=>el.dataset.routeIndex),routes);
+  assert.equal(pool[0].style.animationDuration,'4000ms');
+  assert.equal(f.created(),pool.length);
+  f.reduced.matches=true;f.reduced.emit();
+  assert.equal(f.motion.lightFor(f.graph.leader),undefined);
  }
 });
 

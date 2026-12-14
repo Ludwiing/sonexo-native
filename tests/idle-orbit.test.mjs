@@ -18,6 +18,7 @@ function setup(space=false){
   cancelAnimationFrame:id=>frames.delete(id),
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
   currentSample:{id:'song',t:'A'},streaming:{},streamPlaying:true,motion:{enabled:true},
+  loopMotion:{duration:0,elapsed:()=>now/1000},
   explorer3d:{enabled:space,drift:(a,b,c,paint)=>{
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
   }},quickMap:false,orbitZoom:ms=>camera.ms+=ms,
@@ -59,13 +60,36 @@ for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera di
 test('Los cambios de inclinación y velocidad tienen ciclos distintos y no acumulan deriva en 3D',()=>{
  const {orbit,step,camera}=setup(true);
  orbit.sync();step(10000);
- for(let n=0;n<1200;n++)step(100);
+ for(let n=0;n<967;n++)step(100);
  assert(Math.abs(camera.pitch+.16)<.001);
  assert(Math.abs(camera.shear-.12)<.001);
  assert(Math.abs(step(0))<.01);
- for(let n=0;n<3607;n++)step(100);
+ for(let n=0;n<2880;n++)step(100);
  for(const value of [step(0),camera.pitch,camera.shear])assert(Math.abs(value)<1e-8);
  assert.equal(Math.round(camera.ms),480000);
+});
+
+test('El tempo acelera el giro y el zoom con un impulso suave cada dieciséis pulsos',()=>{
+ function measure(bpm,seconds,position){
+  const {orbit,step,camera,env}=setup(true);
+  env.currentSample.bpm=bpm;
+  env.loopMotion.duration=seconds;
+  env.loopMotion.elapsed=()=>position;
+  orbit.sync();step(10000);
+  for(let i=0;i<107;i++)step(100);
+  return {time:camera.ms,angle:step(0)};
+ }
+ const slow=measure(70,200,0),medium=measure(120,200,0),fast=measure(180,200,0);
+ assert(slow.angle<medium.angle&&medium.angle<fast.angle);
+ assert(10000<slow.time&&slow.time<medium.time&&medium.time<fast.time&&fast.time<18000);
+ assert(Math.abs(measure(120,200,8).time-medium.time)<1e-6);
+ assert(measure(120,200,4).time<medium.time);
+ assert.equal(measure(0,0,0).time,12500);
+ assert(Math.abs(measure(0,190,0).time-120000/9)<1e-6);
+ for(const duration of [Infinity,NaN,7,7200]){
+  const t=measure(0,duration,0).time;
+  assert(t>11000&&t<16000);
+ }
 });
 
 test('El vaivén 2D mueve las ramas a distintas velocidades y compensa la perspectiva de portadas y letras',()=>{

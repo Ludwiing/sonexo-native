@@ -118,9 +118,16 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
   streaming:{setLoopGain:f=>levels.push(f)},isRunning:()=>running
  };
  const controller=spanishModule(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
+ const first={style:{}},second={style:{}};
+ env.motion.lightFor=i=>i===0?first:null;
  controller.sync();controller.seek(.95,30);
+ assert.equal(first.style.offsetPath,'path("'+route.d+'")');
+ const before=first.style.offsetPath;
+ env.motion.lightFor=i=>i===0?second:null;
  assert.equal(Number(plane.style['--loop-out']),.5);
  now+=250;frame(now);
+ assert.equal(second.style.offsetPath,'path("'+route.d+'")');
+ assert.equal(first.style.offsetPath,before);
  assert(levels.at(-1)<.5&&levels.at(-1)>.3);
  assert(Math.abs(levels.at(-1)-Number(plane.style['--loop-out']))<.0001);
  running=false;controller.sync();

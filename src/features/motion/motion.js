@@ -73,7 +73,8 @@ const motion=(()=>{
  const compactView=window.matchMedia?.('(max-width: 680px), (pointer: coarse), (update: slow)');
  const reducedData=window.matchMedia?.('(prefers-reduced-data: reduce)');
  const saving=()=>!!(device.connection?.saveData||reducedData?.matches);
- const compact=()=>saving()||compactView?.matches||device.deviceMemory<=2||device.hardwareConcurrency<=2;
+ const limited=device.deviceMemory<=2||device.hardwareConcurrency<=2;
+ const compact=()=>saving()||compactView?.matches||limited;
  const background=document.createElement('div');
  background.className='soundscape';
  background.setAttribute('aria-hidden','true');
@@ -135,7 +136,7 @@ const motion=(()=>{
    lit.add(group);
   }
  }
- const pulses=[];
+ const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduced.matches;
  let deferred=false;
  function paint(){
@@ -149,39 +150,89 @@ const motion=(()=>{
   app.classList.toggle('drifting',animate&&!lightweight);
   if(!active())sky.style.transform=stars.style.transform='';
   if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")')){
+   byRoute.clear();
    while(pulses.length)pulses.pop().remove();
    return;
   }
   syncLights(lightweight);
  }
- function syncLights(lightweight){
-  // La luz sigue la geometría exacta de la rama. Se monta en la misma capa que
-  // la portada para que gestos y zoom la muevan sin recalcular el recorrido.
-  const ids=graph.bands[visibleDepth]||[];
-  const budget=lightweight||visibleDepth>1?2:3;
-  const selected=new Set();
-  if(graph.leader>=0&&graph.mounted.has(graph.records[graph.leader].depth))selected.add(graph.leader);
-  if(selected.size<budget){
-   const candidates=ids.filter(i=>!selected.has(i)&&!graph.records[i].number);
-   if(!candidates.length)for(const i of ids)if(!selected.has(i))candidates.push(i);
-   const n=Math.min(candidates.length,budget-selected.size);
-   for(let j=0;j<n;j++)selected.add(candidates[Math.floor(j*candidates.length/n)]);
+ // Elegir una conexión libre de la misma capa. El navegador conserva el
+ // reloj CSS del haz y solo se lee el SVG al completar cada recorrido.
+ function redirect(light){
+  const previous=+light.dataset.routeIndex;
+  if(document.hidden||byRoute.get(previous)!==light||previous===graph.leader||
+     (typeof quickMap!=='undefined'&&quickMap))return;
+  const depth=graph.records[previous]?.depth,band=graph.mounted.get(depth);
+  if(!band||band.group!==light.parentNode)return;
+  let count=0,next;
+  for(const i of graph.bands[depth]){
+   if(byRoute.has(i))continue;
+   count++;
+   if(Math.random()<1/count)next=i;
   }
+  if(next==null)return;
+  const route=band.lines.querySelector('[data-line="'+next+'"] .route');
+  if(!route)return;
+  byRoute.delete(previous);
+  assign(light,next,route);
+ }
+ function assign(light,i,route){
+  byRoute.set(i,light);
+  light.dataset.routeIndex=i;
+  light.className=i===graph.leader?'signalLight goldenLight':'signalLight';
+  light.style.offsetPath='path("'+route.getAttribute('d')+'")';
+ }
+ function createLight(){
+  const light=document.createElement('span');
+  light.setAttribute('aria-hidden','true');
+  light.addEventListener('animationiteration',()=>redirect(light));
+  return light;
+ }
+ function syncLights(lightweight){
+  const budget=limited||visibleDepth>1?3:lightweight?4:6;
+  const selected=new Set(),leader=graph.leader;
+  if(leader>=0&&graph.mounted.has(graph.records[leader].depth))selected.add(leader);
+  // Una rama libre permite alternar incluso en mapas pequeños. Conservar
+  // los trayectos en curso al actualizar las etiquetas o cambiar de nivel.
+  const rings=[];
+  let total=selected.size;
+  for(const depth of [visibleDepth,visibleDepth-1]){
+   const band=graph.mounted.get(depth);
+   if(!band)continue;
+   const ids=graph.bands[depth].filter(i=>!selected.has(i));
+   total+=ids.length;
+   if(ids.length)rings.push({band,ids});
+  }
+  const count=Math.min(budget,total>3?total-1:total);
+  // Repartir los haces entre la capa nueva y la anterior. La conexión
+  // dorada sigue apuntando a la recomendación destacada.
+  let ring=0;
+  while(selected.size<count&&rings.length){
+   const {band,ids}=rings[ring];
+   const light=pulses[selected.size];
+   const previous=light?.parentNode===band.group?ids.indexOf(+light.dataset.routeIndex):-1;
+   const j=previous>=0?previous:Math.floor(Math.random()*ids.length);
+   selected.add(ids[j]);
+   ids[j]=ids[ids.length-1];ids.pop();
+   if(!ids.length)rings.splice(ring,1);
+   else ring++;
+   if(ring===rings.length)ring=0;
+  }
+  byRoute.clear();
+  const beat=graph.tempo>0?limit(60000/graph.tempo,380,650):520;
+  const beats=[8,6,9,7,8,6];
   let slot=0;
   for(const i of selected){
-   const p=graph.records[i],band=graph.mounted.get(p.depth);
+   const band=graph.mounted.get(graph.records[i].depth);
    const route=band?.lines.querySelector('[data-line="'+i+'"] .route');
    if(!route)continue;
-   // Reutilizar cada destello y conservar su fase al cambiar de nivel.
-   const light=pulses[slot]??=document.createElement('span');
-   light.dataset.routeIndex=i;
-   light.className=i===graph.leader?'signalLight goldenLight':'signalLight';
-   light.setAttribute('aria-hidden','true');
-   light.style.offsetPath='path("'+route.getAttribute('d')+'")';
-   if(light.parentNode!==band.group||light.dataset.budget!==String(budget)){
-    const period=4800;
-    light.dataset.budget=String(budget);
-    light.style.animationDelay=-((performance.now()+period*(.3+slot/budget))%period)+'ms';
+   const light=pulses[slot]??=createLight();
+   assign(light,i,route);
+   const period=Math.round(beat*beats[slot]);
+   if(light.parentNode!==band.group||+light.dataset.period!==period){
+    light.dataset.period=period;
+    const phase=(slot+.25+.5*Math.random())/count;
+    light.style.animationDelay=-Math.round(period*phase)+'ms';
     light.style.animationDuration=period+'ms';
     if(light.parentNode!==band.group)band.group.prepend(light);
    }
@@ -219,6 +270,7 @@ const motion=(()=>{
   get saving(){return saving()},
   refreshLights(){if(pulses.length)syncLights(this.lightweight)},
   get lights(){return pulses},
+  lightFor:i=>byRoute.get(i),
   move(x,y){
    const dx=Math.round(limit(x*.045,-34,34)),dy=Math.round(limit(y*.045,-22,22));
    if(dx===lastX&&dy===lastY)return;

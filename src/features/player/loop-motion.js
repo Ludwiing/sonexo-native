@@ -70,6 +70,13 @@ const loopMotion=(()=>{
   locked=running=false;
   arriving=loopOn&&held;
  }
+ // Un haz puede cambiar de rama al terminar el recorrido. Consultar solo
+ // la asociación actual, sin volver a buscar elementos en el DOM.
+ function updateEdge(edge,d){
+  edge.path.setAttribute('d',d);
+  const light=edge.index!=null&&motion.lightFor?.(edge.index);
+  if(light)light.style.offsetPath='path("'+d+'")';
+ }
  function release(){
   if(!binding)return;
   const {el,center,edges,wire}=binding;
@@ -81,10 +88,7 @@ const loopMotion=(()=>{
   plane.classList.remove('loopFading');
   center.classList.remove('loopOutgoing');
   wire.classList.remove('loopPull');
-  for(const e of edges){
-   e.path.setAttribute('d',e.d);
-   if(e.light)e.light.style.offsetPath='path("'+e.d+'")';
-  }
+  for(const e of edges)updateEdge(e,e.d);
   binding=null;
  }
  function canMove(){
@@ -107,8 +111,7 @@ const loopMotion=(()=>{
     const end=side?(explorer3d.enabled?a:b):a;
     if(start!==i&&end!==i)continue;
     const d=path.getAttribute('d');
-    const light=!side&&band.group.querySelector('[data-route-index="'+a+'"]');
-    edges.push({path,d,light,move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
+    edges.push({path,d,index:side?null:a,move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
    }
   }
   const coords=wire.querySelector('.route').getAttribute('d').match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
@@ -139,11 +142,7 @@ const loopMotion=(()=>{
    if(pose.outgoing<1)plane.style.setProperty('--loop-out',pose.outgoing.toFixed(4));
    else plane.style.removeProperty('--loop-out');
   }
-  for(const e of edges){
-   const d=e.move(pose);
-   e.path.setAttribute('d',d);
-   if(e.light)e.light.style.offsetPath='path("'+d+'")';
-  }
+  for(const e of edges)updateEdge(e,e.move(pose));
  }
  function readPosition(now){
   if(!streaming&&Number.isFinite(audio.duration)&&audio.duration>0){
@@ -244,5 +243,7 @@ const loopMotion=(()=>{
   if(!following)release();
   project(now);
  }
- return {sync,seek,finish,begin,resetTrack,project,release};
+ return {sync,seek,finish,begin,resetTrack,project,release,
+  get duration(){return duration},
+  elapsed:now=>duration*readPosition(now)};
 })();

@@ -417,6 +417,7 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
+ graph.tempo=mode==='sound'?active.find(p=>p.seedBpm)?.seedBpm||cur.bpm:cur.bpm;
  if(lens){
   // El visor, la letra y las barras de Safari pueden redimensionar el
   // mapa. Mantener la misma fase y recalcular el anclaje con la nueva altura.
