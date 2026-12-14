@@ -27,6 +27,17 @@ const youtubePicks=[
   ["Migos","Walk It Talk It (feat. Drake)","fGqdIPer-ms","uXpjTRF9piY"],
   ["Meek Mill","Going Bad (feat. Drake)","S1gp0m4B5p8","4H7l0HjAxd4"],
   ["Bulin 47","Bajo Mundo","ZTj5tz5A7E4","17TVW92RvVI"],
+  ["Thornhill","Views From The Sun","apgKQGWtREo"],
+  ["Thornhill","Nurture","5OBUyhNmIRc","oJW_-Wr2lrc"],
+  ["Thornhill","The Haze","62fCLYiKJlk","O_nhypgapqU"],
+  ["Thornhill","Red Summer","Ehb2Bk9rzBI","DzCLOonxxdo"],
+  ["Thornhill","In My Skin","O4o4LuWBbbc"],
+  ["Thornhill","All The Light We Don't See","uPiYV2wUp6w"],
+  ["Thornhill","Lily & The Moon","FFNBfP_5G98","LFJIJkdDDLs"],
+  ["Thornhill","Coven","WJKd8P9duPM","o61kuLoUOIs","jKi_YG4gkOo"],
+  ["Thornhill","Human","Wm8tSNqauFg"],
+  ["Thornhill","Netherplace","-XfXONVOFA4","zxoK5l_mxEQ"],
+  ["Thornhill","Where We Go When We Die","Z3zUGj8LjrU","0e1aT6iqTMg"],
   ["Thornhill","The Hellfire Club","cEfhtQFaLqU","bHy1CZjLi34"],
   ["Thornhill","Leather Wings","pvW1_cgwgw0"],
   ["Thornhill","Blue Velvet","9Ty32V6ja0Q","T0Ubfweiaxc"],
@@ -462,18 +473,29 @@ const youtubePicks=[
 // separar créditos explícitos, conservando subtítulos y versiones.
 const videoText = value => String(value ?? '').normalize('NFKD').toLowerCase()
   .replace(/[\u0300-\u036f’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// «Single» a solas puede ser un título. Quitar etiquetas de la tienda y
+// del vídeo solo al final, sin borrar la versión musical que las precede.
+function videoTrackName(title) {
+  const raw=String(title ?? '').trim();
+  const text=raw.replace(/(?:\s+[-–—]\s+|[([]\s*)(?:single|(?:official\s+)?(?:music video|video|audio|lyrics? video|visuali[sz]er|video musical|videoclip)(?:\s+oficial)?)\s*[)\]]?$/i,'').trim();
+  return text||raw;
+}
 function videoIdentity(artist, title) {
   const guests=new Set();
   function credit(whole,name) {
     const guest=videoText(name);
-    if (!guest || /\b(remix|live|en vivo|acoustic|instrumental|cover|version|edit|slowed|sped up)\b/.test(guest)) return whole;
+    if (!guest || /\b(remix|live|en vivo|en directo|acoustic|acustic[oa]|instrumental|cover|karaoke|version|edit|slowed|sped up)\b/.test(guest)) return whole;
     guests.add(guest);
     return ' ';
   }
-  const base=s=>videoText(String(s ?? '')
+  const base=s=>String(s ?? '')
     .replace(/[([]\s*(?:feat(?:uring)?|ft|with|con)\.?\s+([^()[\]]+)[)\]]/gi,credit)
-    .replace(/\s+(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+)$/i,credit));
-  return {artist:base(artist),title:base(title),guest:[...guests].join(' ')};
+    .replace(/\s+(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+)$/i,credit);
+  const name=videoText(base(artist));
+  // Los créditos pueden ir delante o detrás de las etiquetas del vídeo.
+  const track=videoText(videoTrackName(base(videoTrackName(title))))
+    .replace(/\s+(?:official (?:music video|video|audio|lyrics? video|visuali[sz]er)|(?:video|audio|video musical) oficial|music video|videoclip)$/,'');
+  return {artist:name,title:track,guest:[...guests].join(' ')};
 }
 
 const catalogVideos=(()=>{
@@ -485,7 +507,7 @@ const catalogVideos=(()=>{
     if(song.guest)index.set(song.artist+' '+song.guest+'|'+song.title,row);
   }
   return ({artist,title,guest})=>{
-    const row=index.get(artist+'|'+title);
+    const row=index.get(artist+'|'+title) || (guest&&index.get(artist+' '+guest+'|'+title));
     if(!row || guest&&row.guest&&guest!==row.guest)return [];
     return row.ids;
   };

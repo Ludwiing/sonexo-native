@@ -22,6 +22,7 @@ const interfaceText={
  'Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.':'Sonexo is a music discovery app with an interactive 3D map. Find similar songs and artists, explore albums and compare rhythm, harmony and lyrics.',
  'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
  'Letra':'Lyrics',
+ 'Buscar':'Search','Más':'More',
  'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',
  'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',

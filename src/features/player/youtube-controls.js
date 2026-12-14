@@ -50,11 +50,8 @@ async function showVideoOptions(v,version,offer,refresh=false){
   version===panelVersion&&box===$('videoChoices');
  if(!valid())return;
  const issue=offer?.issue||youtubePlayback.issue?.(v);
- const standard=issue?.id&&!['embed','missing','video'].includes(issue.reason);
+ const standard=issue?.id&&!issue.standard&&!['embed','missing','video'].includes(issue.reason);
  const retryLabel=standard?tr('Reintentar con YouTube estándar','Retry with standard YouTube'):tr('Volver a buscar','Search again');
- const heading=offer?'<b>'+tr('Elige un video','Choose a video')+'</b>':'';
- const warning=issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
-  '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
  function start(){
   if(!offer)dismiss();
   if(currentSample?.id===v.id&&queue[position])playAt(position,1,false,true);
@@ -66,9 +63,14 @@ async function showVideoOptions(v,version,offer,refresh=false){
  try{options=await youtubePlayback.candidates(v,offer,refresh)}catch{}
  if(!valid())return;
  const failed=new Set(youtubePlayback.failedIds(v));
+ const choices=options.some(row=>!failed.has(row.id));
+ const heading=offer&&choices?'<b>'+tr('Elige un video','Choose a video')+'</b>':'';
+ const warning=issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
+  '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
  // Mostrar primero los videos que se pueden probar en el reproductor.
  options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
+ box.scrollTop=0;
  box.innerHTML=warning+(options.length?options.map(({id,title,channel,url},i)=>{
   const unavailable=failed.has(id);
   const caption=title||v.title;
@@ -162,6 +164,8 @@ const videoList=(()=>{
    '<a href="'+esc(youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+tr('Buscar ↗','Search ↗')+'</a>';
   const buttons=box.querySelectorAll('button');
   buttons.forEach((b,i)=>label(b,rows[i],i));
+  // Al cambiar de canción, mostrar de nuevo el inicio de la lista.
+  box.scrollLeft=0;
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    const link=e.target.closest('a');

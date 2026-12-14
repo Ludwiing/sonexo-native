@@ -71,6 +71,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  };
  const graph={records:[]};
  const env={
+  picture:album=>album.title,loadArt(){},
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],

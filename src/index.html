@@ -60,7 +60,7 @@
           <img src="./assets/sonexo-header.svg" data-spotify="./assets/sonexo-header-green.svg" alt="">
           <b class="wordmark">sonexo</b>
         </button>
-        <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/" data-ic="search"></button>
+        <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/"><span data-ic="search"></span><span class="tabCaption">Buscar</span></button>
         <div class="pager" id="pager" hidden>
           <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
           <button
@@ -143,7 +143,7 @@
             </select>
           </label>
           <button class="icon" id="musicAccount" aria-label="Tu música · Elegir servicio" title="Tu música · Elegir servicio" data-ic="account"></button>
-          <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog" data-ic="more"></button>
+          <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog"><span data-ic="more"></span><span class="tabCaption">Más</span></button>
         </nav>
       </div>
       <div id="searchZone">
@@ -237,6 +237,7 @@
       <div id="youtubeOptions" role="group" aria-label="Videos disponibles" hidden></div>
     </aside>
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
+      <div id="playerArt" aria-hidden="true"></div>
       <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
       <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
       <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>

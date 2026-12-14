@@ -37,9 +37,6 @@ function linkedVideo(resource) {
   if (id && videoId.test(id)) return id;
 }
 
-// Un crédito adicional no cambia la grabación. Mantener el resto del título,
-// incluidos los nombres cortos y las versiones que distinguen dos pistas.
-const titleOnly=s=>s.replace(/\s+(?:official (?:music )?video|video oficial|music video|videoclip)$/,'');
 const sameGuest=(a,b)=>!a.guest||!b.guest||a.guest===b.guest;
 const label=s=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,200):'';
 const unescapeTitle=s=>label(s).replace(/&(?:amp|quot|#39|apos|lt|gt);/g,
@@ -50,7 +47,7 @@ function sameTrack(row, song) {
   const names=credits.map(c=>c.name || c.artist?.name || '');
   const credit=names.map((name,i)=>name+(credits[i].joinphrase || '')).join('');
   const match=videoIdentity(credit,row.title);
-  return titleOnly(match.title)===titleOnly(song.title) && sameGuest(song,match) &&
+  return match.title===song.title && sameGuest(song,match) &&
     [match.artist,normalize(names[0]),normalize(names.join(' '))].includes(song.artist) &&
     !/\b(live|remix|cover|karaoke|en vivo|directo|instrumental|acoustic|teaser|excerpt|preview|sped up|slowed)\b/i.test(row.disambiguation || '');
 }
@@ -97,9 +94,18 @@ const fromAudioDB=publicLookup(async(song,deadline)=>{
   if(!Array.isArray(result?.track))return [];
   for(const row of result.track){
     const match=videoIdentity(row?.strArtist,row?.strTrack);
-    if(match.artist!==song.artist || match.title!==song.title || !sameGuest(match,song))continue;
+    if(match.artist!==song.artist || !sameGuest(match,song))continue;
     const id=linkedVideo(row.strMusicVid);
-    if(id)links.set(id,{id,title:label(row.strTrack),channel:''});
+    if(!id)continue;
+    // Una versión explícita del mismo tema puede aparecer en la lista,
+    // pero requiere que el oyente la elija, incluso si es el único enlace.
+    const manual=match.title!==song.title;
+    if(manual){
+      if(!match.title.startsWith(song.title+' '))continue;
+      const version=match.title.slice(song.title.length+1);
+      if(!/^(?:live|en vivo|en directo|remix|instrumental|acoustic|acustic[oa]|radio edit)\b/.test(version))continue;
+    }
+    if(manual||!links.has(id))links.set(id,{id,title:label(row.strTrack),channel:'',manual});
     if(links.size>=maxVideos*2)break;
   }
   return [...links.values()];
@@ -109,7 +115,7 @@ const fromAudioDB=publicLookup(async(song,deadline)=>{
 // IDs y confirmar el título y el canal con YouTube, sin seguir esos enlaces.
 const fromWikipedia=publicLookup(async(song,deadline,failed)=>{
   const params=new URLSearchParams({
-    action:'query',generator:'search',gsrsearch:'intitle:"'+titleOnly(song.title)+'" '+song.artist,
+    action:'query',generator:'search',gsrsearch:'intitle:"'+song.title+'" '+song.artist,
     gsrlimit:'4',prop:'extlinks',elprotocol:'https',elquery:'www.youtube.com/watch',
     ellimit:'12',redirects:'1',formatversion:'2',format:'json'
   });
@@ -190,7 +196,7 @@ async function fromRecording(song,deadline,exclude,state) {
   if (!state.pending && (!available || (available===1 && links.size>1))) {
     // Priorizar el videoclip, conservando fichas de audio enlazadas desde
     // YouTube Music para canciones que nunca tuvieron vídeo musical.
-    const query='recording:"'+titleOnly(song.title)+'" AND (artist:"'+song.artist+'" OR artistname:"'+song.artist+'") AND (video:true^8 OR video:false)';
+    const query='recording:"'+song.title+'" AND (artist:"'+song.artist+'" OR artistname:"'+song.artist+'") AND (video:true^8 OR video:false)';
     const {recordings=[]}=await musicBrainz('',{query,limit:'12'},deadline).catch(()=>({}));
     const ids=new Set(recordings.filter(r=>recordingId.test(r?.id)&&sameTrack(r,song))
       .sort((a,b)=>Number(b.video===true)-Number(a.video===true)).map(r=>r.id.toLowerCase()));
@@ -210,7 +216,7 @@ async function fromRecording(song,deadline,exclude,state) {
 function videoScore(title,channelTitle,song) {
   if (typeof title!=='string'||typeof channelTitle!=='string') return 0;
   const decode=s=>normalize(unescapeTitle(s));
-  const artist=song.artist,wanted=titleOnly(song.title);
+  const artist=song.artist,wanted=song.title;
   const owner=artist.replaceAll(' ','');
   const channel=decode(channelTitle).replaceAll(' ','');
   const owns=[owner,owner+'vevo',owner+'topic',owner+'official',owner+'oficial'].includes(channel);
@@ -245,7 +251,7 @@ async function fromYouTube(song,key,deadline,linked,entry) {
   searches.push(now);
   const params=new URLSearchParams({
     part:'snippet',type:'video',videoCategoryId:'10',videoEmbeddable:'true',videoSyndicated:'true',
-    q:song.artist+' '+titleOnly(song.title),maxResults:'15',
+    q:song.artist+' '+song.title,maxResults:'15',
     fields:'items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))'
   });
   const request=(path,p,limit)=>json('https://www.googleapis.com/youtube/v3/'+path+'?'+p,
@@ -373,19 +379,37 @@ export default async function handler(req,res) {
   }
   let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,maxVideos);
   let suggestions=details?(entry.suggestions||[]).filter(row=>!exclude.has(row.id)).slice(0,maxVideos):[];
-  // El catálogo también sirve a clientes anteriores que no reconocían
-  // el crédito del invitado. Nunca volver a ofrecer un ID descartado.
+  // Un MBID puede aportar solo uno de los vídeos conocidos. Conservar
+  // las otras opciones del catálogo en la lista sin cambiar el primero.
   if(!candidates.length)candidates=bundled;
-  if(!candidates.length) {
+  else if(details&&bundled.some(b=>candidates.some(row=>row.id===b.id))){
+    for(const row of bundled){
+      if(candidates.length<maxVideos&&!candidates.some(c=>c.id===row.id))candidates.push(row);
+    }
+  }
+  function addBackup(rows){
+    for(const {manual,...row} of rows){
+      if(exclude.has(row.id)||entry.rejected?.has(row.id))continue;
+      if(manual&&(!details||!publicOnly))continue;
+      if(suggestions.some(s=>s.id===row.id)||candidates.some(c=>c.id===row.id))continue;
+      const list=manual?suggestions:candidates;
+      if(list.length<maxVideos)list.push(row);
+    }
+  }
+  if(!candidates.length){
     // Reservar hasta 800 ms del plazo total si se agota la búsqueda principal.
-    const backup=await fromAudioDB(song,deadline+800);
-    candidates=backup.filter(row=>!exclude.has(row.id)&&!entry.rejected?.has(row.id)).slice(0,maxVideos);
+    addBackup(await fromAudioDB(song,deadline+800));
   }
   if(!candidates.length && details && publicOnly){
     // Plazo de 6400 ms desde el inicio de la petición, incluido todo lo anterior.
-    const backup=await fromWikipedia(song,deadline+1400);
-    for(const {manual,...row} of backup){
-      if(!exclude.has(row.id))(manual?suggestions:candidates).push(row);
+    addBackup(await fromWikipedia(song,deadline+1400));
+    // Una edición no encontrada puede tener un original conocido. Ofrecerlo
+    // por su nombre, exclusivamente en la lista y sin cambiar de artista.
+    const original=input.displayTitle.replace(/(?:\s+[-–—]\s+|\s*[([]\s*)(?:(?:\d{4}\s+)?(?:remaster(?:ed)?|remasterizad[oa])(?:\s+\d{4})?|live(?:\s+at\s+[^()[\]]+)?|en vivo|en directo|acoustic|ac[uú]stic[oa]|radio edit|instrumental|remix)\s*[)\]]?\s*$/i,'').trim();
+    if(!candidates.length&&original&&original!==input.displayTitle){
+      const {title}=videoIdentity('',original);
+      const ids=catalogVideos({...song,title});
+      addBackup(ids.map(id=>({id,title:label(original),channel:'',manual:true})));
     }
   }
   return respond(candidates,suggestions);

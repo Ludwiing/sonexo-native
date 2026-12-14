@@ -29,7 +29,7 @@ function loadArt(root=document){
   node.dataset.loaded='yes';
   const opts=artSources(a);
   const img=document.createElement('img');img.alt='';img.draggable=false;img.referrerPolicy='no-referrer';img.decoding='async';
-  if(root.id==='matches')img.loading='lazy';
+  if(root.id==='matches'||root.id==='playerArt')img.loading='lazy';
   img.onload=()=>{
    img.className='ready';
    if(readyArt.get(a.id)===img.src)return;
@@ -37,6 +37,6 @@ function loadArt(root=document){
    audioSessionControls.artworkLoaded(a);
   };
   img.onerror=()=>{noArt.add(img.src);if(opts.length)img.src=opts.shift();else recoverArt(a,img)};
-  node.append(img);if(opts.length)img.src=opts.shift();else recoverArt(a,img)
+  node.append(img);if(opts.length)img.src=opts.shift();else if(root.id!=='playerArt')recoverArt(a,img)
  }
 }

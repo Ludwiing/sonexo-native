@@ -1,30 +1,63 @@
-// Se reservan franjas para la navegación, los títulos y el zoom.
+function phoneMap(w,h){
+ if(w<=680)return true;
+ if(h>=720||w>1080)return false;
+ // En una tableta también medimos solo el espacio libre del mapa.
+ return globalThis.matchMedia?.('(pointer: coarse), (max-width: 1080px) and (orientation: portrait)').matches===true;
+}
+// En el teléfono, el lienzo ya excluye las barras y el reproductor. Las
+// portadas comparten con la cámara frontal los límites de su primera órbita.
+function phoneGeometry(w,h,n){
+ const cx=w/2;
+ const count=h<260||n<=2?2:h>=580&&w>=346&&n>4?6:4;
+ let cy,size,s,high,low,x,side;
+ if(count===2){
+  // Con el video abierto en pantallas pequeñas queda una sola fila.
+  const tail=h<128?48:h<172?73:h<260?78:98;
+  const head=h<172?8:36;
+  size=Math.max(24,Math.round(Math.min(w*.29,h*.43,h-tail-head,130)));
+  cy=Math.round((h+head-tail)/2);
+  s=Math.round(Math.min(w*.18,size*.7,84));
+  x=Math.round(w*.154);
+  high=low=cy;
+ }else if(h<500){
+  // Las cuatro portadas flanquean el título. Las dos inferiores terminan
+  // antes de la fila de acciones incluso con el rótulo de la canción.
+  size=Math.round(Math.min(w*.305,h*.30,138));
+  s=Math.round(Math.min(w*.17,h*.178,74));
+  cy=Math.round(h*.49);
+  high=Math.round(h*.17);
+  low=Math.round(cy+size/2-s/2+(h<320?-4:12));
+  x=Math.round(w*.14);
+ }else{
+  // En vertical quedan dos filas completas, una a cada lado del bloque
+  // central. Si hay altura, se añaden los dos extremos del diámetro.
+  size=Math.round(Math.min(w*.305,h*.18,146));
+  s=Math.round(Math.min(w*.19,h*.122,96));
+  cy=Math.round(h*.45);
+  high=Math.round(h*.123);
+  low=Math.round(h*.862);
+  x=Math.round(w*.26);
+  side=Math.round(w*.145);
+ }
+ const wide=count===4&&h>=500;
+ const label=Math.floor(Math.min(w*(wide?.66:.398),284));
+ const width=Math.floor(Math.min(w*(wide?.36:.208),148));
+ const spots=[];
+ function pair(y,left,span){
+  for(const x of [left,w-left])if(spots.length<n)spots.push({x,y,s,l:span});
+ }
+ pair(high,x,width);
+ if(count>2)pair(low,x,width);
+ if(count===6)pair(cy,side,width);
+ return {cx,cy,size,label,spots,orbit:spots.length?{count,high,low}:null};
+}
+// En escritorio las barras se superponen al mapa.
 function geometry(w,h,n){
- const short=h<430,tablet=w<900,mobile=w<=680&&h>w*.75;
+ if(phoneMap(w,h))return phoneGeometry(w,h,n);
+ const short=h<430,tablet=w<900;
  const spec={cx:w*.5,cy:h*.442,size:Math.round(Math.min(w*.168,h*.209,198)),label:Math.min(w*.273,334),spots:[]};
  let pts=[],s,width;
- if(mobile){
-  const top=59,end=h-53,usable=end-top;
-  width=Math.round(Math.min(w*.30,148));
-  if(usable>=397){
-   s=Math.floor(Math.min(96,w*.205,(usable-226)/3.6));
-   spec.size=Math.round(Math.min(w*.31,s*1.51,146));spec.label=Math.round(w*.432);
-   let free=usable-(s*2+88+spec.size+108);
-   const y=top+s/2+free*.15,low=end-s*.5-45-free*.15;
-   spec.cy=top+s+44+free*.50+spec.size/2;
-   pts=[[w*.265,y,1],[w*.737,y+2,.98],[w*.747,low,.98],[w*.252,low-2,1]];
-   if(usable>=484&&w>=346){
-    const sy=spec.cy-13;
-    pts.push([w*.147,sy,.86],[w*.853,sy-2,.86]);
-   }
-  }else{
-   s=Math.round(Math.min(w*.175,usable*.185,70));
-   const y=top+usable*.18,low=end-45-s/2;
-   width=Math.round(w*.20);spec.size=Math.round(Math.min(w*.285,usable*.26,110));spec.label=Math.round(w*.392);
-   spec.cy=top+usable*.39;
-   pts=[[w*.115,y,1],[w*.885,y,1],[w*.885,low,.96],[w*.115,low,.96]];
-  }
- }else if(short){
+ if(short){
   s=Math.round(limit(h*.18,38,74));width=Math.min(w*.215,158);spec.size=Math.round(limit(h*.245,45,98));spec.cy=h*.385;spec.label=w*.315;
   const high=Math.max(53+s*.5,h*.29),low=h-(innerHeight<=500?77:106)-s*.48;
   pts=[[w*.24,high,1],[w*.76,high,1],[w*.155,low,.9],[w*.845,low,.92]];
@@ -44,7 +77,7 @@ function geometry(w,h,n){
  }
  if(n<pts.length&&n===2){pts[0][1]=spec.cy;pts[1][1]=spec.cy;pts[0][0]=w*.21;pts[1][0]=w*.79}
  if(n===4&&pts.length===8)pts=[pts[0],pts[1],pts[4],pts[5]];
- spec.spots=pts.slice(0,n).map(([x,y,k],i)=>({x:Math.round(x),y:Math.round(y),s:Math.round(s*k),l:Math.floor(mobile&&i>=4?Math.min(width,w*.239):width)}));
+ spec.spots=pts.slice(0,n).map(([x,y,k])=>({x:Math.round(x),y:Math.round(y),s:Math.round(s*k),l:Math.floor(width)}));
  return spec;
 }
 // Solo unimos vecinos si comparten afinidad musical. Se descartan enlaces

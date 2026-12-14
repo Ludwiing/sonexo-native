@@ -40,17 +40,26 @@ function orbitLayer(net,depth){
   const p=records[i];
   maxCover=Math.max(maxCover,p.s);
   if(album&&p.suggestion)continue;
-  const a=Math.atan2((p.y-(depth?h/2:center.y))/h,(p.x-w/2)/w);
+  const a=p.discAngle??Math.atan2((p.y-(depth?h/2:center.y))/h,(p.x-w/2)/w);
   entries.push({i,a});
  }
  entries.sort((a,b)=>a.a-b.a);
- const count=entries.length,step=Math.PI*2/Math.max(1,count);
+ // Un anillo incompleto conserva el hueco de la portada ausente. Así una
+ // tercera o quinta rama no pasa por el título ni por los controles.
+ const phone=!depth&&net.g?.orbit;
+ const shortDisc=album&&net.g?.shortDisc;
+ const count=phone?.count||entries.length,step=Math.PI*2/Math.max(1,count);
  const mobile=w<=680,short=h<460;
  // Conservar la franja de búsqueda y los controles del reproductor.
- const rx=Math.max(w*.28,w/2-Math.max(w*(depth?.052:.087),maxCover*.51+(mobile?8:30)));
+ let rx=Math.max(w*.28,w/2-Math.max(w*(depth?.052:.087),maxCover*.51+(mobile?8:30)));
  const padding=short?50:mobile?72:depth?74:94;
- const ry=Math.max(h*.22,h/2-padding-maxCover*.48);
- const shift=depth?0:h/2-center.y-(short?17:mobile?6:15);
+ let ry=Math.max(h*.22,h/2-padding-maxCover*.48);
+ let shift=depth?0:h/2-center.y-(short?17:mobile?6:15);
+ if(shortDisc){
+  rx=w*.42;
+  ry=count<=2?center.y*.8:h*.46;
+  shift=count<=2?0:h/2-center.y;
+ }
  // Los extremos de un diámetro quedan libres para las etiquetas del centro.
  const phase=count===2?0:count%4===0?.5:count%2?-.25:0;
  // Desplazar el comienzo del anillo al sector más próximo a los vecinos 2D.
@@ -60,18 +69,37 @@ function orbitLayer(net,depth){
  const sample=theta=>orbitSample(theta,depth);
  const knots=[],segments=Math.ceil(12/Math.max(count,1));
  for(let k=0;k<count;k++){
-  const theta=(start+k)*step+depth*.52;
+  const theta=shortDisc?entries[k].a:(start+k)*step+depth*.52;
   const v=sample(theta);
-  orbit.set(entries[k].i,v);
+  if(entries[k])orbit.set(entries[k].i,v);
+  else v.reach=1;
   if(count>24)continue;
   knots.push(v);
-  for(let j=1;j<segments;j++)knots.push(sample(theta+step*j/segments));
+  const arc=shortDisc?(entries[k+1]?.a??entries[0].a+2*Math.PI)-theta:step;
+  const parts=shortDisc?Math.ceil(6*arc/Math.PI):segments;
+  for(let j=1;j<parts;j++)knots.push(sample(theta+arc*j/parts));
  }
  if(count>24)for(let k=0;k<20;k++)knots.push(sample(k*Math.PI/10));
+ const a=short?.16:.24;
+ const front=v=>orbitVector(v.x,v.y,v.z,Math.cos(a),Math.sin(a),mobile);
+ if(phone&&entries.length){
+  // Medir la inclinación y la perspectiva una vez. La cámara conserva el
+  // mismo margen para las acciones que el mapa plano, también en horizontal.
+  const points=knots.filter((v,i)=>i%segments===0).map(front);
+  const left=Math.min(...net.g.spots.map(p=>p.x));
+  rx=(w/2-left)/Math.max(...points.map(p=>Math.abs(p.x)));
+  if(count===2){
+   ry=Math.min(h*.32,center.y*.82);
+   shift=0;
+  }else{
+   const top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));
+   ry=(phone.low-phone.high)/(bottom-top);
+   shift=phone.high-center.y-ry*top;
+  }
+ }
  if(!depth&&!album&&entries.length&&records[entries[0].i].reach!=null){
-  const a=short?.16:.24;
   const dirs=entries.map(({i})=>{
-   const v=orbit.get(i),d=orbitVector(v.x,v.y,v.z,Math.cos(a),Math.sin(a),mobile);
+   const v=orbit.get(i),d=front(v);
    return {v,distance:Math.hypot(rx*d.x,shift+ry*d.y)};
   }).sort((a,b)=>a.distance-b.distance);
   const ranked=entries.slice().sort((a,b)=>records[b.i].score-records[a.i].score);
@@ -165,7 +193,10 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
  }
  function onOrbit(v,ring){
   const scale=s*(v.reach??1);
-  const rx=layer.rx*scale*ring,ry=layer.ry*scale*ring,offset=prev?correction:layer.shift*scale;
+  // En un disco estrecho los números aprovechan el alto entre las
+  // sugerencias. Ambas órbitas conservan su ángulo y su profundidad.
+  const vertical=!prev&&net.g?.shortDisc&&ring<1?.91:ring;
+  const rx=layer.rx*scale*ring,ry=layer.ry*scale*vertical,offset=prev?correction:layer.shift*scale;
   const q=onDisk(v,rx,ry,offset);
   q.orbit=v;q.rx=rx;q.ry=ry;q.offset=offset;
   return q;
@@ -203,7 +234,8 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
    return q;
   }
   const q=onOrbit(v,net.disc&&!p.depth&&p.number?inner:1);
-  q.size=Math.min(s,1.26)*(net.h<460?.69:net.w<=680&&!net.disc?.8:.9)*(1+q.z*.31)*(1-.28*edge);
+  const size=!p.depth&&(net.g?.orbit||net.g?.shortDisc)?.9:net.h<460?.69:net.w<=680&&!net.disc?.8:.9;
+  q.size=Math.min(s,1.26)*size*(1+q.z*.31)*(1-.28*edge);
   return q;
  }
  return {center,point,project,rings,controls};
@@ -447,7 +479,8 @@ const explorer3d=(()=>{
     p.el.classList.toggle('behind3d',row.behind);
     covers.push({x:q.x,y:q.y,a:a+2,b:a+2,z:q.z});
    }
-   covers.push({x:camera.center.x,y:camera.center.y+(far?8:48),a:far?r+18:Math.max(100,r),b:r+(far?12:49)});
+   const half=(graph.g?.orbit||graph.g?.shortDisc)&&zoom===1?graph.center.l/2+2:100;
+   covers.push({x:camera.center.x,y:camera.center.y+(far?8:48),a:far?r+18:Math.max(half,r),b:r+(far?12:49)});
   }
   const rects=pose.covers.slice();
   for(const c of graph.controls)rects.push({x:(c.x-tx-graph.w/2)/z+graph.w/2,y:(c.y-ty-graph.h/2)/z+graph.h/2,a:c.a/z,b:c.b/z});

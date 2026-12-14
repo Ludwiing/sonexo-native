@@ -53,18 +53,24 @@ function albumLayout(w,h,tracks,relatedByTrack,root){
  const cx=w/2,cy=h/2-(compact?31:41);
  const centerSize=Math.round(Math.min(w*(slim?.225:.142),h*(compact?.141:.173),166));
  const center={x:cx,y:cy-(slim?17:31),s:centerSize,l:Math.min(w*(slim?.33:.219),295)};
- const g={cx,cy:center.y,size:center.s,label:center.l};
+ const shortDisc=h<500&&phoneMap(w,h);
+ if(shortDisc){
+  center.y=Math.round(h/2-(h<128?21:33));
+  center.s=Math.round(Math.min(w*.21,h*.28,88));
+  center.l=Math.floor(w*.34);
+ }
+ const g={cx,cy:center.y,size:center.s,label:center.l,shortDisc};
  const records=[],frontier=[],decor=[];
  const rows=Math.ceil(n/2);
  const pad=compact?60:78;
  const outerY=Math.max((h-2*pad)/2-(compact?13:14),n*6.4);
  const innerY=outerY-(compact?94:111);
  const tablet=slim&&w>=750&&h>=530;
- const span=Math.max(h-(h<510?125:tablet?222:182),(rows-1)*27);
+ const span=shortDisc?h*.68:Math.max(h-(h<510?125:tablet?222:182),(rows-1)*27);
  for(let i=0;i<n;i++){
   const angle=2*Math.PI*(i+(n%2?0:.5))/n-Math.PI/2;
   const dx=Math.cos(angle),dy=Math.sin(angle);
-  let x,y,s,l,ox,oy,os,ol;
+  let x,y,s,l,ox,oy,os,ol,discAngle;
   if(slim){
    // Dos arcos conservan el orden horario sin amontonar números en los polos.
    const side=i<rows?1:-1,k=i<rows?i:n-1-i,length=i<rows?rows:n-rows;
@@ -74,6 +80,17 @@ function albumLayout(w,h,tracks,relatedByTrack,root){
    s=limit(Math.floor(span/rows*.51),20,36);
    os=Math.min(43,w*.091,s*1.3);ol=Math.min(110,w*.174,2*Math.min(ox,w-ox)-10);
    l=Math.min(148,w*.243);
+   if(shortDisc){
+    // Reservar el eje vertical para la portada, el título y la lista.
+    // En un sencillo la pista y su vecina comparten el diámetro horizontal.
+    const pivot=rows===1?center.y:h/2;
+    discAngle=side>0?t*.78:Math.PI-t*.78;
+    x=cx+side*w*(.285-.041*t*t);y=pivot+span*t*.5;
+    ox=cx+side*w*(.425-.034*t*t);oy=pivot+span*t*.59;
+    s=limit(Math.floor(span/rows*.78),16,35);
+    os=Math.min(w*.093,s*1.09,37);
+    l=w*.18;
+   }
   }else{
    const rate=Math.sin(Math.PI/Math.max(3,n))*2;
    const ix=w*.246,oxr=w*.418;
@@ -88,6 +105,7 @@ function albumLayout(w,h,tracks,relatedByTrack,root){
    ol=Math.min(188,w*.153,Math.max(94,oxr*rate*.91),2*Math.min(ox,w-ox)-10);
   }
   const base={...tracks[i],parent:-1,x:Math.round(x),y:Math.round(y),s:Math.round(s),l:Math.round(l),depth:0};
+  if(shortDisc)base.discAngle=discAngle;
   records.push(base);
   if(relatedByTrack.has(i)){
    decor.push({...relatedByTrack.get(i),parent:i,x:Math.round(ox),y:Math.round(oy),s:Math.round(os),l:Math.round(ol),depth:0,suggestion:true});

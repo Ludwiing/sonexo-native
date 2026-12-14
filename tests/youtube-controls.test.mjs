@@ -140,3 +140,14 @@ test('Segundo plano abre el video activo mientras Buscar solo pausa el visor',()
  for(const link of [open,search])box.onclick({target:{closest:()=>link}});
  assert.deepEqual(calls,[open,'pause']);
 });
+
+test('Si falla también el visor estándar se ofrecen alternativas sin repetir el mismo reintento',async()=>{
+ const {list,v,box,calls}=chooser(async()=>[{id:'B',title:'Alternativa'}]);
+ await list.offer(v,{reason:'identity',code:153,id:'A',standard:true});
+ assert.doesNotMatch(box.innerHTML,/Reintentar con YouTube estándar/);
+ assert.match(box.innerHTML,/Volver a buscar/);
+ assert.match(box.innerHTML,/Alternativa/);
+ box.onclick({target:{closest:selector=>selector==='[data-video-retry]'}});
+ await Promise.resolve();
+ assert.deepEqual(calls,[]);
+});

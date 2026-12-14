@@ -30,6 +30,7 @@ function menu(visualViewport){
   matches(){return this.focusVisible||false},
   contains(el){return el===this},
   removeAttribute(name){this[name]=''},
+  setAttribute(name,value){this.attrs[name]=value},
   getAttribute(name){return this.attrs[name]},
   getClientRects(){return this.visible?[{}]:[]},
   getBoundingClientRect(){return {width:this.visible?40:0,height:40,left:this.left??0,bottom:48}}
@@ -37,7 +38,7 @@ function menu(visualViewport){
  Object.assign($('headerHint'),{hidden:true,offsetWidth:116,offsetHeight:30});
  Object.assign($('language'),{value:'auto',attrs:{'aria-label':'Language'},options:[
   {value:'auto',textContent:'Device language'},{value:'es',textContent:'Español'},{value:'en',textContent:'English'}]});
- const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c)},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
+ const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c),toggle(c,v){this[c]=v}},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
   $,view,ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>en,
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
@@ -104,11 +105,22 @@ test('En pantallas estrechas, abrir la búsqueda habilita el campo antes de darl
  const {$,calls}=menu();
  $('mobileSearch').focus=()=>calls.push('return');
  $('mobileSearch').onclick();
+ assert.equal($('cancelFind').getAttribute('aria-label'),'Cancel');
  $('cancelFind').onclick();
  assert.deepEqual(calls,['finding','focus','search','clear','blur','return']);
  $('cancelFind').visible=true;
  $('searchZone').events.keydown({key:'Escape',preventDefault(){},stopPropagation(){calls.push('stop')}});
  assert.deepEqual(calls.slice(-4),['stop','clear','blur','return']);
+});
+
+test('Solo tocar el fondo del buscador cierra la lista y devuelve el foco',()=>{
+ const {$,calls}=menu();
+ $('mobileSearch').focus=()=>calls.push('return');
+ const zone=$('searchZone');
+ zone.events.click({target:$('matches'),currentTarget:zone});
+ assert.deepEqual(calls,[]);
+ zone.events.click({target:zone,currentTarget:zone});
+ assert.deepEqual(calls,['clear','blur','return']);
 });
 
 test('La lupa sigue al teclado móvil sin desplazar el mapa y deja de hacerlo al cerrar',()=>{
@@ -123,12 +135,14 @@ test('La lupa sigue al teclado móvil sin desplazar el mapa y deja de hacerlo al
  bar.classList.contains=name=>name==='finding';
  viewport.height=308;
  events.resize();
+ assert.equal(bar.classList.shortSearch,true);
  assert.deepEqual(css,{'--visible-height':'308px','--keyboard':'260px'});
  viewport.offsetTop=80;
  events.scroll();
  assert.equal(css['--keyboard'],'180px');
  viewport.height=568;
  events.resize();
+ assert.equal(bar.classList.shortSearch,false);
  assert.equal(css['--keyboard'],'0px');
  bar.classList.contains=()=>false;
  viewport.height=250;

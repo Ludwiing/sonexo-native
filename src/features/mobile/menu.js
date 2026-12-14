@@ -2,6 +2,7 @@
 function showSearchField(){
  const header=document.querySelector('header');
  header.classList.add('finding');
+ $('cancelFind').setAttribute('aria-label',tr('Cancelar','Cancel'));
  fitSearchViewport(header);
 }
 // En iOS y Android el teclado puede reducir solo el área visible. Mover
@@ -13,6 +14,7 @@ function fitSearchViewport(header){
  const bottom=Math.max(0,window.innerHeight-height-viewport.offsetTop);
  header.style.setProperty('--visible-height',Math.round(height)+'px');
  header.style.setProperty('--keyboard',Math.round(bottom)+'px');
+ header.classList.toggle('shortSearch',height<340);
 }
 if(window.visualViewport){
  const header=document.querySelector('header');
@@ -27,14 +29,35 @@ function openMusicSearch(){
  if(results.hidden)search();
 }
 $('mobileSearch').onclick=openMusicSearch;
-$('cancelFind').onclick=()=>{
- closeSearch(true);query.blur();$('mobileSearch').focus({preventScroll:true});
-};
+function dismissMusicSearch(clear=false){
+ closeSearch(clear);query.blur();$('mobileSearch').focus({preventScroll:true});
+}
+$('cancelFind').onclick=()=>dismissMusicSearch(true);
+// El fondo táctil pertenece al buscador. Cerrarlo al completar el toque
+// evita que la misma pulsación alcance una portada o el zoom del mapa.
+$('searchZone').addEventListener('click',ev=>{
+ if(ev.target===ev.currentTarget)dismissMusicSearch();
+});
 $('searchZone').addEventListener('keydown',ev=>{
  if(ev.key!=='Escape'||ev.isComposing||!$('cancelFind').getClientRects().length)return;
  ev.preventDefault();ev.stopPropagation();
- closeSearch();query.blur();$('mobileSearch').focus({preventScroll:true});
+ dismissMusicSearch();
 });
+
+// En vertical el logo y el cubo acompañan al zoom. Al girar se conservan
+// los mismos botones, con sus acciones, idioma y estado de selección.
+const phoneTabs=window.matchMedia?.('(max-width: 680px) and (orientation: portrait)');
+if(phoneTabs){
+ const home=$('home'),cube=$('explore3d');
+ const start=home.parentElement,tools=cube.parentElement;
+ function arrangeToolbar(){
+  (phoneTabs.matches?document.querySelector('.bottom'):start).prepend(home);
+  if(phoneTabs.matches)document.querySelector('.mapNav').append(cube);
+  else tools.prepend(cube);
+ }
+ if(phoneTabs.matches)arrangeToolbar();
+ phoneTabs.addEventListener('change',arrangeToolbar);
+}
 
 // Una sola etiqueta fuera de la cabecera para que el filtro del fondo
 // no modifique su posición. Los lectores de pantalla ya tienen el nombre.
@@ -67,6 +90,7 @@ function setupHeaderHints(){
   hint.style.top=Math.round(limit(y,8,window.innerHeight-hint.offsetHeight-8))+'px';
  }
  function show(control,brief=false){
+  if(phoneTabs?.matches&&header.contains(control))return hide();
   if(active!==control){
    hide();
    active=control;
@@ -85,10 +109,13 @@ function setupHeaderHints(){
   control.addEventListener('focus',()=>{if(control.matches(':focus-visible'))show(control)});
   control.addEventListener('blur',()=>{if(active===control)hide()});
  }
- // Después de la acción, incluso si abrió un panel y desplazó el foco.
+ // Las pestañas ya muestran el nombre. Evitar que la etiqueta de toque
+ // se quede flotando al girar el teléfono o salir de la búsqueda.
  header.addEventListener('click',ev=>{
   const control=ev.target.closest('button:not(#home), #language');
   if(!control||control.closest('#searchZone'))return;
+  if((touch||ev.pointerType==='touch')&&control.closest('.segmented')&&
+     window.matchMedia?.('(pointer: coarse) and (max-height: 500px)').matches)return hide();
   show(control,header.inert||touch||ev.pointerType==='touch'||!control.matches(':hover,:focus-visible'));
  });
  document.addEventListener('pointerdown',ev=>{
@@ -109,7 +136,8 @@ function toolbarMenu(title,icon,items,withLanguage=false){
  const buttons=rows.map(([id,glyph,label])=>{
   const button=$(id),active=button.getAttribute('aria-pressed')==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
-  return '<button data-action="'+id+'">'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
+  const pressed=button.getAttribute('aria-pressed')!=null?' aria-pressed="'+active+'"':'';
+  return '<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
  const language=$('language');
  if(withLanguage){
@@ -136,7 +164,9 @@ $('mobileMore').onclick=()=>{
   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
   ['musicAccount','account'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
   ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
-  ['saved','bookmark'],['history','history'],['help','help',$('help').title]
+  ['saved','bookmark'],['history','history'],
+  ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[]),
+  ['help','help',$('help').title]
  ];
- toolbarMenu('Sonexo','music',items.filter(([id])=>offscreen(id)),offscreen('language'));
+ toolbarMenu(tr('Más opciones','More options'),'more',items.filter(([id])=>offscreen(id)),offscreen('language'));
 };

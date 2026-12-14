@@ -650,6 +650,90 @@ test('La primera respuesta en pausa del SDK recibe la orden de inicio aunque no 
  api.stop();assert.equal(timers.size,0);
 });
 
+test('Sin aviso de bloqueo, un video sin iniciar pide un toque sin perder el iframe ni marcarlo fallido',async()=>{
+ for(const state of [-1,2,5]){
+  const {api,callbacks,players,timers,events,$}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.getPlayerState=()=>state;
+  p.ready();
+  const kick=[...timers].at(-1);kick();
+  const check=[...timers].at(-1);check();
+  assert.deepEqual(p.calls,['play']);
+  assert.equal(timers.size,0);
+  assert.equal($('youtubeSound').hidden,false);
+  assert.equal($('youtubeDock').hidden,false);
+  assert.equal(api.issue(track),null);
+  assert.deepEqual(api.failedIds(track),[]);
+  assert.match(events.at(-1)[1],/Reproducir con sonido/);
+  $('youtubeSound').onclick();
+  p.state(1);
+  assert.equal(players.length,1);
+  assert.equal($('youtubeSound').hidden,true);
+  assert.equal(events.at(-2)[0],'playing');
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Cada toque de sonido en el mismo video preparado pide Play sin recargar el identificador',async()=>{
+ for(const state of [2,5]){
+  const {api,callbacks,players,timers,$}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.getPlayerState=()=>state;
+  p.unMute=()=>p.calls.push('sound');
+  p.loadVideoById=()=>p.calls.push('load');
+  p.ready();p.events.onAutoplayBlocked();
+  $('youtubeSound').onclick();
+  assert.equal($('youtubeSound').hidden,false);
+  $('youtubeSound').onclick();
+  assert.deepEqual(p.calls,['sound','sound','play','sound','play']);
+  p.state(1);
+  assert.equal($('youtubeSound').hidden,true);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Si el dispositivo impide consultar o cambiar el volumen, sigue disponible el inicio con sonido',async()=>{
+ for(const method of ['getVolume','setVolume','isMuted','unMute']){
+  const {api,callbacks,players,timers,events,$}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  let volume=method==='setVolume'?0:55;
+  p.getVolume=()=>volume;
+  p[method]=()=>{throw Error('Volumen físico')};
+  p.ready();
+  assert.equal(p.calls.at(-1),'play');
+  assert.equal(api.buffering,true);
+  p.state(1);
+  if(!volume){
+   assert.equal($('youtubeSound').hidden,false);
+   assert.equal(p.calls.at(-1),'pause');
+   volume=50;$('youtubeSound').onclick();p.state(1);
+  }
+  assert.equal(events.at(-2)[0],'playing');
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('La pausa inicial al reutilizar el iframe pide un gesto y no confunde buffering con bloqueo',async()=>{
+ for(const state of [2,3]){
+  const {api,callbacks,players,timers,$}=setup({fetch:async()=>response(custom)});
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.ready();p.state(1);
+  p.loadVideoById=id=>p.calls.push(['load',id]);
+  p.getPlayerState=()=>state;
+  await api.play(other,callbacks);
+  const check=[...timers].at(-1);check();
+  assert.equal(players.length,1);
+  assert.equal($('youtubeSound').hidden,state===3);
+  assert.equal(api.buffering,state===3);
+  assert.equal(api.issue(other),null);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
 test('Un toque en Play concede un nuevo plazo y un error tardío no retira el video nuevo',async()=>{
  const {api,callbacks,players,timers}=setup({fetch:async()=>response(custom)});
  await api.play(track,callbacks);
@@ -695,6 +779,46 @@ test('Una falla de identidad permite solicitar el reproductor estándar solo tra
  api.stop();
  await api.play(track,callbacks);
  assert.equal(new URL(players[2].frame.src).origin,'https://www.youtube-nocookie.com');
+ api.stop();
+});
+
+test('Si el host estándar repite el error 153, el segundo reintento busca opciones y conserva el enlace externo',async()=>{
+ const {api,callbacks,players,requests}=setup({fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ players[0].events.onError({data:153});
+ assert.equal(requests.length,0);
+ assert(api.retry(track));
+ await api.play(track,callbacks);
+ players[1].events.onError({data:153});
+ assert.equal(api.issue(track).standard,true);
+ assert.deepEqual(api.failedIds(track),[video]);
+ assert.equal(api.url,'');
+ assert(api.retry(track));
+ const rows=await api.candidates(track,{},true);
+ assert.deepEqual(rows.map(row=>row.url),[watch(custom),watch(video)]);
+ assert.equal(requests[0][0].searchParams.get('exclude'),video);
+ assert.equal(players.length,2);
+ await api.play(track,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.equal(new URL(players[2].frame.src).origin,'https://www.youtube-nocookie.com');
+ api.stop();
+});
+
+test('Volver a buscar conserva las sugerencias seleccionables si se corta la red',async()=>{
+ let first=true;
+ const {api,callbacks,players,requests}=setup({fetch:async()=>{
+  if(!first)throw Error('Sin conexión');
+  first=false;
+  return {ok:true,json:async()=>({id:null,suggestions:[{id:custom,title:'Otra (Live)',channel:'Grupo'}]})};
+ }});
+ await assert.rejects(api.play(other,callbacks));
+ const before=await api.candidates(other);
+ assert(api.retry(other));
+ assert.deepEqual(await api.candidates(other,{},true),before);
+ assert.equal(requests.length,2);assert.equal(players.length,0);
+ assert(api.choose(other,custom));
+ await api.play(other,callbacks);
+ assert.equal(api.url,watch(custom));
  api.stop();
 });
 

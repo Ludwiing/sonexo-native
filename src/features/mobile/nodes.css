@@ -1,0 +1,109 @@
+/* El ancho y el alto útiles cambian al abrir, mover o minimizar el video.
+   Las dimensiones aquí corresponden a las filas de phoneGeometry. */
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px),
+       (max-width: 1080px) and (orientation: portrait) and (max-height: 1120px),
+       (pointer: coarse) and (orientation: landscape) and (max-height: 840px) {
+  #plane:not(.discMap,.artistTree,.wide) .node.center .label {
+    width: var(--lw);
+    margin-top: 11px;
+  }
+  #plane:not(.discMap,.artistTree,.wide) .node.center .label strong {
+    white-space: nowrap;
+    display: block;
+    line-height: 21px;
+    font-size: 17px;
+  }
+  #plane:not(.discMap,.artistTree,.wide) .node.center .label span {
+    margin-top: 3px;
+    line-height: 16px;
+    font-size: 13px;
+  }
+  #plane:not(.discMap,.artistTree) .center .focus-actions {
+    margin-top: 9px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  #plane.discMap.slimDisc:not(.far,.tightDisc) .trackPoint .label {
+    width: min(var(--lw), 18cqw);
+  }
+  @container (max-height: 579px) or (max-width: 385px) {
+    /* Los seis botones conservan sus nombres accesibles y sus iconos. */
+    #plane .node.center:not(.entity) .focus-actions {
+      --touch: min(40px, 14cqw);
+      gap: min(7px, 1.8cqw);
+    }
+    #plane .node.center:not(.entity) .focus-actions > button {
+      padding: 0;
+      gap: 0;
+      width: var(--touch);
+      height: var(--touch);
+      flex: none;
+      justify-content: center;
+      font-size: 0;
+    }
+    #plane .node.center:not(.entity) .focus-actions > button .ic {
+      display: block;
+      width: 19px;
+      height: 19px;
+    }
+  }
+  @container (max-height: 499px) {
+    #plane:not(.discMap,.artistTree,.wide) .center .focus-actions { margin-top: 7px }
+    #plane:not(.discMap,.artistTree,.wide) .node.center .label { margin-top: 9px }
+    #plane:not(.far) .band .node .label { margin-top: 6px }
+    #plane:not(.far) .band .node .label span,
+    #plane:not(.far) .chartBadge span { display: none }
+    #plane:not(.far) .chartBadge {
+      bottom: calc(100% + 10px);
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    /* Las pistas del disco dejan libre la columna de acciones centrales. */
+    #plane.discMap .node.center:not(.entity) .focus-actions {
+      --touch: min(36px, 10cqw);
+      gap: 4px;
+      margin-top: 6px;
+    }
+    #plane.discMap.slimDisc:not(.wide) .node.center .label {
+      width: var(--lw);
+      margin-top: 7px;
+    }
+    #plane.discMap.slimDisc:not(.wide) .node.center .label strong {
+      display: block;
+      white-space: nowrap;
+      line-height: 17px;
+    }
+    #plane.discMap.slimDisc:not(.far) .trackPoint .coverlink {
+      width: var(--s);
+      flex-direction: column;
+      gap: 0;
+    }
+    #plane.discMap.tightDisc:not(.far) .trackPoint .label { display: none }
+    /* El área táctil ampliada no debe interceptar otra pista. */
+    #plane.discMap.slimDisc .band[data-depth="0"] .node .coverlink::before {
+      min-height: min(38px, var(--s) * 1.25);
+    }
+    #plane.discMap.slimDisc:not(.far) .trackPoint .label { margin-top: 2px }
+  }
+  @container (max-height: 220px) {
+    #plane.discMap .center .label span { display: none }
+  }
+  @container (max-height: 319px) {
+    #plane:not(.discMap,.artistTree,.wide) .node.center .label strong { font-size: 16px; line-height: 18px }
+    #plane:not(.discMap,.artistTree,.wide) .node.center .label span { display: none }
+  }
+  @container (max-height: 171px) {
+    #plane:not(.wide) .chartBadge { display: none }
+    #plane:not(.discMap,.artistTree,.wide) .node.center .label { margin-top: 6px }
+    #plane:not(.discMap,.artistTree,.wide) .center .focus-actions { margin-top: 5px }
+  }
+  @container (max-height: 127px) {
+    /* El título y el artista siguen visibles en el reproductor inferior. */
+    #plane:not(.artistTree,.wide) .node .label { display: none }
+    #plane:not(.discMap,.artistTree,.wide) .center .focus-actions { margin-top: 8px }
+    #plane.discMap.tightDisc .indexDisc {
+      font-size: min(11px, var(--s) * .6);
+      box-shadow: 0 0 0 1px #0e1013;
+    }
+  }
+}

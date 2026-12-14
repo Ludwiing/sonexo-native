@@ -137,7 +137,7 @@ function resetAudio(handoff,nextVideo){
  audio.onended=null;audio.onerror=null;audio.pause();
  loopMotion.resetTrack();
  streaming=null;streamPlaying=false;
- audio.removeAttribute('src');audio.load();$('seek').value=0;
+ audio.removeAttribute('src');audio.load();updateSeek(0);
  if(handoff){
   audio.onplay=audio.onpause=audio.onplaying=audio.ontimeupdate=null;
   previewMix.recycle(audio);
@@ -229,6 +229,16 @@ function playOnYouTube(v){
  resetLoop();queue=[v];queueId=v.id;
  return playAt(0,1,false,true);
 }
+function showPlayer(title,album){
+ $('player').hidden=false;
+ $('now').textContent=title;
+ const cover=$('playerArt');
+ if(cover.dataset.album!==album.id){
+  cover.dataset.album=album.id;
+  cover.innerHTML=picture(album);
+  loadArt(cover);
+ }
+}
 async function playAt(index,dir=1,previewOnly=false,video=false){
  if(!queue[index])return stopSample();
  fullProblem='';
@@ -240,7 +250,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false){
  resetAudio(handoff,nextVideo);let token=sampleRequest;
  singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
- $('player').hidden=false;$('now').textContent=v.title;
+ showPlayer(v.title,v.a);
  $('storeLink').hidden=true;setPlayerNote('Preparando audio…','Preparing audio…');syncPlayer();
  function fullUnavailable(message){
   if(token!==sampleRequest)return;
@@ -398,7 +408,7 @@ async function playSample(v){
  if(v.t){playQueue([v],v.id);return}
  const a=v.a;stopSample();const token=sampleRequest;
  if(!a.complete){
-  $('player').hidden=false;$('now').textContent=a.title;
+  showPlayer(a.title,a);
   setPlayerNote('Cargando álbum…','Loading album…');$('storeLink').hidden=true;loadingSample=true;syncPlayer();
   try{await fetchTracks(a)}catch{}
   if(token!==sampleRequest)return;
@@ -417,8 +427,16 @@ function followPlayback(){
 };
 $('playerLoop').onclick=()=>toggleLoop(currentSample);
 function playbackEnded(){loopMotion.finish();advanceAudio()}
+// El rango nativo ya redondea y limita el porcentaje. Solo repintar el
+// tramo recorrido si cambió, incluso al arrastrar o saltar de canción.
+function updateSeek(value){
+ const seek=$('seek');
+ seek.value=value;
+ const played=seek.value+'%';
+ if(seek.style&&seek.style.getPropertyValue('--played')!==played)seek.style.setProperty('--played',played);
+}
 function setPlaybackPosition(fraction,seconds){
- $('seek').value=fraction*100;
+ updateSeek(fraction*100);
  if(loopOn&&streaming)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
 }
@@ -440,6 +458,7 @@ $('storeLink').onclick=()=>{
 };
 $('listenMore').onclick=()=>accountPanel(singleVideo||awaitingVideo?'video':undefined);
 $('seek').oninput=()=>{
+ updateSeek($('seek').value);
  const f=$('seek').value/100;
  if(streaming)streaming.seek(f);
  else if(Number.isFinite(audio.duration)){

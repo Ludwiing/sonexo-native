@@ -174,7 +174,8 @@ test('TheAudioDB exige artista, canción y enlace seguro y comparte el respaldo 
   ]}]);
   const [brief,details]=await Promise.all([get(query+withoutCatalog),get(query+withoutCatalog+'&details=1')]);
   assert.deepEqual(brief.data,{id:video});
-  assert.deepEqual(details.data,{id:video,candidates:[{id:video,title,channel:''}]});
+  assert.deepEqual(details.data,{id:video,candidates:[{id:video,title,channel:''}],
+    suggestions:[{id:'also_valid1',title:title+' (Live)',channel:''}]});
   assert.deepEqual((await get(query+withoutCatalog+','+video)).data,{id:null});
   assert.equal(calls.length,2);
   const {url,options}=calls[1];
@@ -440,4 +441,72 @@ test('Arkangel abre las dos opciones de Thornhill sin esperar servicios externos
   assert.equal(calls.length,0);
   assert.equal(data.id,'ew04Md9YUvk');
   assert.deepEqual(data.alternatives,['87DbU_dHJTg']);
+});
+
+test('El catálogo y la búsqueda conservan las opciones al cambiar las etiquetas de publicación',async t=>{
+  const {get,calls}=await mock(t);
+  for(const [artist,title,ids] of [
+    ['Thornhill','Arkangel (Official Music Video)',['ew04Md9YUvk','87DbU_dHJTg']],
+    ['Thornhill','Arkangel - Single',['ew04Md9YUvk','87DbU_dHJTg']],
+    ['Thornhill','Arkangel [Video Oficial]',['ew04Md9YUvk','87DbU_dHJTg']],
+    ['Thornhill','Where We Go When We Die',['Z3zUGj8LjrU','0e1aT6iqTMg']],
+    ['Thornhill','Lily & The Moon',['FFNBfP_5G98','LFJIJkdDDLs']],
+    ['Thornhill','Coven',['WJKd8P9duPM','o61kuLoUOIs','jKi_YG4gkOo']],
+    ['Drake','Jumpman (feat. Future)',['drprt4Dft7Y','v4pblQ90_OY']],
+    ['Drake','Laugh Now Cry Later (feat. Lil Durk) - Single',['JFm7YDVlqnI','zbWpjizpJfI']],
+    ['Drake','Laugh Now Cry Later [Official Audio] ft. Lil Durk',['JFm7YDVlqnI','zbWpjizpJfI']]
+  ]){
+    const {data}=await get('?'+new URLSearchParams({artist,title,details:1}));
+    assert.deepEqual(data.candidates.map(c=>c.id),ids);
+  }
+  assert.equal(calls.length,0);
+});
+
+test('No confunde Single como título ni mezcla invitados o versiones distintas bajo la etiqueta de vídeo',async t=>{
+  const {get,calls}=await mock(t,[new Response(null,{status:429})]);
+  for(const title of ['Single','Arkangel Single','Arkangel (Live) - Single','Arkangel (Remix) [Official Video]',
+    'Arkangel (Acoustic) [Official Audio]','Arkangel (Instrumental) - Single',
+    'Arkangel ft. Otro - En Directo','Arkangel ft. Otro - Acústico','Arkangel ft. Otro - Karaoke']){
+    const {data}=await get('?'+new URLSearchParams({artist:'Thornhill',title,details:1}));
+    assert.equal(data.id,null);
+    assert.equal(data.candidates,undefined);
+  }
+  assert.match(calls[0].url.searchParams.get('query'),/recording:"single"/);
+  const title='Laugh Now Cry Later (feat. Otro) - Single';
+  assert.deepEqual((await get('?'+new URLSearchParams({artist:'Drake',title,details:1}))).data,{id:null});
+});
+
+test('Un MBID que aporta un único enlace conserva la otra opción del catálogo y respeta exclusiones',async t=>{
+  const first='87DbU_dHJTg',second='ew04Md9YUvk';
+  const {get,calls}=await mock(t,[{...row,title:'Arkangel [Official Audio]',
+    'artist-credit':[{name:'Thornhill'}],relations:[rel('https://youtu.be/'+first)]}]);
+  const base='?artist=Thornhill&title=Arkangel&details=1&mbid='+mbid;
+  const result=await get(base);
+  assert.deepEqual(result.data.candidates.map(c=>c.id),[first,second]);
+  assert.deepEqual((await get(base+'&exclude='+second)).data.candidates.map(c=>c.id),[first]);
+  assert.equal(calls.length,1);
+});
+
+test('TheAudioDB permite elegir una versión en vivo sin iniciarla ni confundir temas con el mismo prefijo',async t=>{
+  const live=title+' (Live in London)';
+  const track=(strTrack,id)=>({strArtist:artist,strTrack,strMusicVid:'https://youtu.be/'+id});
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[
+    track(live,video),track(title+' More','also_valid1'),track(title+' (Remix)','another_id2')
+  ]},{query:{pages:[{extlinks:[{url:'https://youtu.be/'+video}]}]}},{title,author_name:artist}]);
+  const base=query+withoutCatalog;
+  const suggestions=[{id:video,title:live,channel:''},{id:'another_id2',title:title+' (Remix)',channel:''}];
+  assert.deepEqual((await get(base+'&details=1')).data,{id:null,suggestions});
+  assert.deepEqual((await get(base+','+video+'&details=1')).data,{id:null,suggestions:suggestions.slice(1)});
+  assert.deepEqual((await get(base)).data,{id:null});
+  assert.equal(calls.length,4);
+});
+
+test('Una reedición sin video propone el original solo para elección manual y respeta los descartes',async t=>{
+  const {get}=await mock(t,[new Response(null,{status:429})]);
+  const base='?'+new URLSearchParams({artist:'Thornhill',title:'Arkangel (2024 Remaster)'});
+  const {data}=await get(base+'&details=1&exclude=ew04Md9YUvk');
+  assert.deepEqual(data,{id:null,suggestions:[{id:'87DbU_dHJTg',title:'Arkangel',channel:''}]});
+  assert.deepEqual((await get(base)).data,{id:null});
+  assert.deepEqual((await get('?artist=Other&title=Arkangel+%28Live%29&details=1')).data,{id:null});
+  assert.deepEqual((await get('?artist=Thornhill&title=Arkangel+Live&details=1')).data,{id:null});
 });

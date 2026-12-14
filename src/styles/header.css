@@ -333,22 +333,14 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     transform: none;
     margin-bottom: 8px;
   }
-  /* El visor ocupa su propia fila si queda sitio para el mapa. */
+  /* El visor tiene sitio propio incluso en los teléfonos más cortos. */
   #youtubeDock, #youtubeDock.opposite {
-    grid-area: map;
+    grid-area: video;
     position: relative;
-    place-self: start end;
+    place-self: center;
     inset: auto;
-    width: min(358px, 96vw);
-    margin: var(--map-top) 6px 6px;
-  }
-  #youtubeDock.opposite { place-self: end start }
-  @media (min-height: 690px) {
-    #youtubeDock, #youtubeDock.opposite {
-      grid-area: video;
-      place-self: center;
-      margin: 0 auto 6px;
-    }
+    width: min(358px, 100% - 16px);
+    margin: 0;
   }
   @media (orientation: landscape) {
     /* Con el teclado horizontal, dejar visible al menos una fila útil. */

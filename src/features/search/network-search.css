@@ -93,3 +93,74 @@
   #networkTracks .streamCount { display: flex; align-items: center; overflow: visible; white-space: normal }
   #networkTracks .streamCount .ic { display: none }
 }
+
+/* El teclado puede recortar la pantalla sin cambiar las unidades dvh.
+   También limita la lista en tabletas con el buscador en la parte superior. */
+@media (max-width: 680px), (pointer: coarse) {
+  header.finding { z-index: 19 }
+  header.finding #searchZone { isolation: isolate }
+  header.finding #searchZone::before {
+    content: "";
+    position: absolute;
+    inset-inline: calc(50% - 50vw);
+    top: calc((44px - var(--height)) / 2 - env(safe-area-inset-top));
+    height: 100dvh;
+    z-index: -1;
+    touch-action: manipulation;
+  }
+  header.finding #results {
+    max-height: min(560px, 64dvh, var(--visible-height, 100dvh) - var(--height)
+      - env(safe-area-inset-top) - 16px);
+  }
+  header.finding .search { height: 44px }
+  header.finding #slash { display: none }
+  header.finding #query { height: 100%; font-size: 16px; text-overflow: ellipsis }
+  header.finding #clear { flex: none; width: 40px; height: 40px; margin-right: -7px }
+  header.finding #cancelFind {
+    flex: none;
+    width: auto;
+    height: 44px;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  header.finding #cancelFind .ic { display: none }
+  header.finding #cancelFind::after { content: attr(aria-label) }
+  header.finding #cancelFind:active { background: var(--raised) }
+  header.finding #searchMsg { padding: 6px 12px }
+  #searchMsg .smallLink { min-height: 40px }
+  header.finding #matches .result:active { background: #ffffff16 }
+}
+@media (max-width: 354px) {
+  header.finding .search > [data-ic="search"] { display: none }
+  header.finding #query::placeholder { font-size: 13px }
+}
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  /* La zona segura inferior ya queda detrás del teclado abierto. */
+  header.finding #searchZone { top: min(var(--keyboard, 0px), env(safe-area-inset-bottom)) }
+  header.finding #searchZone::before {
+    top: auto;
+    bottom: calc((44px - var(--height)) / 2 - env(safe-area-inset-bottom));
+  }
+  header.finding #results {
+    bottom: calc(100% + 6px);
+    max-height: min(560px, 64dvh, var(--visible-height, 100dvh) - var(--height)
+      - env(safe-area-inset-top) - max(0px, env(safe-area-inset-bottom) - var(--keyboard, 0px)) - 10px);
+  }
+}
+/* En horizontal el pie y las guías no deben desplazar la primera canción.
+   Un solo desplazamiento da acceso tanto a la lista como a las fuentes. */
+header.finding.shortSearch #results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+header.finding.shortSearch #matches { flex: none; overflow: visible; padding: 0 4px }
+header.finding.shortSearch #searchMsg { flex: none }
+header.finding.shortSearch .sectionTitle { display: none }
+header.finding.shortSearch .result { padding: 4px 8px }
+header.finding.shortSearch .result .art { width: 36px; height: 36px }
+header.finding.shortSearch .empty { padding: 10px 12px }

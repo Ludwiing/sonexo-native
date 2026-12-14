@@ -115,6 +115,8 @@ const styles = [
   'styles/header.css',
   'features/settings/appearance.css',
   'styles/appearance.css',
+  'features/mobile/compact.css',
+  'features/mobile/nodes.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
