@@ -69,17 +69,18 @@
 #playerTools #playerLoop:not([aria-pressed=true]) { background: transparent; border-color: transparent; color: #c6c6cf }
 #playerTools :is(.icon,a,#playSoundCloud):is(:hover,:focus-visible), #volumeButton[aria-expanded=true] { background: #ffffff14; color: var(--ink) }
 #player #playerTools :focus-visible { outline-offset: -2px }
-#playerTools { gap: 8px }
+#playerTools { justify-content: center; gap: 32px }
 #songActions { justify-content: space-between; flex: 1 1 46%; max-width: 265px }
 #musicServices {
-  flex: 1 1 54%;
+  flex: 0 1 auto;
   gap: 2px;
   border-radius: 24px;
   background: #07080e80;
   padding: 2px;
 }
 #musicServices :is(a,button) {
-  flex: 1;
+  flex: 0 1 auto;
+  width: 42px;
   min-width: 0;
   height: 38px;
   gap: 0;
@@ -197,12 +198,12 @@
    de audio y se presta temporalmente el espacio a SoundCloud. */
 #musicServices:not(:has([aria-expanded=true])) [aria-current=true],
 #musicServices [aria-expanded=true] {
-  flex: none; font-size: 12px; gap: 5px; padding-inline: 8px;
+  flex: none; width: auto; font-size: 12px; gap: 5px; padding-inline: 8px;
   background: #ffffff16; border-color: #ffffff3b; color: white;
 }
 @container transport (max-width: 599px) {
   #playerTools #musicServices:has([aria-current=true],[aria-expanded=true]) {
-    flex: 1 0 220px; max-width: 270px;
+    flex: 1 0 220px; max-width: max-content;
   }
 }
 @container transport (max-width: 410px) {
@@ -228,4 +229,32 @@
 @container transport (max-width: 352px) {
   #playerTools #musicServices .ic { width: 18px; height: 18px }
   #playerTools #musicServices { flex: 4; padding-inline: 0 }
+}
+
+/* El marcador abre una burbuja fuera de los contenedores que recortan el video. */
+#saveBubble {
+  position: fixed; z-index: 100; width: min(264px, 100vw - 16px);
+  padding: 6px; border-radius: 18px; border: 1px solid #ffffff29;
+  background: #22232d; color: var(--ink); box-shadow: 0 10px 32px #0008;
+  transform-origin: var(--tip) bottom;
+}
+#saveBubble::after {
+  content: ""; position: absolute; bottom: -7px; left: calc(var(--tip) - 7px);
+  width: 12px; height: 12px; transform: rotate(45deg);
+  background: inherit; border: solid #ffffff29; border-width: 0 1px 1px 0;
+}
+#saveBubble button {
+  display: flex; width: 100%; gap: 11px; align-items: center; min-height: 44px;
+  background: transparent; border: 0; border-radius: 12px; padding: 9px 11px;
+  color: inherit; text-align: start; font-size: 14px;
+}
+#saveBubble button:is(:hover,:focus-visible) { background: #ffffff10 }
+#saveBubble .ic { flex: none; color: var(--accent) }
+#saveBubble span { min-width: 0 }
+#saveBubble small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bdbecb; margin-top: 3px }
+#saveBubble label { display: block; padding: 8px; font-size: 13px }
+#saveBubble input { display: block; margin-top: 6px; width: 100%; font-size: 16px; color: inherit; background: #101119; border: 1px solid #ffffff26; border-radius: 9px; padding: 8px }
+@media (prefers-reduced-motion: no-preference) {
+  #saveBubble:not([hidden]) { animation: saveBubbleIn 140ms ease-out }
+  @keyframes saveBubbleIn { from { opacity: 0; transform: scale(.92) } }
 }

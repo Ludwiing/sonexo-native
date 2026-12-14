@@ -285,7 +285,7 @@
           ></button>
           <button class="icon" id="playerAlbum" aria-label="Ver álbum" title="Ver álbum" data-ic="disc"></button>
           <button class="icon" id="playerShare" aria-label="Compartir o guardar galaxia" title="Compartir o guardar galaxia" aria-haspopup="dialog" data-ic="share"></button>
-          <button class="icon fav" id="playerSave" aria-haspopup="dialog" aria-label="Guardar canción o galaxia" title="Guardar canción o galaxia" aria-pressed="false" data-ic="bookmark"></button>
+          <button class="icon fav" id="playerSave" aria-expanded="false" aria-controls="saveBubble" aria-haspopup="dialog" aria-label="Guardar canción o galaxia" title="Guardar canción o galaxia" aria-pressed="false" data-ic="bookmark"></button>
         </div>
       </div>
       <div id="volumePanel" role="group" aria-label="Volumen" hidden>
@@ -296,6 +296,7 @@
       </div>
     </aside>
 
+    <div id="saveBubble" role="dialog" hidden></div>
     <dialog id="pipGuide" aria-labelledby="pipTitle" aria-describedby="pipInfo">
       <h2 id="pipTitle"></h2>
       <p id="pipInfo"></p>

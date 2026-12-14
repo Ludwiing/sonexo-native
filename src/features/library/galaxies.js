@@ -105,13 +105,25 @@ const galaxies=(()=>{
   if(!song?.t)return;
   panelView(visibleRoot(song),song);
  }
- function panelView(v=cur,song=null){
+ function draft(v){
   const data=snapshot(v);
-  if(!data||!valid(data))return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
-  const title=v.title+' · '+v.artist;
-  const list=galaxyCards.records(),layout=onMap(v)?galaxyCards.capture():undefined;
-  const existing=list.find(x=>JSON.stringify(x.data)===JSON.stringify(data));
+  if(!valid(data))return;
+  const layout=onMap(v)?galaxyCards.capture():undefined;
+  const list=galaxyCards.records(),key=JSON.stringify(data);
+  const same=row=>JSON.stringify(row.data)===key;
+  const existing=list.find(same);
   const suggested=existing?.title||galaxyCards.suggestion(data,list);
+  async function store(title){
+   const maps=galaxyCards.records().filter(row=>!same(row));
+   return save('galaxies',[{title,data,layout},...maps])&&await profileSession.flush();
+  }
+  return {data,layout,existing,suggested,store};
+ }
+ function panelView(v=cur,song=null){
+  const map=draft(v);
+  if(!map)return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
+  const {data,layout,existing,suggested}=map;
+  const title=v.title+' · '+v.artist;
   const share=navigator.share?'<button class="primary" id="nativeShare">'+ic('share')+tr('Compartir enlace','Share link')+'</button>':'';
   const heading=song?tr('¿Qué quieres guardar?','What would you like to save?'):tr('Tu galaxia','Your galaxy');
   const songButton=song?'<button id="saveOnlySong" class="profileEntry">'+picture(song.a)+
@@ -169,8 +181,7 @@ const galaxies=(()=>{
    const button=$('saveGalaxy');button.disabled=true;
    const name=$('galaxyName').value.trim()||suggested;
    $('galaxyName').value=name;
-   const maps=galaxyCards.records().filter(row=>JSON.stringify(row.data)!==JSON.stringify(data));
-   const ok=save('galaxies',[{title:name,data,layout},...maps])&&await profileSession.flush();
+   const ok=await map.store(name);
    if(song&&ok&&status===$('galaxyStatus')){
     dismiss();notify(tr('Galaxia guardada · ','Galaxy saved · ')+name);return;
    }
@@ -181,5 +192,5 @@ const galaxies=(()=>{
   };
   $('myGalaxies').onclick=()=>libraryPanel();
  }
- return {panelView,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
+ return {panelView,draft,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
 })();

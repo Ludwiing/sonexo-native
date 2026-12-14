@@ -5,7 +5,62 @@ const playerTools=(()=>{
  start.onclick=()=>playSample(track());
  $('playerAlbum').onclick=()=>expandAlbum(item(track().a));
  $('playerShare').onclick=()=>galaxies.panelView(track());
- bookmark.onclick=()=>galaxies.saveChoice(track());
+ const bubble=$('saveBubble');
+ let savingTrack;
+ function placeBubble(){
+  const rect=bookmark.getBoundingClientRect();
+  if(!rect.width)return hideBubble();
+  const center=rect.left+rect.width/2;
+  const left=limit(center-bubble.offsetWidth+30,8,innerWidth-bubble.offsetWidth-8);
+  bubble.style.left=left+'px';
+  bubble.style.bottom=(innerHeight-rect.top+9)+'px';
+  bubble.style.setProperty('--tip',(center-left)+'px');
+ }
+ function hideBubble(focus=false){
+  if(bubble.hidden)return;
+  bubble.hidden=true;savingTrack=null;
+  bubble.replaceChildren();
+  bookmark.setAttribute('aria-expanded','false');
+  window.removeEventListener('resize',placeBubble);
+  if(focus)bookmark.focus({preventScroll:true});
+ }
+ bookmark.onclick=()=>{
+  if(!bubble.hidden)return hideBubble(true);
+  const song=track();
+  if(!song?.t)return;
+  savingTrack=song;
+  const root=galaxies.visibleRoot(song);
+  const label=isSaved(song)?tr('Quitar de guardados','Remove from saved'):tr('Guardar canción','Save song');
+  const galaxy=tr('Guardar galaxia','Save galaxy');
+  const option=(icon,text,v)=>'<button>'+ic(icon)+'<span><b>'+text+'</b><small>'+esc(v.title+' · '+v.artist)+'</small></span></button>';
+  bubble.setAttribute('aria-label',bookmark.title);
+  bubble.innerHTML=option('music',label,song)+option('sparkles',galaxy,root);
+  const [single,group]=bubble.children;
+  single.onclick=()=>{hideBubble(true);toggleSave(song)};
+  group.onclick=()=>{
+   const map=galaxies.draft(root);
+   if(!map)return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
+   const action=map.existing?tr('Actualizar galaxia','Update galaxy'):galaxy;
+   bubble.innerHTML='<form><label>'+tr('Nombre de la galaxia','Galaxy name')+
+    '<input maxlength="80" value="'+esc(map.suggested)+'"></label><button>'+ic('sparkles')+action+'</button></form>';
+   const form=bubble.firstElementChild,[input,submit]=form.elements;
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    submit.disabled=true;
+    const name=input.value.trim()||map.suggested;
+    const ok=await map.store(name);
+    if(ok&&form.isConnected)hideBubble(true);
+    submit.disabled=false;
+    notify(ok?tr('Galaxia guardada · ','Galaxy saved · ')+name:tr('No se pudo guardar.','Could not save.'));
+   };
+   placeBubble();input.focus({preventScroll:true});input.select();
+  };
+  bookmark.setAttribute('aria-expanded','true');
+  bubble.hidden=false;placeBubble();
+  window.addEventListener('resize',placeBubble);
+  single.focus({preventScroll:true});
+ };
  function syncSave(){
   const v=track();
   if(!v?.t)return;
@@ -85,11 +140,15 @@ const playerTools=(()=>{
   if(!changing)readLevel(true);
  };
  function outside(e){
+  if(!bubble.hidden&&!bubble.contains(e.target)&&!bookmark.contains(e.target))hideBubble();
   if(!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target))close();
  }
  document.addEventListener('pointerdown',outside,true);
  document.addEventListener('focusin',outside,true);
  document.addEventListener('keydown',e=>{
+  if(!bubble.hidden&&e.key==='Escape'){
+   e.preventDefault();e.stopPropagation();hideBubble(true);return;
+  }
   if(!panel.hidden&&e.key==='Escape'){
    e.preventDefault();e.stopPropagation();close(true);
   }
@@ -97,6 +156,7 @@ const playerTools=(()=>{
  function sync(){
   const v=track();
   const song=!!v?.t;
+  if(savingTrack&&savingTrack.id!==v?.id)hideBubble();
   $('songActions').hidden=!song;
   start.hidden=!song||!!currentSample||loadingSample;
   player.classList.toggle('withSong',song);
