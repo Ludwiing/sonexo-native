@@ -878,3 +878,46 @@ test('El rechazo de la primera versión comparte la búsqueda pendiente y no rea
   api.stop();
  }
 });
+
+test('Letra recupera el video minimizado y solo continúa si sonaba antes de minimizar',async()=>{
+ for(const paused of [false,true]){
+  const {api,callbacks,players,$,document,overlay}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;p.ready();p.state(1);
+  if(paused)p.state(2);
+  $('youtubeSize').onclick();p.state(2);
+  overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+  document.activeElement=$('cross');
+  api.showForLyrics(true);
+  assert.equal($('youtubeDock').hidden,false);
+  assert.equal($('youtubeMaximize').hidden,true);
+  assert.equal(document.activeElement,$('cross'));
+  assert.equal(players.length,1);
+  assert.equal($('youtubeFrame').children[0],p.frame);
+  assert.deepEqual(p.calls,paused?['play','pause']:['play','pause','play']);
+  api.showForLyrics(true);
+  assert.equal(p.calls.length,paused?2:3);
+  api.stop();
+ }
+});
+
+test('Letra aprovecha el toque para iniciar un video bloqueado, con sonido y sin otro reproductor',async()=>{
+ for(const minimized of [false,true]){
+  const {api,callbacks,players,$,overlay}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  p.unMute=()=>p.calls.push('sound');
+  p.ready();p.events.onAutoplayBlocked();
+  if(minimized)$('youtubeSize').onclick();
+  overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+  if(!minimized){api.showForLyrics(false);assert.deepEqual(p.calls,['sound','play'])}
+  api.showForLyrics(true);
+  assert.deepEqual(p.calls.slice(-2),['sound','play']);
+  assert.equal(p.calls.filter(a=>a==='play').length,2);
+  p.state(1);api.showForLyrics(true);
+  assert.equal(p.calls.filter(a=>a==='play').length,2);
+  assert.equal($('youtubeSound').hidden,true);
+  assert.equal(players.length,1);
+  api.stop();
+ }
+});

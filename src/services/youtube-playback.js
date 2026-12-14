@@ -266,7 +266,7 @@ const youtubePlayback=(()=>{
   run.minimized=null;
   $('youtubeDock').hidden=false;
   $('youtubeMaximize').hidden=true;
-  if(!play)$('youtubeSize').focus({preventScroll:true});
+  if(!play&&overlay.hidden)$('youtubeSize').focus({preventScroll:true});
   if(state.error)return state.error();
   if(state.seek!=null)seek(state.seek);
   if(!play&&!state.resume)return;
@@ -276,6 +276,14 @@ const youtubePlayback=(()=>{
   }
   if(run.pending)tryStart(run);
   else if(run.ready&&visible(run))run.resume(play);
+ }
+ // Abrir la letra es un gesto del oyente. Usarlo para iniciar con sonido
+ // si el navegador bloqueó el arranque. El video activo no se recarga.
+ function showForLyrics(autoplay){
+  const run=current;
+  if(!run)return;
+  if(run.minimized)return maximize(autoplay&&run.blocked);
+  if(autoplay&&run.blocked&&!run.paused&&visible(run))run.resume(true);
  }
  function visible(run=current){
   if(!run?.frame||document.hidden||(!overlay.hidden&&overlay.dataset?.reader!=='lyrics')||$('youtubeDock').hidden)return false;
@@ -644,7 +652,7 @@ const youtubePlayback=(()=>{
  $('youtubeMaximize').onclick=()=>maximize();
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,assign,search,prepare,cancelPreparation,candidates,choose,retry,failedIds,openExternal,
+  play,stop,pause,resumeAudio,seek,assign,search,prepare,cancelPreparation,candidates,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,

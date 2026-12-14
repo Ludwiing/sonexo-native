@@ -9,7 +9,7 @@ const track={t:'A',title:'A <b>',artist:'B & C',a:{}};
 const other={t:'X',title:'X',artist:'Y',a:{}};
 const row={lyrics:'[1]\n\n<script>2</script>\n3',instrumental:false,source:'https://lrclib.net/api/get/123'};
 
-function setup(getLyrics,language='es'){
+function setup(getLyrics,language='es',autoplay=false){
  const nodes={},play={},noop=()=>{},header={};
  const $=id=>nodes[id]??={hidden:true,dataset:{},focus:noop,addEventListener:noop,setAttribute:noop};
  Object.assign($('panel'),{
@@ -23,13 +23,28 @@ function setup(getLyrics,language='es'){
    for(const name of ['lyricLines','lyricStatus','lyricSource','retryLyrics'])delete nodes[name];
   }
  });
- const env={$,getLyrics,picture:()=>'',sampleButton:()=>'<button class="sample"></button>',
+ const starts=[],restores=[];
+ const env={$,getLyrics,autoVideoOn:()=>autoplay,playOnYouTube:v=>starts.push(v),picture:()=>'',sampleButton:()=>'<button class="sample"></button>',
   ic:name=>'['+name+']',app:{},streaming:null,youtubePlayback:{},document:{querySelector:()=>header},
   cancelClick:noop,closeSearch:noop,syncPlayer:noop,loadArt:noop,resumeLanguage:noop};
  const api=localizedModule({language},...Object.keys(env),scripts+
-  '\nlet currentSample=null;return {open:openLyricReader,playing:v=>currentSample=v,video:pause=>streaming=youtubePlayback={pause},showPanel}')(...Object.values(env));
- return {...api,$,play};
+  '\nlet currentSample=null;return {open:openLyricReader,playing:v=>currentSample=v,video:(pause,showForLyrics)=>streaming=youtubePlayback={pause,showForLyrics},showPanel}')(...Object.values(env));
+ return {...api,$,play,starts,restores,video:pause=>api.video(pause,on=>restores.push(on))};
 }
+
+test('Letra inicia en el toque, respeta YouTube automático y conserva una canción distinta',async()=>{
+ for(const enabled of [true,false]){
+  const {open,video,playing,starts,restores}=setup(async()=>row,'es',enabled);
+  const song={...track,id:'same'};
+  const loading=open(song);
+  assert.deepEqual(starts,enabled?[song]:[]);
+  await loading;
+  playing(song);video(()=>assert.fail('No interrumpir el video'));
+  await open({...other,id:'different'});assert.deepEqual(restores,[]);
+  await open({...song});assert.deepEqual(restores,[enabled]);
+  assert.equal(starts.length,Number(enabled));
+ }
+});
 
 test('El lector conserva las estrofas como texto plano y escapa los metadatos',async()=>{
  const {$,open,play}=setup(async()=>row);

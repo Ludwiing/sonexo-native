@@ -8,6 +8,11 @@ async function openLyricReader(v){
   '<div id="lyricStatus" role="status">'+tr('Buscando la letra…','Finding lyrics…')+'</div>'+
   '<div id="lyricLines" dir="auto" hidden></div><div id="lyricSource"></div></article>');
  panel.querySelector('.lyricSong .sample').sampleItem=v;
+ // Activar el visor en el mismo toque, sin esperar la consulta de la letra.
+ // Si se está escuchando otra canción, respetar esa sesión y su cola.
+ if(!currentSample&&autoVideoOn())playOnYouTube(v);
+ else if(streaming===youtubePlayback&&currentSample&&currentSample.id===v.id)
+  youtubePlayback.showForLyrics(autoVideoOn());
  const status=$('lyricStatus'),lines=$('lyricLines');
  try{
   const data=await getLyrics(v,()=>view!==panelVersion);
