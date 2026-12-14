@@ -70,7 +70,9 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
   stop(v){stopped.push(v?.id)},pause(){videos.at(-1).cb.pause()},resumeAudio(){videos.at(-1).cb.playing()}
  };
  const graph={records:[]};
+ const storage=new Map();
  const env={
+  read:key=>storage.get(key)??[],save:(key,data)=>storage.set(key,data),
   soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),

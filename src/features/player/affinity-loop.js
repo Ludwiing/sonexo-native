@@ -3,6 +3,19 @@ let loopOn=false,loopSeed=null,consecutiveMisses=0;
 // El historial de navegación conserva 80 entradas. La sesión conserva todas
 // las identidades musicales, incluidas las que salen de esa ventana.
 const loopUnavailable=new Set(),loopVisited=new Set();
+// Guardar solo claves para ampliar las 50 escuchas de la biblioteca.
+function recentRecordings(){
+ const keys=read('heardKeys'),history=read('heard');
+ return new Set([...(Array.isArray(keys)?keys:[]),
+  ...(Array.isArray(history)?history.map(row=>row?.key):[])]
+  .filter(key=>typeof key==='string'&&key));
+}
+function rememberRecording(v){
+ if(!v?.t)return;
+ const keys=recentRecordings(),key=keyOf(v);
+ keys.delete(key);keys.add(key);
+ save('heardKeys',[...keys].slice(-500));
+}
 let loopPlan=null;
 function resetLoop(){
  loopOn=false;loopSeed=null;consecutiveMisses=0;loopPlan=null;
@@ -19,8 +32,6 @@ function loopDirect(seed){
 }
 function loopCandidate(){
  if(!loopOn||!loopSeed)return;
- // Tras usar Anterior, Siguiente recorre la cola elegida por el oyente.
- if(position<queue.length-1)return queue[position+1];
  if(consecutiveMisses>=10)return;
  const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size;
  // El indicador del mapa, la animación y el reproductor comparten el destino.
@@ -52,7 +63,9 @@ function toggleLoop(v){
  }
  const keep=currentSample?.id===v.id;
  if(!keep)stopSample();
- resetLoop();loopOn=true;loopSeed=v;loopVisited.add(keyOf(v));
+ resetLoop();loopOn=true;loopSeed=v;
+ for(const key of recentRecordings())loopVisited.add(key);
+ loopVisited.add(keyOf(v));
  queue=[v];position=0;queueId='loop';
  if(cur.id!==v.id)go(v);
  for(const row of loopDirect(v))if(row.origin)loopVisited.add(keyOf(row.v));
@@ -63,17 +76,18 @@ function toggleLoop(v){
  }
  notify(tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
 }
-function advanceAudio(){
+function advanceAudio(manual=false){
  if(!loopOn){playAt(position+1);return}
+ // Solo el botón Siguiente puede volver a recorrer la cola tras usar Anterior.
+ if(manual&&position<queue.length-1){playAt(position+1);return}
  const next=loopCandidate();
  if(!next){
   stopSample();notify(tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.'));return;
  }
- if(position===queue.length-1){
-  // Reservar al programar también evita repetir una pista saltada durante la carga.
-  loopVisited.add(keyOf(next));
-  queue.push(next);
-  if(queue.length>80){queue.shift();position--}
- }
+ queue.length=position+1;
+ // Reservar al programar también evita repetir una pista saltada durante la carga.
+ loopVisited.add(keyOf(next));
+ queue.push(next);
+ if(queue.length>80){queue.shift();position--}
  playAt(position+1);
 }

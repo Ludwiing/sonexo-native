@@ -83,10 +83,12 @@ test('Pausar, detener, cambiar de perfil o abrir un enlace nuevo conserva el ini
 });
 test('El bucle activo se conserva y datos de sesión dañados no impiden el arranque',async()=>{
  const storage=new Map(),first=setup(storage);
+ first.loopVisited.add(sea.id);
  first.api.mode(light,first.youtubePlayback,true);first.events.pagehide();
  const next=setup(storage);
  await next.api.resume(next.api.restore());
  assert(next.api.loop);
+ assert.deepEqual([...next.loopVisited],[sea.id,light.id]);
  storage.set('sonexo.reload.v1','{');
  assert.equal(setup(storage).api.restore(),undefined);
 });

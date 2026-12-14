@@ -21,6 +21,7 @@ const playbackReload=(()=>{
    const state={path:path(),profile:profile(),data,song,source,fraction:playbackFraction,
     loop:loopOn&&root.id===currentSample.id,
     chart:topSong&&(root.id===topSong.id||currentSample.id===topSong.id)?chartKey(topChart):undefined};
+   if(state.loop)state.visited=[...loopVisited];
    sessionStorage.setItem(key,JSON.stringify(state));
   }catch{} // El almacenamiento privado puede no estar disponible.
  }
@@ -44,10 +45,11 @@ const playbackReload=(()=>{
    if(!galaxies.open(state.data,true))return;
    const track=galaxies.decodeTrack(state.song);
    const fraction=Number.isFinite(state.fraction)&&state.fraction>0&&state.fraction<1?state.fraction:0;
-   return {track,fraction,source:state.source,loop:state.loop===true&&track.id===cur.id};
+   const visited=Array.isArray(state.visited)?state.visited.filter(k=>typeof k==='string'):[];
+   return {track,fraction,source:state.source,visited,loop:state.loop===true&&track.id===cur.id};
   }catch{}
  }
- async function resume({track,fraction,source,loop}){
+ async function resume({track,fraction,source,loop,visited=[]}){
   const initial=renderId,request=sampleRequest;
   if(pendingService)await pendingService;
   if(initial!==renderId||request!==sampleRequest||currentSample)return;
@@ -56,7 +58,11 @@ const playbackReload=(()=>{
    source==='apple'||source==='spotify'?providers[source]:null;
   resetLoop();
   queue=[track];queueId=loop?'loop':track.id;
-  if(loop){loopOn=true;loopSeed=track;loopVisited.add(keyOf(track))}
+  if(loop){
+   loopOn=true;loopSeed=track;
+   for(const key of visited)loopVisited.add(key);
+   loopVisited.add(keyOf(track));
+  }
   return playAt(0,1,source==='preview',source==='youtube',null,direct,fraction);
  }
  window.addEventListener('pagehide',capture);

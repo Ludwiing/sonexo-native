@@ -74,7 +74,7 @@ const profileSession=(()=>{
   await request(action,args);
   mark(action==='login'||action==='register');
   if(current){
-   for(const key of ['heard','recent','lastVideo','playService','chartRotation']){
+   for(const key of ['heard','heardKeys','recent','lastVideo','playService','chartRotation']){
     try{(key==='lastVideo'?localStorage:sessionStorage).removeItem(prefix()+key)}catch{}
    }
   }

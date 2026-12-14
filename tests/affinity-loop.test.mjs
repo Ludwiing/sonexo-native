@@ -9,7 +9,7 @@ const source=[...engineFiles,'features/player/next-in-loop.js','features/player/
 
 // Un reproductor de prueba distingue entre solicitar una pista y confirmar
 // el audio. Así podemos simular errores sin esperar a un servicio musical.
-function session(){
+function session(storage=new Map()){
  const catalog=JSON.parse(read('data/catalog.json'));
  return spanishModule('SEED','matchMedia','localStorage',source+`
   let cur=item(SEED[0],SEED[0].tracks[0]),graph,currentSample=null,queue=[],queueId='',position=-1;
@@ -25,6 +25,7 @@ function session(){
   function playAt(i){position=i;currentSample=queue[i]}
   function stopSample(){resetLoop();queue=[];position=-1;currentSample=null}
   function confirm(){
+   rememberRecording(currentSample);
    confirmLoopPlayback(currentSample);
    if(cur!==currentSample)go(currentSample);
   }
@@ -35,11 +36,11 @@ function session(){
   }
   go(cur);
   return {
-   seed:cur, related, keyOf, confirm, missing, alerts, show, advanceAudio, loopCandidate,
+   seed:cur, related, keyOf, rememberRecording, recentRecordings, confirm, missing, alerts, show, advanceAudio, loopCandidate,
    start:()=>toggleLoop(cur), previous:()=>playAt(position-1),
    now:()=>currentSample, queueSize:()=>queue.length
   };
- `)(catalog,()=>({matches:true}),{getItem:()=>null});
+ `)(catalog,()=>({matches:true}),{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)});
 }
 
 test('Una sesión real supera las 80 entradas de navegación sin repetir títulos y se detiene',()=>{
@@ -60,7 +61,7 @@ test('Una sesión real supera las 80 entradas de navegación sin repetir título
  assert.match(loop.alerts.at(-1),/No quedan canciones nuevas/);
  assert.equal(loop.loopCandidate(),undefined);
  loop.start();loop.confirm();
- assert(loop.loopCandidate(),'Activar una sesión nueva vuelve a habilitar las recomendaciones');
+ if(loop.loopCandidate())assert(!heard.has(loop.keyOf(loop.loopCandidate())));
 });
 
 test('El origen y sus versiones quedan fuera incluso al ampliar, y cambiar el mapa actualiza el destino',()=>{
@@ -91,8 +92,8 @@ test('Un fallo durante la carga conserva la última semilla y excluye el fragmen
  loop.confirm();
  loop.previous();loop.confirm();
  assert.equal(loop.now(),loop.seed);
- assert.equal(loop.loopCandidate(),three.v);
- loop.advanceAudio();loop.confirm();
+ assert.notEqual(loop.loopCandidate(),three.v);
+ loop.advanceAudio(true);loop.confirm();
  assert.equal(loop.now(),three.v);
  assert.equal(loop.queueSize(),2);
 });
@@ -106,4 +107,42 @@ test('La primera pista puede fallar antes de que haya ninguna confirmada',()=>{
  assert.equal(loop.queueSize(),1);
  loop.confirm();
  assert.notEqual(loop.loopCandidate(),loop.seed);
+});
+
+test('Un recorrido nuevo excluye las escuchas previas aunque cambie la edición',()=>{
+ const storage=new Map(),first=session(storage);
+ first.start();first.confirm();first.advanceAudio();first.confirm();
+ const heard=first.now(),next=session(storage);
+ const rows=next.related(next.seed);
+ const live={...heard,id:'live',t:heard.t+' (Live)',key:undefined};
+ next.show([{v:live,score:100,criteria:['style','tempo']},...rows]);
+ next.start();next.confirm();
+ assert(next.loopCandidate());
+ assert.notEqual(next.keyOf(next.loopCandidate()),first.keyOf(heard));
+});
+
+test('Al terminar después de Anterior se elige una pista nueva automáticamente',()=>{
+ const loop=session();
+ loop.start();loop.confirm();loop.advanceAudio();loop.confirm();
+ const heard=loop.now();
+ loop.previous();loop.confirm();loop.advanceAudio();
+ assert(loop.now());
+ assert.notEqual(loop.keyOf(loop.now()),loop.keyOf(heard));
+});
+
+test('Se importan las escuchas anteriores y se conservan 500 claves distintas por orden de uso',()=>{
+ const storage=new Map([['sonexo.v1.heard',JSON.stringify([{key:'grupo|inicio'}])]]);
+ const loop=session(storage);
+ assert(loop.recentRecordings().has('grupo|inicio'));
+ loop.rememberRecording({artist:'Grupo',t:'Uno'});
+ storage.delete('sonexo.v1.heard');
+ assert(loop.recentRecordings().has('grupo|inicio'));
+ for(let i=0;i<499;i++)loop.rememberRecording({artist:'Grupo',t:'Tema '+i});
+ loop.rememberRecording({artist:'Grupo',t:'Uno'});
+ loop.rememberRecording({artist:'Grupo',t:'Final'});
+ const keys=session(storage).recentRecordings();
+ assert.equal(keys.size,500);
+ assert(keys.has('grupo|uno'));
+ assert(!keys.has('grupo|tema 0'));
+ assert.equal([...keys].at(-1),'grupo|final');
 });

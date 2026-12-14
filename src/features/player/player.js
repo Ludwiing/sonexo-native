@@ -463,6 +463,7 @@ bindPreview();
 function followPlayback(restored=false){
  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
   openLyricReader(currentSample,true);
+ rememberRecording(currentSample);
  if(typeof rememberListen==='function')rememberListen(currentSample);
  if(!loopOn&&streaming?.service==='soundcloud'&&!restored&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
@@ -537,7 +538,7 @@ seekBar.oninput=()=>{
 };
 $('toggleAudio').onclick=toggleAudio;
 $('prevAudio').onclick=()=>playAt(position-1,-1);
-$('nextAudio').onclick=advanceAudio;
+$('nextAudio').onclick=()=>advanceAudio(true);
 let minimizedSong=null;
 $('closeAudio').onclick=()=>{
  if(currentSample||loadingSample)return stopSample();
