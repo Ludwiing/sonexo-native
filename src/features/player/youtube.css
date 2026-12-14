@@ -221,5 +221,7 @@
 #pipTitle { margin: 0; font-size: 20px }
 #pipInfo { color: #d3d3de; margin: 12px 0 18px; font-size: 15px; line-height: 1.45 }
 #pipGuide :is(a,button) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; font-size: 15px }
-#pipContinue { border-radius: 14px; background: #cd123a; color: white; font-weight: 650; text-decoration: none }
+#pipGuide [hidden] { display: none !important }
+#pipScreen:not([hidden]) + #pipContinue { margin-top: 8px; background: #ffffff12 }
+#pipScreen, #pipContinue { border-radius: 14px; background: #cd123a; color: white; font-weight: 650; text-decoration: none }
 #pipCancel { margin-top: 4px; color: #e1e2eb }

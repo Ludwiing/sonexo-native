@@ -77,6 +77,7 @@ const scripts = [
   'services/spotify-playback.js',
   'data/youtube.js',
   'features/player/floating-video.js',
+  'features/player/picture-in-picture.js',
   'services/youtube-playback.js',
   'services/youtube-export.js',
   'services/lyrics.js',

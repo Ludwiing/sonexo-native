@@ -7,7 +7,7 @@ import {videoIdentity,catalogVideos,catalogVideoInfo} from '../src/data/youtube.
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
-const scripts=source('features/player/floating-video.js')+'\n'+source('services/youtube-playback.js');
+const scripts=source('features/player/floating-video.js')+'\n'+source('features/player/picture-in-picture.js')+'\n'+source('services/youtube-playback.js');
 const track=item(albums.find(a=>a.artist==='Coldplay'&&a.title==='Parachutes'),'Yellow');
 const other={artist:'José & Luz',title:'Otra',t:'Otra',a:{ids:{otra:'f5aec138-4f54-41cb-b10e-8e2b2ff55c72'}}};
 const video='yKNxeF4KMsY',custom='Test_id-123';
@@ -1418,4 +1418,103 @@ test('Si el navegador deniega PiP, se ofrece YouTube sin detener la canción',as
  assert.equal($('pipContinue').href,watch(video)+'&t=60s');
  assert.deepEqual(p.calls,['play']);
  api.stop();assert(!guide.open);
+});
+
+async function iosViewer(){
+ const env=setup(),{api,callbacks,players,window,$}=env;
+ window.navigator={userAgent:'iPhone'};
+ const dialog=$('pipGuide');
+ dialog.showModal=()=>dialog.open=true;
+ dialog.close=()=>dialog.open=false;
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.state(1);
+ return env;
+}
+
+test('iPhone solicita pantalla completa al mismo visor y vuelve al modo integrado desde el segundo actual',async()=>{
+ const {api,players,$,requests,events,document,listeners}=await iosViewer();
+ const [p]=players;
+ $('youtubeSize').onclick();
+ $('youtubePip').onclick();
+ assert.equal($('pipScreen').hidden,false);
+ p.getCurrentTime=()=>82.9;
+ p.getVolume=()=>36;
+ $('pipScreen').onclick();
+ assert.equal(api.floating,false);
+ assert.equal(p.calls.at(-1),'destroy');
+ const full=players[1],url=new URL(full.frame.src);
+ assert.equal(url.pathname,'/embed/'+video);
+ assert.equal(url.searchParams.get('playsinline'),'0');
+ assert.equal(url.searchParams.get('start'),'82');
+ assert.equal(full.frame.allowFullscreen,true);
+ assert.match(full.frame.allow,/picture-in-picture/);
+ full.setVolume=v=>full.volume=v;
+ full.ready();full.state(1);
+ assert.equal(full.volume,36);
+ p.state(0);p.events.onError({data:101});
+ assert(!events.some(([type])=>['error','ended'].includes(type)));
+ document.hidden=true;listeners.visibilitychange();
+ assert(!full.calls.includes('pause'));
+ document.hidden=false;listeners.visibilitychange();
+ full.getCurrentTime=()=>126.8;
+ $('youtubePip').onclick();
+ assert.match($('pipScreen').textContent,/integrado/);
+ $('pipScreen').onclick();
+ const restored=new URL(players[2].frame.src);
+ assert.equal(restored.searchParams.get('playsinline'),'1');
+ assert.equal(restored.searchParams.get('start'),'126');
+ assert.equal(requests.length,0);
+ api.stop();
+});
+
+test('Cambiar el modo de iOS mantiene la pausa y el silencio incluso al reiniciar la carga',async()=>{
+ const {api,players,$}=await iosViewer();
+ const [p]=players;
+ p.isMuted=()=>true;
+ api.pause();
+ $('youtubePip').onclick();$('pipScreen').onclick();
+ const full=players[1];
+ assert.equal(new URL(full.frame.src).searchParams.get('autoplay'),'0');
+ full.mute=()=>full.calls.push('mute');
+ full.unMute=()=>full.calls.push('unmute');
+ full.getPlayerState=()=>-1;
+ full.loadVideoById=opts=>full.calls.push(opts);
+ full.ready();
+ assert.deepEqual(full.calls,['mute']);
+ api.resumeAudio();
+ assert.deepEqual(full.calls,['mute',{videoId:video,startSeconds:60}]);
+ api.stop();
+});
+
+test('El rechazo de pantalla completa restaura la canción sin marcarla como fallida ni buscar otro video',async()=>{
+ const {api,players,events,requests,$}=await iosViewer();
+ $('youtubePip').onclick();$('pipScreen').onclick();
+ players[1].events.onError({data:101});
+ assert.equal(players.length,3);
+ const url=new URL(players[2].frame.src);
+ assert.equal(url.searchParams.get('playsinline'),'1');
+ assert.equal(url.searchParams.get('start'),'60');
+ assert.equal(url.pathname,'/embed/'+video);
+ assert.equal($('pipGuide').open,true);
+ assert.deepEqual(api.failedIds(track),[]);
+ assert.equal(requests.length,0);
+ assert(!events.some(([type])=>type==='error'));
+ api.stop();
+});
+
+test('Una pista nueva en iPhone no hereda pantalla completa ni el botón de la pista anterior',async()=>{
+ const {api,players,callbacks,$}=await iosViewer();
+ $('youtubePip').onclick();const stale=$('pipScreen').onclick;stale();
+ const full=players[1];full.ready();full.state(1);
+ full.loadVideoById=()=>assert.fail('No reutilizar el visor de pantalla completa');
+ api.assign(other,watch(custom));
+ await api.play(other,callbacks);
+ stale();
+ assert.equal(players.length,3);
+ const url=new URL(players[2].frame.src);
+ assert.equal(url.pathname,'/embed/'+custom);
+ assert.equal(url.searchParams.get('playsinline'),'1');
+ assert.equal(url.searchParams.has('start'),false);
+ api.stop();
 });

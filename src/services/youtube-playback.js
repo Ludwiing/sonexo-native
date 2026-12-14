@@ -268,7 +268,7 @@ const youtubePlayback=(()=>{
   clearWatch(run);release(run);
   // Conservar el reproductor que el usuario ya autorizó. Si el nuevo ID
   // está resuelto, loadVideoById ocurre en el mismo gesto de selección.
-  if(next?.t&&!run.recovering&&run.ready&&run.player?.loadVideoById&&visible(run)&&!!choice?.standard===run.standard){
+  if(next?.t&&!run.fullscreen&&!run.recovering&&run.ready&&run.player?.loadVideoById&&visible(run)&&!!choice?.standard===run.standard){
    run.slot.events=null;
    if(!run.ended&&!idsOf(next).length)run.player.pauseVideo();
    const saved=handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
@@ -489,25 +489,52 @@ const youtubePlayback=(()=>{
    removePlayer(run,true);
    mount(next);
   }
-  function mount(id,previous){
-   attempts++;
+  function mount(id,previous,transfer){
+   if(!transfer)attempts++;
+   run.fullscreen=!!transfer?.fullscreen;
    run.recovering=false;
    run.id=id;
    // Este video contiene todo el disco. Solo la selección de Verano usa
    // el primer capítulo. Los enlaces pegados para otros temas quedan intactos.
    run.end=id==='zxsw8j3hHFA'&&catalog(v).includes('lvOqPo8T-Uo')?184:0;
-   const selection=run.end?{videoId:id,startSeconds:0,endSeconds:run.end}:id;
+   const start=transfer?.seconds||0;
+   const selection=run.end||start?{videoId:id,startSeconds:start,...(run.end?{endSeconds:run.end}:{})}:id;
    run.code=undefined;
    run.started=run.blocked=run.ended=run.paused=run.retried=run.deferredBlock=run.resumeOnReturn=false;
    run.ready=!!previous;
    run.silent=!!previous?.silent;
-   run.intentionalMute=false;
-   run.lastTime=null;
+   run.paused=!!transfer?.paused;
+   run.intentionalMute=!!transfer?.muted;
+   run.lastTime=transfer?start:null;
    run.advanced=false;
    soundControl(run.silent);
    // Solo el iframe vigente puede cambiar la cola o el estado de Sonexo.
-   const alive=()=>current===run&&run.id===id&&!run.recovering;
+   const alive=()=>current===run&&run.id===id&&run.frame===frame&&!run.recovering;
    const frame=run.frame=previous?.frame||document.createElement('iframe');
+   // YouTube fija playsinline al crear el visor. Cambiar solo para esta
+   // canción e invalidar los eventos anteriores aunque el ID sea idéntico.
+   function switchMode(fullscreen,settings){
+    clearWatch(run);
+    removePlayer(run,true);
+    cb.pause();
+    if(current===run)mount(id,null,{...settings,fullscreen});
+   }
+   run.present=fullscreen=>{
+    if(!alive()||run.ended||!run.ready||fullscreen===run.fullscreen||!presentation.isIOS())return;
+    const seconds=parseInt(externalUrl(run).searchParams.get('t'))||0;
+    let volume;
+    try{volume=run.player.getVolume?.()}catch{}
+    const muted=run.intentionalMute||silent(run.player);
+    const paused=run.paused||playerState(run.player)===2;
+    if(fullscreen)maximize();
+    switchMode(fullscreen,{seconds,paused,volume,muted});
+   };
+   function rollback(){
+    if(!run.fullscreen||run.started)return false;
+    switchMode(false,{...transfer,paused:run.paused});
+    if(current===run)showPipGuide(run,true);
+    return true;
+   }
    frame.title=v.title+' · '+v.artist+tr(' en YouTube',' on YouTube');
    if(!previous){
     frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
@@ -517,15 +544,16 @@ const youtubePlayback=(()=>{
    }
    $('youtubeDock').hidden=false;
    run.second=null;
-   $('videoClock').textContent='0:00';
+   $('videoClock').textContent=Math.floor(start/60)+':'+String(start%60).padStart(2,'0');
    $('youtubeOpen').textContent='YouTube ↗';
-   $('youtubeOpen').href=watch(id);
+   $('youtubeOpen').href=start?watch(id)+'&t='+start+'s':watch(id);
    // Los descartes siguen disponibles como enlaces externos en «Otro video».
    if(cb.options){
     const rows=options(v).filter(row=>row.id===id||!tried.has(row.id));
     cb.options(rows,id);
    }
    const buffering=()=>{if(alive())cb.ready?.('Cargando video de YouTube…','Loading YouTube video…')};
+   if(transfer&&!run.paused)buffering();
    // Si el navegador exige un gesto, esperar sin avanzar en silencio.
    const requestTap=()=>{
     clearWatch(run);
@@ -558,7 +586,7 @@ const youtubePlayback=(()=>{
     const restart=!run.started&&(state===-1||state==null&&(run.blocked||run.paused));
     const audible=unmute||!run.started||run.blocked;
     run.blocked=run.paused=false;
-    if(audible)soundOn(run.player);
+    if(audible&&(!run.intentionalMute||unmute))soundOn(run.player);
     if(!run.started)buffering();
     run.monitor();
     if(restart&&run.player.loadVideoById)run.player.loadVideoById(selection);
@@ -573,6 +601,7 @@ const youtubePlayback=(()=>{
      run.stall=null;
      if(!alive()||run.paused||run.blocked||!visible())return;
      if(waiting())return requestTap();
+     if(rollback())return;
      const message=tr('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.','The video stalled. Open it on YouTube, try again or choose a different link.');
      if(!run.advanced)rememberFailure(v,id,30000);
      fail(message,'stall');
@@ -621,13 +650,21 @@ const youtubePlayback=(()=>{
     if(d>0&&Number.isFinite(t))cb.progress(limit(t/d,0,1),d);
    }
    const timedOut=()=>{
-    if(alive()&&!run.blocked&&!run.started)fail(tr('YouTube no respondió. Puedes abrir el video o seleccionar otro enlace.','YouTube did not respond. You can open the video or select another link.'),'timeout');
+    if(!alive()||run.blocked||run.started||rollback())return;
+    fail(tr('YouTube no respondió. Puedes abrir el video o seleccionar otro enlace.','YouTube did not respond. You can open the video or select another link.'),'timeout');
    };
    const events={
     onReady(e){
      if(!alive()||run.ready)return;
      run.ready=true;
      clearTimeout(run.watchdog);
+     if(transfer){
+      bindPip(true);
+      try{
+       if(Number.isFinite(transfer.volume))e.target.setVolume?.(transfer.volume);
+       if(transfer.muted)e.target.mute?.();
+      }catch{}
+     }
      if(run.paused){
       cb.ready?.('Pulsa ▶ para continuar en YouTube','Press ▶ to resume YouTube');
       return;
@@ -636,7 +673,7 @@ const youtubePlayback=(()=>{
      if(run.deferredBlock){run.deferredBlock=false;blocked();return}
      buffering();
      if(alive())whenVisible(run,()=>{
-      soundOn(e.target);
+      if(!run.intentionalMute)soundOn(e.target);
       run.monitor();
       // autoplay=1 ya puede estar arrancando. No enviar dos órdenes
       // simultáneas, sobre todo al cargar un iframe en Safari.
@@ -699,6 +736,7 @@ const youtubePlayback=(()=>{
     },
     onError(e){
      if(!alive())return;
+     if(rollback())return;
      // loadVideoById puede entregar un último error de la pista anterior.
      const actual=youtubeId(e.target?.getVideoUrl?.());
      if(reuse&&actual&&actual!==id)return;
@@ -736,6 +774,11 @@ const youtubePlayback=(()=>{
    whenVisible(run,()=>{
     try{
      const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',autoplay:'1',origin:location.origin,controls:'1'});
+     if(transfer){
+      opts.set('playsinline',run.fullscreen?'0':'1');
+      opts.set('autoplay',run.paused||transfer.muted?'0':'1');
+      if(start)opts.set('start',String(start));
+     }
      if(run.end)opts.set('end',String(run.end));
      const host=standard?'https://www.youtube.com':'https://www.youtube-nocookie.com';
      frame.src=host+'/embed/'+id+'?'+opts;
@@ -753,10 +796,15 @@ const youtubePlayback=(()=>{
  }
  // El video pertenece a un iframe de otro origen. Si el navegador ofrece
  // Document PiP, transferir la posición a un visor oficial en esa ventana.
- const pipButton=$('youtubePip');
+ const presentation=createPictureInPicture({
+  active:()=>current,externalUrl,openExternal,
+  openWindow:openPip,windowActive:()=>!!pip
+ });
+ const {bind:bindPip,guide:showPipGuide}=presentation;
  let pip,opening;
  function nativePresentation(run){
-  return document.hidden&&run.started&&!!window.HTMLVideoElement?.prototype?.webkitSetPresentationMode;
+  return document.hidden&&run.started&&
+   (run.fullscreen||!!window.HTMLVideoElement?.prototype?.webkitSetPresentationMode);
  }
  function nativePip(run){
   return !!run?.frame&&document.pictureInPictureElement===run.frame;
@@ -861,46 +909,6 @@ const youtubePlayback=(()=>{
    if(!automatic&&run===current)showPipGuide(run,true);
   }finally{opening=null;run.returnedDuringPip=false}
  }
- // El iframe de YouTube pertenece a otro origen. En iOS solo YouTube
- // puede solicitar PiP sobre su video. Entregar el enlace en un toque real.
- function showPipGuide(run,denied=false){
-  if(!run?.id||run!==current)return;
-  const dialog=$('pipGuide'),link=$('pipContinue');
-  const ios=/iPhone|iPad|iPod/.test(window.navigator?.userAgent||'')||
-   (window.navigator?.platform==='MacIntel'&&window.navigator.maxTouchPoints>1);
-  $('pipTitle').textContent=tr('Imagen en imagen','Picture-in-Picture');
-  $('pipInfo').textContent=denied?
-   tr('El navegador no permitió abrir la ventana. Revisa los permisos de Sonexo o continúa en YouTube.',
-      'Your browser blocked this window. Check permissions for Sonexo or continue on YouTube.'):
-   ios?tr('Abre el video en la app de YouTube y desliza hacia arriba mientras suena. Para música necesitas YouTube Premium y la opción Imagen en imagen activa en iOS y YouTube.',
-          'Open the video in the YouTube app and swipe up while it plays. Music requires YouTube Premium and Picture-in-Picture enabled in both iOS and YouTube.'):
-       tr('Este navegador no permite separar el reproductor de YouTube desde Sonexo. Usa el control de imagen en imagen del video si está disponible o continúa en YouTube.',
-          'This browser cannot detach the YouTube player from Sonexo. Use the video’s Picture-in-Picture control if available or continue on YouTube.');
-  link.textContent=tr('Continuar en YouTube ↗','Continue on YouTube ↗');
-  link.href=externalUrl(run).href;
-  link.onclick=event=>{
-   if(current!==run){event.preventDefault();dialog.close();return}
-   openExternal(link);
-   dialog.close();
-  };
-  const cancel=$('pipCancel');
-  cancel.textContent=tr('Volver a Sonexo','Back to Sonexo');
-  cancel.onclick=()=>dialog.close();
-  if(!dialog.open)dialog.showModal();
- }
- function bindPip(active){
-  const supported=!!window.documentPictureInPicture?.requestWindow;
-  if(!active&&$('pipGuide')?.open)$('pipGuide').close();
-  pipButton.hidden=!active;
-  if(active)pipButton.setAttribute?.('aria-haspopup',supported?'false':'dialog');
-  if(!supported)return;
-  try{
-   window.navigator?.mediaSession?.setActionHandler('enterpictureinpicture',active?event=>{
-    if(!pip)return openPip(event?.enterPictureInPictureReason==='contentoccluded'||document.hidden);
-   }:null);
-  }catch{}
- }
- pipButton.onclick=()=>window.documentPictureInPicture?.requestWindow?openPip():showPipGuide(current);
  window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
   const run=current;
@@ -925,7 +933,7 @@ const youtubePlayback=(()=>{
     run.resumeOnReturn=resume;
    };
    // La acción de Media Session puede llegar después de visibilitychange.
-   if(run.started&&window.documentPictureInPicture?.requestWindow)run.hideTimer=setTimeout(suspend,600);
+   if(run.started&&presentation.supportsWindow())run.hideTimer=setTimeout(suspend,600);
    else suspend();
    return;
   }
