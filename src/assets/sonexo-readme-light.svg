@@ -1,16 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 624 196" width="624" height="196" fill="none" role="img">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 624 196" width="624" height="196" fill="none" role="img">
   <title>sonexo</title>
   <rect x="1" y="1" width="622" height="194" rx="46" fill="#101116"/>
   <g transform="translate(45 39.425) scale(.355)">
-    <path d="M16 111 C10 164 8 219 40 219 C65 219 87 182 111 134 C142 72 166 41 200 39 L200 14 C149 14 117 43 79 120 C60 158.5 48 186 41 186 C34 186 37 150 41 115Z" fill="#ffffff"/>
-    <path d="M187 30 C193 48 182 83 168 109 C165.5 113.64 164 114.84 160 115.25 L163 130 L186 142 C192 132 199 115 205 98 C215 69.67 222 44 212 21Z" fill="#ffffff"/>
-    <path d="M124 193.62 C127 198 127.4 200 125 204 C108.2 232 95 266 87 298 L112 305 C124 266 138 238 149 221 C152.3 215.9 154.6 214.4 160 214.75 L161 191Z" fill="#ffffff"/>
-    <path d="M185 142 L214.99 164 C214.9 158 215 156 218 152 C230 136 241 120 245 120 C250 120 241 136 232 157 C216.25 193.75 215 220 241 220 C263 220 295 184 317 132 L291 121 C280 148 258 187 251 187 C246 187 251 181.2 257 168 C277 124 282 85 255 85 C242 85 228 92 211 107 C200 116.7 199 115 205 98 L191 98 L175 134Z" fill="#ffffff"/>
-    <circle cx="28" cy="113" r="28.5" fill="#ffffff"/>
-    <circle cx="200" cy="26" r="28.5" fill="#ffffff"/>
-    <circle cx="304" cy="127" r="28.5" fill="#ffffff"/>
-    <circle cx="100" cy="301" r="28.5" fill="#ffffff"/>
-    <circle cx="165" cy="165" r="36" stroke="#ffffff" stroke-width="28"/>
+  <defs>
+      <path id="plate" d="M165 0 C294 0 330 36 330 165 S294 330 165 330 S0 294 0 165 S36 0 165 0Z"/>
+      <g id="wave">
+        <path d="M16 111 C10 164 8 219 40 219 C65 219 87 182 111 134 C142 72 166 41 200 39 L200 14 C149 14 117 43 79 120 C60 158.5 48 186 41 186 C34 186 37 150 41 115Z" fill="currentColor"/>
+        <path d="M187 30 C193 48 182 83 168 109 C165.5 113.64 164 114.84 160 115.25 L163 130 L186 142 C192 132 199 115 205 98 C215 69.67 222 44 212 21Z" fill="currentColor"/>
+        <path d="M124 193.62 C127 198 127.4 200 125 204 C108.2 232 95 266 87 298 L112 305 C124 266 138 238 149 221 C152.3 215.9 154.6 214.4 160 214.75 L161 191Z" fill="currentColor"/>
+        <path d="M185 142 L214.99 164 C214.9 158 215 156 218 152 C230 136 241 120 245 120 C250 120 241 136 232 157 C216.25 193.75 215 220 241 220 C263 220 295 184 317 132 L291 121 C280 148 258 187 251 187 C246 187 251 181.2 257 168 C277 124 282 85 255 85 C242 85 228 92 211 107 C200 116.7 199 115 205 98 L191 98 L175 134Z" fill="currentColor"/>
+        <circle cx="28" cy="113" r="28.5" fill="currentColor"/>
+        <circle cx="200" cy="26" r="28.5" fill="currentColor"/>
+        <circle cx="304" cy="127" r="28.5" fill="currentColor"/>
+        <circle cx="100" cy="301" r="28.5" fill="currentColor"/>
+        <circle cx="165" cy="165" r="36" stroke="currentColor" stroke-width="28"/>
+      </g>
+      <mask id="network" maskUnits="userSpaceOnUse" x="0" y="0" width="330" height="330">
+        <rect width="330" height="330" fill="white"/>
+        <use xlink:href="#wave" color="black"/>
+        <circle cx="165" cy="165" r="22" fill="white"/>
+      </mask>
+    </defs>
+    <use xlink:href="#plate" fill="#ffffff" mask="url(#network)"/>
   </g>
   <g transform="translate(188 65.4) scale(1.63)" fill="#ffffff">
     <path transform="translate(0)" d="M33.4 13H22.7C22.2 10.1 20.1 8.8 16.4 8.8C13.1 8.8 11.4 10.1 11.4 11.9C11.4 14.3 14.3 14.9 20 16.1C28.3 17.8 34 20.2 34 27.7C34 35.5 27.2 40 17.2 40C6.8 40 .7 35.1 0 26.6H10.9C11.4 29.7 13.8 31.3 17.6 31.3C21.4 31.3 23.1 30 23.1 28.2C23.1 25.9 20.7 25.3 14 24C5.5 22.4 .7 19 .7 12.4C.7 5.2 6.9 0 16.6 0C26.3 0 32.7 4.7 33.4 13Z"/>

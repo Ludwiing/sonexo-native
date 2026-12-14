@@ -203,7 +203,7 @@ test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado
   assert.deepEqual([0,1,2,3].map(i=>ico[6+16*i]),[16,32,48,64]);
 });
 
-test('GitHub conserva la onda, los cuatro extremos y el nombre en blanco en ambos temas',()=>{
+test('GitHub muestra el squircle blanco en negativo y el nombre en ambos temas',()=>{
  const source=file=>readFileSync(new URL('../src/assets/'+file,import.meta.url),'utf8');
  const icon=source('sonexo-squircle.svg');
  const word=compile()['assets/sonexo-wordmark.svg'];
@@ -217,9 +217,15 @@ test('GitHub conserva la onda, los cuatro extremos y el nombre en blanco en ambo
  assert.deepEqual(ends.map(part=>part.match(/cx="(\d+)" cy="(\d+)"/).slice(1).map(Number)),
   [[28,113],[200,26],[304,127],[100,301]]);
  assert.match(icon,/<circle cx="165" cy="165" [^>]*stroke="currentColor"/);
+ const white=source('sonexo-squircle-white.svg');
+ const emblem=white.slice(white.indexOf('<defs>'),white.indexOf('</svg>')).replace(/\s+/g,' ').trim();
+ for(const part of network)assert.ok(white.includes(part));
+ assert.ok(white.includes(icon.match(/<path id="plate" [^>]+\/>/)[0]));
+ assert.ok(white.includes('<use xlink:href="#wave" color="black"/>'));
+ assert.ok(white.includes('<use xlink:href="#plate" fill="#ffffff" mask="url(#network)"/>'));
  for(const theme of ['light','dark']){
   const logo=source('sonexo-readme-'+theme+'.svg');
-  for(const part of network)assert.ok(logo.includes(part.replace('"currentColor"','"#ffffff"')));
+  assert.ok(logo.replace(/\s+/g,' ').includes(emblem));
   const lettering=logo.match(/<g [^>]+fill="#ffffff">([\s\S]+?)<\/g>/)[1];
   assert.deepEqual(lettering.match(/<path [^>]+\/>/g),letters);
   assert.doesNotMatch(logo,/gradient/i);
