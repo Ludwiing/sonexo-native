@@ -13,7 +13,7 @@ const idleOrbit=(()=>{
  }
  // Compartir el dibujo con la órbita. Durante la pausa o la espera
  // inicial basta un solo cuadro para todos los eventos de la barra.
- let seekFrame=0,pendingSeek=null;
+ let seekFrame=0,pendingSeek=null,rotationClock;
  function cancelSeek(){
   if(seekFrame)cancelAnimationFrame(seekFrame);
   seekFrame=0;pendingSeek=null;
@@ -21,7 +21,16 @@ const idleOrbit=(()=>{
  function seek(fraction){
   if(!Number.isFinite(fraction)||!currentSample?.t||currentSample.id!==graph?.root?.id||
      graph.disc||graph.atlas||!eligible())return;
-  pendingSeek={fraction,track:currentSample};
+  // El reproductor llama antes de enviar el salto al servicio. Tomar una
+  // sola referencia por pista respeta el giro heredado y la espera inicial.
+  if(rotationClock?.track!==currentSample){
+   const rate=pace(true)*speed;
+   const seconds=loopMotion.elapsed(performance.now());
+   const time=graph.planetTime||0;
+   const origin=time&&Number.isFinite(seconds)?time-rate*seconds:time;
+   rotationClock={track:currentSample,origin,rate};
+  }
+  pendingSeek={fraction:Math.max(0,Math.min(1,fraction)),track:currentSample};
   if(!seekFrame&&!frame&&!wake)seekFrame=requestAnimationFrame(drawSeek);
  }
  function drawSeek(){
@@ -29,7 +38,11 @@ const idleOrbit=(()=>{
   cancelSeek();
   if(!target||target.track!==currentSample||currentSample.id!==graph?.root?.id||
      graph.disc||graph.atlas||!eligible())return;
-  orbitZoom(0,expansion(target.fraction,1),target.fraction>=.5,loopMotion.duration,true);
+  const duration=loopMotion.duration;
+  const span=Number.isFinite(duration)&&duration>0?duration:30;
+  const {origin,rate}=rotationClock;
+  rotateTo(origin+target.fraction*span*rate);
+  orbitZoom(0,expansion(target.fraction,1),target.fraction>=.5,duration,true);
  }
  function playingHere(){
   if(!currentSample?.t||currentSample.id!==graph?.root?.id)return false;
@@ -50,7 +63,7 @@ const idleOrbit=(()=>{
   simplify(false);
  }
  function reset(){
-  stop();phase=0;
+  stop();phase=0;rotationClock=null;
   if(graph?.planetTime){delete graph.planetTime;explorer3d.clearFlat?.()}
   plane.classList.remove('flatOrbit');
   plane.style.removeProperty('--orbit-matrix');
@@ -80,6 +93,20 @@ const idleOrbit=(()=>{
   plane.style.setProperty('--orbit-matrix',matrix(a,b,c,d));
   plane.style.setProperty('--orbit-inverse',matrix(d/det,-b/det,-c/det,a/det));
   if(!plane.classList.contains('flatOrbit'))plane.classList.add('flatOrbit');
+ }
+ // Una sola proyección para el arrastre y la reproducción. La diferencia
+ // de fase permite rebobinar sin simular los cuadros intermedios.
+ function rotateTo(time){
+  const before=phase,seconds=time-(graph.planetTime||0);
+  graph.planetTime=time;
+  phase=(time*1000*2*Math.PI/period)%(8*Math.PI);
+  if(space){
+   const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
+   explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false,seconds);
+  }else{
+   if(time===0)explorer3d.clearFlat?.();
+   tiltMap();
+  }
  }
  function tick(now){
   if(!eligible()){stop();return}
@@ -111,26 +138,20 @@ const idleOrbit=(()=>{
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
    credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
    const elapsed=Math.max(0,now-last),playing=playingHere();
-   const ramp=Math.max(0,Math.min(1,(now-started)/2400));
-   const delta=Math.min(elapsed,150)*ramp*ramp*(3-2*ramp)*pace(playing)*speed;
-   const before=phase;
-   phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;
-   // Las órbitas avanzan a la misma velocidad real aunque se omitan cuadros.
-   graph.planetTime=(graph.planetTime||0)+delta/1000;
-   if(space){
-    const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
-    explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false,delta/1000);
-   }else tiltMap();
+   const dragging=typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
+   if(!pendingSeek&&!dragging){
+    const ramp=Math.max(0,Math.min(1,(now-started)/2400));
+    const delta=Math.min(elapsed,150)*ramp*ramp*(3-2*ramp)*pace(playing)*speed;
+    rotateTo((graph.planetTime||0)+delta/1000);
+   }
    // Conservar el orden de las pistas y la jerarquía de los árboles.
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
    if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
    }else if(pendingSeek){
     drawSeek();
-   }else if(typeof seeking!=='undefined'&&seeking){
-    explorer3d.render(true);
-   }else{
+   }else if(!dragging){
     // Si el usuario pausa, la apertura se queda en ese punto. La rotación
     // de fondo sigue disponible tras cinco segundos, incluso sin audio.
     const seconds=playing?loopMotion.elapsed(now):null;
@@ -173,6 +194,7 @@ const idleOrbit=(()=>{
  function sync(){
   if(root!==graph?.root||space!==explorer3d.enabled){
    // Conservar el reloj, la velocidad y la inclinación entre canciones.
+   rotationClock=null;
    if(graph?.carryOrbit&&space===explorer3d.enabled)cancelSeek();
    else reset();
    root=graph?.root;space=explorer3d.enabled;

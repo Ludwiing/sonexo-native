@@ -11,7 +11,9 @@ function planetMotion(time,index,depth,count){
  const speed=.21/(1+depth*.42);
  const wave=.25+.12*Math.cos(phase);
  const swing=Math.min(.22,1/Math.max(count,1));
- const t=Math.min(1,time/2),ease=t*t*(3-2*t);
+ // Al volver antes del arranque automático el tiempo orbital puede ser
+ // negativo. Mantener el giro con signo y la entrada dentro de [0,1].
+ const t=Math.min(1,Math.abs(time)/2),ease=t*t*(3-2*t);
  const turn=speed*time+swing*Math.sin(wave*time+phase)*ease;
  const radius=1+ease*(.012*Math.cos(phase+time*.19)-.016);
  return {turn,radius,ease};
@@ -154,7 +156,7 @@ function advanceTilt(state,angle,seconds){
   state.face=Math.round(angle/Math.PI)*Math.PI;
   angle-=state.face;
   const distance=Math.abs(angle)-maxOrbitTilt;
-  if(distance>seconds*.65)return state.face+angle-Math.sign(angle)*seconds*.65;
+  if(seconds>=0&&distance>seconds*.65)return state.face+angle-Math.sign(angle)*seconds*.65;
   // El redondeo al restar π puede dejar el cociente fuera de [-1,1].
   state.phase=Math.asin(limit(angle/maxOrbitTilt,-1,1));
  }

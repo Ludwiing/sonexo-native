@@ -18,7 +18,7 @@ function setup(space=false,sample={id:'song',t:'A'},project=null){
   requestAnimationFrame:fn=>{requests++;frames.set(++next,fn);return next},
   cancelAnimationFrame:id=>frames.delete(id),
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
-  currentSample:sample,streaming:{},streamPlaying:true,motion:{enabled:true},
+  currentSample:sample,streaming:{},streamPlaying:true,seeking:false,motion:{enabled:true},
   loopMotion:{duration:0,elapsed:()=>now/1000},
   explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint,seconds)=>{
    camera.time=(camera.time||0)+seconds;
@@ -39,7 +39,7 @@ function setup(space=false,sample={id:'song',t:'A'},project=null){
   events.changed();
  };
  const orbit=Function(...Object.keys(env),source+
-  '\nreturn Object.assign(idleOrbit,{play:(provider,running)=>{streaming=provider;streamPlaying=running;idleOrbit.sync()}})')(...Object.values(env));
+  '\nreturn Object.assign(idleOrbit,{hold:on=>{seeking=on},play:(provider,running)=>{streaming=provider;streamPlaying=running;idleOrbit.sync()}})')(...Object.values(env));
  function step(ms){
   now+=ms;
   for(const [id,t] of [...timers])if(now>=t.due){timers.delete(id);t.fn()}
@@ -459,5 +459,68 @@ test('Al cambiar a la siguiente canción no reinicia el giro, la rampa ni la esp
   assert(Math.abs(env.graph.planetTime-before-.08*.36)<1e-8);
   env.graph.root={id:'unrelated'};orbit.sync();
   assert(!orbit.moving);
+ }
+});
+
+test('La barra gira el mapa y los planetas en ambos sentidos incluso antes del inicio y en pausa',()=>{
+ for(const space of [false,true])for(const duration of [30,210,7200]){
+  const {env,orbit,step,camera}=setup(space);
+  env.loopMotion.duration=duration;
+  orbit.play({},false);
+  const at=f=>{
+   orbit.seek(f);
+   const angle=step(17);
+   assert(Math.abs(env.graph.planetTime-f*duration*.36)<1e-9);
+   if(space)assert(Math.abs(camera.time-env.graph.planetTime)<1e-9);
+   return [angle,camera.pitch,camera.shear,...(camera['--orbit-matrix']||[])];
+  };
+  const first=at(.25),amount=camera.amount;
+  const second=at(.75);
+  assert(Math.abs(amount-camera.amount)<1e-9);
+  assert.notDeepEqual(first,second);
+  at(1);at(0);
+  const rewind=at(.25);
+  first.forEach((v,i)=>assert(Math.abs(v-rewind[i])<1e-9));
+  assert(!orbit.moving);
+ }
+});
+
+test('Al sujetar la barra se detiene el avance y al soltarla se mantiene el tempo sin otro reloj',()=>{
+ for(const space of [false,true])for(const lightweight of [false,true]){
+  const {env,orbit,step,pending}=setup(space);
+  env.motion.lightweight=lightweight;
+  env.loopMotion.duration=180;
+  env.loopMotion.elapsed=()=>45;
+  orbit.sync();step(5000);
+  for(let i=0;i<50;i++)step(100);
+  const before=env.graph.planetTime;
+  orbit.hold(true);
+  orbit.seek(.5);orbit.seek(.9);orbit.seek(.75);step(100);
+  const target=env.graph.planetTime;
+  assert(Math.abs(target-before-90*.36)<1e-8);
+  for(let i=0;i<20;i++)step(100);
+  assert.equal(env.graph.planetTime,target);
+  assert.equal(pending(),1);
+  orbit.seek(.25);step(100);
+  assert(Math.abs(env.graph.planetTime-before)<1e-8);
+  orbit.hold(false);step(100);
+  assert(Math.abs(env.graph.planetTime-before-.036)<1e-8);
+ }
+});
+
+test('Rebobinar la inclinación 3D conserva la cara y el límite, sin deformar las órbitas',()=>{
+ const src=readFileSync(new URL('../src/features/explore3d/explore3d.js',import.meta.url),'utf8');
+ const {advanceTilt,planetMotion,maxOrbitTilt}=Function('limit',src.split('const explorer3d=')[0]+
+  ';return {advanceTilt,planetMotion,maxOrbitTilt}')((x,a,b)=>Math.min(b,Math.max(a,x)));
+ for(const face of [0,Math.PI]){
+  const state={};
+  const start=face+.24;
+  const back=advanceTilt(state,start,-62);
+  assert(Math.abs(back-face)<=maxOrbitTilt);
+  assert(Math.abs(advanceTilt(state,back,62)-start)<1e-9);
+ }
+ for(const time of [-500,-5,-1,0,1,5]){
+  const {ease,radius}=planetMotion(time,3,1,6);
+  assert(ease>=0&&ease<=1&&radius>.96&&radius<=1);
  }
 });
