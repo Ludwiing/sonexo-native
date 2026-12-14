@@ -69,8 +69,9 @@
 #playerTools #playerLoop:not([aria-pressed=true]) { background: transparent; border-color: transparent; color: #c6c6cf }
 #playerTools :is(.icon,a,#playSoundCloud):is(:hover,:focus-visible), #volumeButton[aria-expanded=true] { background: #ffffff14; color: var(--ink) }
 #player #playerTools :focus-visible { outline-offset: -2px }
-#playerTools { justify-content: center; gap: 32px }
-#songActions { justify-content: space-between; flex: 1 1 46%; max-width: 265px }
+#playerTools { justify-content: space-between; gap: 8px }
+#playerTools #playerStart { order: 1; margin-left: auto }
+#songActions { order: 2; justify-content: flex-end; flex: 0 1 auto; gap: 4px }
 #musicServices {
   flex: 0 1 auto;
   gap: 2px;
@@ -141,11 +142,11 @@
 }
 @container transport (max-width: 599px) {
   #playerTools { gap: 4px }
-  #playerTools #musicServices { flex: 4; max-width: 188px }
-  #playerTools #songActions { flex: 5 }
+  #playerTools #musicServices { flex: 0 1 174px }
+  #playerTools #songActions { flex: 0 1 216px }
   #playerTools #songActions .icon { flex: 1; min-width: 0; max-width: 43px }
   #playerTools #playerStart { width: 34px; height: 34px }
-  #playerTools #musicServices:has(+ [hidden]) { max-width: none }
+  #playerTools #musicServices:has(+ [hidden]) { flex-grow: 1 }
   #playerMain .playing b { font-size: 14px }
 }
 @container transport (max-width: 385px) {
@@ -203,11 +204,11 @@
 }
 @container transport (max-width: 599px) {
   #playerTools #musicServices:has([aria-current=true],[aria-expanded=true]) {
-    flex: 1 0 220px; max-width: max-content;
+    flex: 0 0 max-content;
   }
 }
 @container transport (max-width: 410px) {
-  #playerTools #musicServices:has([aria-current=true],[aria-expanded=true]) { flex: 1 0 50% }
+  #playerTools #musicServices:has([aria-current=true],[aria-expanded=true]) { flex: 0 0 50% }
   #musicServices:not(:has([aria-expanded=true])) [aria-current=true],
   #musicServices [aria-expanded=true] {
     flex-direction: column; gap: 0; font-size: 10px; line-height: 12px; padding-inline: 1px;

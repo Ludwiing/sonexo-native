@@ -137,6 +137,7 @@ const styles = [
   'features/player/music-services.css',
   'features/player/floating-video.css',
   'features/player/lyric-dock.css',
+  'features/player/transport-dock.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.

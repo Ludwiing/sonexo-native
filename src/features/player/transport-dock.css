@@ -1,0 +1,79 @@
+/* Distribuir el mismo iframe sin cambiar su padre ni interrumpir el audio.
+   El selector de alternativas sin video conserva su propia presentación. */
+#transportDock { display: contents }
+#transportDock:has(#youtubeDock:not([hidden],.floating) #youtubeFrame iframe) {
+  display: grid;
+  container: transport / inline-size;
+  position: fixed;
+  inset: auto 0 max(14px,env(safe-area-inset-bottom));
+  z-index: 22;
+  margin: auto;
+  width: min(784px, 100vw - 24px);
+  grid-template-columns: 200px minmax(0,1fr);
+  grid-template-rows: auto auto 1fr auto;
+  gap: 3px 14px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  background: #191a22fa;
+  border: 1px solid #ffffff24;
+  box-shadow: 0 8px 32px #0007;
+  border-radius: 22px;
+  & #mediaDock, & #mediaDock > #youtubeDock, & #player {
+    display: contents;
+    container-type: normal;
+  }
+  & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
+  & #youtubeFrame iframe { width: 200px; height: 200px }
+  & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
+  & #youtubeDock .videoTools { grid-area: 1 / 2; height: 38px; padding: 0; gap: 6px }
+  & #youtubeDock .videoTools #youtubeSize { color: var(--accent); width: 36px; height: 36px; background: #ffffff0e }
+  & #youtubeOptions { grid-area: 2 / 2; padding: 0; border: none }
+  & #playerMain { grid-area: 3 / 2 }
+  & #playerTools { grid-area: 4 / 2 }
+  & #playerTools #songActions { flex: 0 1 216px }
+  & #playerTools #songActions .icon { flex: 0 1 40px; min-width: 0 }
+  & #mediaDock #lyricDock:not([hidden]) {
+    position: absolute; inset: auto 0 calc(100% + 8px) auto; margin: 0;
+    width: min(100%,400px); height: min(36dvh,100dvh - 315px); border-radius: 17px;
+  }
+  @media (min-width:1280px) {
+    width: min(784px, 100vw - 658px);
+  }
+  @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+    grid-area: player; position: relative; inset: auto; place-self: center;
+    width: min(100% - 12px, 760px); margin: 0 0 4px;
+    padding: 6px; gap: 3px 6px;
+  }
+  @media (max-width: 680px) and (orientation: portrait) {
+    grid-template-rows: 38px 200px auto;
+    & #youtubeDock .videoTools { grid-area: 1 / 1 / 2 / 3 }
+    & #youtubeFrame { grid-area: 2 / 1 }
+    & #playerMain {
+      grid-area: 2 / 2; display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+      gap: 8px 0; justify-items: center;
+    }
+    & #playerMain .playing { grid-area: 1 / 1 / 2 / 7; width: 100%; text-align: center }
+    & #playerMain #prevAudio { grid-area: 2 / 1 / 3 / 3 }
+    & #playerMain #toggleAudio { grid-area: 2 / 3 / 3 / 5 }
+    & #playerMain #nextAudio { grid-area: 2 / 5 / 3 / 7 }
+    & #playerMain #volumeButton { grid-area: 3 / 2 / 4 / 4 }
+    & #playerMain #closeAudio { grid-area: 3 / 4 / 4 / 6 }
+    & #player #playerMain .icon { width: min(100%,40px) }
+    & #playerTools { grid-area: 3 / 1 / 4 / 3 }
+    & #mediaDock #lyricDock:not([hidden]) { width: 100%; height: var(--reader-height) }
+  }
+  @media (max-width:680px) and (orientation: landscape) {
+    & #playerMain { flex-wrap: wrap; justify-content: center }
+    & #playerMain .playing { flex-basis: 100%; order: -1 }
+    & #playerTools #musicServices:has([aria-current=true]) { flex: 0 1 48% }
+    & #playerTools #musicServices [aria-current=true] { flex-direction: column; font-size: 10px; gap: 0; padding: 0 }
+    & #mediaDock #lyricDock:not([hidden]) { height: max(80px,100dvh - 305px) }
+  }
+  @media (max-width: 680px) {
+    & #youtubeOptions { display: none }
+    & #youtubeDock .videoTools #youtubeSound { font-size: 0; flex: none; width: 34px }
+    & #youtubeSound [data-ic="volume"] { display: flex }
+    & #youtubeDock .videoTools #youtubeReplace { width: 34px; font-size: 0; padding: 0 }
+    & #youtubeDock .videoTools #youtubeReplace::before { content: '⋯'; font-size: 22px }
+  }
+}

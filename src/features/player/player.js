@@ -292,6 +292,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
   }
   if(provider){
    streaming=provider;
+   syncMusicServices();
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
    const fallback=(message,reason,code)=>{

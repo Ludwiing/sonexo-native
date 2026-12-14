@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ detach:'<rect x="2" y="7" width="15" height="14" rx="2"/><path d="M13 3h8v8M21 3 10 14"/>',
  soundcloud:'<path stroke-width="1.6" d="M1 14v2m2.7-4v5m2.7-7v7.5M9 8v9.5"/><path stroke="none" fill="currentColor" d="M11 18V6.4A6.2 6.2 0 0 1 20 11a3.55 3.55 0 1 1 0 7Z"/>',
  edit:'<path d="m4 15-1 6 6-1L21 8l-5-5L4 15zm9-9 5 5"/>',
  muted:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',
