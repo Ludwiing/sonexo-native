@@ -4,13 +4,19 @@ function dismiss(){
  cancelClick();
  ++panelVersion;
  if(overlay.hidden)return;
- overlay.hidden=true;panel.replaceChildren();
+ overlay.hidden=true;delete overlay.dataset.reader;panel.replaceChildren();
  app.inert=false;document.querySelector('header').inert=false;
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
  resumeLanguage();
 }
 function showPanel(title,icon,body,preserve=false){
- if(streaming===youtubePlayback)youtubePlayback.pause();
+ // La letra comparte la pantalla con el visor. Otros paneles lo cubren.
+ if(icon==='lyrics')overlay.dataset.reader='lyrics';
+ else{
+  delete overlay.dataset.reader;
+  if(streaming===youtubePlayback)youtubePlayback.pause();
+ }
+ panel.setAttribute('aria-modal',String(icon!=='lyrics'));
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;

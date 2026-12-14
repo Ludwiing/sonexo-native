@@ -330,8 +330,7 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     transform: none;
     margin-bottom: 54px;
   }
-  /* El visor pequeño se puede alternar entre las esquinas opuestas.
-     El visor amplio ocupa su propia fila si queda sitio para el mapa. */
+  /* El visor ocupa su propia fila si queda sitio para el mapa. */
   #youtubeDock, #youtubeDock.opposite {
     grid-area: map;
     position: relative;
@@ -341,10 +340,8 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     margin: max(6px,env(safe-area-inset-top)) 6px 0;
   }
   #youtubeDock.opposite { place-self: end start; margin: 0 6px 54px }
-  #youtubeDock.compact { width: 232px }
-  #youtubeDock.compact #youtubeMove { display: inline-flex }
   @media (min-height: 690px) {
-    #youtubeDock:not(.compact) {
+    #youtubeDock, #youtubeDock.opposite {
       grid-area: video;
       place-self: center;
       margin: 0 auto 6px;
@@ -377,7 +374,6 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
       width: clamp(206px,40vw,358px);
       margin: 0 4px;
     }
-    #youtubeDock.compact { width: clamp(206px,40vw,232px) }
     #player, body:has(#backdrop:not([hidden])) #player {
       width: min(570px, 100% - 10px);
       gap: 2px;
@@ -387,8 +383,13 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     #panel .scroll { padding-bottom: max(12px,env(safe-area-inset-bottom)) }
     @container (max-width: 410px) {
       #full, #rotateMap span { display: none }
+      #showLyrics ~ #seeTracks { width: 37px; padding: 0; gap: 0; font-size: 0 }
+      #showLyrics ~ #seeTracks svg { display: block }
       #rotateMap, #bestMatch { width: 38px; padding: 0; gap: 0; font-size: 0 }
       .bottom { left: 6px; right: 6px; gap: 4px }
+    }
+    @container (max-width: 360px) {
+      #playYouTube:has(+ #showLyrics) { width: 37px; padding: 0; gap: 0; font-size: 0 }
     }
     @container (max-height: 250px) {
       #plane .center .label, #plane .center .focus-actions { margin-top: 4px }

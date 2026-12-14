@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
+import {videoIdentity,catalogVideos} from '../src/data/youtube.js';
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
-const scripts=source('data/youtube.js')+'\n'+source('services/youtube-playback.js');
+const scripts=source('services/youtube-playback.js');
 const track=item(albums.find(a=>a.artist==='Coldplay'&&a.title==='Parachutes'),'Yellow');
 const other={artist:'José & Luz',title:'Otra',t:'Otra',a:{ids:{otra:'f5aec138-4f54-41cb-b10e-8e2b2ff55c72'}}};
 const video='yKNxeF4KMsY',custom='Test_id-123';
@@ -28,7 +29,7 @@ test('La canción central tiene un botón de YouTube visible y traducido junto a
 
 function setup({fetch=async()=>response(null),store=new Map()}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];
- const $=id=>nodes[id]??={hidden:true,replaceChildren(...children){this.children=children}};
+ const $=id=>nodes[id]??={hidden:true,focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
  const document={
   hidden:false,addEventListener:(type,fn)=>listeners[type]=fn,
   createElement:tag=>({tag,remove(){this.removed=true}}),head:{append:tag=>scriptsAdded.push(tag)}
@@ -48,7 +49,7 @@ function setup({fetch=async()=>response(null),store=new Map()}={}){
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,window,document,overlay,location:{origin:'https://sonexo.app'},
+  $,clean,window,document,overlay,videoIdentity,catalogVideos,location:{origin:'https://sonexo.app'},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
@@ -450,26 +451,25 @@ test('Cerrar un panel durante la preparación reanuda el inicio pendiente y dete
  overlay.hidden=true;late();assert.deepEqual(players[0].calls,['destroy']);
 });
 
-test('El bloqueo de audio permite arrancar silenciado y recuperar el sonido con un gesto',async()=>{
- const {api,callbacks,players,$,timers}=setup();
+test('Un bloqueo espera un toque en Reproducir con sonido sin intentar reproducir en silencio',async()=>{
+ const {api,callbacks,players,$,timers,events}=setup();
  await api.play(track,callbacks);
  const [p]=players;
- let muted=false;
- p.mute=()=>{muted=true};p.unMute=()=>{muted=false};p.isMuted=()=>muted;
+ p.mute=()=>p.calls.push('mute');p.unMute=()=>p.calls.push('sound');
  p.ready();p.events.onAutoplayBlocked();
- assert.equal(muted,true);assert.equal($('youtubeSound').hidden,false);
- assert.equal(p.calls.at(-1),'play');
- p.state(1);
- p.getPlayerState=()=>1;
+ assert.deepEqual(p.calls,['sound','play']);
+ assert.equal($('youtubeSound').hidden,false);
+ assert.match(events.at(-1)[1],/Reproducir con sonido/);
+ assert.equal(timers.size,0);
  $('youtubeSound').onclick();
- assert.equal(muted,false);
- for(const tick of [...timers])tick();
+ assert.deepEqual(p.calls,['sound','play','sound','play']);
+ p.state(1);
  assert.equal($('youtubeSound').hidden,true);
  assert.equal($('youtubeOpen').hidden,false);
  api.stop();assert.equal(timers.size,0);
 });
 
-test('El segundo bloqueo necesita un gesto y Play vuelve a pedir la misma grabación sin recrear el visor',async()=>{
+test('El bloqueo anterior a onReady permite un gesto en Play sin recrear el visor',async()=>{
  const {api,callbacks,players,timers,events}=setup();
  await api.play(track,callbacks);
  const [p]=players;
@@ -477,7 +477,7 @@ test('El segundo bloqueo necesita un gesto y Play vuelve a pedir la misma grabac
  p.loadVideoById=id=>p.calls.push(['load',id]);
  p.events.onAutoplayBlocked();p.ready();
  p.events.onAutoplayBlocked();p.events.onAutoplayBlocked();
- assert.equal(p.calls.filter(k=>k==='mute').length,1);
+ assert.deepEqual(p.calls,[]);
  assert.equal(timers.size,0);assert.match(events.at(-1)[1],/Pulsa/);
  api.resumeAudio();
  assert.deepEqual(p.calls.slice(-2),['sound',['load',video]]);
@@ -575,7 +575,7 @@ test('El avance del reloj cancela el aviso de atasco y un segundo atasco se vigi
  api.stop();
 });
 
-test('YouTube silenciado o con volumen cero ofrece Activar sonido aunque no avise del bloqueo',async()=>{
+test('YouTube arranca con sonido incluso si hereda el silencio o el volumen cero',async()=>{
  for(const muted of [true,false]){
   const {api,callbacks,players,$,timers}=setup();
   await api.play(track,callbacks);
@@ -583,11 +583,50 @@ test('YouTube silenciado o con volumen cero ofrece Activar sonido aunque no avis
   let silent=muted,vol=muted?65:0;
   p.isMuted=()=>silent;p.unMute=()=>silent=false;
   p.getVolume=()=>vol;p.setVolume=v=>vol=v;p.getPlayerState=()=>1;
-  p.ready();p.state(1);assert.equal($('youtubeSound').hidden,false);
-  $('youtubeSound').onclick();assert(!silent&&vol>0);
-  const [tick]=timers;tick();assert.equal($('youtubeSound').hidden,true);
+  p.ready();p.state(1);
+  assert(!silent);assert.equal(vol,muted?65:55);
+  assert.equal($('youtubeSound').hidden,true);
+  // El botón del iframe sigue pudiendo silenciar la reproducción a voluntad.
+  silent=true;
+  const [tick]=timers;tick();
+  assert(silent);assert.equal($('youtubeSound').hidden,false);
+  $('youtubeSound').onclick();tick();
+  assert(!silent);assert.equal($('youtubeSound').hidden,true);
   api.stop();assert.equal(timers.size,0);
  }
+});
+
+test('Un inicio forzado en silencio se pausa hasta que el navegador acepta la orden del usuario',async()=>{
+ const {api,callbacks,players,$,events,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ let muted=true,allowed=false;
+ p.isMuted=()=>muted;p.unMute=()=>{if(allowed)muted=false};
+ p.ready();p.state(1);p.state(2);
+ assert.equal(p.calls.at(-1),'pause');
+ assert.equal(events.some(([name])=>name==='playing'),false);
+ assert.equal($('youtubeSound').hidden,false);
+ assert.equal(timers.size,0);
+ allowed=true;
+ $('youtubeSound').onclick();p.state(1);
+ assert.equal(p.calls.at(-1),'play');
+ assert.equal(muted,false);assert.equal($('youtubeSound').hidden,true);
+ assert.equal(events.at(-2)[0],'playing');
+ api.stop();
+});
+
+test('Al cambiar de canción con el mismo iframe se activa el sonido antes de cargar el nuevo video',async()=>{
+ const {api,callbacks,players}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.unMute=()=>p.calls.push('sound');
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ const next={artist:'Drake',title:"God's Plan",t:"God's Plan",a:{}};
+ await api.play(next,callbacks);
+ assert.equal(players.length,1);
+ assert.deepEqual(p.calls,['sound','play','sound',['load','xpVfcZ0ZcFM']]);
+ api.stop();
 });
 
 test('La primera respuesta en pausa del SDK recibe la orden de inicio aunque no envíe el evento 2',async()=>{
@@ -664,4 +703,178 @@ test('El catálogo integrado reconoce Moves incluso cuando el servicio de búsqu
  await api.play({artist:'Shubh',title:'Moves',t:'Moves',a:{}},callbacks);
  assert.equal(requests.length,0);assert.equal(api.url,watch('raaqmralEZw'));
  api.stop();
+});
+
+test('Minimizar deja solo la barra y maximizar conserva el iframe, la posición y el silencio',async()=>{
+ const {api,callbacks,players,$,document,events,timers}=setup({store:new Map([['youtubeSize','small']])});
+ await api.play(track,callbacks);
+ const [p]=players,frame=p.frame;
+ let silent=false;
+ p.isMuted=()=>silent;p.unMute=()=>{silent=false;p.calls.push('unmute')};
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ silent=true;
+ const [tick]=timers;tick();
+ assert.equal($('youtubeMaximize').hidden,true);
+ $('youtubeSize').onclick();
+ assert.equal($('youtubeDock').hidden,true);
+ assert.equal($('youtubeMaximize').hidden,false);
+ assert.equal(document.activeElement,$('youtubeMaximize'));
+ assert.equal(events.at(-1)[0],'pause');
+ assert.equal(timers.size,0);
+ p.state(2);p.state(1);p.state(0);
+ assert.equal(p.calls.at(-1),'pause');
+ assert.equal(events.at(-1)[0],'pause');
+ $('youtubeMaximize').onclick();
+ assert.equal($('youtubeDock').hidden,false);
+ assert.equal($('youtubeMaximize').hidden,true);
+ assert.equal(document.activeElement,$('youtubeSize'));
+ assert.equal(players.length,1);
+ assert.equal($('youtubeFrame').children[0],frame);
+ assert.deepEqual(p.calls,['unmute','play','pause','pause','play']);
+ assert(silent);
+ p.state(1);
+ assert.deepEqual(events.at(-1),['progress',.25,240]);
+ api.stop();
+});
+
+test('Una pausa previa se conserva al maximizar y Play desde la barra abre el video',async()=>{
+ const {api,callbacks,players,$}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.state(1);p.state(2);
+ $('youtubeSize').onclick();
+ api.seek(.6);
+ assert.deepEqual(p.calls,['play','pause']);
+ $('youtubeMaximize').onclick();
+ assert.deepEqual(p.calls,['play','pause',[144,true]]);
+ $('youtubeSize').onclick();
+ api.resumeAudio();
+ assert.equal($('youtubeDock').hidden,false);
+ assert.equal(p.calls.at(-1),'play');
+ p.state(1);$('youtubeSize').onclick();
+ api.stop();
+ assert.equal($('youtubeMaximize').hidden,true);
+ assert.equal($('youtubeDock').hidden,true);
+ assert.equal(p.calls.at(-1),'destroy');
+});
+
+test('Minimizar durante la carga no agota el plazo ni inicia un video invisible',async()=>{
+ for(const ready of [false,true]){
+  const {api,callbacks,players,$,timers}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;
+  $('youtubeSize').onclick();
+  if(ready)p.ready();
+  assert.equal(timers.size,0);
+  assert.deepEqual(p.calls,['pause']);
+  $('youtubeMaximize').onclick();
+  if(!ready)p.ready();
+  assert.equal(p.calls.at(-1),'play');
+  p.state(1);$('youtubeSize').onclick();
+  p.events.onError({data:153});
+  assert.equal(api.issue(track),null);
+  await api.play(track,callbacks);
+  assert.equal($('youtubeMaximize').hidden,true);
+  assert.equal($('youtubeDock').hidden,false);
+  assert.equal(api.issue(track),null);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Laugh Now Cry Later admite el crédito de Lil Durk en la canción o el artista sin perder el segundo video',async()=>{
+ const {api,callbacks,requests,players}=setup();
+ const song=(artist,title)=>({artist,title,t:title,a:{}});
+ const title='Laugh Now Cry Later';
+ const v=song('Drake',title+' (feat. Lil Durk)');
+ for(const variant of [v,song('Drake',title),song('Drake',title+' [ft. Lil Durk]'),
+   song('Drake feat. Lil Durk',title),song('Drake & Lil Durk',title),song('Drake',title+' featuring Lil Durk')])
+  assert.equal(api.link(variant),watch('JFm7YDVlqnI'));
+ for(const suffix of [' (Remix)',' (Live)',' (feat. Lil Durk) (Remix)',' ft. Lil Durk - Live',' (feat. Otro)'])
+  assert.equal(api.link(song('Drake',title+suffix)),'');
+ assert.equal(api.link(song('Otro',v.title)),'');
+ await api.play(v,callbacks);
+ assert.equal(api.url,watch('JFm7YDVlqnI'));
+ players[0].events.onError({data:150});
+ assert.equal(api.url,watch('zbWpjizpJfI'));
+ assert.equal(requests.length,0);
+ api.stop();
+});
+
+test('El mapa de Drake tiene referencias para los temas relacionados incluso sin búsqueda externa',()=>{
+ const {api}=setup();
+ for(const [artist,title] of [['Drake','Wants and Needs (feat. Lil Baby)'],['Future','Life Is Good (feat. Drake)'],
+  ['J. Cole','In the Morning (feat. Drake)'],['Drake & Future','Jumpman'],['Bryson Tiller','Outta Time (feat. Drake)'],
+  ['Migos','Walk It Talk It (feat. Drake)'],['Meek Mill','Going Bad (feat. Drake)'],['Bulin 47','Bajo Mundo']]){
+  const ids=catalogVideos(videoIdentity(artist,title));
+  assert.equal(new Set(ids).size,2,title);
+  assert.equal(api.link({artist,title,t:title}),watch(ids[0]));
+ }
+});
+
+test('La letra permite iniciar y reanudar el mismo video',async()=>{
+ const {api,callbacks,players,overlay,events}=setup();
+ overlay.hidden=false;overlay.dataset={reader:'lyrics'};
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.state(1);
+ assert.equal(events.at(-2)[0],'playing');
+ api.pause();p.state(2);api.resumeAudio();p.state(1);
+ assert.deepEqual(p.calls,['play','pause','play']);
+ assert.equal(players.length,1);
+ api.stop();
+});
+
+test('Al regresar se recupera solo la sesión que estaba sonando. YouTube externo conserva el segundo',async()=>{
+ for(const action of ['return','paused','external']){
+  const {api,callbacks,players,$,document,listeners}=setup();
+  await api.play(track,callbacks);
+  const [p]=players;p.ready();p.state(1);
+  if(action==='external'){
+   $('youtubeOpen').onclick();
+   assert.equal($('youtubeOpen').href,watch(video)+'&t=60s');
+  }
+  if(action==='paused')api.pause();
+  document.hidden=true;listeners.visibilitychange();p.state(2);
+  assert.deepEqual(p.calls,['play','pause']);
+  document.hidden=false;listeners.visibilitychange();
+  assert.equal(p.calls.at(-1),action==='return'?'play':'pause');
+  api.stop();
+ }
+});
+
+test('El primer video arranca sin esperar por las alternativas y conserva su lugar al recibirlas',async()=>{
+ let finish;
+ const {api,callbacks,players,requests}=setup({fetch:()=>new Promise(done=>finish=done)});
+ const lists=[];
+ callbacks.options=(rows,id)=>lists.push([rows.map(row=>row.id),id]);
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ assert.deepEqual(lists,[[[video],video]]);
+ assert.equal(requests[0][0].searchParams.get('exclude'),video);
+ finish(response(custom));await flush();
+ assert.deepEqual(lists.at(-1),[[video,custom],video]);
+ assert.equal(players.length,1);
+ assert.equal(api.choose(track,custom),true);
+ await api.play(track,callbacks);
+ assert.equal(api.url,watch(custom));
+ api.stop();
+});
+
+test('El rechazo de la primera versión comparte la búsqueda pendiente y no reabre un visor cerrado',async()=>{
+ for(const close of [true,false]){
+  let finish;
+  const {api,callbacks,requests,players,events}=setup({fetch:()=>new Promise(done=>finish=done)});
+  let lists=0;
+  callbacks.options=()=>lists++;
+  await api.play(track,callbacks);
+  players[0].events.onError({data:101});
+  if(close)api.stop();
+  finish(response(custom));await flush();
+  assert.equal(requests.length,1);
+  assert.equal(lists,close?1:2);
+  assert.equal(api.url,close?'':watch(custom));
+  assert(!events.some(([name])=>name==='error'));
+  api.stop();
+ }
 });

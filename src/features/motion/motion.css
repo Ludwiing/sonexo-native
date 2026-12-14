@@ -237,3 +237,14 @@ main:not(.flowing) .soundscape { transform:none !important }
 .sleeping .signalLight, #stage:is(.drag,.gesturing) .signalLight {
   animation-play-state: paused;
 }
+
+/* En 2D, la malla completa y las conexiones giran en el mismo plano.
+   Las portadas y sus rótulos conservan la orientación de lectura. */
+#plane.flatOrbit :is(#nodes, #wires) {
+  transform-origin: 50% var(--orbit-center);
+  rotate: var(--orbit-turn);
+}
+#plane.flatOrbit .node > .unit {
+  transform-origin: 50% calc(var(--s) / 2);
+  rotate: calc(-1 * var(--orbit-turn));
+}

@@ -53,3 +53,64 @@
   .center #showLyrics ~ #seeTracks { width: 38px; font-size: 0; padding: 0; gap: 0 }
   .center #showLyrics ~ #seeTracks svg { display: block }
 }
+
+/* La letra se adapta al visor sin reinsertar el iframe ni tapar sus controles. */
+body:has(#backdrop[data-reader="lyrics"]):has(#youtubeDock:not([hidden])) {
+  --reader-width: min(440px, 49vw);
+  --reader-video: calc(100vw - var(--reader-width));
+  --reader-top: max(6px, env(safe-area-inset-top));
+}
+body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) {
+  z-index: 23;
+  position: fixed;
+  grid-area: auto;
+  margin: 0;
+  inset: var(--reader-top) auto auto calc(var(--reader-video) / 2);
+  transform: translateX(-50%);
+  width: min(540px, calc(var(--reader-video) - 20px - 2 * env(safe-area-inset-left)), 83dvh);
+}
+body:has(#backdrop[data-reader="lyrics"]) #youtubeMove { display: none }
+body:has(#youtubeDock:not([hidden])) #backdrop[data-reader="lyrics"] #panel {
+  width: var(--reader-width);
+  inset: 0 0 0 auto;
+  height: auto;
+  max-height: none;
+  border-radius: 0;
+}
+@media (min-width: 560px) {
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) {
+    top: max(var(--reader-top), calc(44dvh - min(152px, 23dvh) - 42px));
+  }
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) ~ #player {
+    position: fixed;
+    grid-area: auto;
+    inset: auto auto max(10px,env(safe-area-inset-bottom)) calc(var(--reader-video) / 2);
+    transform: translateX(-50%);
+    width: min(540px, calc(var(--reader-video) - 12px));
+    z-index: 22;
+  }
+  body:has(#youtubeDock:not([hidden])) #backdrop[data-reader="lyrics"] #details {
+    padding-bottom: max(20px,env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 780px), (max-height: 480px) {
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) ~ #player {
+    z-index: 18;
+    visibility: hidden;
+  }
+}
+@media (max-width: 559px) {
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeDock:not([hidden]) {
+    width: min(356px, 96vw);
+    left: 50%;
+  }
+  body:has(#backdrop[data-reader="lyrics"]) #youtubeOptions {
+    height: 45px;
+    scrollbar-width: none;
+  }
+  body:has(#youtubeDock:not([hidden])) #backdrop[data-reader="lyrics"] #panel {
+    width: 100%;
+    top: calc(var(--reader-top) + 294px);
+    border-radius: 20px 20px 0 0;
+  }
+}

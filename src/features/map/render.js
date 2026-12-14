@@ -305,6 +305,7 @@ function showBranches(continuous=false){
   plane.classList.toggle('deep',level>2.6);
   const c=graph.center,cz=limit(zoom,.32,1),center=graph.centerEl;
   center.style.top=graph.h/2+(c.y-graph.h/2)*Math.min(1,zoom)+'px';
+  if(!explorer3d.enabled)plane.style.setProperty('--orbit-center',center.style.top);
   center.style.transform='translate(-50%,-50%) scale('+cz+')';
  }
  if(changed){

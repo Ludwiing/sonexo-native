@@ -225,14 +225,15 @@
 
     <aside hidden id="youtubeDock" aria-label="Video de YouTube">
       <div class="videoTools">
-        <a id="youtubeOpen" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        <button id="youtubeSound" hidden>Activar sonido</button>
+        <a id="youtubeOpen" target="_blank" rel="noopener noreferrer" title="Continuar en YouTube desde aquí" aria-label="Continuar en YouTube desde aquí">YouTube ↗</a>
+        <button id="youtubeSound" hidden>Reproducir con sonido</button>
         <button id="youtubeReplace" aria-label="Otro video" title="Otro video">Otro video</button>
         <button class="icon" id="youtubeMove" aria-label="Mover video" title="Mover video" data-ic="compare"></button>
-        <button class="icon" id="youtubeSize" aria-label="Minimizar video" title="Minimizar video" data-ic="shrink"></button>
+        <button class="icon" id="youtubeSize" aria-label="Minimizar video" title="Minimizar video" aria-controls="youtubeDock" data-ic="shrink"></button>
         <button class="icon" id="youtubeClose" aria-label="Cerrar video" data-ic="x"></button>
       </div>
       <div id="youtubeFrame"></div>
+      <div id="youtubeOptions" role="group" aria-label="Videos disponibles" hidden></div>
     </aside>
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
       <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
@@ -244,6 +245,7 @@
         <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
       </div>
       <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
+      <button hidden class="icon" id="youtubeMaximize" aria-label="Maximizar video" title="Maximizar video" aria-controls="youtubeDock" data-ic="full"></button>
       <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
       <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>
       <button

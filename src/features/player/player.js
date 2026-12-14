@@ -58,7 +58,7 @@ function refreshPlayerLanguage(){
  if(fullProblem)fullProblem=(names[playbackSource()]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
- if(typeof syncVideoSize==='function')syncVideoSize();
+ if(typeof videoList!=='undefined')videoList.translate();
  const frame=$('youtubeFrame').querySelector('iframe');
  if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
  syncPlayer();
@@ -123,6 +123,8 @@ function syncPlayer(){
  $('prevAudio').disabled=position<=0;
  $('nextAudio').disabled=position>=queue.length-1;
  $('prevAudio').hidden=queue.length<2;syncLoop();loopMotion.sync();
+ if(typeof idleOrbit!=='undefined')idleOrbit.sync();
+ if(typeof audioSessionControls!=='undefined')audioSessionControls.sync();
 }
 function resetAudio(handoff,nextVideo){
  cancelPreviewPlan();
@@ -261,7 +263,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
   if(!previewOnly&&!provider&&typeof appleSessionProblem==='function'&&appleSessionProblem())
    return fullUnavailable(appleSessionProblem());
   if(provider){
-   if(playbackSource()==='youtube'&&!overlay.hidden)dismiss();
+   if(playbackSource()==='youtube'&&!overlay.hidden&&overlay.dataset?.reader!=='lyrics')dismiss();
    streaming=provider;
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
@@ -278,6 +280,9 @@ async function playAt(index,dir=1,previewOnly=false,video=false,fromVideo=false)
    };
    try{
     await provider.play(v,{
+     options(rows,id){
+      if(valid()&&provider===youtubePlayback)videoList.show(v,rows,id);
+     },
      blocked(){
       if(!valid())return;
       loadingSample=false;streamPlaying=false;
@@ -426,7 +431,10 @@ function bindPreview(){
   setPlaybackPosition(audio.duration?audio.currentTime/audio.duration:0,audio.duration);
  };
 }
-$('storeLink').onclick=()=>{if(isRunning())toggleAudio()};
+$('storeLink').onclick=()=>{
+ if(streaming===youtubePlayback)return youtubePlayback.openExternal($('storeLink'));
+ if(isRunning())toggleAudio();
+};
 $('listenMore').onclick=()=>accountPanel(singleVideo||videoFallback?'video':undefined);
 $('seek').oninput=()=>{
  const f=$('seek').value/100;

@@ -519,5 +519,10 @@ const explorer3d=(()=>{
   setTransform();
   notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };
- return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,syncLabel};
+ // El avance automático no cuenta como un gesto ni programa otro cuadro.
+ function drift(angle){
+  yaw=(yaw+angle)%(2*Math.PI);
+  render();
+ }
+ return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,syncLabel};
 })();

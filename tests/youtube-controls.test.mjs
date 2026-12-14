@@ -4,9 +4,7 @@ import test from 'node:test';
 const code=readFileSync(new URL('../src/features/player/youtube-controls.js',import.meta.url),'utf8');
 function page({service='',autoplay='on',restoring=false}={}){
  const saved={youtubeAutoplay:autoplay,playService:service},elements={},songs=[];
- const $=k=>elements[k]??={classList:{
-  toggle(k,v){return this[k]=v??!this[k]},contains(k){return !!this[k]}
- },setAttribute(k,v){this[k]=v}};
+ const $=k=>elements[k]??={};
  const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
   query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
   playbackChoice:()=>service,followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
@@ -27,10 +25,11 @@ test('El ranking no puede iniciar audio después de cambiar de selección o abri
   assert.deepEqual(p.songs,[]);
  }
 });
-test('Reducir y restaurar el visor solo cambia el tamaño y su botón',()=>{
- const {$,saved}=page(),button=$('youtubeSize');
- button.onclick();assert.equal(saved.youtubeSize,'small');assert.equal(button['aria-label'],'Maximizar video');
- button.onclick();assert.equal(saved.youtubeSize,'full');assert.equal(button['aria-label'],'Minimizar video');
+test('El botón de maximizar pertenece a la barra inferior y empieza oculto',()=>{
+ const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
+ const bar=html.match(/<aside hidden id="player"[^]*?<\/aside>/)[0];
+ assert.match(bar,/<button hidden [^>]*id="youtubeMaximize"[^>]*aria-label="Maximizar video"[^>]*aria-controls="youtubeDock"/);
+ assert.doesNotMatch(bar,/id="youtubeSize"/);
 });
 
 test('La lista muestra títulos, canales y versiones distintas y elige la opción solicitada',async()=>{

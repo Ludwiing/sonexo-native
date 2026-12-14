@@ -101,4 +101,11 @@ function zoomStep(direction){
  if(direction>0)travel(level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15));
  else travel(level<0?Math.min(0,levelFor(Math.max(1,zoom-.15))):Math.floor(level+.001)+1);
 }
-function fit(){cancelClick();if(graph){graph.awaiting=false;graph.inheritedLevel=0}level=ty=tx=0;explorer3d.reset();setTransform()}
+function fit(){
+ cancelClick();
+ if(graph){graph.awaiting=false;graph.inheritedLevel=0}
+ level=ty=tx=0;
+ if(typeof idleOrbit!=='undefined')idleOrbit.reset();
+ explorer3d.reset();setTransform();
+ if(typeof idleOrbit!=='undefined')idleOrbit.sync();
+}

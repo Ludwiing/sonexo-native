@@ -17,12 +17,11 @@
   #playYouTube ~ #seeTracks svg { display: block }
 }
 
-/* El video y los controles de YouTube permanecen completos y visibles.
-   Los botones de Sonexo están en una franja independiente. */
+/* Los botones de Sonexo están fuera del reproductor de YouTube. */
 #youtubeDock {
   position: fixed;
   right: 2.45%;
-  bottom: 96px;
+  bottom: max(104px, calc(90px + env(safe-area-inset-bottom)));
   width: clamp(356px, 28vw, 480px);
   z-index: 12;
   overflow: hidden;
@@ -83,9 +82,21 @@
   #youtubeDock { bottom: 77px }
   #youtubeDock.opposite { top: 4px; bottom: auto; left: 4px }
 }
+@media (min-width: 681px) and (max-width: 1080px) and (min-height: 501px) {
+  #youtubeDock { bottom: 170px }
+}
+@media (min-width: 681px) and (max-width: 1080px) and (min-height: 690px) {
+  #youtubeDock { top: calc(68px + env(safe-area-inset-top)); bottom: auto }
+}
 
-/* El recuadro reducido conserva el reproductor oficial y sus controles. */
-#youtubeDock.compact { width: 232px }
+/* Al minimizar, la barra conserva el espacio para el título y el artista. */
+#player #youtubeMaximize {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-radius: 10px;
+}
+#player #youtubeMaximize:hover { background: color-mix(in srgb, var(--accent) 24%, transparent) }
+#youtubeMaximize:not([hidden]) + #storeLink { display: none }
 #youtubeDock { container-type: inline-size }
 #youtubeDock .videoTools button { flex: none }
 @container (max-width: 324px) {
@@ -138,8 +149,7 @@
 .accountPanel .videoReason p { margin: 0 0 10px; color: var(--ink); font-size: 14px }
 .videoReason .chip { max-width: 100%; font-size: 13px; white-space: normal }
 
-/* El gesto de sonido queda fuera del iframe. No tapa el video ni los
-   controles de YouTube y cabe también en la vista reducida. */
+/* El gesto de sonido queda fuera del iframe. */
 #youtubeDock #youtubeSound {
   border-radius: 18px;
   font-size: 12px;
@@ -152,4 +162,56 @@
 }
 @container (max-width: 260px) {
   #youtubeDock #youtubeSound { width: 64px; font-size: 11px; padding: 2px }
+}
+
+/* La lista se desplaza sin cubrir el iframe ni abrir un diálogo. */
+#youtubeOptions {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+}
+#youtubeOptions :is(button,a) {
+  flex: none;
+  padding: 0 9px;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #dddde4;
+  gap: 5px;
+}
+#youtubeOptions button { background: #ffffff0d; max-width: 43% }
+#youtubeOptions button span { overflow: hidden; text-overflow: ellipsis }
+#youtubeOptions button .ic { width: 14px; height: 14px }
+#youtubeOptions button[aria-pressed=true] {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+#youtubeOptions :is(button,a):hover { background: #ffffff1a }
+#youtubeOptions :focus-visible { outline-offset: 1px }
+#youtubeDock #youtubeSound { flex: 1; min-width: 0; padding-inline: 5px }
+@container (max-width: 365px) {
+  #youtubeSound:not([hidden]) + #youtubeReplace { font-size: 0; padding: 0; width: 28px }
+  #youtubeSound:not([hidden]) + #youtubeReplace::before { content: '⋯'; font-size: 22px }
+}
+@container (max-width: 270px) {
+  #youtubeDock .videoTools .icon { width: 27px }
+  #youtubeDock #youtubeSound { font-size: 11px; padding: 2px }
+}
+@media (max-height: 360px) {
+  #youtubeOptions { padding-block: 1px }
+  #youtubeOptions :is(button,a) { height: 27px }
+}
+@media (min-width: 681px) and (min-height: 501px) {
+  #player:not([hidden]) ~ #toast { bottom: max(108px, calc(94px + env(safe-area-inset-bottom))) }
+}
+@media (min-width: 681px) and (max-width: 1080px) and (min-height: 501px) {
+  #player:not([hidden]) ~ #toast { bottom: 170px }
 }

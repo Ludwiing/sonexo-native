@@ -11,7 +11,7 @@ const row={lyrics:'[1]\n\n<script>2</script>\n3',instrumental:false,source:'http
 
 function setup(getLyrics,language='es'){
  const nodes={},play={},noop=()=>{},header={};
- const $=id=>nodes[id]??={hidden:true,focus:noop,addEventListener:noop};
+ const $=id=>nodes[id]??={hidden:true,dataset:{},focus:noop,addEventListener:noop,setAttribute:noop};
  Object.assign($('panel'),{
   querySelector:()=>play,
   replaceChildren(){this.innerHTML=''}
@@ -27,7 +27,7 @@ function setup(getLyrics,language='es'){
   ic:name=>'['+name+']',app:{},streaming:null,youtubePlayback:{},document:{querySelector:()=>header},
   cancelClick:noop,closeSearch:noop,syncPlayer:noop,loadArt:noop,resumeLanguage:noop};
  const api=localizedModule({language},...Object.keys(env),scripts+
-  '\nlet currentSample=null;return {open:openLyricReader,playing:v=>currentSample=v}')(...Object.values(env));
+  '\nlet currentSample=null;return {open:openLyricReader,playing:v=>currentSample=v,video:pause=>streaming=youtubePlayback={pause},showPanel}')(...Object.values(env));
  return {...api,$,play};
 }
 
@@ -115,4 +115,19 @@ test('El botón de la portada se limita a la canción central y conserva el nomb
  assert.doesNotMatch(render({...track,t:null}),/id="showLyrics"/);
  assert.doesNotMatch(render(track,0),/id="showLyrics"/);
  assert.match(source('index.html'),/id="playerLyrics"[^>]+data-ic="lyrics"/);
+});
+
+test('La letra deja sonar YouTube, incluso durante la carga. Los demás paneles pausan el visor',async()=>{
+ let count=0,finish;
+ const {open,video,$,showPanel}=setup(()=>new Promise(done=>finish=done));
+ video(()=>count++);
+ const pending=open(track);
+ assert.equal($('backdrop').dataset.reader,'lyrics');
+ assert.equal(count,0);
+ finish(row);await pending;
+ $('cross').onclick();
+ assert.equal(count,0);
+ assert.equal($('backdrop').dataset.reader,undefined);
+ showPanel('Ajustes','settings','');
+ assert.equal(count,1);
 });

@@ -16,9 +16,47 @@ const youtubePicks=[
   ["Drake","Hold On, We're Going Home","IC9gZ2nM9Vg"],
   ["Drake","Nice For What","U9BwWKXjVaI","1Jx4Dv269uE"],
   ["Drake","Nonstop","lJTRVX9R5EA","XNpGNykVZ6U"],
-  ["Drake","Laugh Now Cry Later","JFm7YDVlqnI","zbWpjizpJfI"],
+  ["Drake","Laugh Now Cry Later (feat. Lil Durk)","JFm7YDVlqnI","zbWpjizpJfI"],
+  ["Drake","Wants and Needs (feat. Lil Baby)","U6k5dIhB6AM","lKyYeghtfXc"],
   ["Drake","Started From the Bottom","RubBzkZzpUA","SLFN-XfeYXw"],
   ["Drake","Rich Flex","I4DjHHVHWAE","sllmR3TJd_w"],
+  ["Future","Life Is Good (feat. Drake)","l0U7SxXHkPY","lN_00XnCLgk"],
+  ["J. Cole","In the Morning (feat. Drake)","vsdLE_bgM3I","5K8ClLsM6uw"],
+  ["Drake & Future","Jumpman","drprt4Dft7Y","v4pblQ90_OY"],
+  ["Bryson Tiller","Outta Time (feat. Drake)","ebkurI0ij7Q","SC24lqbx5RE"],
+  ["Migos","Walk It Talk It (feat. Drake)","fGqdIPer-ms","uXpjTRF9piY"],
+  ["Meek Mill","Going Bad (feat. Drake)","S1gp0m4B5p8","4H7l0HjAxd4"],
+  ["Bulin 47","Bajo Mundo","ZTj5tz5A7E4","17TVW92RvVI"],
+  ["Thornhill","The Hellfire Club","cEfhtQFaLqU","bHy1CZjLi34"],
+  ["Thornhill","Leather Wings","pvW1_cgwgw0"],
+  ["Thornhill","Blue Velvet","9Ty32V6ja0Q","T0Ubfweiaxc"],
+  ["Thornhill","Arkangel","ew04Md9YUvk","87DbU_dHJTg"],
+  ["Thornhill","Valentine","TKBFcMZY-DU","S7mhyFJzeCE"],
+  ["Thornhill","Casanova","IEhfVxbpkSo","rk5h0B424mk"],
+  ["Thornhill","Something Terrible Came with the Rain","HWK3C1em32U"],
+  ["Thornhill","Hollywood","DN2BH-a20Ec","8DFgLJS4xTk"],
+  ["Thornhill","Raw","AK8LIlvnFS8","MMtqNVm5SJ4"],
+  ["Thornhill","Varsity Hearts","EXLcf3RR9tk","wqCLnbR8Rro"],
+  ["Thornhill","Heroine","NXjOaJOMxOg"],
+  ["Arm's Length","Funny Face","MpGbko4PluQ","-Ev-SqVElV0"],
+  ["Arm's Length","You Ominously End","VrhTYcsRfUw","cHYpcwkA3bE"],
+  ["Arm's Length","The Weight","3CRfswZzeqs"],
+  ["Arm's Length","The World","pIA2pOvWqR4","J0Z3WIJNGwQ"],
+  ["Arm's Length","Arm's Length","RF_ytKvrkHw"],
+  ["Arm's Length","Garamond","Yv6Wm1wDP74","rgGZIh7U2pA"],
+  ["Arm's Length","Object Permanence","7Piz6XtvHNs","Oyc8Yx5Lui0"],
+  ["Arm's Length","Overture","kGf9VjU9BtY","G50osETXg78"],
+  ["Arm's Length","Aries (Moth Song)","U2OStZFOlMk","mQJy217s75I"],
+  ["Arm's Length","Playing Mercy","AOL8TV7owTE","R02B_L2MAcg"],
+  ["Still Woozy","Baby","EelrlfjgT1I","HXaCPRsVJ30"],
+  ["Still Woozy","Again","J62mWzYb4_Y","9vWig1jbkys"],
+  ["Still Woozy","Forwards","yeikjB0Ve74","n1aEKJUK3cY"],
+  ["Still Woozy","Frida Kahlo","Y0imtNsjV6U","4BgX9vvBVH0"],
+  ["Still Woozy","All Your Life","-1wTtLyf79s","w25URjYijsA"],
+  ["Still Woozy","Big Fish","aViqwP3KqY0","WL2VpW_0JmU"],
+  ["Still Woozy","Run It Back","nadvVnMraO0"],
+  ["Still Woozy","Little Things","gcvjnYGewxg","L3vSvOY7jMs"],
+  ["Still Woozy","Houston","ryKKOjEwwQk"],
   ["Wham!","Last Christmas","E8gmARGvPlI","STuLEs-QOi4"],
   ["Mariah Carey","All I Want for Christmas Is You","yXQViqx6GMY","bXlk2q_kt3I"],
   ["Ariana Grande","Santa Tell Me","nlR0MkrRklg","jnXxxKZ57Tw"],
@@ -419,3 +457,38 @@ const youtubePicks=[
   ["Coldplay","Amsterdam","kr4DNZz_8zI"],
   ["Arctic Monkeys","505","KfEEm4Zx-EU"],
 ];
+
+// Las tiendas pueden mover el invitado entre título e intérprete. Solo
+// separar créditos explícitos, conservando subtítulos y versiones.
+const videoText = value => String(value ?? '').normalize('NFKD').toLowerCase()
+  .replace(/[\u0300-\u036f’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function videoIdentity(artist, title) {
+  const guests=new Set();
+  function credit(whole,name) {
+    const guest=videoText(name);
+    if (!guest || /\b(remix|live|en vivo|acoustic|instrumental|cover|version|edit|slowed|sped up)\b/.test(guest)) return whole;
+    guests.add(guest);
+    return ' ';
+  }
+  const base=s=>videoText(String(s ?? '')
+    .replace(/[([]\s*(?:feat(?:uring)?|ft|with|con)\.?\s+([^()[\]]+)[)\]]/gi,credit)
+    .replace(/\s+(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+)$/i,credit));
+  return {artist:base(artist),title:base(title),guest:[...guests].join(' ')};
+}
+
+const catalogVideos=(()=>{
+  const index=new Map();
+  for(const [artist,title,...ids] of youtubePicks){
+    const song=videoIdentity(artist,title);
+    const row={guest:song.guest,ids};
+    index.set(song.artist+'|'+song.title,row);
+    if(song.guest)index.set(song.artist+' '+song.guest+'|'+song.title,row);
+  }
+  return ({artist,title,guest})=>{
+    const row=index.get(artist+'|'+title);
+    if(!row || guest&&row.guest&&guest!==row.guest)return [];
+    return row.ids;
+  };
+})();
+
+export {videoIdentity,videoText,catalogVideos};

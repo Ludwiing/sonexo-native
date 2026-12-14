@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 const mbid='d8814d65-e53a-4f81-9bcf-cbb2bb134214',video='abcdefgh_12';
 const title='Do I Wanna Know?',artist='Arctic Monkeys';
 const query='?'+new URLSearchParams({title,artist}),direct=query+'&mbid='+mbid;
+// Si el enlace integrado ya falló, el servidor debe resolver fuentes externas.
+const withoutCatalog='&exclude=bpOSxM0rNPM';
 const row={id:mbid,title,'artist-credit':[{name:artist}],video:true};
 const rel=(resource,props={})=>({type:'free streaming',url:{resource},...props});
 const item=(name,channel='ArcticMonkeysVEVO',id=video)=>({
@@ -109,13 +111,13 @@ test('Un MBID permite un vínculo exacto, comparte solicitudes y nunca devuelve 
   assert.equal(calls.length,1);
   const {url,options}=calls[0];
   assert.equal(url.pathname,'/ws/2/recording/'+mbid);
-  assert.equal(url.searchParams.get('inc'),'artist-credits url-rels');
+  assert.equal(url.searchParams.get('inc'),'artist-credits url-rels recording-rels');
   assert.match(options.headers['User-Agent'],/sonexo.app/);
 });
 test('Sin clave busca el videoclip en MusicBrainz y valida el crédito al consultar sus vínculos',async t=>{
   const {get,calls}=await mock(t,[{recordings:[row]},{
     ...row,'artist-credit':[{name:'Otra banda'}],relations:[rel('https://youtu.be/'+video)]}]);
-  assert.deepEqual((await get()).data,{id:null});
+  assert.deepEqual((await get(query+withoutCatalog)).data,{id:null});
   assert.equal(calls.length,3);
   assert.equal(calls[2].url.hostname,'www.theaudiodb.com');
   assert.match(calls[0].url.searchParams.get('query'),/video:true/);
@@ -149,9 +151,9 @@ test('No filtra errores de los proveedores ni agota la cuota durante una ráfaga
 });
 test('Respeta el plazo de MusicBrainz antes de buscar más alternativas tras una respuesta 429',async t=>{
   const {get,calls}=await mock(t,[new Response(null,{status:429,headers:{'Retry-After':'30'}})]);
-  assert.deepEqual((await get(direct+'&details=1')).data,{id:null});
-  assert.deepEqual((await get(query)).data,{id:null});
-  assert.deepEqual(calls.map(c=>c.url.hostname),['musicbrainz.org','www.theaudiodb.com']);
+  assert.deepEqual((await get(direct+withoutCatalog+'&details=1')).data,{id:null});
+  assert.deepEqual((await get(query+withoutCatalog)).data,{id:null});
+  assert.deepEqual(calls.map(c=>c.url.hostname),['musicbrainz.org','www.theaudiodb.com','en.wikipedia.org']);
 });
 test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia',async t=>{
   const {get,calls}=await mock(t,[],'dummy-key');
@@ -170,10 +172,10 @@ test('TheAudioDB exige artista, canción y enlace seguro y comparte el respaldo 
     {...song,strMusicVid:'https://www.youtube.com.example.org/watch?v=also_valid1'},
     song,{...song,strMusicVid:'https://www.youtube.com/watch?v='+video}
   ]}]);
-  const [brief,details]=await Promise.all([get(),get(query+'&details=1')]);
+  const [brief,details]=await Promise.all([get(query+withoutCatalog),get(query+withoutCatalog+'&details=1')]);
   assert.deepEqual(brief.data,{id:video});
   assert.deepEqual(details.data,{id:video,candidates:[{id:video,title,channel:''}]});
-  assert.deepEqual((await get(query+'&exclude='+video)).data,{id:null});
+  assert.deepEqual((await get(query+withoutCatalog+','+video)).data,{id:null});
   assert.equal(calls.length,2);
   const {url,options}=calls[1];
   assert.equal(url.origin+url.pathname,'https://www.theaudiodb.com/api/v1/json/123/searchtrack.php');
@@ -278,4 +280,119 @@ test('Reconoce parámetros separados de la ruta en adaptadores de servidor y ace
   assert.equal(result.statusCode,200);assert.equal(result.data.id,video);
   await handler({url:'/api/youtube',query:{title:['X','Y'],artist:'Drake'},method:'GET'},result);
   assert.equal(result.statusCode,400);assert.equal(calls.length,1);
+});
+
+test('El servidor recupera ambas referencias de Drake aunque no haya vínculos externos',async t=>{
+  const {get,calls}=await mock(t,[{recordings:[]}]);
+  const title='Laugh Now Cry Later (feat. Lil Durk)';
+  const base='?'+new URLSearchParams({artist:'Drake',title});
+  const result=await get(base+'&details=1');
+  const ids=['JFm7YDVlqnI','zbWpjizpJfI'];
+  assert.deepEqual(result.data,{id:ids[0],alternatives:[ids[1]],candidates:ids.map(id=>({id,title,channel:''}))});
+  assert.deepEqual((await get(base+'&exclude='+ids[0])).data,{id:ids[1]});
+  assert.deepEqual((await get(base+'&exclude='+ids.join(','))).data,{id:null});
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].url.searchParams.get('t'),'laugh now cry later');
+});
+
+test('Las búsquedas públicas separan al invitado sin aceptar otra versión o intérprete',async t=>{
+  const guest='Invitado';
+  const song={strArtist:'Grupo',strTrack:'Mi tema',strMusicVid:'https://youtu.be/'+video};
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[
+    {...song,strTrack:'Mi tema (feat. Otro)',strMusicVid:'https://youtu.be/also_valid1'},
+    {...song,strTrack:'Mi tema (feat. Invitado) (Live)',strMusicVid:'https://youtu.be/another_id2'},song]}]);
+  const search=(artist,title)=>get('?'+new URLSearchParams({artist,title}));
+  assert.deepEqual((await search('Grupo','Mi tema (feat. '+guest+')')).data,{id:video});
+  assert.deepEqual((await search('Grupo ft. '+guest,'Mi tema')).data,{id:video});
+  assert.equal(calls.length,2);
+  assert.deepEqual(Object.fromEntries(calls[1].url.searchParams),{s:'grupo',t:'mi tema'});
+});
+
+test('La búsqueda oficial acepta un crédito tras Official Music Video y descarta un remix',async t=>{
+  const {get,calls}=await mock(t,[{recordings:[]},{items:[
+    item('Drake - Laugh Now Cry Later (Remix) ft. Lil Durk','DrakeVEVO','also_valid1'),
+    item('Drake - Laugh Now Cry Later (Official Music Video) ft. Lil Durk','DrakeVEVO',video)
+  ]},{items:[playable(video),playable('also_valid1')]}],'test-key');
+  const result=await get('?artist=Drake&title=Laugh+Now+Cry+Later+%28feat.+Lil+Durk%29');
+  assert.equal(calls[1].url.searchParams.get('q'),'drake laugh now cry later');
+  assert.equal(calls[2].url.searchParams.get('id'),video);
+  assert.deepEqual(result.data,{id:video});
+});
+
+test('Sigue la relación de videoclip desde la grabación de audio y vuelve a validar su identidad',async t=>{
+  const clip='badb489a-5609-4ec8-9c7a-f2c54f23afd1';
+  const link={type:'music video',direction:'forward',recording:{id:clip}};
+  const {get,calls}=await mock(t,[
+    {...row,video:false,relations:[link,link]},
+    {...row,id:clip,relations:[rel('https://youtu.be/'+video)]}
+  ]);
+  assert.deepEqual((await get(direct+withoutCatalog)).data,{id:video});
+  assert.equal(calls.length,2);
+  assert(calls[1].url.pathname.endsWith(clip));
+});
+
+test('Wikipedia solo amplía la lista sin clave y confirma como máximo dos IDs únicos con oEmbed',async t=>{
+  const link=id=>({url:'https://www.youtube.com/watch?v='+id});
+  const pages=[{index:2,extlinks:[link('another_id2')]},{index:1,extlinks:[
+    {url:'https://www.youtube.com.evil.test/watch?v='+video},link('also_valid1'),link('also_valid1'),
+    {url:'https://www.youtube.com/watch?v='+video+'&v=another_id2'},link(video)
+  ]}];
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[]},{query:{pages}},
+    {title,author_name:'Otra banda'},{title,author_name:artist,html:'<script>unsafe</script>'}]);
+  const base=query+withoutCatalog;
+  assert.deepEqual((await get(base)).data,{id:null});
+  assert.equal(calls.length,2);
+  const results=await Promise.all([get(base+'&details=1'),get(base+'&details=1')]);
+  for(const r of results)assert.deepEqual(r.data,{id:video,candidates:[{id:video,title,channel:artist}]});
+  assert.deepEqual((await get(base+','+video+'&details=1')).data,{id:null});
+  assert.equal(calls.length,5);
+  assert.equal(calls[2].url.origin+calls[2].url.pathname,'https://en.wikipedia.org/w/api.php');
+  assert.equal(calls[2].url.searchParams.get('gsrsearch'),'intitle:"do i wanna know" arctic monkeys');
+  assert.match(calls[2].options.headers['User-Agent'],/sonexo.app/);
+  assert.deepEqual(calls.slice(3).map(c=>c.url.searchParams.get('url')),[link('also_valid1').url,link(video).url]);
+  for(const {url,options} of calls.slice(3)){
+    assert.equal(url.origin+url.pathname,'https://www.youtube.com/oembed');
+    assert.equal(options.redirect,'error');
+    assert.ok(options.signal);
+  }
+});
+
+test('Wikipedia queda fuera de las consultas con clave',async t=>{
+  const {get,calls}=await mock(t,[{recordings:[]},{items:[]},{track:[]}],'private-test-key');
+  assert.deepEqual((await get(query+'&details=1')).data,{id:null});
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url.hostname,'www.theaudiodb.com');
+});
+
+test('Un 429 de Wikipedia suspende esa fuente para otras canciones',async t=>{
+  const {get,calls}=await mock(t,[new Response(null,{status:429}),{track:[]},
+    new Response(null,{status:429}),{track:[]}]);
+  for(const name of ['Tema uno','Tema dos']){
+    const data=await get('?'+new URLSearchParams({title:name,artist,details:1}));
+    assert.deepEqual(data.data,{id:null});
+  }
+  assert.deepEqual(calls.map(c=>c.url.hostname),[
+    'musicbrainz.org','www.theaudiodb.com','en.wikipedia.org','www.theaudiodb.com'
+  ]);
+});
+
+test('El plazo de Wikipedia se cuenta desde el inicio de la consulta e incluye oEmbed',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const wiki={then(resolve){
+    now+=6401;
+    resolve({query:{pages:[{extlinks:[{url:'https://youtu.be/'+video}]}]}});
+  }};
+  const {get,calls}=await mock(t,[{recordings:[]},{track:[]},wiki,{title,author_name:artist}]);
+  assert.deepEqual((await get(query+withoutCatalog+'&details=1')).data,{id:null});
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url.hostname,'en.wikipedia.org');
+});
+
+test('Arkangel abre las dos opciones de Thornhill sin esperar servicios externos',async t=>{
+  const {get,calls}=await mock(t);
+  const {data}=await get('?artist=Thornhill&title=Arkangel&details=1');
+  assert.equal(calls.length,0);
+  assert.equal(data.id,'ew04Md9YUvk');
+  assert.deepEqual(data.alternatives,['87DbU_dHJTg']);
 });

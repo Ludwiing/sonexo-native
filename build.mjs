@@ -45,6 +45,7 @@ const scripts = [
   'features/player/next-in-loop.js',
   'features/player/affinity-loop.js',
   'features/player/loop-motion.js',
+  'features/player/audio-session.js',
   'features/player/player.js',
   'data/seasonal.js',
   'data/chart-artists.js',
@@ -89,6 +90,7 @@ const scripts = [
   'features/search/artist-hits.js',
   'features/search/search.js',
   'features/mobile/menu.js',
+  'features/motion/idle-orbit.js',
   'main.js',
 ];
 
@@ -142,7 +144,11 @@ export function compile() {
     (!a.tempos || a.tempos.length === a.tracks.length))) {
     throw Error('Metadatos de álbum incompletos');
   }
-  const bundle = files => files.map(file => '/* ' + file + ' */\n' + source(file)).join('\n');
+  const bundle = files => files.map(file => {
+    const code=source(file);
+    // El catálogo de videos se importa también desde la función de Vercel.
+    return '/* ' + file + ' */\n' + (file==='data/youtube.js' ? code.replace(/^export \{[^}]+\};$/m,'') : code);
+  }).join('\n');
   const js = [
     "(() => {\n'use strict';",
     'const SEED = ' + JSON.stringify(catalog) + ';',
