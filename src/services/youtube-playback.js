@@ -103,7 +103,8 @@ const youtubePlayback=(()=>{
    ids.push(...suggestions);
    if(recent.size>=100)recent.delete(recent.keys().next().value);
    // Conservar también los enlaces anteriores para abrirlos fuera del visor.
-   const merged=[...new Set([...ids,...(prior?.ids||[])])].slice(0,10);
+   const playing=current?.key===job.key&&!current.recovering&&job.exclude.includes(current.id)?[current.id]:[];
+   const merged=[...new Set([...playing,...ids,...(prior?.ids||[])])].slice(0,10);
    for(const id of details.keys())if(!merged.includes(id))details.delete(id);
    recent.set(job.key,{ids:merged,details,expanded:!!job.exclude.length,
     expires:Date.now()+(merged.length?900000:15000)});
@@ -136,6 +137,14 @@ const youtubePlayback=(()=>{
   if(!v?.t)return [];
   const issue=lastIssue?.key===key(v)?lastIssue:null;
   const rows=options(v),failed=failedIds(v);
+  // «Otro video» puede descubrir más vínculos aunque el primer resultado
+  // ya esté sonando. Excluirlo solo de la consulta, nunca del reproductor.
+  const more=!refresh&&!issue&&current?.key===key(v)&&!current.recovering&&
+   rows.length===1&&rows[0].id===current.id&&!cached(v)?.expanded;
+  if(more){
+   await find(v,owner,[rows[0].id]);
+   return options(v);
+  }
   if(!refresh&&cached(v)&&rows.some(row=>!failed.includes(row.id)))return rows;
   // Una búsqueda vacía o fallida se repite solo al pulsar «Volver a buscar».
   // Si ya hay alternativas disponibles, presentarlas de inmediato.
@@ -395,7 +404,7 @@ const youtubePlayback=(()=>{
   const reuse=handoff;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
-  const run=current={standard,onPause:cb.pause,title:v.title};
+  const run=current={key:k,standard,onPause:cb.pause,title:v.title};
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);

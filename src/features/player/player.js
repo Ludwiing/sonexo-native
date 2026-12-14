@@ -116,7 +116,7 @@ function syncPlayer(){
  const mix=$('playMix');
  if(mix){
   const on=running&&queueId===mix.dataset.queue;
-  mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):tr('Reproducir similares','Play similar songs'));
+  mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):mix.dataset.personal?tr('Reproducir playlist','Play playlist'):tr('Reproducir similares','Play similar songs'));
  }
  $('toggleAudio').innerHTML=ic(running?'pause':'play');
  $('toggleAudio').setAttribute('aria-label',awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));

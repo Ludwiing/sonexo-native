@@ -75,7 +75,7 @@ const profileSession=(()=>{
   mark(action==='login'||action==='register');
   if(current){
    for(const key of ['heard','recent','lastVideo','playService','chartRotation']){
-    try{sessionStorage.removeItem(prefix()+key)}catch{}
+    try{(key==='lastVideo'?localStorage:sessionStorage).removeItem(prefix()+key)}catch{}
    }
   }
   location.reload();

@@ -104,3 +104,12 @@ test('La playlist conserva títulos y porcentajes al cambiar el idioma',()=>{
   assert.equal(a.view.body,initial);
  }
 });
+
+test('La playlist personal muestra las escuchas y conserva el acceso a la biblioteca',()=>{
+ const a=setup(),track=a.item(a.SEED[0],a.SEED[0].tracks[2]);
+ a.showMix({title:'Escuchadas',collectionId:'personal',tracks:[track]});
+ assert.equal(a.$('playMix').dataset.personal,'true');
+ assert.match(a.view.body,/Reproducir playlist/);
+ assert.match(a.view.body,/Volver a mi biblioteca/);
+ assert.doesNotMatch(a.view.body,/Sin datos|mixAffinity/);
+});

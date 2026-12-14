@@ -1225,3 +1225,19 @@ test('El visor limita los reintentos automáticos sin repetir videos rechazados'
  assert.equal(events.filter(e=>e[0]==='error').length,1);
  assert.equal(api.url,'');
 });
+
+test('Otro video amplía una respuesta única sin cambiar la canción en curso ni gastar otra consulta al reabrir',async()=>{
+ let count=0;
+ const {api,requests,callbacks,players}=setup({fetch:async()=>response(++count===1?custom:video)});
+ await api.play(other,callbacks);
+ players[0].ready();players[0].state(1);
+ assert.equal(requests.length,1);
+ for(let i=0;i<2;i++){
+  assert.deepEqual((await api.candidates(other)).map(row=>row.id),[custom,video]);
+  assert.equal(api.url,watch(custom));
+  assert.equal(requests.length,2);
+  assert.equal(requests[1][0].searchParams.get('exclude'),custom);
+ }
+ assert.equal(players.length,1);
+ api.stop();
+});

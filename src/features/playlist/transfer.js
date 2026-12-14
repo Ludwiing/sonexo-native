@@ -12,7 +12,7 @@ async function copyList(data){
   notify(tr('Copia el texto seleccionado.','Copy the selected text.'));
  }
 }
-function showTransfer(service,data){
+function showTransfer(service,data,original){
  const apple=service==='apple',name=apple?'Apple Music':'Spotify';
  const configured=apple?!!services.appleToken:!!services.spotifyId;
  const detail='<div class="instructions transfer"><h3>'+esc(data.title)+'</h3><p>'+mixCount(data.tracks.length)+tr(' para ',' for ')+name+'</p>'+
@@ -25,11 +25,11 @@ function showTransfer(service,data){
  '<button id="backToMix" class="smallLink">'+tr('Volver a mi playlist','Back to my playlist')+'</button></div>';
  showPanel(tr('Enviar a ','Send to ')+name,'mix',detail);
  $('copyList').onclick=()=>copyList(data);$('downloadList').onclick=()=>downloadList(data);
- $('backToMix').onclick=()=>{const list=savedMix();if(list)showMix(list);else dismiss()};
+ $('backToMix').onclick=()=>{const list=original||savedMix();if(list)showMix(list);else dismiss()};
  if(!configured){
   if(apple&&services.appleServer){
    const version=panelVersion;
-   refreshAppleService().then(ok=>{if(ok&&panelVersion===version)showTransfer(service,data)});
+   refreshAppleService().then(ok=>{if(ok&&panelVersion===version)showTransfer(service,data,original)});
   }
   return;
  }

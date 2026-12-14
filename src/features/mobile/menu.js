@@ -44,7 +44,7 @@ $('searchZone').addEventListener('keydown',ev=>{
  dismissMusicSearch();
 });
 
-// En vertical el logo y el cubo acompañan al zoom. Al girar se conservan
+// En vertical el logo y el cubo acompañan a Girar. Al girar se conservan
 // los mismos botones, con sus acciones, idioma y estado de selección.
 const phoneTabs=window.matchMedia?.('(max-width: 680px) and (orientation: portrait)');
 if(phoneTabs){
@@ -145,7 +145,9 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   buttons.push('<label class="mobileLanguage">'+ic('earth')+'<span>'+esc(language.getAttribute('aria-label'))+
    '</span><select>'+options.join('')+'</select></label>');
  }
- showPanel(title,icon,'<div class="mobileMenu">'+buttons.join('')+'</div>');
+ const account=icon==='more'&&typeof accountEntry==='function'?accountEntry():'';
+ showPanel(title,icon,'<div class="mobileMenu">'+account+buttons.join('')+'</div>');
+ if(account)$('openProfile').onclick=()=>profilePanel();
  if(withLanguage){
   const picker=panel.querySelector('.mobileLanguage select');
   picker.value=language.value;
@@ -162,7 +164,7 @@ $('mobileMore').onclick=()=>{
  const offscreen=id=>!$(id).getClientRects().length;
  const items=[
   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
-  ['musicAccount','account'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
+  ['musicAccount','music'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
   ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
   ['saved','bookmark'],['history','history'],['in','plus'],['out','minus'],
   ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[]),
