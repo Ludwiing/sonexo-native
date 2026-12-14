@@ -788,22 +788,42 @@ test('Cada planeta cambia de lado respecto al centro incluso durante el arrastre
  }finally{setQuickMap(false);toggle.onclick()}
 });
 
-test('Al ampliar el campo, el primer anillo se expande también en píxeles y vuelve al mismo radio',()=>{
- for(const [w,h] of [[393,440],[393,739],[1366,820]]){
+test('La distancia proyectada y el tamaño de cada portada siguen el zoom de la cámara',()=>{
+ for(const [w,h] of [[393,440],[393,739],[1024,768],[1366,820]]){
   const g=geometry(w,h,8),records=g.spots.map(p=>({...p,depth:0}));
   const net={w,h,g,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)],planetTime:5};
-  const radius=amount=>{
-   net.orbitAmount=amount;
-   const level=.58*amount,cam=mapCamera(net,layerScale(0,level),level,.1,.2,.03);
-   return records.map((p,i)=>cam.point(p,i).rx);
+  // Congelar la rotación para aislar el desplazamiento causado por la cámara.
+  const project=zoom=>{
+   const level=Math.log(zoom)/Math.log(.73),cam=mapCamera(net,zoom,level,.1,.2,.03);
+   return records.map((p,i)=>{
+    const q=cam.point(p,i);
+    return {radius:Math.hypot(q.x-cam.center.x,q.y-cam.center.y),size:q.size};
+   });
   };
-  const start=radius(0);
-  let before=start;
-  for(const fraction of [.15,.5,.85,1]){
-   const now=radius(fraction);
-   assert(now.every((r,i)=>r>before[i]));
-   before=now;
+  const start=project(1);
+  assert(start.length);
+  for(const zoom of [.95,.8,.65,.8,.95,1]){
+   for(const [i,q] of project(zoom).entries()){
+    assert(Math.abs(q.radius-start[i].radius*zoom)<1e-6);
+    assert(Math.abs(q.size-start[i].size*zoom)<1e-6);
+   }
   }
-  assert.deepEqual(radius(0),start);
  }
+});
+
+test('El relevo conserva la orientación 3D y la navegación normal vuelve al ángulo inicial',()=>{
+ const original=ctx.motion.orient;
+ let pose;
+ ctx.motion.orient=(yaw,pitch)=>{pose=[yaw,pitch]};
+ travel(2);toggle.onclick();
+ try{
+  view.drift(.12,.09,.05,true,.15);
+  const before=pose;
+  assert.notEqual(before[0],0);
+  const next={...graph,root:{title:'Destino'},carryOrbit:true};
+  replace(next);view.render();
+  assert.deepEqual(pose,before);
+  replace(graph);view.render();
+  assert.deepEqual(pose,[0,0]);
+ }finally{replace(graph);toggle.onclick();ctx.motion.orient=original}
 });

@@ -124,7 +124,10 @@ function syncPlayer(){
  if(typeof idleOrbit!=='undefined')idleOrbit.sync();
  if(typeof audioSessionControls!=='undefined')audioSessionControls.sync();
 }
+let seeking=false;
 function resetAudio(handoff,nextVideo){
+ seeking=false;
+ if(typeof idleOrbit!=='undefined')idleOrbit.cancelSeek();
  cancelPreviewPlan();
  if(awaitingVideo){awaitingVideo=false;videoList.closeOffer()}
  ++sampleRequest;previewRetry=false;
@@ -455,6 +458,8 @@ function updateSeek(value){
  if(seek.style&&seek.style.getPropertyValue('--played')!==played)seek.style.setProperty('--played',played);
 }
 function setPlaybackPosition(fraction,seconds){
+ // Un aviso del proveedor puede traer la posición anterior al arrastre.
+ if(seeking)return;
  updateSeek(fraction*100);
  if(loopOn&&streaming)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
@@ -476,9 +481,15 @@ $('storeLink').onclick=()=>{
  if(isRunning())toggleAudio();
 };
 $('listenMore').onclick=()=>accountPanel(singleVideo||awaitingVideo||previewIssue?'video':undefined);
-$('seek').oninput=()=>{
- updateSeek($('seek').value);
- const f=$('seek').value/100;
+const seekBar=$('seek');
+seekBar.onpointerdown=()=>{seeking=true};
+seekBar.onchange=seekBar.onpointerup=seekBar.onpointercancel=seekBar.onlostpointercapture=seekBar.onblur=()=>{
+ seeking=false;
+};
+seekBar.oninput=()=>{
+ updateSeek(seekBar.value);
+ const f=seekBar.value/100;
+ if(typeof idleOrbit!=='undefined')idleOrbit.seek(f);
  if(streaming)streaming.seek(f);
  else if(Number.isFinite(audio.duration)){
   cancelPreviewPlan();

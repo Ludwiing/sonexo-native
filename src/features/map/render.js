@@ -383,7 +383,7 @@ function showBranches(continuous=false,automatic=false){
    overviewLabels(base,first,depth);
   }
  }
- if(reproject&&!explorer3d.enabled)loopMotion.project();
+ if(reproject&&!explorer3d.enabled&&!graph.planetTime)loopMotion.project();
  if(!changed)return;
  const records=graph.bands.slice(first,depth+1).flat().map(i=>graph.records[i]);
  if(graph.atlas){
@@ -412,13 +412,21 @@ function showBranches(continuous=false,automatic=false){
 }
 function draw(animate=true,depth=-1,stored=null){
  if(motion.backgrounded)animate=false;
- loopMotion.release();
  const w=app.clientWidth,h=app.clientHeight,disc=mode==='tracks';
  let g;
  const atlas=trail[at]?.atlas;
+ const transition=!!(animate&&motion.enabled&&!stored&&!disc&&!atlas&&cur.t&&
+  graph?.root?.t&&graph.root.id!==cur.id&&!graph.disc&&!graph.atlas);
+ // Guardar la portada antes de liberar la rama que acaba de llegar al centro.
+ // Reutilizar el elemento ya decodificado evita un destello del sustituto.
+ const landed=transition&&plane.classList.contains('loopFading')&&
+  graph.records[graph.loopIndex]?.v.id===cur.id&&nodes.querySelector('.loopIncoming .art');
+ const previous=transition&&!landed&&nodes.querySelector('.center .art img.ready:not(.previousCover)');
+ const carryOrbit=transition&&idleOrbit.moving;
+ loopMotion.release();
  const lens=!stored&&!disc&&!atlas&&graph?.root===cur&&graph.orbitLens;
  const previousHeight=graph?.h;
- const planets=graph?.root===cur&&graph.planetTime,spread=graph?.orbitAmount;
+ const planets=(carryOrbit||graph?.root===cur)&&graph.planetTime;
  if(atlas){
   graph=buildNetwork(atlas,w,h);g=graph.g;
  }else if(stored){
@@ -434,7 +442,8 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
- if(planets&&!disc&&!atlas){graph.planetTime=planets;graph.orbitAmount=spread}
+ if(carryOrbit)graph.carryOrbit=true;
+ if(planets&&!disc&&!atlas)graph.planetTime=planets;
  graph.tempo=mode==='sound'?active.find(p=>p.seedBpm)?.seedBpm||cur.bpm:cur.bpm;
  if(lens){
   // El visor, la letra y las barras de Safari pueden redimensionar el
@@ -454,12 +463,21 @@ function draw(animate=true,depth=-1,stored=null){
  graph.restoreDepth=depth;
  $('bestMatch').hidden=graph.leaders[0]<0;
  graph.measure=document.createElement('canvas').getContext('2d');
+ plane.classList.toggle('songTransition',transition);
  plane.classList.remove('enter');if(animate){void plane.offsetWidth;plane.classList.add('enter')}
  $('wires').replaceChildren();
  nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);
  graph.centerEl=nodes.querySelector('.center');
  if(loopOn&&cur.id===currentSample?.id)graph.centerEl.classList.add('loopLanded');
+ if(landed)graph.centerEl.querySelector('.art').replaceWith(landed);
  loadArt(nodes);
+ if(previous){
+  // En un salto manual solo se conserva una imagen durante el fundido.
+  previous.classList.add('previousCover');
+  graph.centerEl.querySelector('.art').append(previous);
+  const fade=previous.animate([{opacity:1},{opacity:0}],{duration:480,easing:'ease-in-out'});
+  fade.onfinish=fade.oncancel=()=>previous.remove();
+ }
  if(depth<=retained)addBranch(0,graph.bands[0],animate);
  if($('showLyrics'))$('showLyrics').onclick=()=>openLyricReader(cur);
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
@@ -500,4 +518,5 @@ function draw(animate=true,depth=-1,stored=null){
   return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:r.width/2,b:r.height/2};
  }).filter(r=>r.a>0);
  setTransform();
+ if(carryOrbit)delete graph.carryOrbit;
 }

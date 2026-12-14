@@ -11,6 +11,26 @@ const idleOrbit=(()=>{
   lite=on;
   app.classList.toggle('orbitLite',on);
  }
+ // Compartir el dibujo con la órbita. Durante la pausa o la espera
+ // inicial basta un solo cuadro para todos los eventos de la barra.
+ let seekFrame=0,pendingSeek=null;
+ function cancelSeek(){
+  if(seekFrame)cancelAnimationFrame(seekFrame);
+  seekFrame=0;pendingSeek=null;
+ }
+ function seek(fraction){
+  if(!Number.isFinite(fraction)||!currentSample?.t||currentSample.id!==graph?.root?.id||
+     graph.disc||graph.atlas||!eligible())return;
+  pendingSeek={fraction,track:currentSample};
+  if(!seekFrame&&!frame&&!wake)seekFrame=requestAnimationFrame(drawSeek);
+ }
+ function drawSeek(){
+  const target=pendingSeek;
+  cancelSeek();
+  if(!target||target.track!==currentSample||currentSample.id!==graph?.root?.id||
+     graph.disc||graph.atlas||!eligible())return;
+  orbitZoom(0,expansion(target.fraction,1),target.fraction>=.5,loopMotion.duration,true);
+ }
  function playingHere(){
   if(!currentSample?.t||currentSample.id!==graph?.root?.id)return false;
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
@@ -21,6 +41,7 @@ const idleOrbit=(()=>{
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
+  cancelSeek();
   clearTimeout(timer);
   if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
@@ -30,7 +51,7 @@ const idleOrbit=(()=>{
  }
  function reset(){
   stop();phase=0;
-  if(graph?.planetTime){delete graph.planetTime;delete graph.orbitAmount;explorer3d.clearFlat?.()}
+  if(graph?.planetTime){delete graph.planetTime;explorer3d.clearFlat?.()}
   plane.classList.remove('flatOrbit');
   plane.style.removeProperty('--orbit-matrix');
   plane.style.removeProperty('--orbit-inverse');
@@ -67,12 +88,12 @@ const idleOrbit=(()=>{
   const mobile=motion.lightweight;
   // Al despertar, el sello de rAF puede ser el del refresco anterior.
   // Leer el reloj actual evita pedir otro fotograma para la misma posición.
-  if(mobile)now=performance.now();
+  now=performance.now();
   // Bajar el consumo si se dejó el mapa abierto sin reproducción.
   const resting=mobile&&now-started>45000&&!playingHere();
   const minimum=motion.limited?2:resting?1:graph.mounted.size>2?(mobile?1:2):0;
   if(cost>=0){
-   const elapsed=now-last-(mobile?intervals[Math.max(minimum,quality)]:0);
+   const elapsed=now-last-intervals[Math.max(minimum,quality)];
    if(cost>5||elapsed>Math.max(26,intervals[Math.max(minimum,quality)]*.78)){
     steady=0;
     if(++pressure>=3){quality=Math.min(3,Math.max(minimum,quality)+1);pressure=0}
@@ -105,6 +126,10 @@ const idleOrbit=(()=>{
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
    if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
+   }else if(pendingSeek){
+    drawSeek();
+   }else if(typeof seeking!=='undefined'&&seeking){
+    explorer3d.render(true);
    }else{
     // Si el usuario pausa, la apertura se queda en ese punto. La rotación
     // de fondo sigue disponible tras cinco segundos, incluso sin audio.
@@ -116,12 +141,11 @@ const idleOrbit=(()=>{
    motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }
-  // Dormir hasta el siguiente dibujo en vez de descartar 45–105
-  // llamadas por segundo en pantallas móviles de 60 y 120 Hz.
+  // Dormir entre dibujos también en escritorio y pantallas de alta frecuencia.
   // Despertar antes del siguiente refresco. Esperar el intervalo completo
   // y después otro rAF añadía un cuadro de latencia en cada paso de Safari.
-  const wait=interval-credit-(performance.now()-last)-7;
-  if(mobile&&wait>0){
+  const wait=interval-credit-(performance.now()-last)-8;
+  if(wait>0){
    frame=0;
    wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);
   }else frame=requestAnimationFrame(tick);
@@ -148,7 +172,10 @@ const idleOrbit=(()=>{
  }
  function sync(){
   if(root!==graph?.root||space!==explorer3d.enabled){
-   reset();root=graph?.root;space=explorer3d.enabled;
+   // Conservar el reloj, la velocidad y la inclinación entre canciones.
+   if(graph?.carryOrbit&&space===explorer3d.enabled)cancelSeek();
+   else reset();
+   root=graph?.root;space=explorer3d.enabled;
   }
   if(!eligible()){stop();return}
   if(frame||wake)return;
@@ -211,5 +238,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,visibility,get moving(){return !!(frame||wake)}};
+ return {sync,reset,activity,visibility,seek,cancelSeek,get moving(){return !!(frame||wake)}};
 })();

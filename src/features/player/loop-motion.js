@@ -214,7 +214,10 @@ const loopMotion=(()=>{
   paint(f);
   // En canciones completas el reloj del proveedor y la cámara ya mueven
   // la portada en móvil. Reservar la interpolación rápida para los fundidos.
-  const interpolate=binding&&!motion.suspended&&(!streaming||!motion.lightweight);
+  // La órbita ya proyecta la llegada en su propio fotograma. Mantener
+  // el reloj independiente para el audio durante los fundidos.
+  const orbiting=typeof idleOrbit!=='undefined'&&idleOrbit.moving;
+  const interpolate=binding&&!orbiting&&!motion.suspended&&(!streaming||!motion.lightweight);
   const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
   if(!frame&&running&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
    frame=requestAnimationFrame(tick);

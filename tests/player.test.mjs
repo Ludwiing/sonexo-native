@@ -8,7 +8,7 @@ const source=['previews','next-in-loop','affinity-loop','loop-motion','music-ser
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
-function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -71,7 +71,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  };
  const graph={records:[]};
  const env={
-  picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
+  idleOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
@@ -649,5 +649,32 @@ test('Antes de avanzar la cola se completa el zoom de la pista saliente una sola
   assert.deepEqual(finished,[tracks[0]]);
   assert.equal(current(),tracks[1]);
   end();assert.equal(finished.length,1);
+ }
+});
+
+test('La barra manda sobre el reloj mientras se arrastra y también mueve el mapa con el audio pausado',async()=>{
+ for(const connected of [true,false]){
+  const positions=[];
+  const idleOrbit={sync(){},seek:f=>positions.push(f),cancelSeek(){positions.length=0}};
+  const {startAlbum,$,calls,audio,isRunning}=setup({connected,idleOrbit});
+  startAlbum();await flush();
+  $('toggleAudio').onclick();assert(!isRunning());
+  const range=$('seek');
+  range.onpointerdown();
+  for(const pos of [80,50,25]){
+   range.value=pos;range.oninput();
+   if(connected)calls[0].cb.progress(.11,200);
+   else audio.ontimeupdate();
+   assert.equal(range.value,pos);
+  }
+  assert.deepEqual(positions,[.8,.5,.25]);
+  assert(!isRunning());
+  range.onpointerup();
+  if(connected)calls[0].cb.progress(.32,200);
+  else{audio.currentTime=audio.duration*.32;audio.ontimeupdate()}
+  assert.equal(range.value,32);
+  range.value=40;range.oninput();assert.equal(positions.at(-1),.4);
+  $('nextAudio').onclick();await flush();
+  assert.equal(positions.length,0);
  }
 });

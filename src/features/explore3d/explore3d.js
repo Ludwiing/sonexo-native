@@ -16,11 +16,6 @@ function planetMotion(time,index,depth,count){
  const radius=1+ease*(.012*Math.cos(phase+time*.19)-.016);
  return {turn,radius,ease};
 }
-// El primer anillo se abre sin recortar las portadas en el teléfono.
-// Las órbitas de fuera entran en el campo de la cámara al ampliarse el mapa.
-function orbitSpread(net,depth){
- return depth?1:1+(net.w<=680?.24:.30)*(net.orbitAmount||0);
-}
 function orbitSample(theta,depth){
  const z=.12*Math.sin(2*theta+.52-depth*.61);
  const radial=Math.sqrt(1-z*z);
@@ -244,7 +239,9 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   return q;
  }
  function onOrbit(v,ring){
-  const scale=s*(v.reach??1)*orbitSpread(net,prev);
+  // El zoom ya está en la escala de la capa. El radio y la portada
+  // deben reducirse juntos al alejar la cámara.
+  const scale=s*(v.reach??1);
   // En un disco estrecho los números aprovechan el alto entre las
   // sugerencias. Ambas órbitas conservan su ángulo y su profundidad.
   const vertical=!prev&&net.g?.shortDisc&&ring<1?.91:ring;
@@ -415,7 +412,7 @@ const explorer3d=(()=>{
     const theta=Math.atan2((p.y-cy)/h,(p.x-cx)/w);
     const length=Math.hypot((p.x-cx)/w,(p.y-cy)/h);
     const reach=depth?length:Math.min(length,Math.max(.28,.49-p.s/(2*Math.min(w,h))));
-    const r=(length+(reach-length)*ease)*radius*orbitSpread(graph,depth);
+    const r=(length+(reach-length)*ease)*radius;
     const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
     points.set(i,{x,y,depth});
     if(p.el)p.el.style.transform='translate(-50%,-50%) translate('+number(x-p.x)+'px,'+number(y-p.y)+'px)';
@@ -438,11 +435,16 @@ const explorer3d=(()=>{
  function render(automatic=false){
   if(!graph)return;
   if(!enabled){
-   if(graph.planetTime&&!graph.atlas&&!graph.disc)flatPlanets();
+   if(graph.planetTime&&!graph.atlas&&!graph.disc){
+    // El trazado plano cambia incluso cuando el zoom se queda quieto.
+    if(graph.loopIndex>=0)loopMotion.release();
+    flatPlanets();
+    if(graph.loopIndex>=0)loopMotion.project();
+   }
    return;
   }
   if(lastGraph!==graph){
-   if(lastGraph&&lastGraph.root===graph.root){clearPreview();pose=null}else reset();
+   if(lastGraph&&(lastGraph.root===graph.root||graph.carryOrbit)){clearPreview();pose=null}else reset();
    lastGraph=graph;
   }
   const quick=quickMap;

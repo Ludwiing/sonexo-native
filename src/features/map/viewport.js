@@ -95,25 +95,36 @@ function setTransform(continuous=false,automatic=false){
 }
 // Un único recorrido por canción. Un salto del cursor, una pestaña que
 // vuelve a estar visible o el primer dato tardío se absorben sin un tirón.
-function orbitZoom(ms,amount,returning=false,duration=0){
+function orbitZoom(ms,amount,returning=false,duration=0,direct=false){
  const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,target:0};
  let nextLevel=level;
  if(amount!=null){
-  // La ida parte del encuadre manual. El extremo común garantiza que la
-  // vuelta siempre acerque la vista al nivel cero (100 %).
-  const peak=Math.max(0,lens.base)+.58;
-  const target=returning?peak*amount:lens.base+(peak-lens.base)*amount;
-  const spread=graph.orbitAmount??0;
+  // Desde el 100 % llegamos al 65 %. Si ya estaba más lejos, aplicar
+  // la misma reducción relativa. Un gesto inicia un tramo en su escala.
+  const peak=lens.peak??=Math.max(0,lens.base)+levelFor(.65);
+  // Al arrastrar, la posición absoluta sustituye tanto el tramo iniciado
+  // por un gesto anterior como cualquier interpolación aún en curso.
+  if(direct){lens.start=0;lens.resume=undefined}
+  else if(lens.targetLevel==null&&amount<1&&!returning)lens.start=amount;
+  if(!direct&&lens.targetLevel==null&&returning&&amount>0&&amount<1&&level>0){
+   // Si el usuario cambió el zoom durante el regreso, continuar desde ahí.
+   lens.resume=lens.target=amount;
+  }
+  if(!returning||amount>lens.resume)lens.resume=undefined;
+  if(lens.start&&amount<lens.start&&!returning)lens.start=0;
+  const start=returning?0:lens.start||0;
+  amount=(amount-start)/(1-start);
+  const target=returning?(lens.resume?lens.base*(amount/lens.resume):peak*amount):
+   lens.base+(peak-lens.base)*amount;
   // La pendiente máxima del coseno es π/duración. En clips cortos,
   // un cuadro lento puede avanzar mucho sin que el usuario haya saltado.
-  const expected=duration>0?Math.PI*ms/(duration*1000):0;
+  const expected=duration>0?Math.PI*ms/(duration*1000*(1-start)):0;
   const jumped=Math.abs(amount-lens.target)>expected+.035||
    Math.abs(target-(lens.targetLevel??level))>expected*Math.max(peak,peak-lens.base)+.08;
   const endpoint=amount===1||returning&&amount===0;
-  if(endpoint)lens.blend=1;
+  if(direct||endpoint)lens.blend=1;
   else if(jumped){
    lens.fromLevel=level;
-   lens.spreadFrom=spread;
    lens.blend=0;
   }
   lens.target=amount;
@@ -122,22 +133,18 @@ function orbitZoom(ms,amount,returning=false,duration=0){
   if(lens.blend<1){
    const t=lens.blend=Math.min(1,lens.blend+ms/1700);
    const f=t*t*(3-2*t);
-   nextLevel=lens.fromLevel+(target-lens.fromLevel)*f;
-   graph.orbitAmount=lens.spreadFrom+(amount-lens.spreadFrom)*f;
-  }else{
-   nextLevel=target;
-   graph.orbitAmount=amount;
-  }
+   nextLevel=t===1?target:lens.fromLevel+(target-lens.fromLevel)*f;
+  }else nextLevel=target;
  }
  // Espaciar solo las actualizaciones subpíxel del zoom. Las portadas,
  // las líneas y los haces continúan moviéndose a la frecuencia de dibujo.
- if(motion.lightweight&&explorer3d.enabled){
-  lens.elapsed=(lens.elapsed||0)+ms;
-  if(nextLevel===level||lens.elapsed<100&&Math.abs(nextLevel-level)<.002&&lens.target>0&&lens.target<1){
-   explorer3d.render(true);return;
-  }
-  lens.elapsed%=100;
+ lens.elapsed=(lens.elapsed||0)+ms;
+ const threshold=motion.lightweight?.002:.0005;
+ if(nextLevel===level||!direct&&lens.elapsed<100&&Math.abs(nextLevel-level)<threshold&&lens.target>0&&lens.target<1){
+  explorer3d.render(true);
+  return;
  }
+ lens.elapsed=0;
  level=nextLevel;
  const next=layerScale(0,Math.min(level,retained+1));
  const shift=(graph.center.y-graph.h/2)*(zoom-next);
@@ -151,7 +158,6 @@ function finishOrbitZoom(track){
  if(!track||graph?.root?.id!==track.id||lens?.targetLevel==null)return;
  ty-=lens.offset;
  delete graph.orbitLens;
- delete graph.orbitAmount;
  level=0;zoom=1;
  scheduleMapTransform();
 }

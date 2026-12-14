@@ -59,7 +59,7 @@ test('La exploración manual y el historial conservan la escala elegida al inter
   const c=camera(space);c.set(scale);
   const before=c.state(),cy=({zoom,ty})=>ty-108*zoom;
   c.orbitZoom(1700,1);
-  assert(Math.abs(c.state().zoom/Math.min(1,before.zoom)-.73**.58)<1e-8);
+  assert(Math.abs(c.state().zoom/Math.min(1,before.zoom)-.65)<1e-8);
   assert(Math.abs(cy(c.state())-cy(before))<1e-8);
   c.orbitZoom(1700,0);
   assert.equal(c.state().level,before.level);
@@ -76,11 +76,13 @@ test('La pista se aleja hasta la mitad y vuelve al 100 % justo al terminar, incl
   const c=camera(space,mobile);
   c.set(start);
   let before=c.state().zoom;
+  c.orbitZoom(100,0);
   for(let i=1;i<=200;i++){
    const amount=.5-.5*Math.cos(Math.PI*i/100);
    c.orbitZoom(100,amount,i>=100);
    const {zoom,caption}=c.state();
    assert(i<=100?zoom<before:zoom>before);
+   if(i===100)assert(Math.abs(zoom-.65*Math.min(1,.73**start))<1e-8);
    if(i>=100&&i<200)assert.notEqual(caption,'100%');
    before=zoom;
   }
@@ -105,11 +107,11 @@ test('Al adelantar o repetir una canción la apertura se interpola y la pausa co
  assert(c.state().zoom>.99&&c.state().zoom<1);
  c.orbitZoom(750,.95);
  const mid=c.state();
- assert(mid.zoom>.9&&mid.zoom<.93);
+ assert(Math.abs(mid.zoom-.65**(.95/2))<1e-8);
  c.orbitZoom(5000,null);
  assert.deepEqual(c.state(),mid);
  c.orbitZoom(850,.95);
- assert(Math.abs(c.state().level-.58*.95)<1e-9);
+ assert(Math.abs(c.state().zoom-.65**.95)<1e-9);
  c.orbitZoom(100,0);
  assert(c.state().level>.54);
  c.orbitZoom(1600,0);
@@ -150,7 +152,49 @@ test('Un clip corto en un móvil lento sigue el reloj de audio sin confundir cua
  for(let i=0;i<=70;i++){
   const amount=.5-.5*Math.cos(2*Math.PI*i/70);
   c.orbitZoom(100,amount,i>=35,7);
-  assert(Math.abs(c.state().level-.58*amount)<1e-8);
+  assert(Math.abs(c.state().zoom-.65**amount)<1e-8);
  }
  assert.equal(c.state().zoom,1);
+});
+
+test('Mover el mapa a media canción reanuda el recorrido desde el zoom visible',()=>{
+ for(const space of [false,true])for(const mobile of [false,true]){
+  const c=camera(space,mobile);
+  c.travel(.8);const manual=c.state().zoom;
+  c.orbitZoom(100,.45,false,180);
+  assert.equal(c.state().zoom,manual);
+  c.orbitZoom(1700,.7,false,180);
+  assert(c.state().zoom<manual);
+  c.orbitZoom(100,1,true,180);
+  assert(Math.abs(c.state().zoom-manual*.65)<1e-8);
+  c.travel(2);const far=c.state().zoom;
+  c.orbitZoom(100,.6,true,180);
+  assert.equal(c.state().zoom,far);
+  c.orbitZoom(1700,.3,true,180);
+  assert(c.state().zoom>far&&c.state().zoom<1);
+  c.orbitZoom(100,0,true,180);
+  assert.equal(c.state().zoom,1);
+ }
+});
+
+test('Arrastrar y rebobinar mueve la cámara sin interpolación ni espera aunque hubiera un salto pendiente',()=>{
+ for(const space of [true,false])for(const mobile of [true,false])for(const base of [-1,0,1]){
+  const c=camera(space,mobile);
+  c.set(base);
+  c.orbitZoom(40,.32,false,180);
+  c.orbitZoom(40,.95,false,180);
+  for(const f of [.75,.5,.1,0,.51,.49,.5,.87,.99,1,0,.4]){
+   const amount=.5-.5*Math.cos(2*Math.PI*f);
+   c.orbitZoom(0,amount,f>=.5,180,true);
+   const peak=Math.min(1,.73**base)*.65;
+   const expected=peak**amount*(f<.5?(.73**base)**(1-amount):1);
+   assert(Math.abs(c.state().zoom-expected)<1e-9);
+   const view=c.state();
+   c.orbitZoom(100,null);
+   assert.deepEqual(c.state(),view);
+  }
+  const after=c.state().zoom;
+  c.orbitZoom(100,.5-.5*Math.cos(2*Math.PI*.401),false,180);
+  assert(c.state().zoom<after);
+ }
 });

@@ -32,8 +32,19 @@
 #plane.loopFading .node.loopOutgoing :is(.label, .chartBadge) { opacity: var(--loop-out) }
 #plane.loopFading #wires,
 #plane.loopFading .band .node:not(.loopIncoming,.on,:focus-within) .unit {
-  opacity: calc(.22 + .78 * var(--loop-out));
+  opacity: var(--loop-out);
 }
+#plane.loopFading .signalLight { scale: var(--loop-out) }
+
+/* La órbita sigue avanzando mientras cambian sus integrantes. Animar la
+   opacidad de las portadas sin reemplazar la matriz de rotación en 2D. */
+.flowing #plane.enter.songTransition .center .unit { animation: none }
+.flowing #plane.enter.songTransition .center .label,
+.flowing #plane.enter.songTransition .band .unit {
+  animation: loop-caption .72s ease-in-out var(--delay, 0s) backwards;
+}
+.flowing #plane.enter.songTransition #wires { animation: loop-caption .8s ease-in-out backwards }
+.flowing #plane.enter.songTransition .route { animation: none }
 @media (pointer: coarse) {
   #plane .node.loopIncoming .coverPlay { opacity: var(--arrival-label, 1) }
 }

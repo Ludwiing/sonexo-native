@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const source=readFileSync(new URL('../src/features/motion/idle-orbit.js',import.meta.url),'utf8');
 
-function setup(space=false,sample={id:'song',t:'A'}){
+function setup(space=false,sample={id:'song',t:'A'},project=null){
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
  let now=0,next=0,angle=0,requests=0;
  const listen={addEventListener:(name,callback)=>events[name]=callback};
@@ -23,7 +23,10 @@ function setup(space=false,sample={id:'song',t:'A'}){
   explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint,seconds)=>{
    camera.time=(camera.time||0)+seconds;
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
-  }},quickMap:false,orbitZoom:(ms,amount,returning)=>{camera.ms+=ms;camera.amount=amount;camera.returning=returning},
+  }},quickMap:false,orbitZoom:(ms,amount,returning,duration,direct)=>{
+   camera.ms+=ms;camera.amount=amount;camera.returning=returning;
+   project?.(ms,amount,returning,duration,direct);
+  },
   stage:{classList:{contains:k=>classes.has(k)}},results:{hidden:true},overlay:{hidden:true},
   plane:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
    style:{setProperty:(k,value)=>{
@@ -277,15 +280,15 @@ test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspe
  env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
 
-test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros a 60 y 120 Hz',()=>{
+for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y descansa entre cuadros a 60 y 120 Hz',()=>{
  for(const hz of [60,120]){
   const {env,step,events,orbit,camera,classes,pending,requests}=setup(true);
   let lights=0,orbiting=false,covered=false;
   Object.assign(env.motion,{
-   lightweight:true,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
+   lightweight,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
   });
   orbit.sync();step(5000);
-  assert(orbiting&&classes.has('orbitLite'));
+  assert(orbiting&&classes.has('orbitLite')===lightweight);
   for(let n=0;n<hz*6;n++){
    orbit.sync();
    step(1000/hz);
@@ -371,4 +374,90 @@ test('La órbita móvil reduce dibujos bajo carga y sigue el reloj musical al re
  const previous=camera.ms;
  assert.equal(advance(120,1000/60),0);
  assert.equal(camera.ms,previous);
+});
+
+test('Reloj de streaming, órbita y cámara completan una canción con avisos cada 500 ms',()=>{
+ const read=file=>readFileSync(new URL('../src/features/'+file+'.js',import.meta.url),'utf8');
+ for(const space of [true,false])for(const mobile of [true,false]){
+  const elements=new Map();
+  const env={item:()=>null,SEED:[],retained:6,showBranches(){},tr:s=>s,
+   $:id=>{
+    if(!elements.has(id))elements.set(id,{style:{setProperty(){}},hidden:true,setAttribute(){}});
+    return elements.get(id);
+   },
+   limit:(x,a,b)=>Math.min(b,Math.max(a,x)),levelFor:z=>Math.log(z)/Math.log(.73),
+   layerScale:(d,l)=>.73**(l-d),explorer3d:{enabled:space,render(){}},
+   motion:{lightweight:mobile},streaming:{},loopOn:false,isRunning:()=>true,document:{hidden:false}};
+  const sim=setup(space,undefined,(...args)=>camera.orbitZoom(...args));
+  env.performance=sim.env.performance;
+  sim.env.motion.lightweight=mobile;
+  const camera=Function(...Object.keys(env),[read('map/viewport'),read('player/loop-motion'),`
+   graph={root:{id:'song'},w:390,h:844,center:{y:330}};
+   visibleDepth=0;
+   return {orbitZoom,loopMotion,zoom:()=>zoom,finish:()=>finishOrbitZoom(graph.root)};
+  `].join('\n'))(...Object.values(env));
+  sim.env.loopMotion.elapsed=camera.loopMotion.elapsed;
+  Object.defineProperty(sim.env.loopMotion,'duration',{get:()=>camera.loopMotion.duration});
+  camera.loopMotion.sync();
+  sim.orbit.sync();
+  let last=1;
+  for(let ms=0;ms<30000;ms+=20){
+   if(ms%500===0)camera.loopMotion.seek(ms/30000,30);
+   sim.step(20);
+   const zoom=camera.zoom();
+   if(ms<5000)assert.equal(zoom,1);
+   if(ms===14980)assert(Math.abs(zoom-.65)<.0001,String(zoom));
+   if(ms<15000)assert(zoom<=last);
+   if(ms>=15040)assert(zoom>=last);
+   if(ms>=15000&&ms<29980)assert(zoom<1);
+   last=zoom;
+  }
+  camera.finish();
+  assert.equal(camera.zoom(),1);
+  assert.equal(env.$('zoomVal').textContent,'100%');
+ }
+});
+
+test('La barra comparte un solo cuadro, incluso en pausa y antes de los cinco segundos',()=>{
+ for(const space of [true,false]){
+  const draws=[];
+  const {env,orbit,step,requests,pending}=setup(space,undefined,(...args)=>draws.push(args));
+  orbit.play({},false);
+  for(let i=0;i<=50;i++)orbit.seek(i/100);
+  assert.equal(requests(),1);
+  step(16);
+  assert.deepEqual(draws,[[0,1,true,0,true]]);
+  orbit.seek(.25);step(16);
+  assert(Math.abs(draws.at(-1)[1]-.5)<1e-10);
+  assert.equal(draws.at(-1)[2],false);
+  orbit.seek(.9);orbit.cancelSeek();step(16);
+  assert.equal(draws.length,2);
+  step(5000);
+  assert(orbit.moving);
+  orbit.seek(.3);orbit.seek(1);
+  assert.equal(pending(),1);
+  step(60);
+  assert.deepEqual(draws.at(-1),[0,0,true,0,true]);
+  orbit.seek(.4);orbit.visibility(true);
+  assert.equal(pending(),0);
+  env.currentSample.id='other';orbit.seek(.5);
+  assert.equal(pending(),0);
+ }
+});
+
+test('Al cambiar a la siguiente canción no reinicia el giro, la rampa ni la espera de cinco segundos',()=>{
+ for(const space of [true,false]){
+  const {env,orbit,step,pending}=setup(space);
+  orbit.sync();step(5000);
+  for(let i=0;i<55;i++)step(80);
+  const before=env.graph.planetTime;
+  env.graph.root={id:'next'};env.currentSample.id='next';
+  env.graph.carryOrbit=true;
+  orbit.sync();delete env.graph.carryOrbit;
+  assert(orbit.moving);assert.equal(pending(),1);
+  step(80);
+  assert(Math.abs(env.graph.planetTime-before-.08*.36)<1e-8);
+  env.graph.root={id:'unrelated'};orbit.sync();
+  assert(!orbit.moving);
+ }
 });

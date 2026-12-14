@@ -128,7 +128,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  };
  let now=10,frame,running=true;
  const env={
-  graph,plane,loopOn:true,loopSeed:seed,cur:seed,currentSample:seed,
+  graph,plane,loopOn:true,loopSeed:seed,cur:seed,currentSample:seed,idleOrbit:{moving:true},
   $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
   motion:{enabled:true},explorer3d:{enabled:false},document:{hidden:false},
   zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
@@ -140,7 +140,9 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  env.motion.lightFor=i=>i===0?first:null;
  // En móvil los avisos del SDK mueven la rama sin otro bucle de dibujo.
  // Abrir la letra congela la imagen, sin alterar el reloj de la canción.
- env.motion.lightweight=true;
+ controller.sync();controller.seek(.05,180);
+ assert(!frame, "La cámara ya proyecta la portada durante la órbita");
+ env.idleOrbit.moving=false;env.motion.lightweight=true;
  controller.sync();controller.seek(.1,180);
  assert(!frame);
  const firstPose=route.d;
