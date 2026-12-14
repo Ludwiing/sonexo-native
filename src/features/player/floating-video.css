@@ -245,7 +245,22 @@
   #stage { translate: var(--mini-x,0px) var(--mini-y,0px) }
 }
 
-/* El control inferior sigue disponible aunque el visor no ocupe la pantalla. */
+/* Despejar los controles de Sonexo sin tapar ni atenuar el iframe.
+   El asa permite apartar la miniatura sin cambiar la reproducción. */
+#youtubeDock.floating.compactVideo {
+  background: transparent; border-color: transparent; box-shadow: none; border-radius: 0;
+}
+#youtubeDock.floating.compactVideo .videoTools {
+  height: 24px; min-height: 24px; background: transparent; padding: 0;
+}
+#youtubeDock.floating.compactVideo .videoTools > :not(#youtubeDrag),
+#youtubeDock.floating.compactVideo #videoClock { display: none }
+#youtubeDock.floating.compactVideo #youtubeDrag { padding: 0; justify-content: center }
+#youtubeDock.floating.compactVideo .dragGrip {
+  width: 42px; height: 5px; border-radius: 4px; background: #ffffff99;
+}
+#youtubeDock.floating.compactVideo #youtubeDrag:is(:hover,:focus-visible) .dragGrip { background: white }
+
 :is(#youtubeEye,#playerEye)[aria-expanded="true"] .eyeSlash { display: none }
 #playerEye[aria-expanded="false"] { color: var(--accent); background: #ffffff12 }
 #playerEye:focus-visible { outline-offset: -2px }

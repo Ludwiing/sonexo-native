@@ -1415,11 +1415,6 @@ test('Si el navegador deniega PiP, se ofrece YouTube sin detener la canción',as
  const [p]=players;p.ready();p.state(1);
  await $('youtubePip').onclick();
  assert(guide.open);
- guide.close();
- await $('playerEye').onclick();
- assert(guide.open);
- assert(!$('youtubeDock').hidden);
- assert.equal($('playerEye')['aria-expanded'],'true');
  assert.equal($('pipContinue').href,watch(video)+'&t=60s');
  assert.deepEqual(p.calls,['play']);
  api.stop();assert(!guide.open);
@@ -1524,89 +1519,57 @@ test('Una pista nueva en iPhone no hereda pantalla completa ni el botón de la p
  api.stop();
 });
 
-test('El ojo oculta y restaura el mismo visor y respeta la pausa y la miniatura',async()=>{
- for(const paused of [true,false])for(const mini of [true,false]){
-  const {api,window,document,$,callbacks,players}=setup();
-  window.innerWidth=390;
+test('El ojo conserva el mismo iframe visible, el audio, la pausa y la posición, con y sin PiP',async()=>{
+ for(const supported of [true,false])for(const paused of [true,false])for(const mini of [true,false]){
+  const {api,window,document,$,callbacks,players,timers,events}=setup();
+  window.innerWidth=supported?1440:390;
+  let opens=0;
+  if(supported)window.documentPictureInPicture={requestWindow:async()=>{opens++}};
   await api.play(track,callbacks);
   const p=players[0],eye=$('playerEye'),dock=$('youtubeDock');
   assert(eye.hidden);
   p.ready();p.state(1);
-  assert(!eye.hidden);assert.equal(eye['aria-expanded'],'true');
   if(mini)$('youtubeSize').onclick();
   if(paused)p.state(2);
-  const count=p.calls.length;
-  $(mini?'playerEye':'youtubeEye').onclick();
-  assert(dock.hidden);assert.equal(document.activeElement,eye);
-  assert(!eye.hidden);assert.equal(eye['aria-expanded'],'false');
-  assert.deepEqual(p.calls.slice(count),paused?[]:['pause']);
-  assert.equal($('youtubeFrame').children[0],p.frame);
+  const count=p.calls.length,before=timers.size;
+  for(let i=0;i<3;i++){
+   $(mini?'playerEye':'youtubeEye').onclick();
+   assert(!dock.hidden);assert(api.floating);assert(dock.classList.compactVideo);
+   assert.equal(document.activeElement,eye);
+   assert.equal(eye['aria-expanded'],'false');
+   assert.equal($('youtubeFrame').children[0],p.frame);
+   assert.equal(p.calls.length,count);
+   eye.onclick();
+   assert(!dock.hidden);assert(!dock.classList.compactVideo);
+   assert.equal(eye['aria-expanded'],'true');
+   assert.equal(api.floating,mini);
+   assert.equal(timers.size,before);
+  }
+  assert.equal(players.length,1);assert.equal(opens,0);
+  assert.equal(p.calls.length,count);
   eye.onclick();
-  assert(!dock.hidden);assert.equal(eye['aria-expanded'],'true');
-  assert.equal(api.floating,mini);
-  assert.deepEqual(p.calls.slice(count),paused?[]:['pause','play']);
-  assert.equal(players.length,1);
+  api.seek(.5);assert.deepEqual(p.calls.at(-1),[120,true]);
+  if(!paused){
+   p.getCurrentTime=()=>127;
+   for(const timer of [...timers])timer();
+   assert.deepEqual(events.at(-1),['progress',127/240,240]);
+  }
   api.stop();assert(eye.hidden);assert(dock.hidden);
+  assert(!dock.classList.compactVideo);
  }
 });
 
-test('El botón de reproducción recupera el visor oculto y cambiar de tema no hereda el estado del ojo',async()=>{
+test('La canción siguiente recupera el visor normal al salir del modo compacto',async()=>{
  const {api,players,callbacks,$}=setup();
  await api.play(track,callbacks);
- const [p]=players;p.ready();p.state(1);
- $('playerEye').onclick();p.state(2);
- api.resumeAudio();
- assert(!$('youtubeDock').hidden);assert.equal(p.calls.at(-1),'play');
- p.state(1);$('playerEye').onclick();
+ players[0].ready();players[0].state(1);
+ $('playerEye').onclick();
  api.stop();assert($('playerEye').hidden);
  api.assign(other,watch(custom));await api.play(other,callbacks);
- assert(!$('youtubeDock').hidden);
- const next=players.at(-1);next.ready();next.state(1);
- assert.equal($('playerEye')['aria-expanded'],'true');
- api.stop();
-});
-
-test('El ojo traslada la reproducción al PiP visible y recupera el segundo actual desde ambos controles',async()=>{
- for(const closeWindow of [false,true]){
-  const {api,callbacks,players,document,window,$,events,timers}=setup();
-  let close;
-  const win={YT:window.YT,addEventListener(name,fn){if(name==='pagehide')close=fn},setTimeout(){},close(){this.closed=true},
-   document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
-  window.documentPictureInPicture={requestWindow:async()=>win};
-  await api.play(track,callbacks);
-  const [p]=players;p.ready();p.state(1);
-  await $('youtubeEye').onclick();
-  assert($('youtubeDock').hidden);assert.equal(p.calls.at(-1),'pause');
-  assert(!$('playerEye').hidden);
-  p.state(2);win.onYouTubeIframeAPIReady();
-  const mini=players[1];mini.ready();mini.state(1);
-  assert.deepEqual(events.at(-1),['progress',.25,240]);
-  api.seek(.5);assert.deepEqual(mini.calls.at(-1),[120,true]);
-  mini.getCurrentTime=()=>127;
-  if(closeWindow)close();else $('playerEye').onclick();
-  assert(!$('youtubeDock').hidden);assert(win.closed);
-  assert.deepEqual(p.calls.slice(-2),[[127,true],'play']);
-  assert.equal($('youtubeFrame').children[0],p.frame);
-  assert.equal($('playerEye')['aria-expanded'],'true');
-  api.stop();assert.equal(timers.size,0);
- }
-});
-
-test('Abrir el ojo no oculta la pista siguiente si el navegador tarda en entregar la ventana',async()=>{
- const {api,callbacks,players,window,$}=setup();
- let deliver,closed=false;
- window.documentPictureInPicture={requestWindow:()=>new Promise(resolve=>deliver=resolve)};
- await api.play(track,callbacks);
- players[0].ready();players[0].state(1);
- const opening=$('playerEye').onclick();
- api.stop();
- api.assign(other,watch(custom));await api.play(other,callbacks);
  players[1].ready();players[1].state(1);
- deliver({close(){closed=true}});
- await opening;
- assert(closed);
  assert(!$('youtubeDock').hidden);
+ assert(!$('youtubeDock').classList.compactVideo);
  assert.equal($('playerEye')['aria-expanded'],'true');
- assert.deepEqual(players[1].calls,['play']);
+ assert(!api.floating);
  api.stop();
 });
