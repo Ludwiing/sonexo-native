@@ -1338,12 +1338,41 @@ test('PiP automático abre el visor en el segundo actual y respeta la pausa al v
   win.onYouTubeIframeAPIReady();
   const mini=players[1];
   assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
+  let mainLevel=45,pipLevel=100;
+  p.getVolume=()=>mainLevel;p.setVolume=n=>mainLevel=n;
+  mini.getVolume=()=>pipLevel;mini.setVolume=n=>pipLevel=n;
   mini.ready();mini.state(1);
+  assert.equal(pipLevel,45);
+  assert(api.setVolume(.73));
+  assert.equal(pipLevel,73);
+  assert.equal(api.getVolume(),.73);
   mini.getCurrentTime=()=>74;
   if(paused)mini.state(2);
   document.hidden=false;listeners.visibilitychange();
-  assert(closed);
+  assert(closed);assert.equal(mainLevel,73);
   assert.deepEqual(p.calls.slice(-2),paused?['pause',[74,true]]:[[74,true],'play']);
   api.stop();assert.equal(enter,null);
  }
+});
+
+test('El control de YouTube ajusta el iframe activo y detecta los cambios en el video',async()=>{
+ const {api,callbacks,players,timers}=setup();
+ const received=[];
+ callbacks.volume=n=>received.push(n);
+ await api.play(track,callbacks);
+ assert.equal(api.setVolume(.2),false);
+ const [p]=players;
+ let muted=false,level=70;
+ p.isMuted=()=>muted;p.unMute=()=>muted=false;p.mute=()=>muted=true;
+ p.getVolume=()=>level;p.setVolume=v=>level=v;
+ p.ready();p.state(1);
+ assert.equal(api.getVolume(),.7);
+ assert(api.setVolume(.321));assert.equal(level,32);
+ assert(api.setVolume(0));assert(muted);assert.equal(api.getVolume(),0);
+ assert(api.setVolume(.47));assert(!muted);assert.equal(level,47);
+ const [tick]=timers;
+ level=58;tick();
+ assert.equal(received.at(-1),.58);
+ assert.equal(players.length,1);
+ api.stop();
 });

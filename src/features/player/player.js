@@ -108,6 +108,7 @@ function syncPlayer(){
   if(playing)b.title=tr('Pausar','Pause');
  }
  syncMusicServices();
+ if(typeof playerTools!=='undefined')playerTools.sync();
  if(typeof syncLyricButtons==='function')syncLyricButtons();
  const mix=$('playMix');
  if(mix){
@@ -323,6 +324,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
       credit(v);syncPlayer();followPlayback();
      },
      pause(){if(valid()){streamPlaying=false;syncPlayer()}},
+     volume(value){if(valid()&&typeof playerTools!=='undefined')playerTools.volumeChanged(value)},
      progress(fraction,seconds){if(valid())setPlaybackPosition(fraction,seconds)},
      ended(){if(valid())playbackEnded()},
      error:fallback
@@ -438,7 +440,7 @@ function followPlayback(){
  if(cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample,true,null,false,from?.id===currentSample.id?null:from);
  loopMotion.sync();
 };
-$('playerLoop').onclick=()=>toggleLoop(currentSample);
+$('playerLoop').onclick=()=>toggleLoop(currentSample||cur);
 function playbackEnded(){loopMotion.finish();advanceAudio()}
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el
 // tramo recorrido si cambió, incluso al arrastrar o saltar de canción.

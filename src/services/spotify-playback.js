@@ -231,28 +231,44 @@ const spotifyPlayback = (() => {
  const position = track => track.at + (track.playing ? Date.now() - track.time : 0);
  // Guardar el nivel real del dispositivo al empezar cada fundido. El SDK
  // responde de forma asíncrona: no encolar ajustes de cuadros ya superados.
+ function getVolume() {
+  return device?.originalVolume ?? device?.player?.getVolume?.();
+ }
+ function setVolume(value) {
+  const d = device;
+  if (!current || !d?.player?.setVolume || !Number.isFinite(value)) return false;
+  d.originalVolume = Math.min(1, Math.max(0, value));
+  return setLoopGain(d.gain ?? 1);
+ }
  function setLoopGain(factor) {
   const d = device;
-  if ((!current && factor !== 1) || !d?.player?.getVolume || !d.player.setVolume || !Number.isFinite(factor)) return;
+  if ((!current && factor !== 1) || !d?.player?.getVolume || !d.player.setVolume || !Number.isFinite(factor)) return false;
   d.gain = Math.min(1, Math.max(0, factor));
-  if (d.adjusting || (d.gain === 1 && d.originalVolume == null)) return d?.adjusting;
-  d.adjusting = (async () => {
+  if (d.adjusting || (d.gain === 1 && d.originalVolume == null)) return d.adjusting;
+  // Las variaciones manuales y el fundido comparten una sola escritura en vuelo.
+  d.adjusting = Promise.resolve().then(async () => {
    try {
     while (device === d) {
      if (d.originalVolume == null) {
       const value = await d.player.getVolume();
-      if (device !== d || !Number.isFinite(value) || d.gain === 1) break;
-      d.originalVolume = Math.min(1, Math.max(0, value));
+      if (device !== d || !Number.isFinite(value)) return false;
+      if (d.originalVolume == null) {
+       if (d.gain === 1) return true;
+       d.originalVolume = Math.min(1, Math.max(0, value));
+      }
      }
-     const gain = d.gain;
-     await d.player.setVolume(d.originalVolume * gain);
+     const gain = d.gain, base = d.originalVolume;
+     await d.player.setVolume(base * gain);
+     if (base !== d.originalVolume || gain !== d.gain) continue;
      if (gain === 1) d.originalVolume = null;
-     if (gain === d.gain) break;
+     return true;
     }
+    return false;
    } catch {
-    // Algunos clientes, incluido iOS, solo admiten el control físico.
+    d.originalVolume = null;
+    return false;
    } finally { d.adjusting = null; }
-  })();
+  });
   return d.adjusting;
  }
  function tick(track) {
@@ -362,7 +378,7 @@ const spotifyPlayback = (() => {
   if(!supplied){remove(clientKey);client=services.spotifyId=''}
  }
  return {
-  connect,resume,play,stop,disconnect,setLoopGain,
+  connect,resume,play,stop,disconnect,setLoopGain,getVolume,setVolume,
   allowPreviewFallback:false,redirect,useClient,canConfigure:!supplied,
   takeSelection(){const result=returnTo;returnTo=null;return result},
   pause:() => control('pause'),

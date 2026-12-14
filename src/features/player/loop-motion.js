@@ -62,6 +62,18 @@ const loopMotion=(()=>{
   }catch{locked=true}
   if(factor===1){baseVolume=lastVolume=undefined;locked=false}
  }
+ function getVolume(){
+  return baseVolume!=null&&Math.abs(audio.volume-lastVolume)<.0001?baseVolume:audio.volume;
+ }
+ function setVolume(value){
+  if(streaming||!Number.isFinite(value))return false;
+  const target=value*gain;
+  audio.volume=target;
+  if(Math.abs(audio.volume-target)>.01)return false;
+  baseVolume=value;lastVolume=audio.volume;
+  if(loopOn)project();
+  return true;
+ }
  function resetTrack(){
   applyGain(1);
   if(frame)cancelAnimationFrame(frame);
@@ -178,7 +190,7 @@ const loopMotion=(()=>{
    const remaining=duration*(1-f);
    const next=planNextPreview(remaining);
    if(next){
-    const master=baseVolume==null||Math.abs(audio.volume-lastVolume)>.0001?audio.volume:baseVolume;
+    const master=getVolume();
     factor=previewMix.gains(remaining,Math.min(3,duration*.2),master);
    }
   }
@@ -248,7 +260,7 @@ const loopMotion=(()=>{
   if(!following)release();
   project(now);
  }
- return {sync,seek,finish,begin,resetTrack,project,release,
+ return {sync,seek,finish,begin,resetTrack,project,release,getVolume,setVolume,
   get duration(){return duration},
   elapsed:now=>duration*readPosition(now)};
 })();

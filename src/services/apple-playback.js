@@ -148,6 +148,20 @@ const applePlayback=(()=>{
  }
  // MusicKit controla su propio audio protegido. Solo ajustar el volumen que
  // expone el SDK y respetar cambios de volumen realizados durante el fundido.
+ function getVolume(){
+  const run=current,volume=run?.music?.volume;
+  if(!Number.isFinite(volume))return;
+  return run.baseVolume!=null&&Math.abs(volume-run.lastVolume)<.001?run.baseVolume:volume;
+ }
+ function setVolume(value){
+  const run=current;
+  if(!Number.isFinite(value)||!Number.isFinite(getVolume()))return false;
+  const base=clamp(value),next=base*(run.gain??1);
+  run.music.volume=next;
+  if(Math.abs(run.music.volume-next)>.01)return false;
+  run.baseVolume=base;run.lastVolume=run.music.volume;
+  return true;
+ }
  function setLoopGain(factor){
   const run=current;
   if(!run||!Number.isFinite(factor))return;
@@ -155,7 +169,8 @@ const applePlayback=(()=>{
    const volume=run.music.volume;
    if(!Number.isFinite(volume))return;
    if(run.baseVolume==null||Math.abs(volume-run.lastVolume)>.001)run.baseVolume=volume;
-   const next=clamp(run.baseVolume*clamp(factor));
+   run.gain=clamp(factor);
+   const next=clamp(run.baseVolume*run.gain);
    if(next!==volume)run.music.volume=next;
    run.lastVolume=run.music.volume;
   }catch{/* Algunos navegadores solo permiten ajustar el volumen físico. */}
@@ -308,6 +323,6 @@ const applePlayback=(()=>{
    if(d>0&&Number.isFinite(fraction))return run.music.seekToTime(clamp(fraction)*d);
   });
  }
- return {connect:()=>open(true),resume,play,pause,resumeAudio,seek,stop,disconnect,setLoopGain,
+ return {connect:()=>open(true),resume,play,pause,resumeAudio,seek,stop,disconnect,setLoopGain,getVolume,setVolume,
   allowPreviewFallback:false,get url(){return current?.url},get region(){return session?.region},get connected(){return connected()}};
 })();

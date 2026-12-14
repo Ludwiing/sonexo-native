@@ -2,9 +2,18 @@
    el lienzo para llenar también el fondo de la cabecera al girar. */
 html { overflow: hidden }
 body { overflow: clip }
-main { overflow: visible }
-#stage { overflow: hidden; overflow: clip }
-main .soundscape { top: calc(-108px - env(safe-area-inset-top)) }
+/* El límite de dibujo es la ventana, incluso al ampliar el mapa.
+   El área medida para centrar la canción sigue libre de menús. */
+main, #stage { overflow: visible }
+#stage::before {
+  content: "";
+  position: absolute;
+  inset: min(-110px, 100% - 100dvh) min(0px, 100% - 100vw);
+  z-index: -1;
+}
+main .soundscape { top: calc(-108px - env(safe-area-inset-top)); bottom: auto; height: calc(100dvh + 144px) }
+header:not(.finding) { pointer-events: none }
+header :is(a,button,input,select,label,.segmented,#results) { pointer-events: auto }
 
 /* Una sola fila. La anchura útil excluye los recortes laterales de los
    teléfonos en horizontal. Ningún gesto del mapa recalcula la barra. */

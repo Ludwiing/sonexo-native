@@ -23,15 +23,19 @@ function setup(space=false){
   explorer3d:{enabled:space,drift:(a,b,c,paint)=>{
    angle+=a;camera.pitch+=b;camera.shear+=c;assert.equal(paint,false);
   }},quickMap:false,orbitZoom:ms=>camera.ms+=ms,
-  stage:{classList:{contains:()=>false}},results:{hidden:true},overlay:{hidden:true},
+  stage:{classList:{contains:k=>classes.has(k)}},results:{hidden:true},overlay:{hidden:true},
   plane:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
    style:{setProperty:(k,value)=>{
     camera[k]=value.slice(7,-1).split(',').map(Number);
     if(k==='--orbit-matrix')angle=camera[k][1];
    },removeProperty:k=>{delete camera[k];angle=0}}}
  };
+ events.drag=on=>{
+  if(on)classes.add('drag');else classes.delete('drag');
+  events.changed();
+ };
  const orbit=Function(...Object.keys(env),source+
-  '\nreturn {...idleOrbit,play:(provider,running)=>{streaming=provider;streamPlaying=running;idleOrbit.sync()}}')(...Object.values(env));
+  '\nreturn Object.assign(idleOrbit,{play:(provider,running)=>{streaming=provider;streamPlaying=running;idleOrbit.sync()}})')(...Object.values(env));
  function step(ms){
   now+=ms;
   for(const [id,t] of [...timers])if(now>=t.due){timers.delete(id);t.fn()}
@@ -41,31 +45,31 @@ function setup(space=false){
  return {env,events,orbit,step,camera,classes,pending:()=>timers.size+frames.size,requests:()=>requests};
 }
 
-for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera diez segundos libres y se detiene durante un gesto',()=>{
+for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera cinco segundos libres y se detiene durante un gesto',()=>{
  const {orbit,step,events}=setup(space);
  orbit.sync();
- assert.equal(step(9900),0);
- events.pointermove();
- assert.equal(step(9900),0);
+ assert.equal(step(4900),0);
+ orbit.activity();
+ assert.equal(step(4900),0);
  assert.equal(step(100),0);
  const a=step(60);
  assert(a>0&&a<.001);
- events.pointerdown({pointerId:1});
+ events.drag(true);
  assert.equal(step(15000),a);
- events.pointerup({pointerId:1});
- assert.equal(step(9980),a);
+ events.drag(false);
+ assert.equal(step(4980),a);
  step(20);
  assert(step(60)>a);
 });
 
 test('Los cambios de inclinación y velocidad tienen ciclos distintos y no acumulan deriva en 3D',()=>{
  const {orbit,step,camera}=setup(true);
- orbit.sync();step(10000);
- for(let n=0;n<967;n++)step(100);
+ orbit.sync();step(5000);
+ for(let n=0;n<1207;n++)step(100);
  assert(Math.abs(camera.pitch+.16)<.001);
  assert(Math.abs(camera.shear-.12)<.001);
  assert(Math.abs(step(0))<.01);
- for(let n=0;n<2880;n++)step(100);
+ for(let n=0;n<3600;n++)step(100);
  for(const value of [step(0),camera.pitch,camera.shear])assert(Math.abs(value)<1e-8);
  assert.equal(Math.round(camera.ms),480000);
 });
@@ -76,33 +80,33 @@ test('El tempo acelera el giro y el zoom con un impulso suave cada dieciséis pu
   env.currentSample.bpm=bpm;
   env.loopMotion.duration=seconds;
   env.loopMotion.elapsed=()=>position;
-  orbit.sync();step(10000);
+  orbit.sync();step(5000);
   for(let i=0;i<107;i++)step(100);
   return {time:camera.ms,angle:step(0)};
  }
  const slow=measure(70,200,0),medium=measure(120,200,0),fast=measure(180,200,0);
  assert(slow.angle<medium.angle&&medium.angle<fast.angle);
- assert(10000<slow.time&&slow.time<medium.time&&medium.time<fast.time&&fast.time<18000);
+ assert(9500<slow.time&&slow.time<medium.time&&medium.time<fast.time&&fast.time<14000);
  assert(Math.abs(measure(120,200,8).time-medium.time)<1e-6);
  assert(measure(120,200,4).time<medium.time);
- assert.equal(measure(0,0,0).time,12500);
- assert(Math.abs(measure(0,190,0).time-120000/9)<1e-6);
+ assert.equal(measure(0,0,0).time,10000);
+ assert(Math.abs(measure(0,185,0).time-96000/9)<1e-6);
  for(const duration of [Infinity,NaN,7,7200]){
   const t=measure(0,duration,0).time;
-  assert(t>11000&&t<16000);
+  assert(t>9000&&t<12500);
  }
 });
 
 test('El vaivén 2D mueve las ramas a distintas velocidades y compensa la perspectiva de portadas y letras',()=>{
  const {orbit,step,camera,events}=setup();
- orbit.sync();step(10000);
+ orbit.sync();step(5000);
  for(let n=0;n<200;n++)step(100);
  const [a,b,c,d]=camera['--orbit-matrix'],[x,y,z,w]=camera['--orbit-inverse'];
  assert(Math.abs(b)>Math.abs(c)*1.5);
  assert(d<a-.03);
  for(const err of [a*x+c*y-1,b*x+d*y,a*z+c*w,b*z+d*w-1])assert(Math.abs(err)<1e-6);
  const t=camera.ms;
- events.pointerdown({pointerId:1});step(30000);
+ events.drag(true);step(30000);
  assert.equal(camera.ms,t);
  orbit.reset();
  assert.equal(camera['--orbit-matrix'],undefined);
@@ -111,18 +115,18 @@ test('El vaivén 2D mueve las ramas a distintas velocidades y compensa la perspe
 
 test('La cámara se aligera con retrasos sostenidos, conserva el tempo y recupera la calidad',()=>{
  const {orbit,step,camera,classes,events}=setup(true);
- orbit.sync();step(10000);
+ orbit.sync();step(5000);
  for(let i=0;i<120;i++)step(1000/60);
  assert(!classes.has('orbitLite'));
  const before=camera.ms;
  for(let i=0;i<12;i++)step(140);
  assert(classes.has('orbitLite'));
- assert(Math.abs(camera.ms-before-12*140*1.25)<1e-5);
+ assert(Math.abs(camera.ms-before-12*140)<1e-5);
  for(let i=0;i<480;i++)step(1000/60);
  assert(!classes.has('orbitLite'));
  for(let i=0;i<10;i++)step(100);
  assert(classes.has('orbitLite'));
- events.pointerdown({pointerId:1});
+ events.drag(true);
  assert(!classes.has('orbitLite'));
  const paused=camera.ms;
  step(5000);
@@ -132,7 +136,7 @@ test('La cámara se aligera con retrasos sostenidos, conserva el tempo y recuper
 test('Los equipos de baja capacidad espacian los dibujos y no acumulan trabajo al ocultar la pestaña',()=>{
  const {env,orbit,step,camera,classes}=setup(true);
  env.motion.limited=true;
- orbit.sync();step(10000);
+ orbit.sync();step(5000);
  assert(classes.has('orbitLite'));
  step(50);assert.equal(camera.ms,0);
  step(17);assert(camera.ms>0);
@@ -140,11 +144,11 @@ test('Los equipos de baja capacidad espacian los dibujos y no acumulan trabajo a
  env.document.hidden=true;orbit.sync();step(20000);
  assert.equal(camera.ms,frozen);
  assert(!classes.has('orbitLite'));
- env.document.hidden=false;orbit.sync();step(10000);
+ env.document.hidden=false;orbit.sync();step(5000);
  step(67);assert(camera.ms-frozen<5);
 });
 
-test('Los fragmentos, la pausa, una canción distinta, el lector y el movimiento reducido detienen el vaivén',()=>{
+test('La pausa, una canción distinta, los diálogos y el movimiento reducido detienen el vaivén',()=>{
  const {orbit,step,env}=setup();
  const still=()=>{orbit.sync();step(10100);assert.equal(step(100),0)};
  orbit.play(null,true);still();
@@ -152,7 +156,7 @@ test('Los fragmentos, la pausa, una canción distinta, el lector y el movimiento
  env.currentSample.id='other';orbit.play({},true);still();
  env.currentSample.id='song';env.overlay.hidden=false;still();
  env.overlay.hidden=true;env.motion.enabled=false;still();
- env.motion.enabled=true;orbit.sync();step(10000);assert(step(100)>0);
+ env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
 
 test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros a 60 y 120 Hz',()=>{
@@ -162,7 +166,7 @@ test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros 
   Object.assign(env.motion,{
    lightweight:true,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
   });
-  orbit.sync();step(10000);
+  orbit.sync();step(5000);
   assert(orbiting&&classes.has('orbitLite'));
   for(let n=0;n<hz*6;n++){
    orbit.sync();
@@ -171,18 +175,18 @@ test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros 
   }
   assert(lights>=88&&lights<=91);
   assert(requests()<=92);
-  assert(camera.ms>6400&&camera.ms<6800);
+  assert(camera.ms>5100&&camera.ms<5450);
   const frozen=camera.ms;
-  events.pointerdown({pointerId:1});
+  events.drag(true);
   assert.equal(pending(),0);assert(!orbiting);
-  events.pointerup({pointerId:1});step(10000);
+  events.drag(false);step(5000);
   env.overlay.hidden=false;events.changed();
   assert(covered&&!orbiting);
   assert.equal(pending(),0);
   step(30000);assert.equal(camera.ms,frozen);
   env.overlay.hidden=true;events.changed();
   assert(!covered);assert.equal(pending(),1);
-  step(10000);step(67);assert(camera.ms>frozen&&camera.ms-frozen<5);
+  step(5000);step(67);assert(camera.ms>frozen&&camera.ms-frozen<5);
  }
 });
 
@@ -191,7 +195,7 @@ test('El reloj avanza durante un fragmento real y se congela en la pausa',()=>{
  const {env,orbit,step}=clock;
  env.audio={paused:false,ended:false};
  const session=Function(...Object.keys(env),source+';streaming=null;return idleOrbit')(...Object.values(env));
- session.sync();step(9999);assert(!env.graph.planetTime);
+ session.sync();step(4999);assert(!env.graph.planetTime);
  step(1);for(let i=0;i<50;i++)step(100);
  const t=env.graph.planetTime;assert(t>4);
  env.audio.paused=true;session.sync();step(20000);
@@ -210,4 +214,23 @@ test('Planetas y anillos recorren ángulos distintos sin perder el orden de los 
  assert.notEqual(at(8,1,0,6).turn,at(8,2,0,6).turn);
  assert(at(8,1,0,6).turn>1.3);
  assert(at(8,1,2,6).turn<at(8,1,0,6).turn);
+});
+
+test('Leer, ajustar el volumen y mover el visor no afectan la espera ni la órbita',()=>{
+ const {orbit,events,step,camera}=setup(true);
+ const useControls=()=>{
+  const target={closest:()=>null};
+  for(const type of ['pointerdown','pointermove','pointerup','wheel','keydown']){
+   events[type]?.({type,target,pointerId:1,key:'ArrowRight',deltaY:22});
+  }
+  events.changed();
+ };
+ orbit.sync();
+ step(4700);useControls();step(300);
+ assert(orbit.moving);
+ step(80);
+ const before=camera.ms;
+ useControls();step(80);
+ assert(orbit.moving);
+ assert(camera.ms>before);
 });

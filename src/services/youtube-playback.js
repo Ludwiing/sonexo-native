@@ -248,7 +248,7 @@ const youtubePlayback=(()=>{
   soundControl(false);
   $('youtubeFrame').replaceChildren();
   $('youtubeOptions').hidden=true;
-  $('youtubeOptions').onclick=null;
+  $('youtubeOptions').onclick=$('youtubeOptions').onchange=null;
   if(!replacing){
    floatingVideo.set(false);
    $('youtubeDock').hidden=true;
@@ -295,6 +295,28 @@ const youtubePlayback=(()=>{
   // Eso no debe interrumpir playVideo ni dejar el visor sin vigilancia.
   try{player.unMute?.()}catch{}
   try{if(player.getVolume?.()===0)player.setVolume?.(55)}catch{}
+ }
+ // El resto del reproductor trabaja en [0,1]. YouTube usa porcentajes
+ // enteros y mantiene el silencio separado del nivel guardado.
+ function getVolume(){
+  const p=pip?.ready?pip.player:current?.player;
+  if(!current?.ready||!p?.getVolume||!p.setVolume)return;
+  if(p.isMuted?.())return 0;
+  const value=p.getVolume();
+  if(Number.isFinite(value))return limit(value,0,100)/100;
+ }
+ function setVolume(value){
+  const p=pip?.ready?pip.player:current?.player;
+  if(!current?.ready||!p?.setVolume||!Number.isFinite(value))return false;
+  const level=Math.round(limit(value,0,1)*100);
+  if(level===0&&p.mute)p.mute();
+  else{
+   p.setVolume(level);
+   if(level>0)p.unMute?.();
+  }
+  current.intentionalMute=level===0;
+  if(current.intentionalMute)soundControl(false);
+  return true;
  }
  function playerState(player){
   try{return player.getPlayerState?.()}catch{}
@@ -479,6 +501,7 @@ const youtubePlayback=(()=>{
    run.started=run.blocked=run.ended=run.paused=run.retried=run.deferredBlock=run.resumeOnReturn=false;
    run.ready=!!previous;
    run.silent=!!previous?.silent;
+   run.intentionalMute=false;
    run.lastTime=null;
    run.advanced=false;
    soundControl(run.silent);
@@ -566,9 +589,16 @@ const youtubePlayback=(()=>{
      }
      return;
     }
+    if(cb.volume){
+     try{
+      const level=getVolume();
+      if(level!==run.level){run.level=level;cb.volume(level)}
+     }catch{}
+    }
     const muted=silent(run.player);
     if(run.silent!==muted){
-     run.silent=muted;soundControl(muted);
+     if(!muted)run.intentionalMute=false;
+     run.silent=muted;soundControl(muted&&!run.intentionalMute);
     }
     // El SDK puede informar PLAYING sin decodificar ni un segundo.
     // Vigilar también duraciones desconocidas y bloqueos a mitad de tema.
@@ -582,8 +612,7 @@ const youtubePlayback=(()=>{
     if(second!==run.second){
      run.second=second;
      const link=$('youtubeOpen');
-     const compact=$('youtubeDock').clientWidth<(window.innerWidth>680?408:340);
-     const label=compact?'YouTube':tr('Seguir en YouTube','Continue on YouTube');
+     const label='YouTube';
      const time=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
      link.href=watch(id)+'&t='+second+'s';
      $('videoClock').textContent=time;
@@ -648,7 +677,7 @@ const youtubePlayback=(()=>{
      if(e.data===0||e.data===2||(e.data===1&&!run.started))clearStall(run);
      if(e.data===1){
       if(!visible()&&!nativePresentation(run)){pause();return}
-      if(!run.started&&silent(run.player)){
+      if(!run.started&&!run.intentionalMute&&silent(run.player)){
        if(!run.blocked)requestTap();
        if(alive())run.player.pauseVideo();
        return;
@@ -657,7 +686,7 @@ const youtubePlayback=(()=>{
       clearTimeout(run.kick);
       if(!run.started)bindPip(true);
       run.started=true;run.paused=run.blocked=run.ended=false;
-      soundControl(run.silent);
+      soundControl(run.silent&&!run.intentionalMute);
       failures.get(k)?.delete(id);
       cb.playing();progress();
       if(alive())run.timer=setInterval(progress,500);
@@ -732,12 +761,22 @@ const youtubePlayback=(()=>{
  function nativePip(run){
   return !!run?.frame&&document.pictureInPictureElement===run.frame;
  }
+ function transferVolume(from,to){
+  // Un visor puede permitir reproducción pero bloquear el control de volumen.
+  try{
+   const value=from.getVolume?.();
+   if(Number.isFinite(value))to.setVolume?.(value);
+   if(silent(from))to.mute?.();
+   else if(Number.isFinite(value))to.unMute?.();
+  }catch{}
+ }
  function closePip(restore=false){
   const state=pip;
   if(!state)return;
   pip=null;
   const {win,run,player}=state;
   let seconds=state.start,playing=state.playing;
+  if(restore&&state.ready&&run===current)transferVolume(player,run.player);
   try{
    const time=player?.getCurrentTime?.();
    if(state.started&&Number.isFinite(time))seconds=time;
@@ -794,9 +833,7 @@ const youtubePlayback=(()=>{
       onReady({target}){
        if(pip!==state)return;
        state.ready=true;
-       const volume=run.player.getVolume?.();
-       if(Number.isFinite(volume))target.setVolume(volume);
-       if(silent(run.player))target.mute();
+       transferVolume(run.player,target);
        if(state.playing)target.playVideo();
       },
       onStateChange({data}){
@@ -867,12 +904,12 @@ const youtubePlayback=(()=>{
  $('youtubeOpen').onclick=()=>openExternal($('youtubeOpen'));
  $('youtubeSound').onclick=enableSound;
  $('youtubeReplace').onclick=()=>accountPanel('video');
- $('youtubeMove').onclick=()=>$('youtubeDock').classList.toggle('opposite');
+ $('youtubeMove').onclick=()=>floatingVideo.switchSide();
  $('youtubeSize').onclick=minimize;
  $('youtubeMaximize').onclick=maximize;
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
+  play,stop,pause,resumeAudio,seek,getVolume,setVolume,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   // Consultar el visor sin iniciar ni interrumpir una reproducción.

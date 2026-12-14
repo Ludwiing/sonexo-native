@@ -184,3 +184,24 @@ test('Spotify reconoce el invitado en los créditos y reintenta el dispositivo e
  await assert.rejects(app.play({...song,title:'Saoko (feat. Otra)'},f.callbacks),/coincidencia segura/);
  assert.equal(f.requests.filter(x=>x.init.method==='PUT').length,2);
 });
+
+test('Spotify mantiene el último volumen solicitado al mover el deslizador durante un fundido',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());
+ await app.resume();
+ await app.play(song,f.callbacks);
+ let volume=.6;
+ const player=f.settings.player;
+ player.getVolume=async()=>volume;
+ player.setVolume=async value=>{volume=value};
+ await app.setLoopGain(.5);
+ assert.equal(await app.getVolume(),.6);
+ const first=app.setVolume(.8),last=app.setVolume(.4);
+ assert.deepEqual(await Promise.all([first,last]),[true,true]);
+ assert.equal(volume,.2);
+ assert.equal(await app.getVolume(),.4);
+ await app.setLoopGain(1);assert.equal(volume,.4);
+ player.setVolume=async()=>{throw new Error('Solo volumen físico')};
+ assert.equal(await app.setVolume(.7),false);
+ assert.equal(await app.getVolume(),.4);
+});

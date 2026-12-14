@@ -34,10 +34,12 @@ const galaxies=(()=>{
   if(store)(a.storeIds||={})[clean(t)]=store;
   return item(a,t);
  }
- function snapshot(){
-  if(!cur.t||graph.atlas||graph.disc)return;
-  const edges=graph.records.filter(p=>p.depth===0&&p.v.t).slice(0,8);
-  return [encodeTrack(cur),edges.map(p=>[encodeTrack(p.v),Math.round(limit(p.score||0,0,24)*1000),
+ const onMap=v=>v.id===cur.id&&!graph.atlas&&!graph.disc;
+ function snapshot(v=cur){
+  if(!v.t)return;
+  // El oyente puede estar explorando otro mapa sin cambiar de canción.
+  const edges=onMap(v)?graph.records.filter(p=>p.depth===0&&p.v.t).slice(0,8):related(v,8);
+  return [encodeTrack(v),edges.map(p=>[encodeTrack(p.v),Math.round(limit(p.score||0,0,24)*1000),
    !!p.origin,!!p.starEligible,(p.criteria||[]).filter(k=>Object.hasOwn(defaultWeights,k)),p.linked!==false])];
  }
  function valid(data){
@@ -92,18 +94,18 @@ const galaxies=(()=>{
   notify(tr('Este enlace de galaxia está incompleto.','This galaxy link is incomplete.'));
   return false;
  }
- function panelView(){
-  const data=snapshot();
+ function panelView(v=cur){
+  const data=snapshot(v);
   if(!data||!valid(data))return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
-  const title=cur.title+' · '+cur.artist;
-  const list=galaxyCards.records(),layout=galaxyCards.capture();
+  const title=v.title+' · '+v.artist;
+  const list=galaxyCards.records(),layout=onMap(v)?galaxyCards.capture():undefined;
   const existing=list.find(x=>JSON.stringify(x.data)===JSON.stringify(data));
   const suggested=existing?.title||galaxyCards.suggestion(data,list);
   const share=navigator.share?'<button class="primary" id="nativeShare">'+ic('share')+tr('Compartir enlace','Share link')+'</button>':'';
   showPanel(tr('Tu galaxia','Your galaxy'),'share','<div class="libraryPanel"><div class="galaxySong">'+
-    picture(cur.a)+'<span class="desc"><b>'+esc(cur.title)+'</b><small>'+esc(cur.artist)+'</small></span></div>'+
-    galaxyCards.preview({data,layout})+'<p>'+tr('El enlace incluye la canción y sus conexiones visibles. Cualquiera con el enlace puede abrir este mapa.',
-    'The link includes this song and its visible connections. Anyone with the link can open this map.')+'</p>'+
+    picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div>'+
+    galaxyCards.preview({data,layout})+'<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
+    'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
     share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
     '<input id="galaxyUrl" aria-label="URL" readonly hidden><form id="saveGalaxyForm"><label>'+tr('Nombre de la galaxia','Galaxy name')+
     '<input name="title" id="galaxyName" maxlength="80" value="'+esc(suggested)+'"></label>'+

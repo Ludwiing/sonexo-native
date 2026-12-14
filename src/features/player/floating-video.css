@@ -1,5 +1,4 @@
 /* El visor conserva los 200 × 200 px mínimos. La barra está fuera del iframe. */
-#youtubeDock:not(.floating) #youtubeDrag,
 #youtubeSound [data-ic="volume"] { display: none }
 #youtubeDock.floating, #youtubeDock.floating.opposite {
   --safe-left: env(safe-area-inset-left, 0px);
@@ -85,3 +84,113 @@
 #youtubeDock.dragging #youtubeDrag { cursor: grabbing; color: var(--accent) }
 #youtubeMaximize { color: var(--accent) }
 #youtubeDrag:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+
+/* La ventana grande y la miniatura usan la misma asa. El reloj se
+   conserva aunque el usuario cambie de vista durante la reproducción. */
+#mediaDock { display: contents }
+#mediaDock, #youtubeDock {
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+#youtubeDock:not(.floating) .videoTools {
+  gap: 2px;
+  padding: 0 5px;
+  height: 42px;
+}
+#youtubeDock:not(.floating) #youtubeDrag {
+  min-width: 38px; flex: none; padding: 0; justify-content: center;
+}
+#youtubeDock:not(.floating) #videoClock { display: none }
+#youtubeDock:not(.floating) #youtubeOpen {
+  font-size: 13px; min-width: 0; overflow: hidden; white-space: nowrap;
+  text-align: left; justify-content: start;
+}
+#youtubeDock:not(.floating) #youtubeReplace { margin-left: auto }
+#youtubeDock.dragging .dragGrip { color: var(--accent) }
+#youtubeDock .videoTools :focus-visible { outline-offset: -2px }
+@container (max-width: 366px) {
+  #youtubeDock:not(.floating) .videoTools #youtubeReplace { font-size: 0; width: 34px; padding: 0; height: 36px }
+  #youtubeDock:not(.floating) .videoTools #youtubeReplace::before { content: '⋯'; font-size: 22px; line-height: 1 }
+}
+@container (max-width: 295px) {
+  #youtubeDock:not(.floating) .videoTools #youtubeOpen { font-size: 0; width: 31px; gap: 0; justify-content: center }
+  #youtubeDock:not(.floating) .videoTools #youtubeOpen::after { content: '↗'; font-size: 18px }
+  #youtubeDock:not(.floating) .videoTools #youtubeSound { font-size: 0; gap: 0 }
+  #youtubeDock:not(.floating) #youtubeSound [data-ic="volume"] { display: flex }
+}
+
+/* La columna flota sobre todo el mapa. El tamaño de la cámara no depende
+   del visor ni de la letra. No usar overflow en el grupo para que los
+   controles de volumen sigan dentro de la ventana y fuera del iframe. */
+@media (min-width:681px) and (min-height:501px) {
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)) {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 15;
+    left: 0;
+    top: 0;
+    width: clamp(332px, min(31vw,58dvh), 450px);
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    transform: translate3d(calc(100vw - 100% - max(16px,var(--safe-right))),calc((100dvh - 100% + var(--safe-top) - var(--safe-bottom))/2),0);
+    border-radius: 18px;
+    box-shadow: 0 14px 46px #0007;
+  }
+  #mediaDock > #youtubeDock:not([hidden],.floating),
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ #player {
+    grid-area: auto;
+    flex: none;
+    position: relative;
+    inset: auto;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+    transform: none;
+  }
+  #mediaDock #youtubeDock:not(.floating) { border-radius: 18px 18px 0 0 }
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ #player {
+    border-top: 0;
+    padding: 8px;
+    border-radius: 0 0 18px 18px;
+  }
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ #lyricDock {
+    flex: 1 1 auto;
+    height: max(130px,100dvh - 634px - var(--safe-top) - var(--safe-bottom));
+    border-radius: 0;
+    box-shadow: none;
+  }
+  #youtubeDock:is([hidden],.floating) ~ #lyricDock {
+    position: fixed;
+    top: calc(75px + var(--safe-top));
+    bottom: calc(145px + var(--safe-bottom));
+    right: max(14px,var(--safe-right));
+    width: clamp(310px,31vw,470px);
+  }
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)) #volumePanel {
+    bottom: 4px; right: 5px; width: calc(100% - 10px);
+    padding-block: 3px;
+  }
+}
+@media (max-width:680px) and (orientation:portrait) {
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    grid-column: 1;
+    grid-row: video-start / player-end;
+    position: relative;
+    z-index: 17;
+    width: var(--player-width);
+    justify-self: center;
+    align-self: end;
+  }
+  #mediaDock > #youtubeDock:not([hidden],.floating),
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ :is(#player,#lyricDock) { width: 100% }
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ #lyricDock { height: var(--reader-height) }
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)) #volumePanel {
+    bottom: 3px; right: 4px; width: calc(100% - 8px); padding-block: 2px;
+  }
+}

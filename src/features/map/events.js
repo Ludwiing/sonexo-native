@@ -189,6 +189,7 @@ const syncMapGestures=(()=>{
   const mouse=ev.pointerType==='mouse',touch=ev.pointerType==='touch';
   const right=explorer3d.enabled&&mouse&&(ev.button===2||ev.ctrlKey);
   if(ev.button!==0&&!right&&ev.button!==1)return;
+  if(right||ev.button===1)ev.preventDefault();
   if(!points.size)blockedUntil=0;
   clearTimeout(held);
   const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge,.bestPin');
@@ -210,7 +211,7 @@ const syncMapGestures=(()=>{
   const repeat=tap&&!song&&!graph?.atlas&&beginCoverPress(cover);
   points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch,song,confirm});
   if(gesture)gesture.pointer=true;
-  if(points.size>1||spin&&!node||ev.button===1){
+  if(points.size>1){
    ev.preventDefault();twist=0;startDrag();return;
   }
   if(song){cancelClick();ev.preventDefault()}
@@ -315,6 +316,8 @@ const syncMapGestures=(()=>{
   if(gesture||points.size>1)return;
   clearTimeout(held);cancelClick();dismissBranch();
   const now=performance.now(),y=ev.deltaY,x=ev.deltaX||0,abs=Math.abs(y);
+  if(!x&&!y)return;
+  if(typeof idleOrbit!=='undefined')idleOrbit.activity();
   const pinch=ev.ctrlKey||ev.metaKey,pixels=ev.deltaMode===0;
   if(dense()||wheelIdle){
    setQuickMap(true);

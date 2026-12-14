@@ -1,7 +1,7 @@
 // La letra ocupa una fila propia. No mover ni reconstruir el iframe al abrirla.
 let lyricReaderRevision=0,lyricTrack=null;
 function syncLyricButtons(){
- for(const [button,v] of [['playerLyrics',currentSample],['showLyrics',typeof cur==='undefined'?null:cur]]){
+ for(const [button,v] of [['playerLyrics',currentSample||(typeof cur==='undefined'?null:cur)],['showLyrics',typeof cur==='undefined'?null:cur]]){
   $(button)?.setAttribute('aria-pressed',String(!!lyricTrack&&(v===lyricTrack||!!v?.id&&v.id===lyricTrack.id)));
  }
 }
@@ -55,4 +55,4 @@ async function openLyricReader(v,refresh=false){
   $('retryLyrics').onclick=()=>openLyricReader(v,true);
  }
 }
-$('playerLyrics').onclick=()=>openLyricReader(currentSample);
+$('playerLyrics').onclick=()=>openLyricReader(currentSample||cur);

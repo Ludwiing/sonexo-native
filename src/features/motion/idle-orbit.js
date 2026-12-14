@@ -1,7 +1,7 @@
 // Un reloj por canción. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
- const delay=10000,period=120000,held=new Set(),trace=$('trace');
+ const delay=5000,period=120000,speed=.8,trace=$('trace');
  let timer=0,wake=0,frame=0,due=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
@@ -14,7 +14,7 @@ const idleOrbit=(()=>{
   const running=streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
   return running&&currentSample?.t&&currentSample.id===graph?.root?.id&&
    !graph.disc&&!graph.atlas&&graph.records.length&&motion.enabled&&!document.hidden&&
-   overlay.hidden&&results.hidden&&!held.size&&!quickMap&&
+   overlay.hidden&&results.hidden&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
@@ -88,7 +88,7 @@ const idleOrbit=(()=>{
    // Compensar el redondeo al refresco de la pantalla. Nunca acumular
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
    credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
-   const delta=Math.min(now-last,220)*Math.min(1,(now-started)/1500)*pace(now);
+   const delta=Math.min(now-last,220)*Math.min(1,(now-started)/1500)*pace(now)*speed;
    const before=phase;
    phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;
@@ -142,17 +142,8 @@ const idleOrbit=(()=>{
   if(timer)due=performance.now()+delay;
   else sync();
  }
- // Un solo plazo, incluso con un trackpad de alta frecuencia. Un dedo
- // inmóvil sobre el mapa sigue contando como una interacción en curso.
- const capture={capture:true,passive:true};
- window.addEventListener('pointerdown',e=>{held.add(e.pointerId);stop()},capture);
- for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
-  held.delete(e.pointerId);activity();
- },{passive:true});
- for(const type of ['wheel','pointermove','gesturestart','gesturechange','gestureend'])
-  app.addEventListener(type,activity,capture);
- window.addEventListener('keydown',activity,capture);
- window.addEventListener('blur',()=>{held.clear();activity()});
+ // El escenario marca el arrastre y el pellizco. Solo el movimiento de
+ // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
  document.addEventListener('visibilitychange',sync);
  const changes=new MutationObserver(()=>{
@@ -161,5 +152,5 @@ const idleOrbit=(()=>{
  });
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,get moving(){return !!(frame||wake)}};
+ return {sync,reset,activity,get moving(){return !!(frame||wake)}};
 })();

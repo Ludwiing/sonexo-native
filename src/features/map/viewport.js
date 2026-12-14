@@ -114,6 +114,7 @@ function magnifyBy(factor,x,y){
  if(factor>0)travel(level+limit(levelFor(factor),-2,2),x,y,true);
 }
 function zoomStep(direction){
+ if(typeof idleOrbit!=='undefined')idleOrbit.activity();
  if(direction>0)travel(level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15));
  else travel(level<0?Math.min(0,levelFor(Math.max(1,zoom-.15))):Math.floor(level+.001)+1);
 }

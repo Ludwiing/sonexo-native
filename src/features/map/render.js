@@ -470,7 +470,7 @@ function draw(animate=true,depth=-1,stored=null){
  $('mix').hidden=!!atlas;
  const share=$('shareMap');
  if(share){
-  share.onclick=galaxies.panelView;
+  share.onclick=()=>galaxies.panelView();
   share.title=tr('Compartir o guardar galaxia','Share or save galaxy');
   share.setAttribute('aria-label',share.title);
  }

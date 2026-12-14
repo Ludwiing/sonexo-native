@@ -151,3 +151,18 @@ test('Si falla también el visor estándar se ofrecen alternativas sin repetir e
  await Promise.resolve();
  assert.deepEqual(calls,[]);
 });
+
+test('El selector del visor permite cambiar a la décima opción y muestra el video actual',()=>{
+ const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
+ const youtubePlayback={url:'/video',search:()=>'/search',choose:(song,id)=>{calls.push([song,id]);return true}};
+ const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,
+  queue:[v],position:0,playAt:(...args)=>calls.push(args)};
+ const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
+ const rows=Array.from({length:10},(_,i)=>({title:'Version '+i,id:'ID'+i,channel:'Channel'}));
+ list.show(v,rows,'ID2');
+ assert.match(box.innerHTML,/Video 3 \/ 10/);
+ assert.match(box.innerHTML,/<option value="2" selected>3 · Version 2 · Channel/);
+ assert.equal(box.innerHTML.match(/<option /g).length,10);
+ for(const value of ['2','9'])box.onchange({target:{value}});
+ assert.deepEqual(calls,[[v,'ID9'],[0,1,false,true]]);
+});

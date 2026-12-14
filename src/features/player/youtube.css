@@ -140,43 +140,50 @@
   #youtubeDock #youtubeSound { width: 64px; font-size: 11px; padding: 2px }
 }
 
-/* La lista se desplaza sin cubrir el iframe ni abrir un diálogo. */
+/* Los títulos completos están en el selector nativo. */
 #youtubeOptions {
   display: flex;
   align-items: center;
-  padding: 6px 8px;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 8px;
+  border-top: 1px solid #ffffff14;
+}
+#youtubeOptions a, .videoPicker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-width: 36px;
   gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  border-top: 1px solid var(--line);
-}
-#youtubeOptions :is(button,a) {
-  flex: none;
   padding: 0 9px;
-  height: 32px;
-  border-radius: 10px;
-  font-size: 12px;
+  border-radius: 12px;
   font-weight: 600;
-  white-space: nowrap;
+  font-size: 12px;
   color: #dddde4;
-  gap: 5px;
+  white-space: nowrap;
 }
-#youtubeOptions .youtubeBackground {
-  background: #ffffff12;
-  color: var(--ink);
-  text-decoration: none;
+#youtubeOptions .ic { width: 16px; height: 16px }
+#youtubeOptions a:hover, .videoPicker { background: #ffffff0e }
+#youtubeOptions a:focus-visible, .videoPicker:focus-within { outline: 2px solid var(--accent); outline-offset: -2px }
+.videoPicker { flex: 1; max-width: 158px; border: 1px solid #ffffff1d }
+.videoPicker .ic:first-child { color: #ff536a }
+.videoPicker .ic:last-of-type { transform: rotate(90deg) }
+.videoPicker select {
+  opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px;
 }
-#youtubeOptions button { background: #ffffff0d; max-width: 43% }
-#youtubeOptions button span { overflow: hidden; text-overflow: ellipsis }
-#youtubeOptions button .ic { width: 14px; height: 14px }
-#youtubeOptions button[aria-pressed=true] {
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px currentColor;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+@container (max-width:376px) {
+  #youtubeOptions a:not(.youtubeBackground) span { display: none }
 }
-#youtubeOptions :is(button,a):hover { background: #ffffff1a }
-#youtubeOptions :focus-visible { outline-offset: 1px }
+@container (max-width:308px) {
+  #youtubeOptions a span { display: none }
+  #youtubeOptions .videoPicker { padding: 0 3px; gap: 2px }
+}
+@container (max-width:245px) {
+  #youtubeOptions { padding-inline: 3px; gap: 1px }
+  #youtubeOptions .videoPicker .ic:first-child { display: none }
+}
 #youtubeDock #youtubeSound { flex: 1; min-width: 0; padding-inline: 5px }
 @container (max-width: 365px) {
   #youtubeSound:not([hidden]) + #youtubeReplace { font-size: 0; padding: 0; width: 28px }
@@ -186,15 +193,14 @@
   #youtubeDock .videoTools .icon { width: 27px }
   #youtubeDock #youtubeSound { font-size: 11px; padding: 2px }
 }
-@media (max-height: 360px) {
-  #youtubeOptions { padding-block: 1px }
-  #youtubeOptions :is(button,a) { height: 27px }
+@media (max-height: 365px) {
+  #youtubeDock:not(.floating) #youtubeOptions { display: none }
 }
 @media (min-width: 681px) and (min-height: 501px) {
-  #player:not([hidden]) ~ #toast { bottom: max(108px, calc(94px + env(safe-area-inset-bottom))) }
+  #mediaDock:has(#player:not([hidden])) ~ #toast { bottom: calc(140px + env(safe-area-inset-bottom)) }
 }
 @media (min-width: 681px) and (max-width: 1080px) and (min-height: 501px) {
-  #player:not([hidden]) ~ #toast { bottom: 170px }
+  #mediaDock:has(#player:not([hidden])) ~ #toast { bottom: 170px }
 }
 #youtubePip { padding: 5px; color: white; line-height: 0; min-height: 34px }
 #youtubeDock.floating #youtubePip { display: none }

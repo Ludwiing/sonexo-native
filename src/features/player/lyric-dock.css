@@ -19,43 +19,6 @@
 .lyricHead > .ic, :is(#playerLyrics,#showLyrics)[aria-pressed=true] { color: var(--accent) }
 .lyricReader { overflow: auto; overscroll-behavior: contain; min-height: 0; padding: 12px 18px 16px; scrollbar-width: thin }
 #lyricLines { padding-top: 14px; line-height: 1.55; font-size: clamp(17px,1.25vw,21px) }
-body:has(#lyricDock:not([hidden])) #youtubeDock:not(.floating) {
-  grid-area: video;
-  position: relative;
-  inset: auto;
-  align-self: end;
-  justify-self: center;
-  margin: 0;
-  transform: none;
-  width: 100%;
-  border-radius: 17px 17px 0 0;
-}
-body:has(#lyricDock:not([hidden])) #youtubeMove { display: none }
-#youtubeDock:not([hidden],.floating) ~ #lyricDock { border-radius: 0 0 17px 17px; border-top: 0 }
-@media (min-width:681px) and (min-height:501px) {
-  body:has(#lyricDock:not([hidden])):has(#youtubeDock) {
-    display: grid;
-    --reader-width: clamp(298px, min(34vw,53dvh),480px);
-    grid-template-columns: minmax(0,1fr) var(--reader-width);
-    grid-template-rows: auto auto minmax(0,1fr) auto;
-    grid-template-areas: "bar bar" "map video" "map lines" "player lines";
-    padding: 0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) env(safe-area-inset-left);
-  }
-  body:has(#lyricDock:not([hidden])) header { grid-area: bar }
-  body:has(#lyricDock:not([hidden])):has(#player) main { grid-area: map; container-type: size; margin-bottom: 0 }
-  body:has(#lyricDock:not([hidden])) main .soundscape { right: auto; left: -36px; width: calc(100vw + 72px); height: calc(100dvh + 200px) }
-  body:has(#lyricDock:not([hidden])) #player:not([hidden]) {
-    grid-area: player;
-    place-self: center;
-    position: relative;
-    inset: auto;
-    transform: none;
-    margin: 0;
-    width: min(650px, 100% - 14px);
-    border-radius: 17px;
-  }
-  body:has(#lyricDock:not([hidden])) #player #playerArt { display: none }
-}
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) {
     --reader-height: clamp(86px,100dvh - 684px,24dvh);
@@ -67,11 +30,28 @@ body:has(#lyricDock:not([hidden])) #youtubeMove { display: none }
   #youtubeDock:not([hidden],.floating) ~ #lyricDock { border-radius: 0 }
 }
 @media (max-height:500px) and (orientation:landscape), (max-width:680px) and (orientation:landscape) {
-  body:has(#lyricDock:not([hidden])):has(#youtubeDock) {
-    grid-template-areas: "map video" "map lines" "player lines" "bar bar";
-    grid-template-rows: auto minmax(0,1fr) auto auto;
-    grid-template-columns: minmax(0,1fr) clamp(222px,40vw,358px);
+  /* El alto del lector depende del video, no del tamaño de la barra de
+     audio a la izquierda. En horizontal puede usar toda la columna. */
+  body:has(#lyricDock:not([hidden])) {
+    grid-template-areas: "map video" "player video" "bar video";
+    grid-template-columns: minmax(0,1fr) auto;
   }
+  #lyricDock {
+    grid-area: video;
+    width: clamp(206px,40vw,358px);
+    margin: 4px 4px max(4px, env(safe-area-inset-bottom));
+  }
+  #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
+    align-self: start;
+    margin-top: 4px;
+    border-radius: 16px 16px 0 0;
+  }
+  #youtubeDock:not([hidden],.floating) ~ #lyricDock {
+    /* 42 px de barra, 200 px de video y dos bordes. */
+    margin-top: 248px;
+    border-radius: 0 0 16px 16px;
+  }
+  body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
 }
 @media (max-height:760px), (max-width:680px) {
   .lyricSong { display: none }
@@ -79,6 +59,6 @@ body:has(#lyricDock:not([hidden])) #youtubeMove { display: none }
   #lyricStatus, #lyricLines { padding-top: 0 }
   #closeLyrics { height: 34px; width: 38px }
 }
-@media (max-width:680px), (max-height:450px) {
+@media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
 }

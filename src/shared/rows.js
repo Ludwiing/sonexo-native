@@ -9,6 +9,7 @@ function fav(v){const on=isSaved(v),name=on?tr('Quitar de guardados','Remove fro
 function toggleSave(v){
  const was=isSaved(v);saved=was?saved.filter(z=>z.id!==v.id):[v,...saved];
  const ok=save('saved',saved.map(pack));
+ if(typeof playerTools!=='undefined')playerTools.syncSave();
  if(cur.id===v.id)document.querySelectorAll('.center .fav').forEach(btn=>btn.outerHTML=fav(v));
  notify((was?tr('Quitado de guardados','Removed from saved'):v.t?tr('Canción guardada','Song saved'):tr('Álbum guardado','Album saved'))+(ok?'':tr(' en esta sesión',' for this session')));
 }

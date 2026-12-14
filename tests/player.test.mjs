@@ -85,7 +85,7 @@ function setup({auto,connected=true,fail=false,mobile=false,fixedVolume=false,ap
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
+ return {loopMotion,playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
@@ -623,4 +623,18 @@ test('Distingue una consulta sin resultado de un rechazo de inserción o de una 
  assert.match(detail({reason:'identity',code:153}),/^YouTube 153.*identificar/);
  assert.match(detail({reason:'embed',code:150}),/^YouTube 150.*canal/);
  assert.match(detail({reason:'stall'}),/no avanza/);
+});
+
+test('El deslizador gobierna las dos muestras de Apple Music que suenan al mismo tiempo',async()=>{
+ const {audio,decks,loopMotion,$}=await crossfade();
+ const next=decks[1];
+ tick(audio,27);tick(audio,28.5);
+ assert.equal(loopMotion.getVolume(),.6);
+ assert(loopMotion.setVolume(.4));
+ closeTo(audio.volume**2+next.volume**2,.4**2);
+ assert(loopMotion.setVolume(0));
+ assert.equal(audio.volume,0);assert.equal(next.volume,0);
+ assert(loopMotion.setVolume(.5));
+ $('playerLoop').onclick();
+ assert.equal(audio.volume,.5);
 });

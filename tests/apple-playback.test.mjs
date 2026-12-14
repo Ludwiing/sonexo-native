@@ -315,3 +315,18 @@ test('Tu música muestra la URI exacta de Spotify y el envío de ID público con
  await form.onsubmit({preventDefault(){}});
  assert.deepEqual(calls,['a'.repeat(32),{t:'Canción'}]);
 });
+
+test('El volumen de MusicKit se ajusta sin interrumpir el fundido',async()=>{
+ const {api,music,callbacks}=setup();
+ assert.equal(api.setVolume(.5),false);
+ music.volume=.64;
+ await api.connect();
+ await api.play(track,callbacks);
+ api.setLoopGain(.5);
+ assert.equal(api.getVolume(),.64);
+ assert.equal(api.setVolume(.4),true);
+ assert.equal(music.volume,.2);
+ api.setLoopGain(1);assert.equal(music.volume,.4);
+ api.setVolume(0);assert.equal(music.volume,0);
+ api.stop();
+});
