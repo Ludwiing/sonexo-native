@@ -97,3 +97,40 @@ test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube
  assert.deepEqual(app.calls.slice(2),['prevent',['at',0]]);
  assert.equal(app.playbackChoice(),'apple');
 });
+
+test('El selector móvil refleja la fuente, se cierra y evita duplicar las acciones del mismo tema',()=>{
+ const code=readFileSync(new URL('../src/features/player/player-tools.js',import.meta.url),'utf8');
+ const nodes={},events={};
+ let selected,focus;
+ const $=id=>nodes[id]??={id,hidden:true,dataset:{},classList:{toggle(k,v){this[k]=v}},
+  setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},focus(){focus=id},
+  contains(el){return this===el||id==='musicServices'&&el===selected},querySelector(){return selected}};
+ const env={$,document:{addEventListener:(k,fn)=>events[k]=fn},
+  matchMedia:()=>({addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
+  currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
+  names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
+  isSaved:()=>false,showPlayer(){},setPlayerNote(){},ic:id=>id};
+ const app=localizedModule({language:'es'},...Object.keys(env),code+
+  '\nreturn {...playerTools,browse:v=>{currentSample=cur;cur=v;loadingSample=true;playerTools.sync()}}')(...Object.values(env));
+ const picker=$('sourcePicker'),player=$('player');
+ player.hidden=false;
+ app.sync();
+ assert(player.classList.matchesCenter);
+ assert.equal(picker.dataset.service,'youtube');
+ for(const [id,service] of [['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud'],['playYouTube','youtube']]){
+  selected=$(id);app.sync();
+  assert.equal(picker.dataset.service,service);
+  picker.onclick();assert.equal(focus,id);
+  assert.equal(picker['aria-expanded'],'true');
+  events.click({target:selected});
+  assert.equal(picker['aria-expanded'],'false');
+ }
+ picker.onclick();events.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});
+ assert.equal(focus,'sourcePicker');
+ assert.equal(picker['aria-expanded'],'false');
+ picker.onclick();events.pointerdown({target:player});
+ assert.equal(picker['aria-expanded'],'false');
+ picker.onclick();events.change();assert.equal(picker['aria-expanded'],'false');
+ app.browse({...track,id:'otra'});
+ assert.equal(player.classList.matchesCenter,false);
+});

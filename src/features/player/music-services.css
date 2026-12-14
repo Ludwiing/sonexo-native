@@ -268,11 +268,63 @@
   @keyframes saveBubbleIn { from { opacity: 0; transform: scale(.92) } }
 }
 
+#playerTools #sourcePicker { display: none }
 @media (max-width:680px), (max-height:500px) {
-  #playerTools #musicServices { flex: 0 1 42%; max-width: 174px; gap: 0 }
-  #playerTools #musicServices :is(a,button) { flex: 1 1 0; max-width: 42px; width: auto; padding: 0; font-size: 0 }
-  #playerTools #songActions { flex: 1 1 50%; max-width: 212px; gap: 0 }
-  #playerTools #musicServices:has(+ [hidden]) { flex: 1; margin-inline: auto }
+  /* Mantener las acciones de otra canción cuando el oyente explora el mapa. */
+  body:has(#player.matchesCenter:not([hidden])) #plane .node.center:not(.entity) .focus-actions:has(#centerLoop) {
+    display: none;
+  }
+  #playerTools {
+    position: relative;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 0;
+    --action-size: min(44px, 16.5cqi);
+  }
+  #player #playerTools #sourcePicker, #player #playerTools #songActions .icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 var(--action-size);
+    width: var(--action-size);
+    max-width: none;
+    height: 44px;
+  }
+  #playerTools #songActions { flex: 0 0 auto; gap: 0; max-width: none }
+  #playerTools #sourcePicker { background: transparent; border: none }
+  #playerTools #sourcePicker[aria-expanded=true] { background: #ffffff18 }
+  #sourcePicker .ic { width: 22px; height: 22px }
+  #sourcePicker[data-service=youtube] rect { fill: #ff0033; stroke: #ff0033 }
+  #sourcePicker[data-service=youtube] path { fill: white; stroke: white; stroke-width: 1 }
+  #sourcePicker[data-service=spotify] .ic { color: #1ed760 }
+  #sourcePicker[data-service=soundcloud] .ic { color: #ff7538 }
+  #playerTools #musicServices {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    width: min(220px, 100%);
+    max-width: none;
+    max-height: min(55dvh, 210px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 6px;
+    background: #191a23;
+    border: 1px solid #ffffff26;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px #0008;
+  }
+  #sourcePicker[aria-expanded=true] + #musicServices { display: flex }
+  #playerTools #musicServices :is(a,button) {
+    flex: none; width: 100%; height: 44px; gap: 12px;
+    justify-content: flex-start; padding-inline: 12px;
+    font-size: 14px; border-radius: 12px;
+  }
+  #musicServices [aria-current=true]::after { content: "✓"; margin-left: auto; color: var(--accent) }
 }
 
 /* En escritorio conservar las dos filas del reproductor al cerrar el video. */
