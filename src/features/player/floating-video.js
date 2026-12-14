@@ -68,6 +68,18 @@ const floatingVideo=(()=>{
   temporary=false;
   place(area,point);
  }
+ // La miniatura nace fuera de los controles. Una posición elegida
+ // a mano conserva la libertad de movimiento sobre toda la ventana.
+ function defaultMini(area){
+  const left=area.x+area.width-8;
+  let top=area.map?area.y+6:window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
+  const bar=$('player')?.getBoundingClientRect?.();
+  if(bar?.width&&bar.right>left-8&&bar.bottom>top){
+   top=Math.min(top,bar.top-area.el.offsetHeight-12);
+  }
+  move(area,left,Math.max(area.y,top));
+  positions.delete('mini');
+ }
  function resize(){
   if(layoutFrame||dock.hidden)return;
   layoutFrame=requestAnimationFrame(()=>{
@@ -79,6 +91,7 @@ const floatingVideo=(()=>{
    const point=temporary?{x:0,y:0}:positions.get(mode());
    if(area.el===group)dock.style.removeProperty('transform');
    if(point)place(area,point);
+   else if(active)defaultMini(area);
    else area.el.style.removeProperty('transform');
   });
  }
@@ -155,10 +168,8 @@ const floatingVideo=(()=>{
   if(on){
    const area=bounds();
    if(temporary)place(area,{x:0,y:0});
-   else if(!positions.has('mini')){
-    const top=area.map?area.y+6:window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
-    move(area,area.x+area.width-8,Math.max(area.y,top));
-   }else place(area,positions.get('mini'));
+   else if(!positions.has('mini'))defaultMini(area);
+   else place(area,positions.get('mini'));
   }else if(group&&positions.has(mode()))place(bounds(),positions.get(mode()));
  }
  if(group){

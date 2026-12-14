@@ -690,7 +690,7 @@ test('La órbita automática cruza el sol por delante y por detrás en móvil y 
   for(let j=0;j<=240;j++){
    net.planetTime=j/10;
    const phase=net.planetTime*Math.PI/60;
-   const cam=mapCamera(net,1,0,.21*Math.sin(phase),.16*Math.sin(.75*phase),.12*Math.sin(1.25*phase));
+   const cam=mapCamera(net,1,0,.12*Math.sin(phase),.10*Math.sin(.75*phase),.07*Math.sin(1.25*phase));
    for(const [i,p] of records.entries()){
     const q=cam.point(p,i);
     if(Math.hypot(q.x-g.cx,q.y-g.cy)<g.size/2)sides.add(Math.sign(q.z));
@@ -724,4 +724,24 @@ test('Cada planeta cambia de lado respecto al centro incluso durante el arrastre
    assert.deepEqual(sides,new Set([1,-1]));
   }
  }finally{setQuickMap(false);toggle.onclick()}
+});
+
+test('Al ampliar el campo, el primer anillo se expande también en píxeles y vuelve al mismo radio',()=>{
+ for(const [w,h] of [[393,440],[393,739],[1366,820]]){
+  const g=geometry(w,h,8),records=g.spots.map(p=>({...p,depth:0}));
+  const net={w,h,g,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)],planetTime:5};
+  const radius=amount=>{
+   net.orbitAmount=amount;
+   const level=.58*amount,cam=mapCamera(net,layerScale(0,level),level,.1,.2,.03);
+   return records.map((p,i)=>cam.point(p,i).rx);
+  };
+  const start=radius(0);
+  let before=start;
+  for(const fraction of [.15,.5,.85,1]){
+   const now=radius(fraction);
+   assert(now.every((r,i)=>r>before[i]));
+   before=now;
+  }
+  assert.deepEqual(radius(0),start);
+ }
 });

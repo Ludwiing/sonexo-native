@@ -21,8 +21,7 @@
 :is(#playYouTube,#activeSource[data-service=youtube]) rect { fill: #ff0033; stroke: #ff0033 }
 :is(#playYouTube,#activeSource[data-service=youtube]) path { fill: white; stroke: white; stroke-width: 1 }
 :is(#playSpotify,#activeSource[data-service=spotify]) .ic { color: #1ed760 }
-/* La fila de acciones depende del ancho real del reproductor, que puede
-   estar al pie del mapa o dentro del visor móvil. */
+/* La fila de acciones se adapta al ancho de la barra de reproducción. */
 #player {
   container: transport / inline-size;
   flex-wrap: wrap;
@@ -119,11 +118,18 @@
 #volumeValue { text-align: right; font-variant-numeric: tabular-nums; width: 38px }
 #volumeHint { padding: 5px 8px; line-height: 1.4 }
 @media (min-width: 681px) and (min-height: 501px) {
-  #player { bottom: max(14px,env(safe-area-inset-bottom)); width: min(670px, 100vw - 606px) }
+  #player { bottom: max(14px,env(safe-area-inset-bottom)); width: min(670px, 100vw - 658px) }
   .touchNav #player { width: min(680px,100vw - 398px) }
-  @media (max-width: 1150px) {
+  @media (max-width: 1279px) {
     #player, .touchNav #player { width: min(650px, 100vw - 24px) }
-    body:has(#youtubeDock:is([hidden],.floating)):has(#player:not([hidden])) .bottom { top: 6px; bottom: auto }
+    body:has(#player:not([hidden])) .bottom { top: 8px; bottom: auto }
+    .touchNav:has(#player:not([hidden])) .bottom { top: calc(65px + env(safe-area-inset-top)) }
+    body:has(#player:not([hidden])):has(#lyricDock:not([hidden])) .bottom {
+      top: auto; bottom: calc(142px + env(safe-area-inset-bottom));
+      justify-content: flex-start;
+      gap: 10px;
+      .hint { display: none }
+    }
   }
 }
 @media (max-width:680px), (pointer:coarse) and (max-height:500px) {
@@ -162,31 +168,6 @@
   #player #playerMain { flex-wrap: wrap; justify-content: center }
   #playerMain .playing { flex-basis: 100%; order: -1 }
 }
-/* El visor grande tiene espacio para los tres nombres completos. */
-@media (min-width:681px) and (min-height:640px) {
-  #youtubeDock:not([hidden],.floating) ~ #player #playerTools {
-    flex-direction: column;
-    gap: 3px;
-    margin-top: 2px;
-  }
-  #youtubeDock:not([hidden],.floating) ~ #player #musicServices {
-    flex: none;
-    width: 100%;
-    max-width: none;
-  }
-  #youtubeDock:not([hidden],.floating) ~ #player #musicServices a {
-    flex: 1 1 auto;
-    font-size: 12px;
-    gap: 4px;
-  }
-  #youtubeDock:not([hidden],.floating) ~ #player #songActions {
-    flex: none;
-    width: 100%;
-    max-width: none;
-    justify-content: space-around;
-  }
-  #youtubeDock:not([hidden],.floating) ~ #player #closeAudio { display: none }
-}
 @media (max-width: 950px) {
   #activeSource { padding: 0; width: var(--touch,37px) }
   #activeSource > span { display: none }
@@ -196,6 +177,12 @@
 .videoSelection .optionCount { margin: 0; padding: 6px 0; font-size: .85rem; color: #bbbcc6 }
 @media (max-height: 420px) and (orientation:landscape) {
   #player:has(#spotifyFrame:not([hidden])) { max-height: 55dvh; overflow: auto }
+  /* Si el alto no permite apilar ambas superficies, dejar un hueco al lado. */
+  body:has(#youtubeDock.floating:not([hidden])):has(#lyricDock[hidden]) #player {
+    width: min(570px,100% - 224px);
+    justify-self: start;
+    margin-left: 5px;
+  }
 }
 
 @media (max-width:680px) and (orientation:portrait) {

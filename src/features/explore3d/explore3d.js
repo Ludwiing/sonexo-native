@@ -9,12 +9,17 @@ const orbitLayers=new WeakMap();
 function planetMotion(time,index,depth,count){
  const phase=(index+1)*2.399963+depth*.83;
  const speed=.21/(1+depth*.42);
- const wave=.34+.17*Math.cos(phase);
- const swing=Math.min(.32,1.25/Math.max(count,1));
- const ease=Math.min(1,time/2);
+ const wave=.25+.12*Math.cos(phase);
+ const swing=Math.min(.22,1/Math.max(count,1));
+ const t=Math.min(1,time/2),ease=t*t*(3-2*t);
  const turn=speed*time+swing*Math.sin(wave*time+phase)*ease;
- const radius=1+ease*(.045*Math.cos(phase+time*.27)-.05);
+ const radius=1+ease*(.012*Math.cos(phase+time*.19)-.016);
  return {turn,radius,ease};
+}
+// El primer anillo se abre sin recortar las portadas en el teléfono.
+// Las órbitas de fuera entran en el campo de la cámara al ampliarse el mapa.
+function orbitSpread(net,depth){
+ return depth?1:1+(net.w<=680?.24:.30)*(net.orbitAmount||0);
 }
 function orbitSample(theta,depth){
  const z=.12*Math.sin(2*theta+.52-depth*.61);
@@ -209,7 +214,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   return q;
  }
  function onOrbit(v,ring){
-  const scale=s*(v.reach??1);
+  const scale=s*(v.reach??1)*orbitSpread(net,prev);
   // En un disco estrecho los números aprovechan el alto entre las
   // sugerencias. Ambas órbitas conservan su ángulo y su profundidad.
   const vertical=!prev&&net.g?.shortDisc&&ring<1?.91:ring;
@@ -377,7 +382,7 @@ const explorer3d=(()=>{
     const theta=Math.atan2((p.y-cy)/h,(p.x-cx)/w);
     const length=Math.hypot((p.x-cx)/w,(p.y-cy)/h);
     const reach=depth?length:Math.min(length,Math.max(.28,.49-p.s/(2*Math.min(w,h))));
-    const r=(length+(reach-length)*ease)*radius;
+    const r=(length+(reach-length)*ease)*radius*orbitSpread(graph,depth);
     const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
     points.set(i,{x,y,depth});
     if(p.el)p.el.style.transform='translate(-50%,-50%) translate('+number(x-p.x)+'px,'+number(y-p.y)+'px)';

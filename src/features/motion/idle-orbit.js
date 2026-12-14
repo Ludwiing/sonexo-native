@@ -1,7 +1,7 @@
 // Un reloj por mapa. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
- const delay=5000,period=120000,speed=.8,trace=$('trace');
+ const delay=5000,period=120000,speed=.36,trace=$('trace');
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
@@ -30,36 +30,31 @@ const idleOrbit=(()=>{
  }
  function reset(){
   stop();phase=0;
-  if(graph?.planetTime){delete graph.planetTime;explorer3d.clearFlat?.()}
+  if(graph?.planetTime){delete graph.planetTime;delete graph.orbitAmount;explorer3d.clearFlat?.()}
   plane.classList.remove('flatOrbit');
   plane.style.removeProperty('--orbit-matrix');
   plane.style.removeProperty('--orbit-inverse');
  }
- // Variar la velocidad, nunca el ángulo de golpe. Un cambio de posición
- // en el reproductor no debe desplazar la portada bajo los dedos.
- function pace(now){
-  // El audio pausado o de otra selección no marca el pulso de este mapa.
-  const playing=playingHere();
+ // El reloj angular es continuo aunque el usuario adelante la pista.
+ // Solo la apertura depende de la posición. El centro y el relevo final
+ // coinciden con la mitad del tema y el inicio del fundido de Affinity Loop.
+ function expansion(seconds,duration){
+  if(!Number.isFinite(seconds)||!Number.isFinite(duration)||duration<=0)return null;
+  const half=duration/2,end=duration-Math.min(3,duration*.2);
+  const t=seconds<=half?seconds/half:(end-seconds)/(end-half);
+  return .5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,t)));
+ }
+ function pace(playing){
   const bpm=graph.tempo||(playing&&currentSample.bpm);
-  const duration=playing?loopMotion.duration:0;
-  if(Number.isFinite(bpm)&&bpm>0){
-   const cycle=Math.max(76,Math.min(106,96*Math.sqrt(108/bpm)));
-   // Un impulso suave cada 16 pulsos, con el reloj que ya envía el servicio.
-   const pulse=duration?Math.cos(2*Math.PI*loopMotion.elapsed(now)*bpm/960):0;
-   return 120/cycle*(1+.085*pulse);
-  }
-  // Sin BPM, ajustar el número de vaivenes a la duración disponible.
-  const span=duration-delay/1000;
-  if(!(span>0&&Number.isFinite(span)))return 1.25;
-  const cycles=Math.max(1,Math.round(span/96));
-  return 120/Math.max(80,Math.min(106,span/cycles));
+  // Las canciones rápidas solo aceleran ligeramente las órbitas.
+  return Number.isFinite(bpm)&&bpm>0?Math.max(.90,Math.min(1.1,(bpm/108)**.23)):1;
  }
  function tiltMap(){
   // La misma proyección en el SVG y en las portadas da velocidades
   // angulares distintas según la posición, sin separar los enlaces.
-  const amplitude=Math.min(.10,.14*graph.w/graph.h,.14*graph.h/graph.w);
+  const amplitude=Math.min(.055,.08*graph.w/graph.h,.08*graph.h/graph.w);
   const turn=amplitude*Math.sin(phase),skew=.38*amplitude*Math.sin(phase*1.25);
-  const tilt=1-.065*Math.sin(.75*phase);
+  const tilt=1-.035*Math.sin(.75*phase);
   const a=Math.cos(turn),b=(Math.sin(turn)+skew)*tilt,c=-Math.sin(turn)+skew,d=a*tilt;
   const det=a*d-b*c;
   const matrix=(...values)=>'matrix('+values.map(n=>n.toFixed(7)).join(',')+',0,0)';
@@ -96,22 +91,28 @@ const idleOrbit=(()=>{
    // Compensar el redondeo al refresco de la pantalla. Nunca acumular
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
    credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
-   const delta=Math.min(now-last,220)*Math.min(1,(now-started)/1500)*pace(now)*speed;
+   const elapsed=Math.max(0,now-last),playing=playingHere();
+   const ramp=Math.max(0,Math.min(1,(now-started)/2400));
+   const delta=Math.min(elapsed,150)*ramp*ramp*(3-2*ramp)*pace(playing)*speed;
    const before=phase;
    phase=(phase+delta*2*Math.PI/period)%(8*Math.PI);
    last=now;
-   // El zoom sigue su ciclo lento. El ángulo de cada satélite se calcula
-   // con el mismo reloj musical, incluso si se omiten cuadros en móvil.
+   // Las órbitas avanzan a la misma velocidad real aunque se omitan cuadros.
    graph.planetTime=(graph.planetTime||0)+delta/1000;
    if(space){
     const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
-    explorer3d.drift(.21*wave(1),.16*wave(.75),.12*wave(1.25),false);
+    explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false);
    }else tiltMap();
    // Conservar el orden de las pistas y la jerarquía de los árboles.
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
    if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
-   }else orbitZoom(delta);
+   }else{
+    // Si el usuario pausa, la apertura se queda en ese punto. La rotación
+    // de fondo sigue disponible tras cinco segundos, incluso sin audio.
+    const amount=playing?expansion(loopMotion.elapsed(now),loopMotion.duration):null;
+    orbitZoom(elapsed,amount);
+   }
    motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }

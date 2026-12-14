@@ -132,8 +132,7 @@
     border-top: 1px solid #ffffff14;
   }
 
-  /* Un único bloque de reproducción. El video conserva el tamaño mínimo,
-     las alternativas se pueden recorrer sin mover el mapa. */
+  /* Dos superficies separadas con el mismo ancho. */
   body { --player-width: min(402px, 100% - 16px) }
   #youtubeMove { display: none }
   #youtubeDock, #youtubeDock.opposite {
@@ -145,9 +144,6 @@
   #youtubeDock #youtubeReplace, #youtubeOpen { min-height: 38px }
   #youtubeOptions { padding: 4px 8px; scrollbar-width: none; scroll-padding-inline: 8px }
   #youtubeOptions :is(button,a) { height: 36px }
-  #youtubeDock:not([hidden],.floating):has(~ #player:not([hidden])) { border-radius: 17px 17px 0 0 }
-  #youtubeDock:not([hidden],.floating) ~ #player { border-top: 0; border-radius: 0 0 17px 17px }
-  #youtubeDock:not([hidden],.floating) ~ #player #storeLink { display: none }
   #player { margin-bottom: 4px; box-shadow: none }
   #player #seek:disabled { opacity: .45 }
   @media (max-height: 800px) {
@@ -156,7 +152,7 @@
   @media (max-height: 620px) {
     header { --height: 54px }
     #youtubeOptions { padding-block: 2px }
-    #player { margin-bottom: 0 }
+    #player { margin-bottom: 3px }
   }
 }
 
@@ -226,7 +222,7 @@
     min-width: 0;
   }
   #youtubeOptions button { border-radius: 14px }
-  #youtubeDock:not([hidden],.floating) ~ #player #listenMore { display: none }
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)) + #player #listenMore { display: none }
 }
 @media (max-width: 680px) and (orientation: portrait) {
   #youtubeDock .videoTools { gap: 1px; padding: 0 4px 0 10px }
@@ -241,4 +237,8 @@
   .bottom #home .wordmark, .bottom #rotateMap span { display: none }
   .bottom .map-key:has(#bestMatch[hidden]) { display: none }
   .bottom { gap: 5px; left: 6px; right: 6px }
+}
+
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #player { margin-bottom: 3px }
 }

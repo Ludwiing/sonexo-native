@@ -415,7 +415,7 @@ function draw(animate=true,depth=-1,stored=null){
  const atlas=trail[at]?.atlas;
  const lens=!stored&&!disc&&!atlas&&graph?.root===cur&&graph.orbitLens;
  const previousHeight=graph?.h;
- const planets=graph?.root===cur&&graph.planetTime;
+ const planets=graph?.root===cur&&graph.planetTime,spread=graph?.orbitAmount;
  if(atlas){
   graph=buildNetwork(atlas,w,h);g=graph.g;
  }else if(stored){
@@ -431,7 +431,7 @@ function draw(animate=true,depth=-1,stored=null){
   g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
  }
  graph.g=g;visibleDepth=-1;
- if(planets&&!disc&&!atlas)graph.planetTime=planets;
+ if(planets&&!disc&&!atlas){graph.planetTime=planets;graph.orbitAmount=spread}
  graph.tempo=mode==='sound'?active.find(p=>p.seedBpm)?.seedBpm||cur.bpm:cur.bpm;
  if(lens){
   // El visor, la letra y las barras de Safari pueden redimensionar el

@@ -197,10 +197,10 @@
   #youtubeDock:not(.floating) #youtubeOptions { display: none }
 }
 @media (min-width: 681px) and (min-height: 501px) {
-  #mediaDock:has(#player:not([hidden])) ~ #toast { bottom: calc(140px + env(safe-area-inset-bottom)) }
+  #player:not([hidden]) ~ #toast { bottom: calc(140px + env(safe-area-inset-bottom)) }
 }
 @media (min-width: 681px) and (max-width: 1080px) and (min-height: 501px) {
-  #mediaDock:has(#player:not([hidden])) ~ #toast { bottom: 170px }
+  #player:not([hidden]) ~ #toast { bottom: 170px }
 }
 #youtubePip { padding: 5px; color: white; line-height: 0; min-height: 34px }
 #youtubeDock:has(#youtubePip:not([hidden])) .videoTools { gap: 1px; padding-inline: 5px }

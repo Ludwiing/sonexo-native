@@ -21,13 +21,13 @@
 #lyricLines { padding-top: 14px; line-height: 1.55; font-size: clamp(17px,1.25vw,21px) }
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) {
-    --reader-height: clamp(86px,100dvh - 684px,24dvh);
+    --reader-height: clamp(106px,100dvh - 690px,24dvh);
     grid-template-areas: "map" "video" "lines" "player" "bar";
     grid-template-rows: minmax(0,1fr) auto var(--reader-height) auto auto;
   }
   body:has(#lyricDock:not([hidden])):has(#youtubeDock:is([hidden],.floating)) { --reader-height: 31dvh }
-  #lyricDock { width: var(--player-width) }
-  #youtubeDock:not([hidden],.floating) ~ #lyricDock { border-radius: 0 }
+  #mediaDock > #lyricDock { width: var(--player-width) }
+  #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) { border-radius: 17px 17px 0 0 }
 }
 @media (max-height:500px) and (orientation:landscape), (max-width:680px) and (orientation:landscape) {
   /* El alto del lector depende del video, no del tamaño de la barra de
@@ -64,25 +64,11 @@
 }
 
 @media (max-width:680px) and (orientation:portrait) {
-  body:has(#lyricDock:not([hidden])) {
-    --reader-height: clamp(106px,100dvh - 690px,24dvh);
-  }
   body:has(#lyricDock:not([hidden])):has(#youtubeDock.floating:not([hidden])) {
     --reader-height: clamp(100px,100dvh - var(--map-top) - 440px - env(safe-area-inset-bottom),32dvh);
   }
-  #mediaDock #lyricDock:not([hidden]):has(~ #player:not([hidden])) {
-    background: #14151d;
-    border-bottom: 0;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    box-shadow: none;
-  }
-  #mediaDock #lyricDock:not([hidden]) ~ #player {
-    width: var(--player-width);
-    border-radius: 0 0 17px 17px;
-    border-top-color: #ffffff1a;
-  }
-  #mediaDock #youtubeDock:not([hidden],.floating) ~ #lyricDock:not([hidden]) ~ #player { width: 100% }
+  #mediaDock #lyricDock:not([hidden]) { background: #14151d; box-shadow: none }
+  #mediaDock > #youtubeDock:is([hidden],.floating) ~ #lyricDock:not([hidden]) { margin-bottom: 8px }
   #lyricDock .lyricHead { flex: none; min-height: 37px; padding: 0 5px 0 14px; gap: 7px }
   #lyricDock .lyricHead b { font-size: 13px; line-height: 1.25 }
   #lyricDock .lyricReader {
@@ -99,7 +85,8 @@
     mask-image: linear-gradient(to bottom, transparent, black 6px, black calc(100% - 10px), transparent);
   }
   @media (max-height:625px) {
-    body:has(#lyricDock:not([hidden])) { --reader-height: 90px }
+    body:has(#lyricDock:not([hidden])) { --reader-height: 78px }
+    #mediaDock:has(> #lyricDock:not([hidden])) .videoTools { height: 38px; min-height: 38px }
     #mediaDock #lyricDock .lyricHead { min-height: 32px }
     #lyricDock .lyricReader { padding-block: 4px 10px }
     #lyricDock #lyricLines { font-size: 15px; line-height: 1.45 }
@@ -112,8 +99,8 @@
     padding-block: 3px;
     gap: 0;
   }
-  #youtubeDock.floating:not([hidden]) ~ #lyricDock:not([hidden]) ~ #player #by { display: none }
-  #youtubeDock.floating:not([hidden]) ~ #lyricDock:not([hidden]) ~ #player #playerMain { min-height: 38px }
+  #mediaDock:has(#youtubeDock.floating:not([hidden])):has(#lyricDock:not([hidden])) + #player #by { display: none }
+  #mediaDock:has(#youtubeDock.floating:not([hidden])):has(#lyricDock:not([hidden])) + #player #playerMain { min-height: 38px }
 }
 @media (orientation:portrait) and (max-width:680px) {
   @container (max-height: 75px) {

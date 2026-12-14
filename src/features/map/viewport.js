@@ -83,19 +83,40 @@ function setTransform(continuous=false,automatic=false){
  const button=$('in'),atLimit=zoom>=maxMagnification()-1e-5;
  if(button.disabled!==atLimit)button.disabled=atLimit;
 }
-// El alejamiento automático sigue la cámara elegida por el usuario. El
-// centro de la canción no siempre coincide con la mitad de la pantalla.
-function orbitZoom(delta){
- const lens=graph.orbitLens??={base:level,time:0,depth:visibleDepth,offset:0};
- lens.time=(lens.time+delta)%110000;
- // El zoom tarda 110 s en completar su ciclo. Evitar invalidar el árbol
- // de estilos por cambios subpíxel entre dos cuadros de la órbita móvil.
+// Un único recorrido por canción. Un salto del cursor, una pestaña que
+// vuelve a estar visible o el primer dato tardío se absorben sin un tirón.
+function orbitZoom(ms,amount){
+ const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,amount:0,target:0};
+ if(amount!=null){
+  // El gesto puede haber fijado otro zoom durante la expansión. Conservar
+  // la separación visible mientras la cámara vuelve a seguir la música.
+  const spread=graph.orbitAmount??0;
+  if(Math.abs(amount-lens.target)>.035||(!lens.target&&Math.abs(amount-spread)>.035&&lens.blend==null)){
+   lens.from=lens.amount;
+   lens.spreadFrom=spread;
+   lens.blend=0;
+  }
+  lens.target=amount;
+  if(lens.blend<1){
+   const t=lens.blend=Math.min(1,lens.blend+ms/1700);
+   const f=t*t*(3-2*t);
+   lens.amount=lens.from+(amount-lens.from)*f;
+   graph.orbitAmount=lens.spreadFrom+(amount-lens.spreadFrom)*f;
+  }else graph.orbitAmount=lens.amount=amount;
+ }
+ // Abrir el campo para revelar la órbita exterior en equipos con margen.
+ // La separación entre planetas crece al mismo tiempo que el campo visual.
+ const nextLevel=lens.base+.58*lens.amount;
+ // Espaciar solo las actualizaciones subpíxel del zoom. Las portadas,
+ // las líneas y los haces continúan moviéndose a la frecuencia de dibujo.
  if(motion.lightweight&&explorer3d.enabled){
-  lens.elapsed=(lens.elapsed||0)+delta;
-  if(lens.elapsed<100){explorer3d.render(true);return}
+  lens.elapsed=(lens.elapsed||0)+ms;
+  if(nextLevel===level||lens.elapsed<100&&Math.abs(nextLevel-level)<.002&&lens.amount>0&&lens.amount<1){
+   explorer3d.render(true);return;
+  }
   lens.elapsed%=100;
  }
- level=lens.base+.4*(1-Math.cos(2*Math.PI*lens.time/110000));
+ level=nextLevel;
  const next=layerScale(0,Math.min(level,retained+1));
  const shift=(graph.center.y-graph.h/2)*(zoom-next);
  ty+=shift;lens.offset+=shift;

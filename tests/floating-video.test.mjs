@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const code=readFileSync(new URL('../src/features/player/floating-video.js',import.meta.url),'utf8');
-function setup(expanded=false){
+function setup(expanded=false,bar=null){
  const events=new Map(),frames=new Set(),captured=new Set(),classes=new Set();
  const window={innerWidth:390,innerHeight:844,
   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)};
@@ -18,7 +18,7 @@ function setup(expanded=false){
   },
   classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)}
  };
- const nodes={youtubeDock:dock,youtubeDrag:handle,youtubeMaximize:{hidden:true}};
+ const nodes={player:bar,youtubeDock:dock,youtubeDrag:handle,youtubeMaximize:{hidden:true}};
  if(expanded)nodes.mediaDock={...dock,offsetWidth:390,offsetHeight:470,style:{...dock.style,transform:"translate3d(600px,200px,0)"}};
  const env={$:id=>nodes[id],window,limit:(x,a,b)=>Math.max(a,Math.min(x,b)),
   getComputedStyle:()=>({getPropertyValue:k=>({'--safe-top':'44px','--safe-bottom':'34px'})[k]}),
@@ -70,7 +70,7 @@ test('La miniatura conserva la posición al restaurarla y al girar la pantalla',
  assert.deepEqual(where(),{left:590,top:116});
 });
 
-test('El video grande, la letra y el reproductor se mueven juntos y conservan su ubicación al minimizar',()=>{
+test('El video grande y la letra se mueven juntos y conservan su ubicación al minimizar',()=>{
  const {group,handle,point,api,dock,events,frames}=setup(true);
  handle.onpointerdown(point(610,212));handle.onpointermove(point(228,157));handle.onpointerup(point(228,157));
  assert.deepEqual(group.getBoundingClientRect(),{left:218,top:145});
@@ -83,4 +83,13 @@ test('El video grande, la letra y el reproductor se mueven juntos y conservan su
  events.get('resize')();
  for(const fn of frames)fn();
  assert(group.getBoundingClientRect().top+group.offsetHeight<=866);
+});
+
+test('La barra está fuera del visor y la miniatura nace por encima de sus controles',()=>{
+ const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
+ assert.match(html,/<aside hidden id="lyricDock"[^>]*><\/aside>\s*<\/div>\s*<aside hidden id="player"/);
+ const bar={top:748,right:971,bottom:866,width:650};
+ const {api,where,dock}=setup(true,{getBoundingClientRect:()=>bar});
+ api.set(true);
+ assert(where().top+dock.offsetHeight<=bar.top-12);
 });

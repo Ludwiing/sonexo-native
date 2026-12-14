@@ -7,6 +7,7 @@ function rememberView(){
   visibleDepth=graph.orbitLens.depth;
   delete graph.orbitLens;
  }
+ delete graph.orbitAmount;
  // El historial conserva las conexiones originales aunque cambie el catálogo.
  // Se liberan los elementos de la vista al salir de ella.
  for(const d of graph.mounted.keys()){

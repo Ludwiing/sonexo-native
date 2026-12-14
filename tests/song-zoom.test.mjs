@@ -32,22 +32,39 @@ test('Al cambiar la canción mantiene el zoom exacto en 2D y 3D, centra el nuevo
   c.jump();c.home();assert.equal(c.state().zoom,1);
  }
 });
-test('El vaivén se aleja y vuelve a la escala elegida sin desplazar la canción ni alejar más la siguiente',()=>{
+test('La expansión vuelve a la escala elegida sin desplazar la canción ni alejar más la siguiente',()=>{
  for(const space of [false,true])for(const scale of [-1,0,.87,2.6]){
   const c=camera(space);c.set(scale);
   const before=c.state(),cy=({zoom,ty})=>ty-108*zoom;
-  c.orbitZoom(55000);
-  assert(Math.abs(c.state().zoom/before.zoom-.73**.8)<1e-8);
+  c.orbitZoom(1700,1);
+  assert(Math.abs(c.state().zoom/before.zoom-.73**.58)<1e-8);
   assert(Math.abs(cy(c.state())-cy(before))<1e-8);
-  c.orbitZoom(55000);
+  c.orbitZoom(1700,0);
   assert.equal(c.state().level,before.level);
-  c.orbitZoom(43000);c.jump();assert.equal(c.state().level,scale);
+  c.orbitZoom(1700,.6);c.jump();assert.equal(c.state().level,scale);
   c.back();assert.equal(c.state().level,scale);
   assert(Math.abs(cy(c.state())-cy(before))<1e-8);
-  c.orbitZoom(30000);c.travel(1.6);c.orbitZoom(10);
+  c.orbitZoom(1700,.5);c.travel(1.6);c.orbitZoom(10,0);
   assert(Math.abs(c.state().level-1.6)<1e-6);
   c.jump();assert.equal(c.state().level,1.6);
  }
+});
+test('Al adelantar o repetir una canción la apertura se interpola y la pausa conserva el encuadre',()=>{
+ const c=camera(true);
+ c.orbitZoom(100,0);
+ c.orbitZoom(100,1);
+ assert(c.state().zoom>.99&&c.state().zoom<1);
+ c.orbitZoom(750,1);
+ const mid=c.state();
+ assert(mid.zoom>.9&&mid.zoom<.93);
+ c.orbitZoom(5000,null);
+ assert.deepEqual(c.state(),mid);
+ c.orbitZoom(850,1);
+ assert(Math.abs(c.state().level-.58)<1e-9);
+ c.orbitZoom(100,0);
+ assert(c.state().level>.55);
+ c.orbitZoom(1600,0);
+ assert(Math.abs(c.state().zoom-1)<1e-9);
 });
 test('El zoom automático móvil mantiene las capas actuales y el pellizco sigue abriendo ramas',()=>{
  const render=read('render');
