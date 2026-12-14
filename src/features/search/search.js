@@ -9,11 +9,19 @@ function closeSearch(clear=false){
  document.querySelector('header').classList.remove('finding');
  if(clear)query.value='';index=-1;syncInput();
 }
-function choose(v){if(!v)return;closeSearch(true);go(v)}
-function display(vs,caption,info='',extra=''){
+function choose(v){
+ if(!v)return;
+ closeSearch(true);
+ if(v.networkKind){
+  query.blur();
+  enterNetwork(v.networkKind,v.node.key);
+ }else go(v);
+}
+function display(vs,caption,info='',extra='',network=false){
  const previous=options[index]?.id;
- options=chart(vs);index=-1;results.hidden=false;syncInput();
- matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ options=network?vs:chart(vs);index=-1;results.hidden=false;syncInput();
+ matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>network?networkOption(v,i):row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ if(!previous)matches.scrollTop=0;
  $('searchMsg').hidden=!info&&!extra;$('searchMsg').innerHTML=esc(info)+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
  loadArt(matches);
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
@@ -39,6 +47,7 @@ function orderByQuery(vs,term){
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
+ if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
  if(!q){
   const suggestions=[item(SEED[9],SEED[9].tracks[6]),item(SEED[0],SEED[0].tracks[6]),item(SEED[18],SEED[18].tracks[8]),item(SEED[12]),item(SEED[7]),item(SEED[25])];
   display(chart([...(recent.length>1?recent.slice(0,3):[]),...suggestions]).slice(0,7),recent.length>1?tr('Recientes y sugerencias','Recent and suggested'):tr('Explora estas conexiones','Explore these connections'));return;
@@ -71,10 +80,15 @@ function search(force=''){
  }
  later=setTimeout(run,force?0:620);
 }
-matches.addEventListener('click',ev=>{const el=ev.target.closest('[data-num]');if(el){const v=options[+el.dataset.num];chooseRow(ev,v,()=>choose(v))}});
+matches.addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-num]');if(!el)return;
+ const v=options[+el.dataset.num];
+ if(v?.networkKind)choose(v);
+ else chooseRow(ev,v,()=>choose(v));
+});
 matches.addEventListener('dblclick',ev=>{
  const el=ev.target.closest('[data-num]'),v=el&&options[+el.dataset.num];
- if(v&&!v.t)doubleCover(ev,v);
+ if(v&&!v.t&&!v.networkKind)doubleCover(ev,v);
 });
 query.addEventListener('input',()=>{cancelClick();search()});query.addEventListener('focus',()=>{if(results.hidden)search()});
 query.onclick=()=>{if(results.hidden)search()};

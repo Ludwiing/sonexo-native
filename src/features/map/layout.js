@@ -80,7 +80,7 @@ function crossLinks(graph,indices){
  return out.join('');
 }
 function routes(graph,indices,collapsed=false){
- const lines=[graph.disc&&indices[0]===0?'':crossLinks(graph,indices)];
+ const lines=[graph.atlas||graph.disc&&indices[0]===0?'':crossLinks(graph,indices)];
  for(const i of indices){
   const p=graph.records[i],parent=p.parent<0?graph.center:graph.records[p.parent];
   const a=collapsed?{x:graph.w/2,y:graph.h/2}:p.depth?projectPoint(graph,parent,p.depth):parent;

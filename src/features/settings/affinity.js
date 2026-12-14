@@ -1,56 +1,112 @@
 function settings(){
+ const atlas=!!graph?.atlas,disc=mode==='tracks';
+ const presets={
+  original:{label:tr('Original','Original'),values:defaultWeights,
+   hint:tr('Combina estilo, género, ritmo y progresión armónica.','Balances style, genre, rhythm and chord progression.')},
+  rhythm:{label:tr('Ritmo','Rhythm'),
+   values:{style:50,genre:45,tempo:100,lyrics:10,era:5,chords:10,progression:20,structure:30},
+   hint:tr('Prioriza canciones con un tempo parecido.','Favors songs with a similar tempo.')},
+  harmony:{label:tr('Armonía','Harmony'),
+   values:{style:35,genre:25,tempo:20,lyrics:5,era:5,chords:85,progression:100,structure:60},
+   hint:tr('Da más peso a las progresiones, los acordes y la estructura.','Emphasizes chord progressions, chord sequences and song structure.')},
+  lyrics:{label:tr('Letra','Lyrics'),
+   values:{style:35,genre:40,tempo:15,lyrics:100,era:10,chords:10,progression:20,structure:10},
+   hint:tr('Da prioridad a los temas que comparten las letras.','Favors songs whose lyrics explore similar themes.')},
+  style:{label:tr('Estilo','Style'),
+   values:{style:100,genre:85,tempo:25,lyrics:10,era:15,chords:10,progression:20,structure:10},
+   hint:tr('Destaca los instrumentos, el estilo y el género.','Highlights instruments, style and genre.')},
+  manual:{label:tr('Manual','Manual'),
+   hint:tr('Ajusta cada criterio de 0 a 100. El 0 lo desactiva.','Set each weight from 0 to 100. Zero turns it off.')}
+ };
+ const buttons=Object.entries(presets).map(([key,p])=>
+  '<button type="button" data-preset="'+key+'" aria-pressed="false">'+p.label+'</button>').join('');
  const sliders=Object.entries(criterionLabels).map(([k,name])=>
- '<label class="slider"><span>'+name+'<output id="n'+k+'">'+weights[k]+'</output></span><input type="range" min="0" max="100" data-w="'+k+'" value="'+weights[k]+'"></label>').join('');
- const disc=mode==='tracks';
- const count=active.length;
- const profiles=harmony.profiles(cur);
- const evidence=cur.t
-  ?profiles.length?[profiles[0].chords,profiles[0].form].filter(Boolean).map(esc).join(' · '):tr('Esta canción aún no tiene ficha.','This song has no composition profile yet.')
-  :profiles.length+tr(' de ',' of ')+cur.a.tracks.length+tr(' pistas con ficha.',' tracks have a composition profile.');
- const composition='<p class="compositionNote"><strong>'+evidence+'</strong><br>'+tr(
-  'La secuencia compara los acordes en orden. La progresión reconoce cambios de tono. La estructura compara las secciones. En <b>Comparar</b> puedes completar las fichas.',
-  'Chord sequence compares chords in order. Progression recognizes the same pattern in different keys. Structure compares song sections. Add missing profiles in <b>Compare</b>.')+'</p>';
- const rows=active.map(({v,reasons},i)=>'<button class="result detailRow" data-num="'+i+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small class="whyText">'+esc(reasons.slice(0,3).map(musicTerm).map(cap).join(' · '))+'</small></span></button>').join('');
+  '<label class="slider"><span>'+name+'<output id="n'+k+'">'+weights[k]+'</output></span><input aria-label="'+name+'" type="range" min="0" max="100" data-w="'+k+'" value="'+weights[k]+'"></label>').join('');
  const title=tr('Afinidad musical','Musical affinity');
- const intro=disc?tr('Elige qué pesa más al ordenar las canciones similares de cada pista.','Choose what matters most when ranking similar songs for each track.')
+ const intro=atlas?(mode==='genres'
+  ?tr('Estos ajustes afectan la comparación de canciones. El árbol de géneros mantiene su clasificación editorial.','These settings affect song comparisons. The genre tree keeps its editorial classification.')
+  :tr('Elige qué pesa más al comparar las canciones de cada artista.','Choose what matters most when comparing songs by different artists.'))
+  :disc?tr('Elige qué pesa más al buscar canciones similares para cada pista.','Choose what matters most when finding similar songs for each track.')
   :cur.t?tr('Elige qué pesa más al ordenar las canciones.','Choose what matters most when ranking songs.')
   :tr('Elige qué pesa más al ordenar los álbumes. El tempo del álbum es la mediana de sus pistas con datos.','Choose what matters most when ranking albums. Album tempo is the median tempo of tracks with available data.');
- const rule=tr('La estrella requiere un 50 % de afinidad como mínimo y al menos dos criterios musicales activos. La época solo ayuda a ordenar.',
-  'A star requires at least 50% affinity and a match on at least two active musical criteria. Era only affects the ranking.');
  const animate=reduced.matches?tr('Movimiento reducido por el dispositivo','Your device limits motion'):tr('Animar el fondo y las conexiones','Animate the background and connections');
- const extra=cur.t?'<h3>'+tr('Escuchas en común','Played together')+'</h3><p>'+
-  tr('Explora otras grabaciones que aparecen en las mismas sesiones de escucha según ListenBrainz.','Explore other recordings that appear in the same listening sessions on ListenBrainz.')+
-  '</p><button id="social" class="chip">'+ic('earth')+tr('Explorar con ListenBrainz','Explore with ListenBrainz')+'</button><h3>'+tr('Afinidad acústica','Acoustic affinity')+'</h3><p>'+
-  tr('Reordena las sugerencias de ListenBrainz con datos de ritmo, dinámica y tonalidad de AcousticBrainz. Solo se muestran coincidencias que tengan mediciones comparables.',
-   'Rank ListenBrainz suggestions by rhythm, dynamics and key using AcousticBrainz data. Only matches with comparable measurements are shown.')+
-  '</p><button id="sound" class="chip">'+ic('disc')+tr('Comparar sonido','Compare sound')+'</button>':'';
- const countLabel=disc?(count===1?tr('pista','track'):tr('pistas','tracks')):(count===1?tr('conexión directa','direct connection'):tr('conexiones directas','direct connections'));
- showPanel(tr('Conexiones','Connections'),'tune','<div class="instructions prefs"><h3>'+title+'</h3><p>'+intro+' '+rule+
-  '</p><label class="motionPref"><input type="checkbox" id="moveMesh" '+(motion.enabled?'checked ':'')+(reduced.matches?'disabled':'')+'> '+animate+'</label>'+sliders+composition+
+ let info='',results='';
+ if(!atlas){
+  const profiles=harmony.profiles(cur);
+  const evidence=cur.t
+   ?profiles.length?[profiles[0].chords,profiles[0].form].filter(Boolean).map(esc).join(' · '):tr('Esta canción aún no tiene ficha.','This song has no composition profile yet.')
+   :profiles.length+tr(' de ',' of ')+cur.a.tracks.length+tr(' pistas con ficha.',' tracks have a composition profile.');
+  const composition='<p class="compositionNote"><strong>'+evidence+'</strong><br>'+tr(
+   'La secuencia compara los acordes en orden. La progresión reconoce cambios de tono. La estructura compara las secciones. En <b>Comparar</b> puedes completar las fichas.',
+   'Chord sequence compares chords in order. Progression recognizes the same pattern in different keys. Structure compares song sections. Add missing profiles in <b>Compare</b>.')+'</p>';
+  const rule=tr('La estrella requiere un 50 % de afinidad como mínimo y al menos dos criterios musicales activos. La época solo ayuda a ordenar.',
+   'A star requires at least 50% affinity and a match on at least two active musical criteria. Era only affects the ranking.');
+  const extra=cur.t?'<h3>'+tr('Escuchas en común','Played together')+'</h3><p>'+
+   tr('Explora otras grabaciones que aparecen en las mismas sesiones de escucha según ListenBrainz.','Explore other recordings that appear in the same listening sessions on ListenBrainz.')+
+   '</p><button id="social" class="chip">'+ic('earth')+tr('Explorar con ListenBrainz','Explore with ListenBrainz')+'</button><h3>'+tr('Afinidad acústica','Acoustic affinity')+'</h3><p>'+
+   tr('Reordena las sugerencias de ListenBrainz con datos de ritmo, dinámica y tonalidad de AcousticBrainz. Solo se muestran coincidencias que tengan mediciones comparables.',
+    'Rank ListenBrainz suggestions by rhythm, dynamics and key using AcousticBrainz data. Only matches with comparable measurements are shown.')+
+   '</p><button id="sound" class="chip">'+ic('disc')+tr('Comparar sonido','Compare sound')+'</button>':'';
+  info='<p>'+rule+'</p>'+composition+extra;
+  const count=active.length;
+  const countLabel=disc?(count===1?tr('pista','track'):tr('pistas','tracks')):(count===1?tr('conexión directa','direct connection'):tr('conexiones directas','direct connections'));
+  const rows=active.map(({v,reasons},i)=>'<button class="result detailRow" data-num="'+i+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small class="whyText">'+esc(reasons.slice(0,3).map(musicTerm).map(cap).join(' · '))+'</small></span></button>').join('');
+  results='<div class="meta"><strong>'+count+' '+countLabel+'</strong><span>'+(mode==='sound'?'AcousticBrainz':mode==='community'?'ListenBrainz':title)+'</span></div>'+rows;
+ }
+ showPanel(tr('Conexiones','Connections'),'tune','<div class="instructions prefs"><h3>'+title+'</h3><p>'+intro+'</p>'+
+  '<div class="affinityPresets" role="group" aria-label="'+tr('Modos de afinidad','Affinity modes')+'">'+buttons+'</div>'+
+  '<p id="presetHint" aria-live="polite"></p><div class="weightGrid">'+sliders+'</div>'+
   '<div class="actions"><button id="apply" class="primary">'+tr('Aplicar al mapa','Apply to map')+'</button><button id="defaults">'+tr('Restablecer','Reset')+'</button></div>'+
-  extra+'</div><div class="meta"><strong>'+count+' '+countLabel+'</strong><span>'+(mode==='sound'?'AcousticBrainz':mode==='community'?'ListenBrainz':title)+'</span></div>'+rows);
+  '<label class="motionPref"><input type="checkbox" id="moveMesh" '+(motion.enabled?'checked ':'')+(reduced.matches?'disabled':'')+'> '+animate+'</label>'+
+  info+'</div>'+results);
  $('moveMesh').onchange=e=>motion.setEnabled(e.target.checked);
- const inputs=panel.querySelectorAll('input[data-w]');
- inputs.forEach(el=>el.oninput=()=>{$('n'+el.dataset.w).textContent=el.value});
+ const inputs=panel.querySelectorAll('input[data-w]'),options=panel.querySelectorAll('[data-preset]');
+ // Los valores del panel son un borrador hasta que se confirma con Aplicar.
+ const current=Object.keys(presets).find(key=>{
+  const values=presets[key].values;
+  return values&&Object.keys(defaultWeights).every(k=>weights[k]===values[k]);
+ });
+ let selected;
+ function select(key){
+  const {values,hint}=presets[key];
+  if(values)inputs.forEach(el=>{
+   const k=el.dataset.w;
+   el.value=values[k];$('n'+k).textContent=el.value;
+  });
+  if(selected===key)return;
+  selected=key;
+  options.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.preset===key)));
+  $('presetHint').textContent=hint;
+ }
+ options.forEach(btn=>btn.onclick=()=>select(btn.dataset.preset));
+ inputs.forEach(el=>el.oninput=()=>{$('n'+el.dataset.w).textContent=el.value;select('manual')});
+ select(read('affinityPreset','')==='manual'?'manual':current||'manual');
+ $('defaults').onclick=()=>select('original');
  $('apply').onclick=()=>{
-  const vals=Object.fromEntries(Array.from(inputs,el=>[el.dataset.w,+el.value]));
+  const vals={...defaultWeights};
+  inputs.forEach(el=>vals[el.dataset.w]=+el.value);
   if(!Object.values(vals).some(Boolean)){notify(tr('Elige al menos un criterio.','Choose at least one criterion.'));return}
-  const before=weights;weights=vals;const candidates=disc?albumTracks(cur.a):keepOrigin(cur,related(cur),trail[at]?.origin);
-  if(!disc&&!candidates.some(m=>m.linked!==false)){weights=before;notify(tr('Faltan datos para estos criterios. Prueba a incluir el estilo.','Not enough data for these criteria. Try including style.'),3500);return}
-  save('weights',weights);if(trail[at])delete trail[at].selection;dismiss();++renderId;mode=disc?'tracks':'style';suggestionCache=null;active=candidates;fit();draw()
+  const before=weights;weights=vals;
+  const candidates=atlas?null:disc?albumTracks(cur.a):keepOrigin(cur,related(cur),trail[at]?.origin);
+  if(!atlas&&!disc&&!candidates.some(m=>m.linked!==false)){weights=before;notify(tr('Faltan datos para estos criterios. Prueba a incluir el estilo.','Not enough data for these criteria. Try including style.'),3500);return}
+  save('weights',weights);save('affinityPreset',selected);
+  dismiss();++renderId;suggestionCache=null;
+  if(atlas){draw(false);return}
+  if(trail[at])delete trail[at].selection;
+  mode=disc?'tracks':'style';active=candidates;fit();draw();
  };
- $('defaults').onclick=()=>{inputs.forEach((el,i)=>{el.value=defaultWeights[el.dataset.w];el.oninput()})};
  if($('sound'))$('sound').onclick=()=>{dismiss();compareSound()};
  if($('social'))$('social').onclick=()=>{dismiss();listen(++renderId,true)};
  panel.querySelectorAll('[data-num]').forEach(el=>{
   const v=active[+el.dataset.num].v;
   el.onclick=ev=>chooseRow(ev,v,()=>go(v));
   if(!v.t)el.ondblclick=ev=>doubleCover(ev,v);
- })
+ });
 }
 function topMatch(){
  const p=graph.records[graph.leader];
  if(!qualifies(p))return;
+ if(graph.atlas)return inspectArtistMatch(p);
  const from=graph.records[p.parent]?.v||cur,v=p.v;
  const affinity=branchDetails(graph,graph.leader).affinity;
  const acoustic=Number.isFinite(p.seedBpm);
@@ -98,13 +154,14 @@ function topMatch(){
  const basis=graph.guided?tr('entre las canciones nuevas disponibles para Affinity Loop','among new songs available for Affinity Loop')
   :p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
   :tr('entre las conexiones directas','among direct connections');
+ const metadata=p.catalogOnly?'<p>'+tr('Estimación basada en el estilo y el género de dos lanzamientos del catálogo.','Estimate based on the style and genre of two catalog releases.')+'</p>':'';
  const matches=p.criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
  const why=p.reasons.map(musicTerm).map(cap).map(x=>'<span>'+esc(x)+'</span>').join('');
  const body='<div class="instructions affinity"><p>'+origin+'</p><h3>'+esc(from.title)+'</h3><p>'+esc(from.artist)+'</p>'+
   '<div class="hero">'+picture(v.a)+'<div><h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(affinity)+'</strong></div></div>'+
   '<p><b>'+p.criteria.length+tr(' criterios en común',' shared criteria')+'</b><br>'+esc(cap(matches))+'</p><div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
   '<button class="primary" id="followBest">'+ic('map')+(v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album'))+'</button></div>'+
-  more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
+  metadata+more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
   tr('. Cuanto más gruesa es la línea, mayor es la similitud dentro de su nivel.','. Thicker lines indicate closer matches at the same level.')+'</p>'+
   '<button class="smallLink" id="changeWeights">'+tr('Ajustar afinidad','Adjust affinity')+'</button></div>';
  showPanel(graph.guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match'),'star',body);

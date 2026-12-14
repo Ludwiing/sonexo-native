@@ -52,6 +52,6 @@ test('Todos los textos y etiquetas del HTML inicial tienen traducción o son nom
  const html=read('index.html').split('<body>')[1];
  const texts=[...html.matchAll(/>([^<>]+)</g)].map(x=>x[1].trim());
  const labels=[...html.matchAll(/(?:aria-label|title|placeholder)="([^"]+)"/g)].map(x=>x[1]);
- const brands=['Sonexo','Everything sounds connected.','Español','English','ES','3D','Shuffle Affinity','YouTube ↗','Apple Music'];
+ const brands=['sonexo','Everything sounds connected.','Español','English','ES','3D','Shuffle Affinity','YouTube ↗','Apple Music'];
  for(const label of [...texts,...labels])if(/[A-Za-z]/.test(label)&&!brands.includes(label))assert.ok(interfaceText[label],label);
 });

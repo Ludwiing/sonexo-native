@@ -96,19 +96,6 @@ svg.ic {
 }
 
 /* Cabecera y controles de navegación */
-header {
-  display: grid;
-  grid-template-columns: 1fr minmax(300px, min(43vw, 610px)) 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 0 2.45%;
-  flex: none;
-  height: 78px;
-  border-bottom: 1px solid #2a2b30;
-  z-index: 10;
-  background: var(--top);
-}
-
 .logo {
   justify-self: start;
   font-size: 30px;
@@ -128,9 +115,6 @@ header {
   color: #b4b5c1;
   font-weight: 450;
   letter-spacing: .03px;
-}
-@media (min-width:681px) and (max-width:1030px), (max-height:590px) {
-  .logo small { display:none }
 }
 
 .logo img {
@@ -421,7 +405,6 @@ main {
 }
 
 /* Selector de vista y acciones del mapa */
-.map-bar,
 .bottom {
   position: absolute;
   left: 2.45%;
@@ -433,12 +416,6 @@ main {
   gap: 16px;
 }
 
-.map-bar {
-  top: 23px;
-  justify-content: space-between;
-}
-
-.map-bar > *:not(.spacer),
 .bottom > div,
 .bottom > button {
   pointer-events: auto;
@@ -506,19 +483,6 @@ main {
 .segmented button[aria-pressed="false"]:hover {
   background: #ffffff0c;
   color: white;
-}
-
-.pager {
-  padding: 2px;
-}
-
-.pager .icon {
-  height: 36px;
-  width: 36px;
-}
-
-.spacer {
-  flex: 1;
 }
 
 .bottom {
@@ -1158,27 +1122,6 @@ main {
 
 /* Tamaños de pantalla y preferencias de accesibilidad */
 @media (max-width: 1000px) {
-  .nav {
-    gap: 6px;
-  }
-
-  .menuBtn {
-    padding: 9px;
-    font-size: .88rem;
-  }
-
-  header {
-    gap: 12px;
-  }
-
-  .logo {
-    font-size: 26px;
-  }
-
-  .logo img {
-    width: 44px;
-  }
-
   .hint {
     font-size: .8rem;
   }
@@ -1189,10 +1132,6 @@ main {
 
   .label span {
     font-size: 13px;
-  }
-
-  .map-bar {
-    top: 15px;
   }
 
   .bottom {
@@ -1209,7 +1148,6 @@ main {
 }
 
 @media (max-width: 870px) {
-  #savedText,
   .hint .ic {
     display: none;
   }
@@ -1218,17 +1156,6 @@ main {
     left: 56%;
   }
 
-  .menuBtn {
-    border-radius: 50%;
-  }
-
-  header {
-    height: 65px;
-    grid-template-columns: auto 1fr auto;
-    gap: 20px;
-  }
-
-  .map-bar,
   .bottom {
     left: 16px;
     right: 16px;
@@ -1245,51 +1172,9 @@ main {
 }
 
 @media (max-width: 680px) {
-  header {
-    height: auto;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: 41px 42px;
-    gap: 9px;
-    padding: 8px 15px 13px;
-  }
-
-  .logo {
-    font-size: 26px;
-    gap: 7px;
-  }
-
-  .logo img {
-    width: 41px;
-  }
-
-  .nav {
-    grid-area: 1/2;
-    gap: 3px;
-  }
-
-  #searchZone {
-    grid-area: 2/1/3/3;
-  }
-
-  .search {
-    height: 42px;
-    padding-left: 14px;
-  }
-
-  .search input::placeholder {
-    font-size: .89rem;
-  }
-
-  #searchZone kbd,
   .hint,
-  #lucky span,
   #full {
     display: none;
-  }
-
-  .map-bar {
-    gap: 6px;
-    top: 13px;
   }
 
   .segmented {
@@ -1304,20 +1189,6 @@ main {
 
   .segmented button .ic {
     width: 16px;
-  }
-
-  .map-bar #lucky {
-    width: 40px;
-    padding: 0;
-  }
-
-  .map-bar .pager {
-    height: 39px;
-  }
-
-  .pager .icon {
-    width: 30px;
-    height: 32px;
   }
 
   .label {
@@ -1430,32 +1301,9 @@ main {
 }
 
 @media (max-width: 405px) {
-  .map-bar {
-    left: 9px;
-    right: 9px;
-    gap: 4px;
-  }
-
   .segmented button {
     padding: 0 10px;
     font-size: .81rem;
-  }
-
-  .pager .icon {
-    width: 27px;
-  }
-
-  .pager {
-    gap: 0;
-  }
-
-  .map-bar #lucky {
-    width: 36px;
-    height: 36px;
-  }
-
-  .map-bar .spacer {
-    min-width: 0;
   }
 
   .segmented button .ic {
@@ -1464,18 +1312,6 @@ main {
 }
 
 @media (max-height: 620px) and (min-width: 681px) {
-  header {
-    height: 56px;
-  }
-
-  .search {
-    height: 37px;
-  }
-
-  .map-bar {
-    top: 9px;
-  }
-
   .bottom {
     bottom: 8px;
   }
@@ -1506,41 +1342,6 @@ main {
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  header {
-    display: flex;
-    height: 52px;
-    padding: 4px 10px;
-    gap: 14px;
-  }
-
-  #searchZone {
-    flex: 1;
-  }
-
-  .nav {
-    gap: 0;
-  }
-
-  .nav .icon {
-    width: 28px;
-  }
-
-  .search {
-    height: 35px;
-  }
-
-  .search input::placeholder {
-    font-size: .8rem;
-  }
-
-  .logo {
-    font-size: 20px;
-  }
-
-  .logo img {
-    width: 34px;
-  }
-
   .segmented button {
     padding: 0 10px;
     height: 26px;
@@ -1551,14 +1352,6 @@ main {
   .hint,
   .label span {
     display: none;
-  }
-
-  .map-bar {
-    top: 6px;
-  }
-
-  .map-bar #lucky {
-    height: 34px;
   }
 
   .bottom {
@@ -1790,52 +1583,7 @@ body:has(#results:not([hidden])) main:after {
   pointer-events: auto;
 }
 
-@media (max-width: 870px) {
-  #tune {
-    height: 39px;
-    width: 39px;
-  }
-
-  .side-tools {
-    gap: 7px;
-  }
-
-  .map-bar {
-    gap: 9px;
-  }
-}
-
 @media (max-width: 680px) {
-  .map-bar {
-    gap: 5px;
-  }
-
-  .side-tools {
-    gap: 5px;
-  }
-
-  #tune {
-    height: 37px;
-    width: 37px;
-  }
-
-  .side-tools .ic {
-    width: 17px !important;
-  }
-
-  #lucky {
-    width: 37px !important;
-    height: 37px;
-  }
-
-  .map-bar:has(.pager:not([hidden])) .segmented svg {
-    display: none;
-  }
-
-  .map-bar:has(.pager:not([hidden])) .segmented button {
-    padding-inline: 10px;
-  }
-
   .trackrow {
     gap: 9px;
   }
@@ -1858,24 +1606,12 @@ body:has(#results:not([hidden])) main:after {
 }
 
 @media (max-width: 368px) {
-  .map-bar {
-    gap: 3px;
-  }
-
-  .map-bar:has(.pager:not([hidden])) button#lucky {
-    display: none;
-  }
-
   .segmented button {
     padding-inline: 7px !important;
   }
 
   .segmented {
     gap: 0;
-  }
-
-  .side-tools {
-    gap: 4px;
   }
 
   .label strong {
@@ -1888,35 +1624,12 @@ body:has(#results:not([hidden])) main:after {
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .map-bar .side-tools #tune {
-    width: 34px;
-    height: 34px;
-  }
-
   .focus-actions .chip {
     font-size: .8rem;
   }
 
   .bottom {
     pointer-events: none;
-  }
-
-  .side-tools #lucky span {
-    display: none;
-  }
-
-  .side-tools #lucky {
-    width: 34px;
-    padding: 0;
-  }
-
-  .map-bar .pager {
-    height: 34px;
-  }
-
-  .map-bar .pager .icon {
-    height: 28px;
-    width: 30px;
   }
 }
 
@@ -1961,14 +1674,6 @@ body:has(#results:not([hidden])) main:after {
 }
 
 @media (max-width: 540px) {
-  .map-bar:has(.pager:not([hidden])) .segmented button {
-    padding-inline: 9px;
-  }
-
-  .search {
-    gap: 9px;
-  }
-
   .panelBtns .fav {
     align-self: center;
   }

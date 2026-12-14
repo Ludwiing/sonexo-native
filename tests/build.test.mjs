@@ -98,13 +98,19 @@ test('La onda es blanca en la cabecera y transparente en la pestaña, también c
 test('El símbolo de GitHub conserva la red simétrica y el nombre en blanco en ambos temas',()=>{
  const source=file=>readFileSync(new URL('../src/assets/'+file,import.meta.url),'utf8');
  const icon=source('sonexo-squircle.svg');
- const wave=icon.match(/<path d="([^"]+)" stroke="black"/)[1];
+ const word=compile()['assets/sonexo-wordmark.svg'];
+ assert.match(word,/viewBox="0 0 240 40"/);
+ assert.match(word,/<title>sonexo<\/title>/);
+ const letters=word.match(/<path [^>]+\/>/g);
+ assert.equal(letters.length,6);
+ const network=icon.match(/<(?:path|circle) [^>]+="black"[^>]*\/>/g);
+ assert.equal(network.length,7);
  for(const theme of ['light','dark']){
   const logo=source('sonexo-readme-'+theme+'.svg');
-  assert.ok(logo.includes(wave));
   assert.match(logo,/rotate\(180 165 165\)/);
-  assert.match(logo,/r="36" stroke="#ffffff" stroke-width="20"/);
-  assert.match(logo,/<path fill="#ffffff" stroke="#ffffff"/);
+  for(const part of network)assert.ok(logo.includes(part.replace('"black"','"#ffffff"')));
+  const lettering=logo.match(/<g [^>]+fill="#ffffff">([\s\S]+?)<\/g>/)[1];
+  assert.deepEqual(lettering.match(/<path [^>]+\/>/g),letters);
   assert.doesNotMatch(logo,/gradient/i);
  }
 });

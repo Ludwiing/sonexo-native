@@ -4,7 +4,7 @@ const entities = {
   rsquo: '’', lsquo: '‘', ndash: '–', mdash: '—',
 };
 
-function plainText(html) {
+export function plainText(html) {
   return html.replace(/<[^>]*>/g, '')
     .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (match, entity) => {
       if (entity[0] !== '#') return entities[entity.toLowerCase()] ?? match;

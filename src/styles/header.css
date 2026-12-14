@@ -1,60 +1,139 @@
-/* El cielo continúa bajo la cabecera. Solo el área del mapa recorta nodos. */
-/* La bruma se extiende 36 px para el paralaje. Recortarla en el cuerpo
-   evita que el foco del panel desplace la cabecera fuera de la ventana. */
+/* Todo el espacio bajo la barra pertenece al mapa. El cielo sobrepasa
+   el lienzo para llenar también el fondo de la cabecera al girar. */
 html { overflow: hidden }
 body { overflow: clip }
 main { overflow: visible }
 #stage { overflow: hidden; overflow: clip }
 main .soundscape { top: calc(-108px - env(safe-area-inset-top)) }
+
+/* Una sola fila. La anchura útil excluye los recortes laterales de los
+   teléfonos en horizontal. Ningún gesto del mapa recalcula la barra. */
 header {
-  height: calc(58px + env(safe-area-inset-top));
-  padding-top: calc(4px + env(safe-area-inset-top));
-  border-bottom: 0;
-  background: linear-gradient(180deg, #0809119c, transparent);
+  container: toolbar / inline-size;
+  --edge: clamp(8px, 1.4vw, 32px);
+  --height: 58px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  z-index: 10;
+  width: 100%;
+  height: calc(var(--height) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right)) 0 max(var(--edge),env(safe-area-inset-left));
+  gap: clamp(4px, .6vw, 10px);
+  background: linear-gradient(180deg, #080914a6, #08091470 72%, #08091420);
 }
-header .logo { font-size: 24px; letter-spacing: -1.2px; gap: 9px; padding: 0 }
-header .logo img { width: 39px; margin: 0 }
-header .logo small { font-size: 10.5px; margin-top: 3px }
-header .search { height: 38px; background: #ffffff0c; border-color: #ffffff26 }
-header .nav { gap: 9px }
-header .menuBtn { padding: 8px; font-size: 14px }
-main .map-bar { top: 7px }
-main .map-bar :is(.segmented, .pager, .side-tools > :not([aria-pressed="true"], #mix)) {
-  background-color: #191921dc;
-  border-color: #ffffff20;
-}
-@media (min-width: 681px) and (max-width: 1120px) {
-  header .nav { gap: 2px }
-  header .logo { gap: 6px }
-}
-@media (max-width: 680px) {
+@media (max-width: 680px) { header { --height: 52px } }
+@media (max-height: 500px) { header { --height: 46px } }
+
+/* Una sola franja difumina las estrellas y la bruma que ya se mueven
+   detrás de ella. Los controles y los resultados conservan su nitidez. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   header {
-    height: auto;
-    grid-template-rows: 42px;
-    padding-block: max(4px,env(safe-area-inset-top)) 1px;
+    --soft-sky: blur(1.8px) brightness(1.35) saturate(1.16);
+    -webkit-backdrop-filter: var(--soft-sky);
+    backdrop-filter: var(--soft-sky);
+    background: linear-gradient(180deg, #08091466, #08091433 70%, transparent);
   }
-  header .logo { gap: 7px; font-size: 21px; letter-spacing: -.95px }
-  header .logo img { width: 34px }
-  header .logo small { font-size: 9.5px; margin-top: 2px }
-  header .nav { gap: 4px }
-  main .map-bar { top: 4px }
+  @media (pointer: coarse) {
+    header { --soft-sky: blur(1.2px) brightness(1.25) }
+  }
 }
-@media (max-height: 500px) and (orientation:landscape) {
-  header { height: calc(42px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top) }
-  header .logo img { width: 31px }
-  header .logo { font-size: 21px }
-  header .search { height: 34px }
-  main .map-bar { top: 3px }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg) }
 }
 
-/* El selector nativo cubre todo el botón y conserva la navegación de teclado. */
+header .logo {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  gap: 9px;
+  font-size: 24px;
+  letter-spacing: -1.2px;
+}
+header .logo img { width: 38px; margin: 0 }
+header .logo small { font-size: 10.5px; margin-top: 5px }
+@supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+  .wordmark {
+    display: block;
+    width: 102px;
+    height: 17px;
+    overflow: hidden;
+    text-indent: -200%;
+    background-color: currentColor;
+    -webkit-mask: url("./sonexo-wordmark.svg") left center / contain no-repeat;
+    mask: url("./sonexo-wordmark.svg") left center / contain no-repeat;
+  }
+}
+header .nav, header .side-tools { gap: 5px; flex: none }
+header .nav {
+  padding-left: 9px;
+  border-left: 1px solid #ffffff1c;
+}
+header .nav .icon, header .nav .menuBtn, header .side-tools :is(.chip,.round) {
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+header .nav .menuBtn { border-radius: 20px; padding-inline: 4px }
+header .nav .icon .ic { width: 20px; height: 20px }
+header .segmented, header .pager, header .side-tools > :not([aria-pressed="true"],#mix,.adjusted) {
+  background-color: #191921ad;
+  border-color: #ffffff20;
+}
+header .side-tools > :not([aria-pressed="true"],#mix,.adjusted):hover { background-color: #292a32 }
+header .side-tools .chip { padding-inline: 10px }
+header .side-tools #tune { width: 40px; height: 40px }
+header .segmented {
+  flex: none;
+  gap: 0;
+  padding: 3px;
+}
+header .segmented button {
+  padding-inline: 8px;
+  font-size: 13.5px;
+  gap: 5px;
+  white-space: nowrap;
+  height: 34px;
+}
+header .tabValue, #mobileMapLabel {
+  max-width: 4.75em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header .pager { flex: none; gap: 0; padding: 1px }
+header .pager .icon { width: 35px; height: 36px }
+
+/* Los resultados son más anchos que el campo para leer títulos largos. */
+#searchZone { container: field / inline-size; flex: 1; min-width: 0; max-width: 430px; margin-inline: auto }
+header .search {
+  height: 40px;
+  background: #ffffff0c;
+  border-color: #ffffff26;
+  gap: 8px;
+  padding: 0 9px 0 13px;
+}
+header .search input::placeholder { font-size: 14px }
+header .search:focus-within { background: #202125; border-color: var(--accent) }
+header #results { left: 50%; transform: translateX(-50%); width: max(100%, 422px) }
+
+@container field (max-width: 208px) {
+  #slash { display: none }
+  header .search { padding-inline: 10px; gap: 6px }
+}
+
+/* El selector nativo conserva el foco, la lectura y los gestos del sistema. */
 .languagePicker {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 48px;
-  height: 38px;
+  height: 40px;
   gap: 4px;
   color: #dedee7;
   border-radius: 18px;
@@ -72,15 +151,121 @@ main .map-bar :is(.segmented, .pager, .side-tools > :not([aria-pressed="true"], 
 }
 .languagePicker:hover { color: white; background: #ffffff10 }
 .languagePicker:focus-within { outline: 2px solid var(--accent); outline-offset: 1px }
-@media(min-width:681px) {
-  header { grid-template-columns: minmax(max-content,1fr) minmax(0,min(40vw,560px)) minmax(max-content,1fr); gap: clamp(8px,1.3vw,22px) }
-  #searchZone { min-width: 0 }
+
+/* Primero se acortan las etiquetas. Comparar, Guardados y las herramientas
+   conservan su nombre accesible y la descripción al pasar el ratón. */
+@container toolbar (max-width: 1950px) {
+  header .nav :is(#compare span,#savedText) { display: none }
+  header .nav { gap: 2px }
 }
-@media(max-width: 790px) {
-  .languagePicker { min-width: 40px; height: 40px }
-  .languagePicker [data-ic] { display:none }
+@container toolbar (max-width: 1810px) {
+  header #lucky span { display: none }
+  header #lucky { padding: 0 }
+  header .logo small { display: none }
 }
-@media(max-width: 372px) {
-  header .logo small { display:none }
-  header .nav { gap:0 }
+@container toolbar (max-width: 1680px) {
+  header #shuffleAffinity span { display: none }
+  header #shuffleAffinity { padding: 0 }
+}
+@container toolbar (max-width: 1590px) {
+  header .segmented [data-ic] { display: none }
+}
+@container toolbar (max-width: 1480px) {
+  header #mix span, header #explore3d i { display: none }
+  header .side-tools :is(#mix,#explore3d) { padding: 0 }
+  header .side-tools { gap: 4px }
+  header .segmented button { padding-inline: 6px; font-size: 13px }
+  header .wordmark { width: 78px; height: 13px }
+  header .logo { font-size: 21px; gap: 6px }
+  header .logo img { width: 34px }
+}
+@container toolbar (max-width: 1240px) {
+  header .nav :is(#compare,#saved,#history,#help) { display: none }
+  header .nav { border: none; padding: 0 }
+  header #mobileMore { display: inline-flex; background: #ffffff0d }
+  .languagePicker { min-width: 40px }
+  .languagePicker [data-ic] { display: none }
+  #slash { display: none }
+}
+@container toolbar (max-width: 1110px) {
+  header #lucky, header #mix { display: none }
+}
+@container toolbar (max-width: 1000px) {
+  #searchZone { display: none }
+  header #mobileSearch {
+    display: inline-flex;
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+    color: white;
+    background: #ffffff0d;
+  }
+  header.finding > :not(#searchZone) { display: none }
+  header.finding #searchZone { display: flex; gap: 6px; align-items: center; max-width: none }
+  header.finding .search { flex: 1; min-width: 0 }
+  header.finding #cancelFind { display: inline-flex; width: 40px; height: 40px }
+  header #results { left: 0; transform: none; width: 100%; max-height: min(64dvh,560px) }
+}
+@container toolbar (max-width: 884px) {
+  header #pager { display: none }
+}
+@container toolbar (max-width: 814px) {
+  header .logo span { display: none }
+}
+/* Las cuatro vistas mantienen sus botones de 40 px mientras quepan.
+   En pantallas estrechas el selector enseña la pestaña o filtro actual. */
+@container toolbar (max-width: 735px) {
+  header .logo span { display: inline }
+  header .segmented button { width: 40px; height: 40px; gap: 0; padding: 0; font-size: 0 }
+  header .segmented [data-ic], header .segmented .ic { display: block }
+  header .segmented .ic { width: 18px; height: 18px }
+  header .segmented .tabValue { display: none }
+  header .segmented { padding: 1px }
+}
+@container toolbar (max-width: 650px) {
+  header .side-tools :is(#shuffleAffinity,#restoreAffinity) { display: none }
+}
+@container toolbar (max-width: 580px) {
+  header .side-tools #tune { display: none }
+  header .nav { gap: 0 }
+}
+@container toolbar (max-width: 528px) {
+  header .logo span { display: none }
+}
+@container toolbar (max-width: 440px) {
+  header .segmented { display: none }
+  #mobileMap {
+    display: inline-flex;
+    min-width: 0;
+    height: 40px;
+    padding: 0 9px 0 13px;
+    gap: 5px;
+    border-radius: 22px;
+    font-size: 13px;
+    font-weight: 620;
+    color: white;
+    background: var(--fill);
+  }
+  #mobileMapLabel { max-width: 9em }
+  #mobileMap i { display: inline-flex; transform: rotate(90deg) }
+  #mobileMap .ic { width: 15px; height: 15px }
+  [data-music="spotify"] #mobileMap { color: var(--spotify-ink) }
+}
+@container toolbar (max-width: 382px) {
+  header .nav #musicAccount { display: none }
+}
+@container toolbar (max-width: 338px) {
+  #mobileMap { padding: 0 3px 0 5px; gap: 1px; font-size: 12px }
+}
+
+/* En motores anteriores a las consultas de contenedor, conservar todos
+   los botones desplazables y los resultados fuera de la franja. */
+@supports not (container-type: inline-size) {
+  header { overflow-x: auto; scrollbar-width: thin }
+  header #searchZone { flex: 1 0 230px }
+  header #results {
+    position: fixed;
+    top: calc(var(--height) + env(safe-area-inset-top));
+    width: min(94vw, 460px);
+  }
 }

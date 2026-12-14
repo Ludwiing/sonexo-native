@@ -221,7 +221,7 @@ const loopMotion=(()=>{
    return;
   }
   if(!graph?.mounted){project(now);return}
-  const following=loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
+  const following=!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
   const next=following?loopCandidate():null;
   const index=following?(next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1):undefined;
   const tip=next?tr('Siguiente · ','Next · ')+next.title+' · '+next.artist:loopOn?tr('Siguiente','Next'):streaming?tr('Canción siguiente','Next song'):tr('Fragmento siguiente','Next preview');

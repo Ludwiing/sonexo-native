@@ -22,6 +22,7 @@ export const engineFiles = [
   'features/map/album.js',
   'core/shuffle-affinity.js',
   'core/affinity-groups.js',
+  'core/musical-network.js',
 ];
 
 const scripts = [
@@ -43,6 +44,7 @@ const scripts = [
   'features/player/loop-motion.js',
   'features/player/player.js',
   'data/seasonal.js',
+  'data/chart-artists.js',
   'features/charts/global.js',
   'features/map/viewport.js',
   'features/map/render.js',
@@ -74,6 +76,7 @@ const scripts = [
   'features/motion/motion.js',
   'features/explore3d/explore3d.js',
   'features/search/local.js',
+  'features/search/network-search.js',
   'features/search/search.js',
   'features/mobile/menu.js',
   'main.js',
@@ -95,6 +98,7 @@ const styles = [
   'features/player/youtube.css',
   'styles/spotify.css',
   'features/map/affinity-tabs.css',
+  'features/search/network-search.css',
   'styles/header.css',
 ];
 
@@ -145,6 +149,7 @@ export function compile() {
     'assets/sonexo-green.svg': green,
     'assets/sonexo-header.svg': headerMark(logo),
     'assets/sonexo-header-green.svg': headerMark(green),
+    'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
       'nebula-soft.webp', 'nebula-mist.webp',

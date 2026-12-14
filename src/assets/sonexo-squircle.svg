@@ -9,8 +9,16 @@
     <path id="plate" d="M165 0 C294 0 330 36 330 165 S294 330 165 330 S0 294 0 165 S36 0 165 0Z"/>
     <mask id="network" maskUnits="userSpaceOnUse" x="0" y="0" width="330" height="330">
       <rect width="330" height="330" fill="white"/>
-      <path d="M24 113 C2 314 62 190 101 110 C151 7 203 17 219 25 C283 57 240 138 198 154" stroke="black" stroke-width="18" stroke-linecap="round"/><g fill="black"><circle cx="24" cy="113" r="24"/><circle cx="219" cy="25" r="24"/></g><g transform="rotate(180 165 165)"><path d="M24 113 C2 314 62 190 101 110 C151 7 203 17 219 25 C283 57 240 138 198 154" stroke="black" stroke-width="18" stroke-linecap="round"/><g fill="black"><circle cx="24" cy="113" r="24"/><circle cx="219" cy="25" r="24"/></g></g>
-      <circle cx="165" cy="165" r="36" stroke="black" stroke-width="20"/><circle cx="165" cy="165" r="26" fill="white"/>
+      <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="black" stroke-width="24" stroke-linecap="round"/>
+      <circle cx="28" cy="114" r="28" fill="black"/>
+      <circle cx="218" cy="28" r="28" fill="black"/>
+      <g transform="rotate(180 165 165)">
+        <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="black" stroke-width="24" stroke-linecap="round"/>
+        <circle cx="28" cy="114" r="28" fill="black"/>
+        <circle cx="218" cy="28" r="28" fill="black"/>
+      </g>
+      <circle cx="165" cy="165" r="38" stroke="black" stroke-width="26"/>
+      <circle cx="165" cy="165" r="25" fill="white"/>
     </mask>
   </defs>
   <use xlink:href="#plate" fill="url(#orbit)" mask="url(#network)"/>

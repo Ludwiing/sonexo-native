@@ -8,6 +8,12 @@ nodes.addEventListener('click',ev=>{
   return;
  }
  if(!ev.target.closest('.coverlink'))return;
+ if(graph.atlas){
+  cancelClick();
+  if(j===-1)openNetworkTracks();
+  else enterNetwork(graph.atlas.kind,v.node.key);
+  return;
+ }
  if(graph.disc&&j===-1){cancelClick();fit();return}
  const start=node.querySelector('.art')?.getBoundingClientRect();
  if(!start){cancelClick();go(v);return}
@@ -15,6 +21,7 @@ nodes.addEventListener('click',ev=>{
  chooseCover(ev,v,()=>j===-1?openRecord(v):go(v,true,start));
 });
 nodes.addEventListener('dblclick',ev=>{
+ if(graph.atlas)return;
  const node=ev.target.closest('.coverlink')?.closest('.node');
  if(!node)return;
  const i=+node.dataset.i;
@@ -26,6 +33,12 @@ $('prev').onclick=()=>navigate(-1);$('next').onclick=()=>navigate(1);
 $('albums').onclick=()=>cur.t||graph.disc||mode==='genres'||mode==='artists'?go(item(cur.a)):fit();
 $('songs').onclick=()=>cur.t&&(mode==='genres'||mode==='artists')?go(cur):cur.t||graph.disc?fit():expandAlbum(cur);
 $('lucky').onclick=()=>{
+ if(graph.atlas){
+  const {kind,net,node}=graph.atlas;
+  const options=net.list.filter(n=>n!==node&&n.tracks.length);
+  if(options.length)enterNetwork(kind,options[Math.floor(Math.random()*options.length)].key);
+  return;
+ }
  let choices=SEED.filter(a=>a!==cur.a),a=choices[Math.floor(Math.random()*choices.length)];
  if(graph.disc){expandAlbum(item(a));return}
  go(item(a,cur.t?a.tracks[Math.floor(Math.random()*a.tracks.length)]:''))
@@ -83,6 +96,8 @@ function syncRotationLabel(active){
   // una sola vez evita forzar layout entre dos actualizaciones de los dedos.
   return points.size||gesture ? (gestureRect??=stage.getBoundingClientRect()) : stage.getBoundingClientRect();
  }
+ let wheelIdle;
+ const dense=()=>graph?.mounted?.size>=4;
  function settle(){
   if(points.size||gesture)return;
   gestureRect=null;
@@ -124,7 +139,7 @@ function syncRotationLabel(active){
  });
  function startDrag(){
   clearTimeout(held);
-  if(points.values().next().value.touch)setQuickMap(true);
+  if(points.values().next().value.touch||dense())setQuickMap(true);
   if(!dragging){
    dragging=true;cancelClick();clearHighlight();stage.classList.add('drag');
   }
@@ -160,7 +175,7 @@ function syncRotationLabel(active){
   if(ev.button!==0&&!right&&ev.button!==1)return;
   if(!points.size)blockedUntil=0;
   clearTimeout(held);
-  const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge');
+  const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge,.bestPin');
   // El modo se elige al pulsar y dura todo el arrastre. Mayús invierte
   // el botón izquierdo y la rueda pulsada siempre desplaza la cámara.
   const spin=right||explorer3d.enabled&&!control&&ev.button===0&&
@@ -176,7 +191,7 @@ function syncRotationLabel(active){
    dismissBranch();
    if(!$('trace').hidden){$('trace').hidden=true;lightPath(-1)}
   }
-  const repeat=tap&&!spin&&!song&&beginCoverPress(cover);
+  const repeat=tap&&!spin&&!song&&!graph?.atlas&&beginCoverPress(cover);
   points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch,song,confirm});
   if(gesture)gesture.pointer=true;
   if(points.size>1||spin&&!song||ev.button===1){
@@ -254,7 +269,7 @@ function syncRotationLabel(active){
    twist=0;clearTimeout(held);cancelClick();clearHighlight();
    stage.classList.add('gesturing');
    gesture={scale:1,rotation:0,pointer:points.size>0};
-   if(graph?.w<=900)setQuickMap(true);
+   if(graph?.w<=900||dense())setQuickMap(true);
   }
   if(ev.type==='gestureend'){endGesture();return}
   if(gesture.pointer||points.size)return;
@@ -276,6 +291,11 @@ function syncRotationLabel(active){
   clearTimeout(held);cancelClick();dismissBranch();
   const now=performance.now(),y=ev.deltaY,x=ev.deltaX||0,abs=Math.abs(y);
   const pinch=ev.ctrlKey||ev.metaKey,pixels=ev.deltaMode===0;
+  if(dense()||wheelIdle){
+   setQuickMap(true);
+   clearTimeout(wheelIdle);
+   wheelIdle=setTimeout(()=>{wheelIdle=null;settle()},130);
+  }
   const notch=abs>=40&&(ev.wheelDeltaY?ev.wheelDeltaY%120===0:Number.isInteger(abs));
   const unit=ev.deltaMode===1?16:ev.deltaMode===2?stage.clientHeight:1;
   const scroll=x||pixels&&(!notch||now-lastScroll<150);

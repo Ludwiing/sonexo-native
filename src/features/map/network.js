@@ -5,20 +5,24 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 // buscador mantienen el identificador exacto de cada edición.
 const keyOf=v=>v.key??=(v.t?(recordingKey(v)||v.id):'album|'+clean(v.artist)+'|'+clean(v.title));
 function chartRoot(g,root,direct,w,h){
- // Acerca entre sí los vecinos con mayor afinidad sin cambiar el conjunto elegido.
- const slots=g.spots.slice(),base=direct.slice(0,slots.length);
- const affinity=base.map(a=>base.map(b=>{const m=match(a.v,b.v);return m.linked?m.score:0}));
- const cost=()=>slots.reduce((value,a,i)=>{
-  for(let j=0;j<i;j++)value+=affinity[i][j]*Math.hypot((a.x-slots[j].x)/w,(a.y-slots[j].y)/h);
-  return value;
- },0);
- const swap=(i,j)=>{[slots[i],slots[j]]=[slots[j],slots[i]]};
- let best=cost();
- for(let pass=0;pass<3;pass++)for(let i=1;i<slots.length;i++)for(let j=i+1;j<slots.length;j++){
-  swap(i,j);const total=cost();
-  if(total<best-.01)best=total;else swap(i,j);
+ // Las posiciones ya reservan sitio para el texto y los controles. Se
+ // reparten por distancia real en pantalla, sin reordenar el índice de
+ // reproducción, las claves del historial ni el caché de recomendaciones.
+ const slots=g.spots.slice().sort((a,b)=>Math.hypot(a.x-g.cx,a.y-g.cy)-Math.hypot(b.x-g.cx,b.y-g.cy));
+ const records=direct.slice(0,slots.length).map(row=>{
+  // El recuento de escuchas de ListenBrainz no es un porcentaje. Usar
+  // la misma comparación local que la ficha para ordenar esas portadas.
+  const local=row.reasons?.includes('ListenBrainz')?match(root,row.v):null;
+  return {...row,...local,parent:-1,depth:0};
+ });
+ const ordered=records.slice().sort((a,b)=>b.score-a.score);
+ const max=ordered[0]?.score,min=ordered.at(-1)?.score;
+ const pull=w<=680||h<580?.09:.19;
+ for(const [i,p] of ordered.entries()){
+  const slot=slots[i],strength=max>min?(p.score-min)/(max-min):0;
+  const reach=1-pull*strength;
+  Object.assign(p,slot,{reach,x:g.cx+(slot.x-g.cx)*reach,y:g.cy+(slot.y-g.cy)*reach});
  }
- const records=slots.map((p,i)=>({...direct[i],...p,parent:-1,depth:0}));
  const center={x:g.cx,y:g.cy,s:g.size,l:g.label,depth:0};
  return {root,records,center,w,h,depth:0,frontier:records.map((_,i)=>i)};
 }
@@ -127,6 +131,12 @@ function expandPool(net,depth){
   if(!songsOnly)add(a);
   for(const t of a.tracks)if(!/^(intro|skit|outro)\b/i.test(t))add(a,t);
  }
+ // Cuando vuelven a estar disponibles títulos antiguos, probar primero
+ // los inéditos. El orden de los empates se mantiene en cada conjunto.
+ if(depth>retained+2){
+  const priority=(a,b)=>Number(a.last!=null)-Number(b.last!=null);
+  pool.songs.sort(priority);pool.discs.sort(priority);
+ }
  return pool;
 }
 const branchChoices=7;
@@ -135,6 +145,9 @@ function branchOptions(net,origin,pool,depth,capacity){
  function score(candidate){
   const {v,key,last}=candidate;
   if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===key)return;
+  // Un título ya visto alcanza como máximo 12 + 20 + 18 + 19.
+  // Si el corte ya es superior, no hace falta calcular su perfil.
+  if(last!=null&&options.length===capacity&&options[capacity-1].rank>69)return;
   const affinity=linkedScore(parent,v);
   if(!affinity)return;
   const link=last==null?null:relationId(parent,v),prev=link&&net.links.get(link);
@@ -201,6 +214,23 @@ function extendChart(net){
   previous.push(spot);
  }
  if(!added.length)return added;
+ // Dos ramas del mismo origen pueden haber obtenido huecos en un orden
+ // arbitrario. Intercambiar únicamente sus posiciones conserva los márgenes
+ // de las carátulas y da el camino más corto al vínculo más fuerte.
+ const children=new Map();
+ for(const i of added){
+  const p=records[i];
+  if(!children.has(p.parent))children.set(p.parent,[]);
+  children.get(p.parent).push(p);
+ }
+ for(const [index,rows] of children){
+  if(rows.length<2)continue;
+  const from=projectPoint(net,records[index],depth);
+  const slots=rows.map(({x,y,s,l})=>({x,y,s,l,dist:Math.hypot(x-from.x,y-from.y)})).sort((a,b)=>a.dist-b.dist);
+  rows.sort((a,b)=>b.score-a.score).forEach((p,i)=>{
+   const {x,y,s,l}=slots[i];Object.assign(p,{x,y,s,l});
+  });
+ }
  net.leaders.push(weightBand(net,added));
  net.bands.push(added);net.frontier=added;net.depth=depth;
  return added;

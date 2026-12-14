@@ -3,6 +3,14 @@
 // orden angular los enlaces vecinos forman brazos y cada pista del álbum
 // comparte radio con su recomendación. La geometría se calcula una sola vez.
 const orbitLayers=new WeakMap();
+// La ordenación usa la misma perspectiva que la cámara frontal. Se resuelve
+// una vez al construir el nivel, nunca se intercambian nodos durante un giro.
+function orbitVector(x,y,height,tiltY,tiltZ,mobile){
+ const z=y*tiltZ+height*tiltY,up=y*tiltY-height*tiltZ;
+ const gain=1/(1-.06*z);
+ const spread=.12+Math.min(1,Math.max(0,.5+2*up))*(mobile?.70:.30);
+ return {x:x*Math.sqrt(1+spread*y*y)*gain,y:up*Math.sqrt(1+spread*x*x)*gain,z,gain};
+}
 function orbitLayer(net,depth){
  const ids=net.bands[depth];
  if(orbitLayers.has(ids))return orbitLayers.get(ids);
@@ -46,6 +54,23 @@ function orbitLayer(net,depth){
   for(let j=1;j<segments;j++)knots.push(sample(theta+step*j/segments));
  }
  if(count>24)for(let k=0;k<20;k++)knots.push(sample(k*Math.PI/10));
+ if(!depth&&!album&&entries.length&&records[entries[0].i].reach!=null){
+  const a=short?.16:.24;
+  const dirs=entries.map(({i})=>{
+   const v=orbit.get(i),d=orbitVector(v.x,v.y,v.z,Math.cos(a),Math.sin(a),mobile);
+   return {v,distance:Math.hypot(rx*d.x,shift+ry*d.y)};
+  }).sort((a,b)=>a.distance-b.distance);
+  const ranked=entries.slice().sort((a,b)=>records[b.i].score-records[a.i].score);
+  for(const [k,{i}] of ranked.entries()){
+   const v=dirs[k].v;
+   v.reach=records[i].reach;orbit.set(i,v);
+  }
+  // Interpolar también la guía para que atraviese todas las portadas.
+  for(let j=0;j<knots.length;j+=segments){
+   const r=knots[j].reach,next=knots[(j+segments)%knots.length].reach;
+   for(let l=1;l<segments;l++)knots[j+l].reach=r+(next-r)*l/segments;
+  }
+ }
  const layer={orbit,rx,ry,shift,knots,outer:!album||ids.length>count};
  orbitLayers.set(ids,layer);
  return layer;
@@ -86,11 +111,11 @@ function mapCamera(net,zoom,level,yaw,pitch){
  function onOrbit(v,ring){
   const x=v.x*cyaw-v.y*sy,y=v.x*sy+v.y*cyaw;
   const height=v.z+edge*v.lift;
-  const z=y*tiltZ+height*tiltY,up=y*tiltY-height*tiltZ;
-  const gain=1/(1-.06*z),r=gain*s*ring;
-  const spread=.12+limit(.5+2*up,0,1)*(net.w<=680?.70:.30);
-  const dx=x*Math.sqrt(1+spread*y*y),dy=up*Math.sqrt(1+spread*x*x);
-  return {x:w+layer.rx*dx*r,y:cy+(prev?correction:layer.shift*s)+layer.ry*dy*r,z,gain};
+  const q=orbitVector(x,y,height,tiltY,tiltZ,net.w<=680);
+  const scale=s*(v.reach??1);
+  q.x=w+layer.rx*q.x*scale*ring;
+  q.y=cy+(prev?correction:layer.shift*scale)+layer.ry*q.y*scale*ring;
+  return q;
  }
  function rings(depth){
   useLayer(depth);
@@ -234,7 +259,7 @@ const explorer3d=(()=>{
   }
   for(const [depth,{lines}] of graph.mounted){
    const {guide,items}=paths(lines);
-   guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
+   if(!quick)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
    for(const {path,i,j,side} of items){
     const a=projected.get(side?j:records[i].parent)||camera.center,b=projected.get(i);
     if(!b)continue;
@@ -243,7 +268,7 @@ const explorer3d=(()=>{
     const d=curve(a,b,side?-.055:records[i].depth?-.14:-.21);
     path.setAttribute('d',d);
     if(!side){
-     path.style.setProperty('--wireAir',limit(.83+.52*b.z,.56,1).toFixed(2));
+     if(!quick)path.style.setProperty('--wireAir',limit(.83+.52*b.z,.56,1).toFixed(2));
      b.route=d;
     }
    }

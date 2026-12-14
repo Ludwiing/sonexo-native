@@ -1,5 +1,4 @@
-// Las pestañas agrupan las relaciones de la misma canción o álbum, sin
-// fabricar puntuaciones para un artista ni interrumpir la cola del oyente.
+// Cada pestaña presenta su propia red y conserva la cola del oyente.
 const groupKinds=['genres','artists'];
 function groupTitle(kind){
  return kind==='genres'?tr('Géneros','Genres'):tr('Artistas','Artists');
@@ -11,17 +10,19 @@ function groupLabel(kind,name){
  return kind==='genres'?musicTerm(name):name;
 }
 function syncMapTabs(disc){
- const selection=mapSelection(),group=selection?.group;
+ const selection=mapSelection(),group=graph.atlas||selection?.group;
  $('albums').setAttribute('aria-pressed',String(!group&&!cur.t&&!disc));
  $('songs').setAttribute('aria-pressed',String(!group&&(!!cur.t||disc)));
  for(const kind of groupKinds){
-  const button=$(kind),on=group&&selection.mode===kind,title=groupTitle(kind);
-  const label=on?groupLabel(kind,group.name):title;
+  const button=$(kind),on=group&&mode===kind,title=groupTitle(kind);
+  const label=title;
   button.querySelector('.tabValue').textContent=label;
   button.setAttribute('aria-pressed',String(!!on));
-  button.title=on?title+' · '+label:groupHeading(kind);
+  button.title=on&&graph.atlas?title+' · '+graph.atlas.node.name:groupHeading(kind);
   button.setAttribute('aria-label',on?button.title:title);
  }
+ const current=document.querySelector('header .segmented [aria-pressed=true]');
+ $('mobileMapLabel').textContent=current.textContent;
  const reset=$('restoreAffinity');
  reset.hidden=!selection;
  reset.title=selection?.restore?tr('Restaurar afinidad','Restore affinity'):tr('Quitar filtro','Clear filter');
@@ -41,62 +42,169 @@ function showAffinityGroup(seed,kind,group){
  const count=graph.bands[0].length;
  notify(groupLabel(kind,group.name)+' · '+count+(count===1?tr(' conexión',' connection'):tr(' conexiones',' connections')));
 }
-function openAffinityGroups(kind){
- const seed=cur,byArtist=kind==='artists',title=groupTitle(kind);
- const selected=mapSelection(),picked=selected?.mode===kind?selected.group:null;
- // Buscar y ordenar por lo que ve el usuario sin reemplazar las claves
- // del catálogo que usan la selección, el historial y el cálculo de afinidad.
- const groups=affinityGroups(seed,kind,active).map(group=>{
-  const name=groupLabel(kind,group.name);
-  const key=name===group.name?group.key:group.key+'\n'+clean(name);
-  return {group,name,key,matches:group.matches};
- });
- const reference=seed.t?tr('Canciones afines a','Songs similar to'):tr('Álbumes afines a','Albums similar to');
- const label=byArtist?tr('Buscar artista','Search artists'):tr('Buscar género','Search genres');
- const summary=reference+tr(' «',' “')+seed.title+tr('»','”');
- showPanel(groupHeading(kind),kind,
-  '<div class="groupBrowser"><div class="groupBase">'+picture(seed.a)+'<span class="desc"><small>'+reference+'</small><b>'+esc(seed.title)+'</b><small>'+esc(seed.artist)+'</small></span>'+
-  (picked?'<button id="clearGroup" class="smallLink">'+tr('Quitar filtro','Clear filter')+'</button>':'')+'</div>'+
-  '<div class="groupTools"><label>'+ic('search')+'<input id="groupQuery" type="search" autocomplete="off" placeholder="'+label+'" aria-label="'+label+'"></label>'+
-  '<select id="groupOrder" aria-label="'+tr('Ordenar ','Sort ')+title.toLowerCase()+'"><option value="affinity">'+tr('Afinidad','Affinity')+'</option><option value="name">'+tr('Nombre A–Z','Name A–Z')+'</option></select></div>'+
-  '<div class="groupMeta" role="status" id="groupMeta"></div><div id="groupResults" aria-label="'+esc(summary)+'"></div></div>');
- const results=$('groupResults'),query=$('groupQuery'),order=$('groupOrder');
- const version=panelVersion;
- let visible=[],pageSize=20;
- function render(){
-  const page=visible.slice(0,pageSize);
-  $('groupMeta').textContent=visible.length?
-   (byArtist?tr('Elige un artista para ver sus conexiones en el mapa.','Choose an artist to see their connections on the map.'):
-    tr('Elige un género para ver sus conexiones en el mapa.','Choose a genre to see its connections on the map.')):
-   groups.length?tr('Sin coincidencias. Prueba con otro nombre.','No matches. Try another name.'):
-    tr('Faltan datos para estos criterios. Prueba a ajustar la afinidad.','Not enough data for these criteria. Try adjusting affinity.');
-  results.innerHTML=page.map(({group,name,matches},i)=>{
-   const top=matches[0],v=top.v,n=matches.length;
-   const count=n+(seed.t?(n===1?tr(' canción',' song'):tr(' canciones',' songs')):(n===1?tr(' álbum',' album'):tr(' álbumes',' albums')));
-   const track=v.title+(byArtist?'':' · '+v.artist);
-   const percent=Math.round(top.score*100/24)+'%';
-   return '<button class="result groupChoice'+(picked?.key===group.key?' hi':'')+'" data-group="'+i+'">'+picture(v.a)+
-    '<span class="desc"><b>'+esc(name)+'</b><small>'+esc(track)+'</small></span>'+
-    '<span class="groupValue"><b title="'+tr('Afinidad de ','Affinity for ')+esc(v.title)+'">'+percent+'</b><small>'+count+'</small></span>'+ic('next')+'</button>';
-  }).join('')+(page.length<visible.length?'<button class="smallLink" id="moreGroups">'+tr('Ver más','Show more')+'</button>':'');
-  loadArt(results);
- }
- function filter(){
-  pageSize=20;
-  visible=filterGroups(groups,query.value,order.value);
-  render();$('details').scrollTop=0;
- }
- query.oninput=order.onchange=filter;
- if(picked)$('clearGroup').onclick=()=>{dismiss();restoreAffinity()};
- results.onclick=e=>{
-  if(panelVersion!==version||cur!==seed)return;
-  if(e.target.closest('#moreGroups')){
-   const first=pageSize;pageSize+=20;render();
-   results.querySelector('[data-group="'+first+'"]')?.focus();return;
-  }
-  const row=e.target.closest('[data-group]');
-  if(row)showAffinityGroup(seed,kind,visible[+row.dataset.group].group);
- };
- filter();
+// La edición incluida coincide con las tres fichas iniciales. La fecha se
+// conserva incluso cuando no se puede consultar la lista desde el servidor.
+const artistListURL='https://www.billboard.com/charts/artist-100/';
+let artistWeek,checkingWeek;
+function initialWeek(){
+ return {source:artistListURL,date:'2026-12-12',artists:chartArtists.map(a=>a.artist),snapshot:true};
 }
-for(const kind of groupKinds)$(kind).onclick=()=>openAffinityGroups(kind);
+function validWeek(row){
+ return row?.source===artistListURL&&/^\d{4}-\d\d-\d\d$/.test(row.date)&&Number.isFinite(Date.parse(row.date))&&
+  row.date>='2026-12-12'&&Array.isArray(row.artists)&&row.artists.length===3&&
+  row.artists.every(s=>typeof s==='string'&&s.trim().length&&s.length<=160)&&new Set(row.artists.map(clean)).size===3;
+}
+async function checkArtistWeek(step){
+ const endpoint=location.hostname.endsWith('.chatgpt.site')?'https://sonexo-music.vercel.app/api/artists':'./api/artists';
+ try{
+  checkingWeek??=fetch(endpoint,{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null);
+  const data=await checkingWeek;
+  if(!validWeek(data)||data.date<artistWeek.date)return;
+  const changed=data.date!==step.week.date||data.artists.join('|')!==step.week.artists.join('|');
+  artistWeek=data;
+  if(!changed){
+   if(trail[at]?.atlas===step){
+    step.week=data;
+    const badge=$('artistWeek');
+    if(badge)badge.textContent=weekLabel(step);
+   }
+   return;
+  }
+  const current=()=>trail[at]?.atlas===step&&!tx&&!ty&&!level&&overlay.hidden&&results.hidden;
+  if(!current())return;
+  const name=data.artists[step.rank];
+  if(!graph.atlas.net.list.some(n=>n.key===clean(name)))await searchApple(name,()=>!current());
+  if(!current()||!musicNetwork('artists').list.some(n=>n.key===clean(name)))return;
+  Object.assign(step,{week:data,key:clean(name)});
+  draw(false);
+ }catch{checkingWeek=null}
+}
+function enterNetwork(kind,key='',rank=0){
+ if(!groupKinds.includes(kind)||!cur)return;
+ if(duringMix()){notify(tr('Espera a que termine el fundido.','Wait for the crossfade to finish.'));return}
+ for(const a of chartArtists)addAlbum(a);
+ cancelClick();dismiss();closeSearch(true);query.blur();
+ ++renderId;opening=null;loopMotion.release();
+ artistWeek??=initialWeek();
+ const ranked=kind==='artists'&&!key;
+ const step={kind,key};
+ if(ranked){
+  const week=artistWeek,who=week.artists[rank];
+  Object.assign(step,{rank,week,key:clean(who)});
+ }
+ pushMapStep(cur,false,null);
+ trail[at].atlas=step;
+ mode=kind;level=tx=ty=0;suggestionCache=null;
+ draw();
+ if(ranked)checkArtistWeek(step);
+}
+function weekLabel(step){
+ const date=new Date(step.week.date+'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+ return '#'+(step.rank+1)+' Billboard Artist 100 · '+date+(step.week.snapshot?tr(' · archivo',' · archive'):'');
+}
+// El mapa conserva la canción del oyente. Las entidades de navegación tienen
+// claves propias para que no lleguen al reproductor ni se guarden como pistas.
+function networkValue(kind,node){
+ const v=node.tracks[0],id=kind+'|'+node.key;
+ return {id,key:id,node,title:node.name,t:'',artist:networkTrackCount(node.tracks.length),
+  a:v?.a||{id,title:node.name,artist:'',tags:[],tracks:[]}};
+}
+function networkLink(kind,link){
+ return {v:networkValue(kind,link.node),score:link.score,relation:link.label,reasons:[link.label],
+  criteria:link.criteria||[],starEligible:!!link.starEligible,linked:true};
+}
+function buildNetwork(step,w,h){
+ const {kind}=step,net=musicNetwork(kind);
+ let node=net.list.find(n=>n.key===step.key);
+ if(kind==='artists'&&!node){
+  const week=initialWeek();
+  node=net.list.find(n=>n.key===clean(week.artists[step.rank??0]))||net.list[0];
+  Object.assign(step,{key:node.key,week,rank:week.artists.findIndex(n=>clean(n)===node.key)});
+  if(step.rank<0)delete step.week;
+ }
+ if(!node)node={key:'',name:groupTitle(kind),tracks:[...new Set(net.roots.flatMap(n=>n.tracks))]};
+ const children=node.key?net.neighbors(node):net.roots.map(n=>({node:n,score:20,label:tr('Familia','Family')}));
+ const rows=children.map(c=>networkLink(kind,c));
+ const g=geometry(w,h,rows.length),root=networkValue(kind,node);
+ const view=chartRoot(g,root,rows,w,h);
+ view.g=g;
+ view.atlas={kind,net,node,step,more:rows.slice(view.records.length)};
+ return view;
+}
+function extendNetwork(view){
+ const {atlas,records,w,h}=view,{net,kind}=atlas;
+ const depth=view.depth+1,indices=[],levelSpots=branchSlots(w,h,depth);
+ // Completar antes los hermanos de la raíz que no cabían en la pantalla.
+ // A continuación abrir una generación por vez, sin ciclos ni duplicados.
+ const queue=atlas.more.splice(0).map(row=>({row,parent:-1}));
+ for(const index of view.bands[depth-1]){
+  if(kind==='artists')continue;
+  const origin=records[index].v.node;
+  for(const link of net.neighbors(origin)){
+   if(!view.shown.has(kind+'|'+link.node.key))queue.push({row:networkLink(kind,link),parent:index});
+  }
+ }
+ for(const {row,parent} of queue){
+  if(view.shown.has(row.v.key))continue;
+  if(!levelSpots.length){
+   if(parent===-1)atlas.more.push(row);
+   continue;
+  }
+  const from=projectPoint(view,parent<0?view.center:records[parent],depth);
+  const d=p=>Math.hypot(p.x-from.x,p.y-from.y);
+  let k=0;
+  for(let j=1;j<levelSpots.length;j++)if(d(levelSpots[j])<d(levelSpots[k]))k=j;
+  const [slot]=levelSpots.splice(k,1);
+  view.shown.set(row.v.key,depth);
+  indices.push(records.length);
+  records.push({...slot,...row,parent});
+ }
+ if(!indices.length)return indices;
+ view.bands.push(indices);view.leaders.push(weightBand(view,indices));view.depth=depth;
+ return indices;
+}
+function networkArt(kind,v){
+ if(kind==='artists')return picture(v.a);
+ // Un espectro determinista distinto para cada familia. SVG minúsculo,
+ // sin simulación ni filtros por fotograma.
+ let seed=18;
+ for(const c of v.key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
+ const hue=v.node.key?seed%360:348;
+ let wave='';
+ for(let i=-7;i<=7;i++){
+  const size=3+(1-Math.abs(i)/8)*21*(.6+.4*Math.cos(i*.94+seed%8));
+  wave+='M'+(50+4*i)+' '+(50-size).toFixed(1)+'v'+(2*size).toFixed(1);
+ }
+ return '<span class="art spectrum" aria-hidden="true" style="--tone:'+hue+'"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="43" opacity=".24"/><path d="'+wave+'" stroke-width="2.5" stroke-linecap="round"/></svg></span>';
+}
+function networkBox(i,x,y,size,width){
+ const center=i<0,p=graph.records[i],v=center?graph.root:p.v,{kind,step}=graph.atlas;
+ const label=center?v.artist:kind==='artists'?Math.round(p.score*100/24)+tr('% de afinidad','% affinity'):p.relation;
+ const badge=center&&step.week?'<a id="artistWeek" class="chartBadge" href="'+artistListURL+'" target="_blank" rel="noopener noreferrer">'+esc(weekLabel(step))+'</a>':'';
+ const more=step.week?'<button class="icon" id="nextChartArtist" aria-label="'+tr('Siguiente del top 3','Next top 3 artist')+'">'+ic('next')+'</button>':'';
+ const action='<div class="focus-actions"><button class="chip" id="openEntityTracks">'+ic('music')+tr('Canciones','Songs')+'</button>'+more+'</div>';
+ return '<div class="node entity '+(center?'center':'')+'" data-i="'+i+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((i+1)%9*18)+'ms"><div class="unit">'+badge+
+  '<button class="coverlink" aria-label="'+esc(v.title+' · '+label)+'">'+networkArt(kind,v)+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(label)+'</span></span></button>'+
+  (center?action:'')+'</div></div>';
+}
+function bindNetworkActions({step}){
+ $('openEntityTracks').onclick=openNetworkTracks;
+ if(step.week)$('nextChartArtist').onclick=()=>enterNetwork('artists','',(step.rank+1)%3);
+}
+function networkDetails(view,p,source){
+ const artist=view.atlas.kind==='artists';
+ return {affinity:artist?Math.round(100*p.score/24)+tr('% de afinidad musical','% musical affinity'):p.relation,
+  context:(artist?p.relation+' · ':'')+tr('Con «','With “')+source.title+tr('»','”'),album:''};
+}
+function inspectArtistMatch(p){
+ const {node,net}=graph.atlas;
+ const picks=net.neighbors(node).filter(row=>row.node!==p.v.node&&row.score<=p.score).slice(0,5);
+ const body='<div class="instructions"><p>'+esc(node.name)+'</p><h3>'+esc(p.v.title)+' · '+Math.round(100*p.score/24)+'%</h3><p>'+esc(p.relation)+'</p>'+
+  '<p>'+tr('Se comparan hasta seis canciones por artista, en ambos sentidos.','Up to six tracks per artist are compared in both directions.')+'</p>'+
+  '<button class="primary" id="followBest">'+tr('Explorar artista','Explore artist')+'</button></div>'+
+  picks.map(({node,score},i)=>'<button class="result" data-artist-index="'+i+'">'+picture(node.tracks[0].a)+'<span class="desc"><b>'+esc(node.name)+'</b></span>'+Math.round(100*score/24)+'%</button>').join('');
+ showPanel(groupHeading('artists'),'star',body);loadArt(panel);
+ $('followBest').onclick=()=>enterNetwork('artists',p.v.node.key);
+ panel.querySelectorAll('[data-artist-index]').forEach(el=>el.onclick=()=>enterNetwork('artists',picks[+el.dataset.artistIndex].node.key));
+}
+for(const kind of groupKinds)$(kind).onclick=()=>enterNetwork(kind);

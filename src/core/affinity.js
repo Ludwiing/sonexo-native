@@ -123,8 +123,15 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  // Respetar también a quien solo habilitó esos dos controles en los ajustes.
  const needsTrack=v.t&&w.t&&(weights.tempo||weights.lyrics||weights.chords||weights.progression||weights.structure);
  const trackSignal=harmonic||tempoMatch||styleMatch&&instrument>0||lyricsMatch&&values.lyrics>=.25||formMatch&&values.structure>=.8;
- const starEligible=!!(score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal));
+ // Dos lanzamientos externos pueden carecer de fichas de grabación. Si
+ // coinciden de forma sólida en dos dimensiones, señalar que la evidencia
+ // viene del catálogo. Nunca contar la época como segundo criterio musical.
+ const catalogOnly=!!(needsTrack&&!trackSignal&&v.a.i==null&&w.a.i==null&&v.a.id!==w.a.id&&
+  !v.profile.length&&!w.profile.length&&dt===null&&musical.chords==null&&musical.progression==null&&musical.structure==null&&
+  styleMatch&&genreMatch&&values.style>=.75&&values.genre>=.75&&score>=24*.8);
+ const starEligible=!!(score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal||catalogOnly));
  const result={v:w,score,reasons,criteria,starEligible,linked:!!(score>0&&aligned)};
+ if(catalogOnly)result.catalogOnly=true;
  if(details)Object.assign(result,{values,mass,tags,specific,genre:displayGenre(),themes,percent:mass?Math.round(100*sum/mass):null});
  return result;
 }

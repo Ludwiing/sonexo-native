@@ -14,7 +14,7 @@ document.addEventListener('keydown',ev=>{
   return;
  }
  if(ev.target.matches('input,textarea,select')||ev.metaKey||ev.ctrlKey||ev.altKey)return;
- if(ev.key==='/'){ev.preventDefault();query.focus();query.select()}
+ if(ev.key==='/'){ev.preventDefault();openMusicSearch();query.select()}
  if(ev.key==='+'||ev.key==='=')zoomStep(1);
  if(ev.key==='-')zoomStep(-1);
  if(ev.key==='0')fit();

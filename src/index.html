@@ -24,8 +24,27 @@
     <header>
       <button class="logo" id="home" aria-label="Sonexo, volver al mapa inicial">
         <img src="./assets/sonexo-header.svg" data-spotify="./assets/sonexo-header-green.svg" alt="">
-        <span>Sonexo<small>Everything sounds connected.</small></span>
+        <span><b class="wordmark">sonexo</b><small>Everything sounds connected.</small></span>
       </button>
+      <div class="segmented" role="group" aria-label="Tipo de mapa">
+        <button id="albums" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
+        <button id="songs" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
+        <button id="genres" aria-pressed="false" aria-haspopup="dialog"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
+        <button id="artists" aria-pressed="false" aria-haspopup="dialog"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
+      </div>
+      <button id="mobileMap" class="phoneOnly" aria-labelledby="mobileMap mobileMapLabel" aria-label="Tipo de mapa" aria-haspopup="dialog">
+        <span id="mobileMapLabel"></span><i data-ic="next"></i>
+      </button>
+      <div class="pager" id="pager" hidden>
+        <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
+        <button
+          class="icon"
+          id="next"
+          aria-label="Mapa siguiente"
+          title="Mapa siguiente"
+          data-ic="next"
+        ></button>
+      </div>
       <div id="searchZone">
         <div class="search">
           <span data-ic="search"></span>
@@ -36,7 +55,7 @@
             spellcheck="false"
             type="text"
             aria-label="Buscar canción, artista o álbum"
-            placeholder="Buscar canción, artista o álbum"
+            placeholder="Buscar música"
             role="combobox"
             aria-expanded="false"
             aria-controls="matches"
@@ -52,8 +71,45 @@
           <div id="searchMsg" role="status" hidden></div>
         </div>
       </div>
+      <button class="icon phoneOnly" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" data-ic="search"></button>
+      <div class="side-tools">
+        <button
+          class="chip"
+          id="explore3d"
+          aria-pressed="false"
+          aria-label="Explorar en 3D"
+          title="Explorar en 3D"
+        ><i data-ic="cube"></i>3D</button>
+        <button
+          class="chip"
+          id="shuffleAffinity"
+          aria-label="Shuffle Affinity"
+          title="Shuffle Affinity · Buscar otras canciones afines sin cambiar la central"
+          hidden
+        ><i data-ic="shuffle"></i><span>Shuffle Affinity</span></button>
+        <button id="restoreAffinity" class="round" aria-label="Restaurar afinidad"
+          title="Restaurar afinidad" data-ic="restore" hidden></button>
+        <button
+          class="chip"
+          id="mix"
+          title="Generar playlist similar"
+          aria-label="Generar playlist similar"
+        ><i data-ic="mix"></i><span>Playlist similar</span></button>
+        <button
+          class="round"
+          id="tune"
+          title="Ajustar afinidad"
+          aria-label="Ajustar afinidad"
+          data-ic="tune"
+        ></button>
+        <button
+          id="lucky"
+          class="chip"
+          title="Sorpréndeme"
+          aria-label="Sorpréndeme"
+        ><i data-ic="sparkles"></i><span>Sorpréndeme</span></button>
+      </div>
       <nav class="nav">
-        <button class="icon phoneOnly" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" data-ic="search"></button>
         <button
           class="menuBtn"
           id="compare"
@@ -90,62 +146,6 @@
       </div>
       <div id="trace" aria-hidden="true" hidden></div>
 
-      <div class="map-bar">
-        <div class="segmented" role="group" aria-label="Tipo de mapa">
-          <button id="albums" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
-          <button id="songs" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
-          <button id="genres" aria-pressed="false" aria-haspopup="dialog"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
-          <button id="artists" aria-pressed="false" aria-haspopup="dialog"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
-        </div>
-        <div class="pager" id="pager" hidden>
-          <button class="icon" id="prev" aria-label="Mapa anterior" title="Mapa anterior" data-ic="prev"></button>
-          <button
-            class="icon"
-            id="next"
-            aria-label="Mapa siguiente"
-            title="Mapa siguiente"
-            data-ic="next"
-          ></button>
-        </div>
-        <span class="spacer"></span>
-        <div class="side-tools">
-          <button
-            class="chip"
-            id="explore3d"
-            aria-pressed="false"
-            aria-label="Explorar en 3D"
-            title="Explorar en 3D"
-          ><i data-ic="cube"></i>3D</button>
-          <button
-            class="chip"
-            id="shuffleAffinity"
-            aria-label="Shuffle Affinity"
-            title="Shuffle Affinity · Buscar otras canciones afines sin cambiar la central"
-            hidden
-          ><i data-ic="shuffle"></i><span>Shuffle Affinity</span></button>
-          <button id="restoreAffinity" class="round" aria-label="Restaurar afinidad"
-            title="Restaurar afinidad" data-ic="restore" hidden></button>
-          <button
-            class="chip"
-            id="mix"
-            title="Generar playlist similar"
-            aria-label="Generar playlist similar"
-          ><i data-ic="mix"></i><span>Playlist similar</span></button>
-          <button
-            class="round"
-            id="tune"
-            title="Ajustar afinidad"
-            aria-label="Ajustar afinidad"
-            data-ic="tune"
-          ></button>
-          <button
-            id="lucky"
-            class="chip"
-            title="Sorpréndeme"
-            aria-label="Sorpréndeme"
-          ><i data-ic="sparkles"></i><span>Sorpréndeme</span></button>
-        </div>
-      </div>
       <div id="noMatch" hidden>Por ahora faltan datos para vincular esta selección con otros títulos.</div>
 
       <div class="bottom">

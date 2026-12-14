@@ -102,26 +102,26 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
 
 /* El halo acompaña a cada nodo en su propia órbita. Se diluye detrás de
    la portada sin tapar el título ni cambiar los contornos de afinidad. */
+#plane.wide { --halo: .16 }
+#plane.distant { --halo: .18 }
+#plane.deep { --halo: .14 }
+#plane.wide .band.tiny, #plane.wide .behind3d { --halo: .055 }
 #plane.wide .node.coverGlow::before,
 #plane.wide .node .coverLight {
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inset: -74%;
-  width: 248%;
-  height: 248%;
-  opacity: .29;
+  inset: -40%;
+  width: 180%;
+  height: 180%;
+  opacity: calc(var(--halo) * var(--air, 1));
 }
 #plane.wide .node.coverGlow::before {
   content: "";
-  background: radial-gradient(closest-side, var(--coverTint) 24%, transparent);
+  background: radial-gradient(closest-side, transparent 26%, var(--coverTint) 52%, 68%, transparent);
 }
 #plane:not(.wide) .coverLight { display: none }
-.coverLight { mask-image: radial-gradient(closest-side, #000 24%, transparent) }
-#plane.distant .node.coverGlow::before,
-#plane.distant .node .coverLight { opacity: .39 }
-#plane.deep .node.coverGlow::before,
-#plane.deep .node .coverLight { opacity: .46 }
+.coverLight { mask-image: radial-gradient(closest-side, transparent 26%, #000 52%, 68%, transparent) }
 
 /* Una sola lámina de bruma delante del plano y detrás de los controles.
    El fondo más lejano se desliza en sentido contrario. */

@@ -1,54 +1,14 @@
 /* Controles y reproductor según la pantalla y el tipo de puntero */
 @media (max-width: 1230px) {
-  #savedText {
-    display: none;
-  }
-
   .bottom .hint {
     display: none;
   }
 }
 
 @media (max-width: 1080px) {
-  #compare span,
-  .side-tools #lucky span {
-    display: none;
-  }
-
-  #lucky {
-    width: 42px;
-    padding: 0;
-  }
-
-  .side-tools {
-    gap: 6px;
-  }
-
-  #explore3d,
-  #mix {
-    padding-inline: 12px;
-  }
-
   #player {
     bottom: 80px;
   }
-}
-
-@media (max-width: 900px) {
-  .nav {
-    gap: 0;
-  }
-
-  .side-tools .chip {
-    padding: 0 !important;
-    width: 39px;
-  }
-
-  #mix span,
-  #explore3d i {
-    display: none;
-  }
-
 }
 
 @media (pointer: coarse) {
@@ -66,24 +26,9 @@
 }
 
 @media (max-width: 680px) {
-  .nav .menuBtn {
-    padding: 8px;
-  }
-
-  .map-bar .side-tools {
-    gap: 4px;
-  }
-
-  .map-bar .side-tools .chip {
-    height: 37px;
-    width: 37px;
-  }
-
   .mapNav {
     gap: 5px;
   }
-
-
 
   .originTag {
     font-size: 11px;
@@ -137,54 +82,8 @@
 }
 
 @media (max-width: 540px) {
-  .map-bar:has(.pager:not([hidden])) #lucky {
-    display: none;
-  }
-
-  .map-bar {
-    left: 9px;
-    right: 9px;
-  }
-
   .segmented button {
     padding-inline: 9px;
-  }
-
-  .map-bar .segmented .ic {
-    display: none;
-  }
-
-  .side-tools #explore3d {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 364px) {
-  header {
-    padding-inline: 9px;
-  }
-
-  .nav .icon,
-  .nav .menuBtn {
-    width: 32px;
-    padding: 4px;
-  }
-
-  .map-bar .pager .icon {
-    width: 23px;
-  }
-
-  .map-bar .side-tools .chip,
-  .map-bar .side-tools #tune {
-    width: 33px;
-  }
-
-  .map-bar .segmented button {
-    font-size: 12px;
-  }
-
-  .map-bar .pager {
-    gap: 0;
   }
 }
 
@@ -196,15 +95,6 @@
 
   #player {
     bottom: 48px;
-  }
-
-  .side-tools #mix span {
-    display: none;
-  }
-
-  .side-tools #mix {
-    width: 34px;
-    height: 34px;
   }
 }
 

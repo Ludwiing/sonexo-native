@@ -11,7 +11,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
  const origin=disc?null:push?(via||previousNode(graph,v)):trail[at]?.origin;
  if(opening){opening=null;$('toast').hidden=true}
  cancelClick();dismiss();closeSearch(true);$('query').blur();
- if((push&&(v.id!==cur.id||disc!==(mode==='tracks')||trail[at]?.selection))||at===-1){
+ if((push&&(v.id!==cur.id||disc!==(mode==='tracks')||trail[at]?.selection||trail[at]?.atlas))||at===-1){
   pushMapStep(v,disc,origin);
  }
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
@@ -21,6 +21,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
  const selection=!push&&trail[at]?.selection?.weights===weights&&trail[at].selection;
  active=stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,related(cur),origin);
  if(selection)mode=selection.mode;
+ if(!push&&trail[at]?.atlas)mode=trail[at].atlas.kind;
  if(stored){mode=view.mode;savedGraphs.delete(view);delete view.net}
  if(sameSize){
   level=view.level;tx=view.tx;ty=view.ty;
@@ -37,7 +38,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
   const dx=start.left+start.width/2-r.left-r.width/2,dy=start.top+start.height/2-r.top-r.height/2;
   to.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+start.width/r.width+')'},{transform:'none'}],{duration:510,easing:'cubic-bezier(.2,.72,.24,1)'});
  }
- if(disc||stored||selection)return;
+ if(disc||stored||selection||graph.atlas)return;
  if(v.t&&v.a.i==null&&active.length<5)listen(id,false);
  if(!v.t&&v.a.mbid&&v.a.i==null&&active.length<5)moreAlbums(v,id);
  if(v.a.i==null&&v.a.storeArtist&&active.length<5&&!v.t){
