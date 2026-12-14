@@ -10,17 +10,98 @@ $('mobileSearch').onclick=openMusicSearch;
 $('cancelFind').onclick=()=>{
  closeSearch(true);query.blur();$('mobileSearch').focus({preventScroll:true});
 };
+$('searchZone').addEventListener('keydown',ev=>{
+ if(ev.key!=='Escape'||ev.isComposing||!$('cancelFind').getClientRects().length)return;
+ ev.preventDefault();ev.stopPropagation();
+ closeSearch();query.blur();$('mobileSearch').focus({preventScroll:true});
+});
+
+// Una sola etiqueta fuera de la cabecera para que el filtro del fondo
+// no modifique su posición. Los lectores de pantalla ya tienen el nombre.
+function setupHeaderHints(){
+ const header=document.querySelector('header'),hint=$('headerHint');
+ let active,anchor,originalTitle,timer,touch;
+ const observer=new MutationObserver(update);
+ function hide(){
+  observer.disconnect();
+  clearTimeout(timer);
+  if(originalTitle&&!anchor.title)anchor.title=originalTitle;
+  active=anchor=originalTitle=null;
+  hint.hidden=true;
+ }
+ function update(){
+  if(!active)return;
+  const rect=anchor.getBoundingClientRect();
+  if(!rect.width||!rect.height||active.disabled)return hide();
+  // La acción puede cambiar de nombre mientras el puntero sigue encima.
+  // Se restaura el título más reciente al salir, sin dos avisos a la vez.
+  if(anchor.title){originalTitle=anchor.title;anchor.removeAttribute('title')}
+  const mode=['albums','songs','genres','artists'].includes(active.id);
+  const label=mode?active.textContent:active.getAttribute('aria-label')||active.textContent;
+  if(!label.trim())return hide();
+  hint.textContent=label.trim();
+  hint.hidden=false;
+  const x=rect.left+(rect.width-hint.offsetWidth)/2;
+  hint.style.left=Math.round(limit(x,8,window.innerWidth-hint.offsetWidth-8))+'px';
+  hint.style.top=Math.round(Math.min(rect.bottom+8,window.innerHeight-hint.offsetHeight-8))+'px';
+ }
+ function show(control,brief=false){
+  if(active!==control){
+   hide();
+   active=control;
+   anchor=control.closest('.languagePicker')||control;
+   observer.observe(anchor,{attributes:true,subtree:anchor!==control,
+    attributeFilter:['title','aria-label','hidden','disabled']});
+  }
+  clearTimeout(timer);
+  update();
+  if(brief&&active)timer=setTimeout(hide,1300);
+ }
+ for(const control of header.querySelectorAll('button:not(#home), #language')){
+  if(control.closest('#searchZone'))continue;
+  control.addEventListener('pointerenter',ev=>{if(ev.pointerType!=='touch')show(control)});
+  control.addEventListener('pointerleave',ev=>{if(ev.pointerType!=='touch'&&active===control)hide()});
+  control.addEventListener('focus',()=>{if(control.matches(':focus-visible'))show(control)});
+  control.addEventListener('blur',()=>{if(active===control)hide()});
+ }
+ // Después de la acción, incluso si abrió un panel y desplazó el foco.
+ header.addEventListener('click',ev=>{
+  const control=ev.target.closest('button:not(#home), #language');
+  if(!control||control.closest('#searchZone'))return;
+  show(control,header.inert||touch||ev.pointerType==='touch'||!control.matches(':hover,:focus-visible'));
+ });
+ document.addEventListener('pointerdown',ev=>{
+  touch=ev.pointerType==='touch';
+  if(anchor&&!anchor.contains(ev.target))hide();
+ });
+ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&active)hide()});
+ query.addEventListener('focus',hide);
+ window.addEventListener('blur',hide);
+ window.addEventListener('resize',hide);
+}
+setupHeaderHints();
 
 // La barra y los menús disparan las mismas acciones. Las opciones ocultas
 // por el estado del mapa no aparecen en el menú al reducir la pantalla.
-function toolbarMenu(title,icon,items){
+function toolbarMenu(title,icon,items,withLanguage=false){
  const rows=items.filter(([id])=>!$(id).hidden&&!$(id).disabled);
  const buttons=rows.map(([id,glyph,label])=>{
   const button=$(id),active=button.getAttribute('aria-pressed')==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
   return '<button data-action="'+id+'">'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
+ const language=$('language');
+ if(withLanguage){
+  const options=Array.from(language.options,o=>'<option value="'+esc(o.value)+'">'+esc(o.textContent)+'</option>');
+  buttons.push('<label class="mobileLanguage">'+ic('earth')+'<span>'+esc(language.getAttribute('aria-label'))+
+   '</span><select>'+options.join('')+'</select></label>');
+ }
  showPanel(title,icon,'<div class="mobileMenu">'+buttons.join('')+'</div>');
+ if(withLanguage){
+  const picker=panel.querySelector('.mobileLanguage select');
+  picker.value=language.value;
+  picker.onchange=()=>{language.value=picker.value;setLanguage(picker.value);dismiss()};
+ }
  for(const b of panel.querySelectorAll('[data-action]')){
   b.onclick=()=>{dismiss();$(b.dataset.action).click()};
  }
@@ -29,12 +110,12 @@ $('mobileMap').onclick=()=>toolbarMenu($('mobileMap').getAttribute('aria-label')
  ['albums','disc'],['songs','music'],['genres','genres'],['artists','artists']
 ]);
 $('mobileMore').onclick=()=>{
- const showPager=!$('pager').hidden&&!$('pager').getClientRects().length;
- toolbarMenu('Sonexo','music',[
-  ...(showPager?[['prev','prev'],['next','next']]:[]),
-  ...($('musicAccount').getClientRects().length?[]:[['musicAccount','account']]),
-  ['compare','compare'],['mix','mix',tr('Playlist similar','Similar playlist')],
+ const offscreen=id=>!$(id).getClientRects().length;
+ const items=[
+  ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
+  ['musicAccount','account'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
   ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
   ['saved','bookmark'],['history','history'],['help','help',$('help').title]
- ]);
+ ];
+ toolbarMenu('Sonexo','music',items.filter(([id])=>offscreen(id)),offscreen('language'));
 };

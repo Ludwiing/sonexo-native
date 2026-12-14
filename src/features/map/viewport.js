@@ -37,9 +37,13 @@ function syncWireZoom(){
  if(zoom===lastWireZoom)return;
  lastWireZoom=zoom;
  const style=$('wires').style;
- const scale=zoom<1?.4+.6*Math.sqrt(zoom):1+.16*Math.log2(zoom);
+ // Al alejarse crece el número de ramas superpuestas en la misma zona.
+ // Atenuar más rápido la luz que el ancho para no perder las más finas.
+ const scale=zoom<1?.36+.64*zoom**.72:1+.16*Math.log2(zoom);
+ const light=zoom<1?.15+.85*zoom**1.15:1+.05*Math.log2(zoom);
  style.setProperty('--wireScale',(scale/Math.max(1,zoom)).toFixed(4));
- style.setProperty('--wireLight',(.56+.44*scale).toFixed(4));
+ style.setProperty('--wireLight',light.toFixed(4));
+ style.setProperty('--indirectLight',(.5+.5*Math.min(1,zoom)).toFixed(4));
 }
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
 function setTransform(continuous=false){

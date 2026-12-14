@@ -192,7 +192,7 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
 });
 
 const accountSource=readFileSync(new URL('../src/features/account/account.js',import.meta.url),'utf8');
-function accountUI({configured=false,server=false,id='11'}={}){
+function accountUI({configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
  const icon={href:brand.src};
@@ -207,7 +207,7 @@ function accountUI({configured=false,server=false,id='11'}={}){
   querySelectorAll:()=> $('apple')?[$('apple')]:[]
  };
  const env={
-  $,applePlayback,panel,spotifyPlayback:{},youtubePlayback:{link:()=>'',search:()=>''},services,currentSample:song,cur:song,
+  $,applePlayback,panel,spotifyPlayback,read:()=>preference,location:{href:'https://www.sonexo.app/'},pack:song=>({t:song.t}),notify:msg=>calls.push(msg),youtubePlayback:{link:()=>'',search:()=>''},services,currentSample:song,cur:song,
   singleVideo:false,playOnYouTube:v=>calls.push(['youtube',v.id]),
   navigator:{language:'es-DO'},samples:new Map(),queue:[song],position:0,fullProblem:'',
   appleExport:{prepare:async()=>true},refreshAppleService:async()=>{services.appleToken='developer';return true},
@@ -221,9 +221,9 @@ function accountUI({configured=false,server=false,id='11'}={}){
    if(body.includes('data-service="apple"'))nodes.set('apple',{...make(),dataset:{service:'apple'}});
   }
  };
- const {open,select}=spanishModule(...Object.keys(env),accountSource+
-  '\nlet panelVersion=0; function showPanel(t,i,body){mount(body);return ++panelVersion} return {open:accountPanel, select:selectService};')(...Object.values(env));
- return {open,$,shown,calls,select,brand,icon};
+ const {open,select,restoreSession,problem,choice}=spanishModule(...Object.keys(env),accountSource+
+  '\nlet panelVersion=0; function showPanel(t,i,body){mount(body);return ++panelVersion} return {open:accountPanel, select:selectService,restoreSession:restoreService,problem:appleSessionProblem,choice:playbackChoice};')(...Object.values(env));
+ return {open,$,shown,calls,select,brand,icon,restoreSession,problem,choice};
 }
 
 test('Sin MusicKit el panel prioriza la pista de Apple Music y separa la sesión del reproductor externo',()=>{
@@ -264,4 +264,52 @@ test('Alternar servicios mantiene la misma onda blanca en la cabecera y en la pe
   assert.equal(brand.src,service==='spotify'?brand.dataset.spotify:standard);
   assert.equal(icon.href,brand.src);
  }
+});
+test('MusicKit elige la grabación reproducible en la tienda del suscriptor y conserva los invitados',async()=>{
+ const {api,music,calls,callbacks}=setup();
+ await api.connect();
+ const sample=song('11'), edition=song('55');
+ sample.attributes.playParams=null;
+ edition.attributes.artistName='José & Invitada';
+ edition.attributes.playParams={id:'55',kind:'song'};
+ music.api.music=async path=>path.endsWith('/songs')?{data:{data:[sample]}}:
+   {data:{results:{songs:{data:[sample,edition]}}}};
+ assert(await api.play({...track,title:'Canción (feat. Invitada)'},callbacks));
+ assert.deepEqual(calls.at(-1),{song:'55'});
+ api.stop();
+ await assert.rejects(api.play({...track,id:'unknown',title:'Canción (feat. Otro)'},callbacks),/región/);
+});
+test('MusicKit detiene una cola de muestras antes de iniciar el audio',async()=>{
+ const {api,music,callbacks,events}=setup();
+ await api.connect();
+ music.setQueue=async()=>{music.nowPlayingItem={attributes:{isPreview:true}}};
+ music.play=async()=>assert.fail('No se debe iniciar una muestra');
+ await assert.rejects(api.play(track,callbacks),/muestra/);
+ assert.deepEqual(events,[]);
+});
+
+
+test('Una sesión de Spotify vencida conserva el proveedor y pide una decisión antes de las muestras',async()=>{
+ const f=accountUI({preference:'spotify',spotifyPlayback:{resume:async()=>false}});
+ await f.restoreSession();
+ assert.equal(f.choice(),'spotify');
+ assert.match(f.problem(),/Spotify/);
+ f.open();
+ assert.match(f.shown[0],/id="choosePreview"/);
+ f.select('');
+ assert.equal(f.choice(),'');
+ assert.equal(f.problem(),'');
+});
+
+test('Tu música muestra la URI exacta de Spotify y el envío de ID público conserva la selección',async()=>{
+ const calls=[];
+ const f=accountUI({spotifyPlayback:{canConfigure:true,redirect:()=>'https://www.sonexo.app/',
+  useClient:id=>{calls.push(id);return true},connect:async selection=>calls.push(selection)}});
+ f.open();
+ assert.match(f.shown[0],/<code>https:\/\/www.sonexo.app\/<\/code>/);
+ assert.match(f.shown[0],/Nunca introduzcas el Client Secret/);
+ f.$('spotifyClientId').value='a'.repeat(32);
+ const form=f.$('spotifyClientForm');form.querySelector=()=>({});
+ await form.onsubmit({preventDefault(){}});
+ assert.deepEqual(calls,['a'.repeat(32),{t:'Canción'}]);
 });

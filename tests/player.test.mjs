@@ -80,7 +80,7 @@ function setup({connected=true,fail=false,mobile=false,fixedVolume=false,appleTo
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playQueue,playSample,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
+ return {playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){}});
@@ -509,4 +509,25 @@ test('El enlace de la muestra abre Apple Music en la región del usuario y pausa
  $('storeLink').onclick();assert.equal(audio.paused,true);
  tap(tracks[1]);await flush();
  assert.equal($('storeLink').href,'https://music.apple.com/do/search?term=Dos%20Grupo');
+});
+
+test('Una selección confirmada conserva el servicio y el álbum, respeta la pausa e ignora eventos anteriores',async()=>{
+ const {tracks,playQueue,calls,followServiceSelection,$,audio}=setup();
+ playQueue(tracks,'album');await flush();
+ await followServiceSelection(tracks[1]);assert.equal(calls.length,2);
+ assert.equal(calls[1].v,tracks[1]);calls[0].cb.ended();
+ assert.equal(calls.length,2);assert(!$('nextAudio').disabled);
+ calls[1].cb.pause();await followServiceSelection(tracks[2]);assert.equal(calls.length,2);
+ assert.equal(audio.src,undefined);
+});
+test('Al seleccionar otra canción mientras se reproduce un video se sustituye en YouTube',async()=>{
+ const {tracks,followServiceSelection,tapYouTube,calls,videos}=setup();
+ tapYouTube();await flush();
+ await followServiceSelection(tracks[2]);assert.equal(videos.length,2);
+ assert.equal(videos[1].v,tracks[2]);assert.equal(calls.length,0);
+});
+test('Explorar un mapa sin audio o mientras se escucha un fragmento no inicia reproducción',async()=>{
+ const {tracks,playSample,followServiceSelection,current}=setup({connected:false});
+ await followServiceSelection(tracks[1]);assert.equal(current(),null);
+ await playSample(tracks[1]);await followServiceSelection(tracks[2]);assert.equal(current(),tracks[1]);
 });

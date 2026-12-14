@@ -69,3 +69,18 @@
 @media (max-width:680px) {
   #player #storeLink { max-width: 52px; font-size: 11px; line-height: 1.2 }
 }
+
+#spotifySetup { padding: 12px 4px; font-size: 14px; color: var(--muted); line-height: 1.5 }
+#spotifySetup summary { cursor: pointer; color: var(--ink); font-weight: 550 }
+#spotifySetup code { overflow-wrap: anywhere; color: var(--accent) }
+#spotifyClientId {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0 14px;
+  border: 1px solid #ffffff25;
+  background: #090911a8;
+  color: var(--ink);
+  border-radius: 12px;
+  font-size: 16px;
+}

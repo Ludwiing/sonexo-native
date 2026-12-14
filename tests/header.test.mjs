@@ -15,24 +15,40 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  assert.match(header,/id="lucky"[^]*?<\/button>\s*<button\s+class="round"\s+id="tune"/);
  assert.doesNotMatch(html,/class="map-bar"/);
  assert.match(header,/class="wordmark">sonexo</);
+ assert.match(html,/<\/header>\s*<div id="headerHint" aria-hidden="true" hidden>/);
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
 });
 
 function menu(){
  const calls=[],elements={},view={};
  const $=id=>elements[id]??={
-  id,attrs:{},textContent:id,visible:false,click:()=>calls.push(id),
+  id,attrs:{},textContent:id,style:{},visible:false,click:()=>calls.push(id),
+  events:{},addEventListener(type,fn){this.events[type]=fn},
+  closest(selector){return selector==='button:not(#home), #language'?this:selector==='#searchZone'&&id==='clear'?$('searchZone'):
+   selector==='.languagePicker'&&id==='language'?$('languagePicker'):null},
+  matches(){return this.focusVisible||false},
+  contains(el){return el===this},
+  removeAttribute(name){this[name]=''},
   getAttribute(name){return this.attrs[name]},
-  getClientRects(){return this.visible?[{}]:[]}
+  getClientRects(){return this.visible?[{}]:[]},
+  getBoundingClientRect(){return {width:this.visible?40:0,height:40,left:this.left??0,bottom:48}}
  };
+ Object.assign($('headerHint'),{hidden:true,offsetWidth:116,offsetHeight:30});
+ Object.assign($('language'),{value:'auto',attrs:{'aria-label':'Language'},options:[
+  {value:'auto',textContent:'Device language'},{value:'es',textContent:'Español'},{value:'en',textContent:'English'}]});
+ const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c)},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
   $,view,ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>en,
+  limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
+  MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
+  setTimeout(fn){view.timeout=fn;return 1},clearTimeout(){view.timeout=null},
   showPanel(title,icon,content){
    Object.assign(view,{title,icon,content,buttons:[...content.matchAll(/data-action="(\w+)"/g)].map(m=>({dataset:{action:m[1]}}))});
   },
-  panel:{querySelectorAll:()=>view.buttons},dismiss:()=>calls.push('close'),
+  panel:{querySelectorAll:()=>view.buttons,querySelector:()=>view.picker={}},dismiss:()=>calls.push('close'),
   query:{addEventListener(){},focus:()=>calls.push('focus'),blur:()=>calls.push('blur')},
-  document:{querySelector:()=>({classList:{add:c=>calls.push(c)}})},
+  document:Object.assign($('document'),{querySelector:()=>bar}),
+  window:Object.assign($('window'),{innerWidth:320,innerHeight:568}),
   results:{hidden:true},search:()=>calls.push('search'),closeSearch:()=>calls.push('clear')
  };
  Function(...Object.keys(env),read('features/mobile/menu.js'))(...Object.values(env));
@@ -56,14 +72,31 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['prev','musicAccount','compare','restoreAffinity','lucky','tune','saved','history','help']);
+ assert.deepEqual(actions(),['prev','musicAccount','compare','explore3d','restoreAffinity','lucky','tune','saved','history','help']);
  view.buttons[0].onclick();
  assert.deepEqual(calls,['close','prev']);
- $('musicAccount').visible=$('pager').visible=true;
+ $('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
  assert.deepEqual(actions(),['compare','mix','shuffleAffinity','lucky','tune','saved','history','help']);
+ assert.doesNotMatch(view.content,/mobileLanguage/);
+ for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
+ $('mobileMore').onclick();
+ assert.deepEqual(actions(),['history','help']);
+});
+
+test('El selector de idioma oculto sigue disponible sin duplicar su identificador',()=>{
+ const {$,actions,view,calls}=menu();
+ $('pager').hidden=true;
+ $('mobileMore').onclick();
+ assert.ok(!actions().includes('prev')&&!actions().includes('next'));
+ assert.match(view.content,/mobileLanguage.*Language.*Device language.*Español.*English/);
+ assert.doesNotMatch(view.content,/\bid=/);
+ assert.equal(view.picker.value,'auto');
+ view.picker.value='es';view.picker.onchange();
+ assert.equal($('language').value,'es');
+ assert.deepEqual(calls,['es','close']);
 });
 
 test('En pantallas estrechas, abrir la búsqueda habilita el campo antes de darle el foco',()=>{
@@ -72,4 +105,61 @@ test('En pantallas estrechas, abrir la búsqueda habilita el campo antes de darl
  $('mobileSearch').onclick();
  $('cancelFind').onclick();
  assert.deepEqual(calls,['finding','focus','search','clear','blur','return']);
+ $('cancelFind').visible=true;
+ $('searchZone').events.keydown({key:'Escape',preventDefault(){},stopPropagation(){calls.push('stop')}});
+ assert.deepEqual(calls.slice(-4),['stop','clear','blur','return']);
+});
+
+test('La etiqueta sigue al botón y a su idioma sin duplicar el título nativo',()=>{
+ const {$,view}=menu(),hint=$('headerHint'),control=$('explore3d');
+ assert.equal($('clear').events.pointerenter,undefined);
+ control.visible=true;
+ control.left=280;
+ control.title=control.attrs['aria-label']='Explore in 3D';
+ control.events.pointerenter({pointerType:'mouse'});
+ assert.equal(hint.hidden,false);
+ assert.equal(hint.textContent,'Explore in 3D');
+ assert.equal(control.title,'');
+ assert.equal(hint.style.left,'196px');
+ control.title=control.attrs['aria-label']='Volver al mapa 2D';
+ view.update();
+ assert.equal(hint.textContent,'Volver al mapa 2D');
+ control.events.pointerleave({pointerType:'mouse'});
+ assert.equal(hint.hidden,true);
+ assert.equal(control.title,'Volver al mapa 2D');
+});
+
+test('Las pestañas muestran su nombre corto con teclado y el toque se desvanece solo',()=>{
+ const {$,view}=menu(),hint=$('headerHint'),artists=$('artists');
+ artists.textContent='Artistas';
+ artists.attrs['aria-label']='Artistas · Grupo · Ver el top 3 de Billboard';
+ artists.visible=true;
+ artists.events.focus();assert.equal(hint.hidden,true);
+ artists.focusVisible=true;
+ artists.events.focus();
+ assert.equal(hint.textContent,'Artistas');
+ assert.equal(hint.style.left,'8px');
+ artists.events.blur();assert.equal(hint.hidden,true);
+ artists.events.pointerenter({pointerType:'touch'});assert.equal(hint.hidden,true);
+ $('header').events.click({target:artists,pointerType:'touch'});assert.equal(hint.hidden,false);
+ view.timeout();assert.equal(hint.hidden,true);
+ $('document').events.pointerdown({target:artists,pointerType:'touch'});
+ $('header').events.click({target:artists});
+ $('document').events.pointerdown({target:$('lucky')});assert.equal(hint.hidden,true);
+ assert.equal(view.timeout,null);
+ artists.events.focus();
+ $('window').events.resize();assert.equal(hint.hidden,true);
+});
+
+test('El clic que abre un panel permite leer el nombre y el aviso se cierra con Escape',()=>{
+ const {$,view}=menu(),help=$('help');
+ help.visible=true;
+ help.attrs['aria-label']='Help';
+ $('header').inert=true;
+ $('header').events.click({target:help,pointerType:'mouse'});
+ assert.equal($('headerHint').textContent,'Help');
+ assert.equal(typeof view.timeout,'function');
+ $('document').events.keydown({key:'Escape'});
+ assert.equal($('headerHint').hidden,true);
+ assert.equal(view.timeout,null);
 });

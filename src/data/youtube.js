@@ -1,6 +1,23 @@
 // Referencias a videos de canales oficiales y grabaciones publicadas por
 // sus distribuidoras. La disponibilidad depende de YouTube y del país.
 const youtubePicks=[
+  ["Drake","Hotline Bling","uxpDa-c-4Mc","USo0sAaJKR0"],
+  ["Drake","God's Plan","xpVfcZ0ZcFM","FrsOnNxIrg8"],
+  ["Drake","In My Feelings","DRS_PpOrUZ4","SD1tkI5-3dI"],
+  ["Drake","One Dance","5LFB3qdmZBM"],
+  ["Drake","Passionfruit","LDN_CuuUl2I"],
+  ["Drake","Toosie Slide","xWggTb45brM","dGYxT1QReQs"],
+  ["Drake","Headlines","cimoNqiulUE","0db5QhK9buw"],
+  ["Drake","Jimmy Cooks (feat. 21 Savage)","V7UgPHjN9qE","4nyld2SqleU"],
+  ["Drake","Make Them Cry","uxNuuys19XE"],
+  ["Drake","NOKIA","8ekJMC8OtGU"],
+  ["Drake","Marvins Room","JDb3ZZD4bA0"],
+  ["Drake","Hold On, We're Going Home","IC9gZ2nM9Vg"],
+  ["Drake","Nice For What","U9BwWKXjVaI","1Jx4Dv269uE"],
+  ["Drake","Nonstop","lJTRVX9R5EA","XNpGNykVZ6U"],
+  ["Drake","Laugh Now Cry Later","JFm7YDVlqnI","zbWpjizpJfI"],
+  ["Drake","Started From the Bottom","RubBzkZzpUA","SLFN-XfeYXw"],
+  ["Drake","Rich Flex","I4DjHHVHWAE","sllmR3TJd_w"],
   ["Wham!","Last Christmas","E8gmARGvPlI"],
   ["Mariah Carey","All I Want for Christmas Is You","yXQViqx6GMY"],
   ["Ariana Grande","Santa Tell Me","nlR0MkrRklg"],

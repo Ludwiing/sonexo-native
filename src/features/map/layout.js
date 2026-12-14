@@ -102,14 +102,16 @@ function flatArc(graph,a,p,deep){
 }
 // La escala absoluta evita que una coincidencia débil parezca intensa
 // solo porque los demás vecinos del nivel tienen la misma puntuación.
-function wireAppearance(p,fan,genres){
- if(p.rank)return {width:1.4,opacity:.52};
- if(p.number)return {width:1,opacity:.36};
+function wireAppearance(p,indirect,genres){
+ if(p.rank)return indirect?{width:1.05,opacity:.32}:{width:1.6,opacity:.58};
+ if(p.number)return {width:1.4,opacity:.45};
  const value=genres?p.strength:p.score/(Number.isFinite(p.seedBpm)?1:24);
  const affinity=Number.isFinite(value)?limit(value,0,1):0;
  const pressure=affinity*affinity;
- const width=p.depth?.75+1.8*pressure:fan?.85+2.55*pressure:.9+3*pressure;
- const opacity=(p.depth?.21:.25)+(p.depth?.53:.61)*affinity**1.5;
+ // La relación con el centro manda, incluso cuando otra rama tiene
+ // una coincidencia local más alta o pertenece al mismo nivel visual.
+ const width=indirect?.66+.62*pressure:1.4+2.5*pressure;
+ const opacity=indirect?.16+.18*affinity**1.5:.45+.41*affinity**1.5;
  return {width,opacity};
 }
 function routes(graph,indices,collapsed=false){
@@ -121,12 +123,12 @@ function routes(graph,indices,collapsed=false){
   const [x1,y1,x2,y2]=p.rank?[a.x+dx*.08,a.y+dy*.45,p.x-dx*.08,p.y-dy*.45]:flatArc(graph,a,p,deep);
   const fan=graph.disc&&!p.depth;
   const d=fan?'M'+a.x+' '+a.y+' Q'+(a.x+dx*.52-dy*.064)+' '+(a.y+dy*.52+dx*.064)+' '+p.x+' '+p.y:'M'+a.x+' '+a.y+' C'+x1+' '+y1+' '+x2+' '+y2+' '+p.x+' '+p.y;
-  const {width,opacity}=wireAppearance(p,fan,graph.atlas?.kind==='genres');
+  const {width,opacity}=wireAppearance(p,deep,graph.atlas?.kind==='genres');
   const t=[.59,.64,.46,.63,.63,.62,.56,.39][i%8],u=1-t;
   const at=(v,c1,c2,z)=>u*u*u*v+3*u*u*t*c1+3*u*t*t*c2+t*t*t*z;
   const x=at(a.x,x1,x2,p.x),y=at(a.y,y1,y2,p.y);
   const dot=deep||fan||p.rank?'':'<circle cx="'+x+'" cy="'+y+'" r="'+(1.75+width*.55).toFixed(1)+'" class="joint"/>';
-  lines.push('<g class="wire" data-line="'+i+'" style="--weight:'+width.toFixed(3)+';--alpha:'+opacity.toFixed(3)+'"><path d="'+d+'" class="route" pathLength="1"/>'+dot+'</g>');
+  lines.push('<g class="wire'+(deep?' indirect':'')+'" data-line="'+i+'" style="--weight:'+width.toFixed(3)+';--alpha:'+opacity.toFixed(3)+'"><path d="'+d+'" class="route" pathLength="1"/>'+dot+'</g>');
  }
  return lines.join('');
 }

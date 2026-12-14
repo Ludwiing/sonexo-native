@@ -1,0 +1,55 @@
+#showLyrics { padding-inline: 11px; gap: 6px; font-size: 13px }
+#playerLyrics .ic, #showLyrics .ic { display: block; width: 18px; height: 18px }
+#player .playing { grid-template-columns: minmax(0,1fr) }
+#panel:has(.lyricReader) {
+  background: linear-gradient(160deg, #20202a, #121319 46%);
+}
+.lyricReader { padding: 0 9px 14px }
+.lyricSong {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 6px 0 18px;
+  border-bottom: 1px solid #ffffff18;
+}
+.lyricSong .art { width: 54px; border-radius: 8px }
+.lyricSong .desc b { white-space: normal; overflow-wrap: anywhere; font-size: 1.06rem }
+.lyricSong .desc small { color: #bfc0cc }
+#lyricStatus { padding-block: 24px 8px; color: #bfc0cc; line-height: 1.5 }
+#retryLyrics { margin-top: 12px }
+#lyricLines {
+  padding-block: 24px 12px;
+  color: #f3f3f7;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+  font-size: clamp(18px, 2vw, 21px);
+  font-weight: 520;
+  line-height: 1.65;
+  letter-spacing: -.012em;
+}
+#lyricSource a { min-height: 40px; color: var(--accent); font-size: .85rem }
+@media (max-width: 680px) {
+  #panel:has(.lyricReader) { height: 86dvh }
+  #showLyrics { font-size: 12px; gap: 4px; padding-inline: 8px }
+}
+/* Mantener una sola fila de acciones sin estrechar los controles táctiles. */
+@media (max-width: 464px) {
+  #showLyrics ~ #seeTracks { width: 37px; font-size: 0; padding: 0; gap: 0 }
+  #showLyrics ~ #seeTracks svg { display: block }
+}
+@media (max-width: 365px) {
+  #playYouTube:has(+ #showLyrics) { width: 37px; font-size: 0; padding: 0; gap: 0 }
+}
+@media (max-width: 390px) {
+  #player { width: calc(100% - 14px); gap: 1px; padding-inline: 4px }
+  #player #storeLink, #player #listenMore { max-width: 47px; padding-inline: 0 }
+  #player .playing { padding-inline: 2px }
+}
+/* En pantallas de portátil, reservar aire para los dos nodos inferiores. */
+@media (min-width: 681px) and (max-width: 1540px), (min-width: 681px) and (max-height: 880px) {
+  .center #showLyrics ~ #centerLoop { width: 38px; padding: 0; gap: 0 }
+  .center #showLyrics ~ #centerLoop::after { content: none }
+  .center #showLyrics ~ #seeTracks { width: 38px; font-size: 0; padding: 0; gap: 0 }
+  .center #showLyrics ~ #seeTracks svg { display: block }
+}

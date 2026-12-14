@@ -1,0 +1,58 @@
+.lookPrefs {
+  display: grid;
+  gap: 9px;
+  padding: 2px 0 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #ffffff17;
+}
+.lookRow, .lookRow > div {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+}
+.lookRow {
+  grid-template-columns: minmax(68px,1fr) minmax(200px,2.5fr);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+}
+.lookRow > div {
+  padding: 3px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  background: #08091475;
+  border: 1px solid #ffffff13;
+  border-radius: 14px;
+}
+.lookRow button {
+  height: 35px;
+  gap: 7px;
+  border-radius: 10px;
+  color: #bbbcc7;
+  font-size: 13px;
+  letter-spacing: -.15px;
+  white-space: nowrap;
+}
+.lookRow button:hover { background: #ffffff0c }
+.lookRow button[aria-pressed="true"] {
+  color: #fff;
+  background: #ffffff16;
+  box-shadow: inset 0 0 0 1px #ffffff21, 0 1px 4px #0003;
+}
+.lookRow i {
+  flex: none;
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(145deg,#ff7558,#ef1745);
+}
+[data-music="spotify"] .lookRow [data-pick="classic"] i { background: #1ed760 }
+.lookRow [data-pick="neon"] i { background: linear-gradient(125deg,#48f9ed 10%,#84beff 53%,#ae87ff 86%) }
+.lookRow [data-look="covers"] i { background: none; border: 1.6px solid currentColor }
+.lookRow [data-pick="original"] i { border-radius: 3px }
+@media (max-width: 500px) {
+  .lookRow button { height: 39px; gap: 5px }
+}
+@media (max-width: 374px) {
+  .lookRow { grid-template-columns: 1fr }
+}

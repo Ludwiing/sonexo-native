@@ -334,6 +334,68 @@ test('Ambos polos conservan grosor, proyección de los arcos y continuidad en ca
  }
 });
 
+test('La nitidez de las portadas cae por delante y por detrás del plano de enfoque',()=>{
+ const field=Function('limit',code.split('const explorer3d=')[0]+';return depthOfField')(limit);
+ assert.equal(field(0),0);
+ for(const sign of [-1,1]){
+  assert.equal(field(sign*.2),0);
+  assert(field(sign*.35)>0&&field(sign*.35)<field(sign*.65));
+  assert(field(sign*.65)<field(sign*.9));
+  assert.equal(field(sign*1.2),1);
+ }
+ travel(2);toggle.onclick();
+ const extremes=graph.records.slice(2);
+ const intensity=p=>Number(p.el.style['--defocus']||0);
+ assert(extremes.every(p=>intensity(p)<.25));
+ view.orbit(0,-250);frame();
+ assert(extremes.every(p=>intensity(p)>.75&&p.el.classList.contains('outOfFocus')));
+ const blur=extremes.map(intensity);
+ pan(45,22);assert.deepEqual(extremes.map(intensity),blur);
+ pan(0,0);toggle.onclick();
+ assert(graph.records.every(p=>!intensity(p)&&!p.el.classList.contains('outOfFocus')));
+});
+
+test('Las ramas secundarias pierden intensidad al comprimirse y la estrella dorada queda a plena intensidad',()=>{
+ travel(2);
+ const values=()=>Array.from(graph.mounted.values(),({lines})=>+lines.style['--bandLight']);
+ for(const space of [false,true]){
+  if(space)toggle.onclick();
+  const [inner,mid,outer]=values();
+  assert(inner<mid&&mid<outer&&outer===1);
+  travel(2.3);
+  assert(values()[0]<inner&&values()[2]<outer);
+  travel(2);
+  if(space)toggle.onclick();
+ }
+ const css=readFileSync(new URL('../src/features/map/network.css',import.meta.url),'utf8');
+ assert.match(css,/\.wire\.indirect,\s*\.branch\s*\{\s*--falloff: calc\(var\(--indirectLight.*--bandLight/);
+ assert.match(css,/stroke-opacity: calc\(var\(--alpha\).*--wireLight.*--falloff, 1/);
+ assert.match(css,/\.wire\.best \.route \{[^}]*stroke-opacity: 1/);
+});
+
+test('Un lazo directo débil supera al secundario más fuerte incluso en la misma capa y al rotar en 3D',()=>{
+ const source=readFileSync(new URL('../src/features/map/layout.js',import.meta.url),'utf8');
+ const routes=Function('limit','projectPoint',source+';return routes')(limit,(_,p)=>p);
+ const direct={parent:-1,depth:0,x:620,y:250,score:0};
+ const indirect={parent:0,depth:0,x:700,y:380,score:24};
+ const tree={...graph,atlas:{kind:'artists'},records:[direct,indirect]};
+ for(const depth of [0,1]){
+  indirect.depth=depth;
+  const markup=routes(tree,[0,1]);
+  assert.match(markup,/class="wire" data-line="0"/);
+  assert.match(markup,/class="wire indirect" data-line="1"/);
+  const [[w1,a1],[w2,a2]]=[...markup.matchAll(/--weight:([\d.]+);--alpha:([\d.]+)/g)].map(m=>m.slice(1).map(Number));
+  assert(w1>w2&&a1>a2);
+  travel(2);toggle.onclick();
+  for(let i=0;i<12;i++){
+   view.orbit(75,95);frame();
+   const air=edges.map(({path})=>+path.style['--wireAir']);
+   assert(a1*air[0]>a2*air[1]);
+  }
+  toggle.onclick();
+ }
+});
+
 test('La rotación vertical no tiene topes, cambia la opacidad y sobrevive al redibujo de la misma raíz',()=>{
  const angles=[];
  ctx.motion.orient=(...v)=>angles.push(v);

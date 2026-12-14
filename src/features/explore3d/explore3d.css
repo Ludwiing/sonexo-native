@@ -42,7 +42,7 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
 #stage.quickMap .orbitGuide { display: none }
 #plane.spaceView.far .orbitGuide { stroke-opacity: .125 }
 #plane.spaceView.deep .orbitGuide { stroke-opacity: .10 }
-#plane.spaceView .branch:not(.muted):not(.near) { opacity: .28 }
+#plane.spaceView .branch:not(.muted):not(.near) { opacity: .17 }
 #plane.spaceView .wire:not(.best) .route:not(.lit) { opacity: var(--wireAir, 1) }
 
 #plane.spaceView .center {

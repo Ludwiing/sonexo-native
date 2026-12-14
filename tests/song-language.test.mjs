@@ -63,6 +63,76 @@ test('Las pistas externas pueden carecer de idioma aunque se conozca el artista,
  assert.equal(songLanguage(v),'ko');
 });
 
+function externalCatalog(){
+ const env=spanishModule('SEED','matchMedia',engineFiles.map(source).join('\n')+
+  '\nreturn {select:k=>affinityLanguage=k,related,allowsSong,item,songLanguage,musicNetwork,addAlbum,registerLyrics}')(
+   JSON.parse(source('data/catalog.json')),()=>({matches:true}));
+ function release(artist,title,tracks){
+  return env.addAlbum({id:artist+'-'+title,artist,title,tracks,tags:['hip hop','urbano','bajo']});
+ }
+ const drake=release('Drake','ICEMAN',['Make Them Cry']);
+ const popular=JSON.parse(source('data/stream-reports.json')).Shubh.top.map(([t])=>t);
+ const shubh=release('Shubh','Selección',[...popular,'Moves']);
+ return {...env,release,drake,shubh,seed:env.item(drake,drake.tracks[0])};
+}
+
+test('Los títulos ingleses de Shubh no se recomiendan para Drake al exigir el mismo idioma',()=>{
+ const env=externalCatalog(),{seed,shubh}=env;
+ for(const t of shubh.tracks)assert.equal(env.songLanguage(env.item(shubh,t),true),'pa',t);
+ assert.equal(env.songLanguage(song('SHUBH & Otro','One Love (Live)'),true),'pa');
+ assert.equal(env.songLanguage(song('Drake & 21 Savage','Rich Flex'),true),'en');
+ assert.equal(env.songLanguage(song('Bad Bunny feat. Drake','MÍA'),true),'es');
+ const found=()=>env.related(seed,100).some(m=>m.v.a===shubh);
+ const artists=env.musicNetwork('artists',seed);
+ const linked=()=>artists.neighbors('drake').some(row=>row.node.key==='shubh');
+ assert(found()&&linked());
+ for(const mode of ['same','en','es-en']){
+  env.select(mode);
+  assert(!found()&&!linked(),mode);
+  assert(!env.allowsSong(seed,song('Otro','One Love')),mode);
+ }
+ env.select('same');
+ assert(!env.allowsSong(song('Otro','One Love'),seed));
+ assert(!env.allowsSong(env.item(shubh,'One Love'),seed));
+ assert(env.allowsSong(env.item(shubh,'One Love'),env.item(shubh,'Moves')));
+ assert(!env.allowsSong(seed,song('Drake','Odio')));
+ assert(artists.list.some(n=>n.key==='shubh'));
+ assert(!env.musicNetwork('artists').neighbors('drake').some(row=>row.node.key==='shubh'));
+ env.select('any');
+ assert(found()&&linked());
+});
+
+test('El filtro reconoce los idiomas de álbumes mixtos sin descartar canciones del catálogo',()=>{
+ const {drake,shubh,release,item,select,related,allowsSong}=externalCatalog();
+ const both=release('Drake','Mixto',['Odio','One Dance']);
+ const source=item(drake),mixed=item(both);
+ select('same');
+ const albums=related(source,100).map(m=>m.v.a);
+ assert(!albums.includes(shubh)&&albums.includes(both));
+ assert(allowsSong(mixed,song('Bad Bunny','MIA')));
+ assert(allowsSong(mixed,song('Drake','One Dance')));
+ assert(!allowsSong(mixed,song('Shubh','One Love')));
+ select('es');
+ assert(allowsSong(source,mixed));
+ assert.deepEqual(both.tracks,['Odio','One Dance']);
+});
+
+test('Una letra recibida después de calcular la red corrige el idioma y actualiza las recomendaciones',()=>{
+ const {seed,release,item,select,related,songLanguage,registerLyrics}=externalCatalog();
+ const record=release('Pista externa','Prueba',['One Love']),v=item(record,record.tracks[0]);
+ const suggested=()=>related(seed,100).some(m=>m.v.a===record);
+ select('same');
+ assert.equal(songLanguage(v),'en');
+ assert.equal(songLanguage(v,true),'');
+ assert(!suggested());
+ registerLyrics(v,'We are here with the sample data and the new results for our experiment.');
+ assert.equal(songLanguage(v,true),'en');
+ assert(suggested());
+ registerLyrics(v,'ਸਾਡੇ ਘਰ ਵਿੱਚ ਰਾਤ ਨੂੰ ਬੱਚੇ ਆਪਣੀਆਂ ਕਿਤਾਬਾਂ ਪੜ੍ਹਦੇ ਹਨ');
+ assert.equal(songLanguage(v,true),'pa');
+ assert(!suggested());
+});
+
 test('Filtrar idioma conserva la puntuación y se respeta al ampliar, mezclar, seguir el loop y crear una playlist',()=>{
  const files=[...engineFiles,'features/map/origin.js','features/player/next-in-loop.js','features/playlist/mix.js'];
  const env=spanishModule('SEED','matchMedia','limit','innerHeight',files.map(source).join('\n')+

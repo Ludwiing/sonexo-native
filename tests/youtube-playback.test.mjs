@@ -212,3 +212,51 @@ test('Los bloqueos de autoplay, el inicio de la canción y las pausas cancelan l
  assert.equal(timers.size,0);
  api.stop();
 });
+
+test('Una restricción del videoclip hace avanzar a la siguiente opción única, sin eventos obsoletos',async()=>{
+ const {api,callbacks,players,events,requests,timers}=setup({fetch:async()=>({
+  ok:true,json:async()=>({id:custom,alternatives:[custom,'x',video,'another_id2']})
+ })});
+ await api.play(other,callbacks);
+ const first=players[0];
+ first.ready();first.events.onError({data:101});
+ assert.equal(api.url,watch(video));assert.equal(players.length,2);
+ assert.equal(first.calls.at(-1),'destroy');first.state(0);first.events.onError({data:101});
+ assert(!events.some(([type])=>type==='ended'||type==='error'));
+ players[1].events.onError({data:100});
+ assert.equal(api.url,watch('another_id2'));
+ players[2].ready();players[2].state(1);
+ await api.play(other,callbacks);
+ assert.equal(requests.length,1);assert.equal(api.url,watch('another_id2'));
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Si el vídeo incluido falla, busca otra edición en el servidor una sola vez y permite cancelar',async()=>{
+ let resolve;
+ const {api,callbacks,players,requests,events}=setup({fetch:()=>new Promise(done=>resolve=done)});
+ await api.play(track,callbacks);
+ const pending=players[0].events.onError({data:150});
+ assert.equal(requests.length,1);
+ api.stop();assert(requests[0][1].signal.aborted);
+ resolve(response(custom));await pending;
+ assert.equal(players.length,1);assert(!events.some(([type])=>type==='error'));
+});
+
+test('Un error de identificación de página no inicia reintentos de otros videos',async()=>{
+ const {api,callbacks,players,requests,events}=setup();
+ await api.play(track,callbacks);
+ players[0].events.onError({data:153});
+ assert.equal(requests.length,0);assert.match(events.at(-1)[1],/identificar/);
+ api.stop();
+});
+
+test('Drake conserva una segunda edición si el canal restringe el videoclip principal',async()=>{
+ const {api,callbacks,players,requests}=setup();
+ const song={artist:'Drake',title:'God’s Plan',t:'God’s Plan',a:{}};
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch('xpVfcZ0ZcFM'));
+ players[0].events.onError({data:150});
+ assert.equal(api.url,watch('FrsOnNxIrg8'));
+ assert.equal(requests.length,0);
+ api.stop();
+});

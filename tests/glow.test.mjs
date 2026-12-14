@@ -85,13 +85,16 @@ test('El género aporta su matiz, el artista conserva su portada y las pistas nu
  assert.equal(artist.tiles.length,0);
 });
 
-test('El desenfoque de fotos sin título respeta la selección, la estrella y los gestos',()=>{
- const [scope,body]=css.match(/[^{}]+\{[^{}]*--soft-cover:\s*blur\([^{}]+\}/)[0].split('{');
- assert.match(scope,/\.wide\.far .node:not\(\.tagged\)/);
- assert.match(scope,/\.wide\.spaceView .node\.obscured3d/);
+test('Solo la profundidad controla el desenfoque de la foto, sin afectar la selección, la estrella ni los gestos',()=>{
+ const [scope,body]=css.match(/[^{}]+\{[^{}]*filter:\s*blur\([^{}]+\}/)[0].split('{');
+ assert.match(scope,/#stage:not\(\.quickMap\)/);
+ assert.match(scope,/\.spaceView .band .node\.outOfFocus/);
+ assert.match(scope,/\.wide:not\(\.spaceView\) .band\.tiny/);
+ assert.doesNotMatch(scope,/tagged|obscured3d/);
  for(const state of ['.center','.best','.on','.loopIncoming',':focus-within'])assert.ok(scope.includes(state));
- assert.match(body,/--halo: var\(--bloom\)/);
- assert.match(css,/#stage:not\(\.quickMap\) #plane\.wide \.band \.art\s*\{\s*filter: var\(--soft-cover, none\)/);
+ assert.match(scope,/\.art\s*$/);
+ assert.match(body,/3\.25px.*--bandInverse.*--inverse/);
+ assert.match(body,/var\(--defocus/);
 });
 
 test('Una sola lámina de humo sobre el mapa, fondos comunes y reposo con movimiento reducido',()=>{

@@ -45,16 +45,28 @@ const songLanguage=(()=>{
    ['Morgan Wallen',['Last Night','Everything I Love','One Thing At A Time','Thinkin’ Bout Me']],
    ['Ella Langley',['nicotine','you look like you love me','paint the town blue','cowboy friends']],
    ['Ella Langley & Riley Green',['you look like you love me']],
-   ['Shubh',['Ace','Bounce','Moves','Broken'],'pa'],
+   // Los títulos en inglés de estas grabaciones no reflejan el idioma cantado.
+   ['Shubh',['Ace','Bounce','Moves','Broken','Cheques','No Love','One Love','We Rollin','Baller',
+    'Still Rollin','Elevated','Supreme','Bandana','King Shit','Fell For You','Her','Dior','MVP',
+    'You and Me','Aura','Be Mine','Offshore','Safety Off','Balenci','OG','Together','Ice','Buckle Up',
+    'Bars','Hood Anthem','Ruthless','Routine','Sohniye','Carti','The Flow','Ruger','Never Left',
+    'Top G','In Love','Reckless'],'pa'],
    ['Drake',['Make Them Cry','Dust','Whisper My Name','Janice STFU','No To Atlanta','Shabang','Make Them Pay',
     'Burning Bridges','National Treasures','B’s On The Table','What Did I Miss?','Plot Twist','2 Hard 4 The Radio',
     'Make Them Remember','Little Birdie','Don’t Worry','Firm Friends','Let Them Know','Wants and Needs',
-    'God’s Plan','Hotline Bling','One Dance','Passionfruit','Nonstop','Nice for What']]
+    'God’s Plan','Hotline Bling','One Dance','Passionfruit','Nonstop','Nice for What','Jimmy Cooks',
+    'In My Feelings','Hold On, We’re Going Home','Started From the Bottom','Headlines','Toosie Slide',
+    'Fake Love','From Time','Rich Flex','Controlla','Know Yourself','Take Care','Best I Ever Had',
+    'Laugh Now Cry Later','First Person Shooter','Nokia','Signs','Marvins Room','Find Your Love',
+    'Love Me','Life Is Good','WAIT FOR U','Going Bad','No Guidance']],
+   ['Future',['Life Is Good','WAIT FOR U']],['Lil Wayne',['Love Me']],
+   ['Meek Mill',['Going Bad']],['Chris Brown',['No Guidance']],
+   ['Drake',['MIA','Odio'],'es'],['Bad Bunny',['MIA'],'es'],['Romeo Santos',['Odio'],'es']
   ])for(const t of tracks)recordings.set(recordingKey({artist,t}),language);
  }
  const codes=new Map(Object.entries({
   eng:'en',english:'en',ingles:'en',spa:'es',spanish:'es',espanol:'es',castellano:'es',
-  por:'pt',fra:'fr',fre:'fr',ita:'it',deu:'de',ger:'de',pan:'pa',punjabi:'pa',hin:'hi',
+  por:'pt',fra:'fr',fre:'fr',ita:'it',deu:'de',ger:'de',pan:'pa',punjabi:'pa',panjabi:'pa',punyabi:'pa',hin:'hi',
   kor:'ko',jpn:'ja',zho:'zh',chi:'zh',rus:'ru',ara:'ar',instrumental:'zxx',zxx:'zxx'
  }));
  function code(value){
@@ -83,18 +95,33 @@ const songLanguage=(()=>{
   if(!spanish.size&&english.size>=2)return 'en';
   return '';
  }
- return function songLanguage(v){
+ // Una búsqueda puede acreditar también a invitados en el nombre del artista.
+ // Seguir exigiendo una grabación concreta, nunca generalizar por intérprete.
+ function annotated(v){
+  const exact=recordings.get(recordingKey(v));
+  if(exact!==undefined)return exact;
+  const artist=v.artist||v.a?.artist||'';
+  const lead=artist.split(/\s+(?:&|x|and)\s+|,\s+/i)[0];
+  if(lead!==artist)return recordings.get(recordingKey({artist:lead,t:v.t}));
+ }
+ return function songLanguage(v,strict=false){
   if(typeof v?.t!=='string'||!v.t)return '';
   const title=clean(v.t);
   const language=v.lyricsLanguage||v.language||v.a?.trackLanguages?.[title];
   if(language==='mul')return '';
   const declared=code(language);
   if(declared)return declared;
-  const stored=cache.get(v);
-  if(stored&&stored.t===v.t&&stored.artist===v.artist&&stored.albumArtist===v.a?.artist)return stored.language;
-  if(!recordings.size)index();
-  const label=explicit(title)||(recordings.get(recordingKey(v))??estimate(v.t));
-  cache.set(v,{t:v.t,artist:v.artist,albumArtist:v.a?.artist,language:label});
-  return label;
+  let stored=cache.get(v);
+  if(!stored||stored.t!==v.t||stored.artist!==v.artist||stored.albumArtist!==v.a?.artist){
+   if(!recordings.size)index();
+   stored={t:v.t,artist:v.artist,albumArtist:v.a?.artist,known:explicit(title)||annotated(v)};
+   cache.set(v,stored);
+  }
+  if(stored.known!==undefined)return stored.known;
+  // El análisis de la letra puede llegar después de haber abierto el mapa.
+  // El idioma del título por sí solo nunca admite una pista en un filtro.
+  const measured=typeof lyricLanguage==='function'?lyricLanguage(v):'';
+  if(measured||strict)return measured||'';
+  return stored.hint??=estimate(v.t);
  };
 })();

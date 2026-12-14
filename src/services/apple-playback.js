@@ -78,6 +78,32 @@ const applePlayback=(()=>{
    catch{throw Error(tr('Se cerró la sesión en Sonexo. No se pudo confirmar la revocación del permiso en Apple Music.','Signed out of Sonexo. We could not confirm whether Apple Music access was revoked.'))}
   }
  }
+ // Algunas ediciones de una tienda solo incluyen avances. Escoger primero
+ // una grabación identificada con parámetros de reproducción completos.
+ function forPlayback(track,rows){
+  const available=rows.filter(song=>song?.attributes && song.attributes.playParams!==null &&
+   song.attributes.isPreview!==true && song.attributes.isPlayable!==false);
+  const playable=available.filter(song=>song.attributes.playParams?.id);
+  function pick(items){
+   const matched=appleExport.matchTrack(track,items);
+   if(matched)return matched;
+   // En algunas tiendas el invitado pasa del título al campo de artistas.
+   // Conservar todo el crédito y las marcas de live, remix o instrumental.
+   const fold=x=>String(x||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+   function signature(title,artist){
+    const parts=String(title||'').match(/^(.*?)\s*[([](?:feat(?:uring)?|ft)\.?\s+(.+?)[)\]]$/i);
+    return fold(parts?parts[1]:title)+'|'+fold(artist+' '+(parts?.[2]||''));
+   }
+   const key=signature(track.title,track.artist);
+   const same=items.filter(song=>song.type==='songs'&&/^\d+$/.test(song.id)&&
+    signature(song.attributes.name,song.attributes.artistName)===key);
+   return same.find(song=>String(track.appleId)===song.id)||
+    same.find(song=>track.album&&fold(song.attributes.albumName)===fold(track.album))||
+    (same.length===1?same[0]:null);
+  }
+  return pick(playable)||pick(available);
+ }
  async function resolveSong(account,v,run){
   const {music,region,cache}=account;
   if(cache.has(v.id))return cache.get(v.id);
@@ -88,7 +114,7 @@ const applePlayback=(()=>{
   if(/^\d+$/.test(appleId)){
    try{
     const {data}=await music.api.music(base+'songs',{ids:String(appleId)});
-    song=appleExport.matchTrack(track,data?.data||[]);
+    song=forPlayback(track,data?.data||[]);
    }catch(e){
     // El ID de otra tienda puede no existir en el catálogo del suscriptor.
     if((e?.status??e?.response?.status)!==404)throw e;
@@ -97,7 +123,7 @@ const applePlayback=(()=>{
   if(current!==run)return;
   if(!song){
    const {data}=await music.api.music(base+'search',{types:'songs',term:v.title+' '+v.artist,limit:15});
-   song=appleExport.matchTrack(track,data?.results?.songs?.data||[]);
+   song=forPlayback(track,data?.results?.songs?.data||[]);
   }
   if(song&&current===run){
    if(cache.size>=150)cache.delete(cache.keys().next().value);
@@ -110,10 +136,14 @@ const applePlayback=(()=>{
   const seconds=run.music.currentPlaybackDuration;
   return Number.isFinite(seconds)&&seconds>0?seconds:run.duration;
  }
+ function previewOnly(music){
+  const item=music.nowPlayingItem;
+  return music.isPreviewOnly===true||item?.isPreview===true||item?.attributes?.isPreview===true||
+   item?.attributes?.playParams===null;
+ }
  function isPreview(run){
-  const {music}=run;
   // Algunos entornos permiten escuchar solo una muestra aun después de autorizar.
-  return music.isAuthorized===false||music.isPreviewOnly===true||music.nowPlayingItem?.isPreview===true||
+  return run.music.isAuthorized===false||previewOnly(run.music)||
    (run.duration>40&&duration(run)<=91&&duration(run)<run.duration*.8);
  }
  // MusicKit controla su propio audio protegido. Solo ajustar el volumen que
@@ -180,6 +210,7 @@ const applePlayback=(()=>{
    run.cancel=()=>reject(Error(tr('Se canceló la reproducción en Apple Music.','Apple Music playback was canceled.')));
    run.fail=(reason=unavailable())=>{
     if(current!==run)return;
+    account.cache.delete(v.id);
     if(music.isAuthorized===false){session=null;remember(false);reason=denied()}
     if(!run.started)return reject(Error(reason));
     stop();callbacks.error(reason);
@@ -226,6 +257,10 @@ const applePlayback=(()=>{
     queueChange=update.catch(()=>{});
     await update;
     if(current!==run)return;
+    if(music.isAuthorized===false)throw Error(denied());
+    if(previewOnly(music)){
+     run.fail(preview());return;
+    }
     if(music.autoplayEnabled)music.autoplayEnabled=false;
     if(music.repeatMode)music.repeatMode=0;
     let ready;

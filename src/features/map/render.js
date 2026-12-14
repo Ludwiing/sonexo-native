@@ -6,10 +6,13 @@ function box(v,j,x,y,size,width,reasons=[],via=''){
  const shownTempo=center&&mode==='sound'?active[0]?.seedBpm:v.bpm;
  const note=center&&v.t&&shownTempo?' · '+shownTempo+' BPM':center&&!v.t&&v.a.year?' · '+v.a.year:'';
  const info=[via?tr('Vía ','Via ')+via:'',...reasons.slice(0,via?1:2).map(musicTerm).map(cap)].filter(Boolean).join(' · ');
+ const lyricLabel=tr('Letra','Lyrics');
+ const lyrics=center&&v.t?'<button id="showLyrics" class="chip" aria-label="'+lyricLabel+'" title="'+lyricLabel+'">'+ic('lyrics')+lyricLabel+'</button>':'';
+ const albumAction=v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs');
  const videoLabel=tr('Reproducir canción completa en YouTube','Play full song on YouTube');
  const video=center&&v.t?'<button id="playYouTube" class="chip" title="'+videoLabel+'" aria-label="'+videoLabel+'">'+ic('youtube')+'YouTube</button>':'';
  return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+(center?chartBadge(v):'')+'<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a)+badge+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
- (center?'<div class="focus-actions">'+sampleButton(v)+video+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks">'+ic(v.t?'disc':'list')+(v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs'))+'</button>')+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
+ (center?'<div class="focus-actions">'+sampleButton(v)+video+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
 }
 function lightPath(i){
  const chain=new Set();
@@ -43,6 +46,7 @@ function branchDetails(net,i){
   p.reasons.slice(0,p.parent>=0?1:2).map(musicTerm).map(cap);
  if(count&&p.parent<0)reasons.push(p.criteria.slice(0,2).map(k=>criterionLabels[k].toLowerCase()).join(tr(' y ',' and '))+(count>2?'…':''));
  if(p.parent>=0)reasons.unshift(tr('Con «','With “')+source.title+tr('»','”'));
+ if(Number.isFinite(p.lyricScore)&&weights.lyrics)reasons.push(tr('Letra','Lyrics')+' · '+Math.round(p.lyricScore*100)+'%');
  if(p.catalogOnly)reasons.unshift(tr('Según datos del catálogo','Based on catalog metadata'));
  const context=reasons.join(' · ');
  let reference='';
@@ -328,6 +332,9 @@ function showBranches(continuous=false){
  const base=Math.max(0,level);
  if(reproject&&(!quickMap||!explorer3d.enabled))for(const [d,{group,lines}] of graph.mounted){
   const z=layerScale(d,base);
+  // La franja interior acumula más cruces. Atenuar por capa, sin
+  // recorrer los enlaces individuales ni afectar la estrella.
+  if(!quickMap)lines.style.setProperty('--bandLight',(.45+.55*Math.min(1,z)).toFixed(3));
   if(!explorer3d.enabled)group.style.transform='scale('+z+')';
   if(!quickMap||d===graph.records[graph.leader]?.depth)group.style.setProperty('--bandInverse',1/z);
   group.classList.toggle('tiny',z<.42);
@@ -404,6 +411,7 @@ function draw(animate=true,depth=-1,stored=null){
  if(loopOn&&cur.id===currentSample?.id)graph.centerEl.classList.add('loopLanded');
  loadArt(nodes);
  if(depth<=retained)addBranch(0,graph.bands[0],animate);
+ if($('showLyrics'))$('showLyrics').onclick=()=>openLyricReader(cur);
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
  syncPlayer();
  syncMapTabs(disc);
@@ -426,6 +434,7 @@ function draw(animate=true,depth=-1,stored=null){
   tr('Sin coincidencias para ese idioma. Prueba «General» en Ajustar afinidad.','No matches in that language. Try “General” in Adjust affinity.'):
   tr('Por ahora faltan datos para vincular esta selección con otros títulos.','There isn’t enough data yet to find connections for this selection.');
  const top=app.getBoundingClientRect().top;
+ if(typeof scheduleLyricAffinity==='function')scheduleLyricAffinity();
  graph.controls=[...app.querySelectorAll('.mapNav,.bottom .round,.hint,#bestMatch')].map(el=>{
   const r=el.getBoundingClientRect();
   if(el.id==='hint'&&getComputedStyle(el).display!=='none'){

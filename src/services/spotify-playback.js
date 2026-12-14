@@ -1,6 +1,14 @@
 // OAuth y dispositivo local de Spotify. La autorización de playlists es independiente.
 const spotifyPlayback = (() => {
- const client = services.spotifyId;
+ // El ID público de una aplicación propia es opcional y solo dura esta pestaña.
+ // Nunca sustituye al ID elegido por el servidor ni se acepta desde la URL.
+ const clientKey = 'sonexo.playback.client';
+ const supplied = Boolean(services.spotifyId);
+ const validClient = value => typeof value==='string' && /^[a-z0-9]{32}$/i.test(value);
+ const stored = !supplied && read(clientKey);
+ let client = services.spotifyId || (validClient(stored) ? stored : '');
+ if (client) services.spotifyId = client;
+ let returnTo = null;
  const accounts = 'https://accounts.spotify.com';
  const scopes = ['streaming', 'user-modify-playback-state'];
  const pendingKey = 'sonexo.playback.pkce', sessionKey = 'sonexo.playback.session';
@@ -21,8 +29,16 @@ const spotifyPlayback = (() => {
  function remove(key) {
   try { sessionStorage.removeItem(key); } catch {}
  }
- async function connect() {
-  if (!/^[a-z0-9]{32}$/i.test(client || '')) throw Error(tr('Falta configurar el Client ID de Spotify en Sonexo.','The Spotify Client ID is not configured in Sonexo.'));
+ function useClient(value) {
+  if(supplied || session) return false;
+  const id=String(value||'').trim();
+  if(!validClient(id))return false;
+  save(clientKey,id);
+  client=services.spotifyId=id;
+  return true;
+ }
+ async function connect(selection) {
+  if (!validClient(client)) throw Error(tr('Falta configurar el Client ID de Spotify en Sonexo.','The Spotify Client ID is not configured in Sonexo.'));
   if (location.protocol !== 'https:' && !(location.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(location.hostname))) {
    throw Error(tr('Abre Sonexo con HTTPS o desde http://127.0.0.1:3000/ para conectar Spotify.','Open Sonexo over HTTPS or at http://127.0.0.1:3000/ to connect Spotify.'));
   }
@@ -32,7 +48,7 @@ const spotifyPlayback = (() => {
    client_id: client, redirect_uri: uri, response_type: 'code', scope: scopes.join(' '),
    state, code_challenge_method: 'S256', code_challenge: encode(new Uint8Array(digest))
   });
-  save(pendingKey, {state, verifier, uri, client, at: Date.now()});
+  save(pendingKey, {state, verifier, uri, client, at: Date.now(), selection});
   location.assign(accounts + '/authorize?' + query);
  }
  async function request(url, init) {
@@ -91,6 +107,7 @@ const spotifyPlayback = (() => {
    if (denied) throw Error(tr('Se canceló la conexión con Spotify.','Spotify connection canceled.'));
    if (!(Date.now() - pending.at < 900000)) throw Error(expired());
    await exchange({grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
+   returnTo=pending.selection;
   } else {
    const saved = read(sessionKey);
    if (!client || !saved || saved.client !== client || !saved.access) return false;
@@ -110,23 +127,41 @@ const spotifyPlayback = (() => {
    if (session.access === bearer) session.until = 0;
    return api(path, init, false, owner);
   }
-  if (response.status === 401) throw Error(expired());
+  if (response.status === 401) {
+   if(session?.access===bearer){session=null;remove(sessionKey)}
+   throw Error(expired());
+  }
   if (response.status === 403) throw Error(tr('Spotify denegó el acceso. Comprueba tu cuenta Premium y los permisos de la aplicación.','Spotify denied access. Check your Premium account and app permissions.'));
   if (response.status === 429) throw Error(tr('Spotify alcanzó su límite de solicitudes. Espera un momento.','Spotify reached its request limit. Please wait a moment.'));
-  if (!response.ok) throw Error(tr('Spotify no pudo reproducir esta canción.','Spotify could not play this song.'));
+  if (!response.ok) throw Object.assign(Error(tr('Spotify no pudo reproducir esta canción.','Spotify could not play this song.')),{status:response.status});
   return response;
  }
  const norm = s => String(s || '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  async function resolve(v) {
-  const title = norm(v.title), artist = norm(v.artist), album = norm(v.a?.title);
+  // Varias tiendas incluyen los invitados en el título y otras en el crédito.
+  // Conservar el nombre del invitado y no borrar descriptores de otra versión.
+  const split = value => {
+   const parts=String(value||'').match(/^(.*?)\s*[([](?:feat(?:uring)?|ft)\.?\s+(.+?)[)\]]$/i);
+   return parts ? [norm(parts[1]),norm(parts[2])] : [norm(value),''];
+  };
+  const [title,guest]=split(v.title);
+  const artist = norm(v.artist), album = norm(v.a?.title);
+  const lead=norm(String(v.artist||'').split(/\s+(?:&|feat\.?|ft\.?)\s+|,\s+/i)[0]);
   if (!title || !artist) throw Error(tr('Faltan el título o el artista.','The song title or artist is missing.'));
-  const q = new URLSearchParams({q:'track:' + title + ' artist:' + artist,type:'track',limit:10});
+  const q = new URLSearchParams({q:'track:' + title + ' artist:' + lead,type:'track',limit:10});
   const data = await (await api('/search?' + q)).json();
   const matches = (data.tracks?.items || []).filter(track => {
    if (!track || track.is_local || track.is_playable === false || track.restrictions?.reason ||
-     !/^spotify:track:[a-zA-Z0-9]+$/.test(track.uri) || norm(track.name) !== title) return false;
+     !/^spotify:track:[a-zA-Z0-9]+$/.test(track.uri)) return false;
+   const [song,credit]=split(track.name);
+   if(song!==title)return false;
    const names = (track.artists || []).map(a => norm(a.name));
-   return names[0] === artist || names.join(' ') === artist;
+   const by=names[0]===artist || names.join(' ')===artist;
+   const credits=norm([artist,guest].filter(Boolean).join(' '));
+   if(by && credit===guest)return true;
+   if(names[0]!==lead)return false;
+   if(credit)return norm([names[0],credit].join(' '))===credits;
+   return names.join(' ')===credits;
   });
   const exact = album && matches.find(t => norm(t.album?.name) === album);
   if (exact) return exact.uri;
@@ -296,9 +331,17 @@ const spotifyPlayback = (() => {
    t.uri = uri;
    t.sent = true;
    t.deadline = setTimeout(() => { if (current === t) failTrack(tr('Spotify tardó demasiado en iniciar el audio.','Spotify took too long to start playback.')); }, 15000);
-   await api('/me/player/play?device_id=' + encodeURIComponent(local.id),{
+   const start=()=>api('/me/player/play?device_id=' + encodeURIComponent(local.id),{
     method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uris:[uri]})
    }, true, t);
+   try { await start(); }
+   catch(error) {
+    // El evento ready puede llegar antes de que Connect publique el dispositivo.
+    // Reintentar una sola vez, siempre en el destino solicitado.
+    if(error.status!==404 || current!==t || t.started)throw error;
+    await new Promise(resolve=>setTimeout(resolve,500));
+    if(current===t && !t.started && device===local)await start();
+   }
   }).catch(e => { if (current === t) failTrack(e.message); });
   return started;
  }
@@ -315,9 +358,13 @@ const spotifyPlayback = (() => {
   session = refresh = deviceError = null;
   remove(sessionKey);
   remove(pendingKey);
+  returnTo=null;
+  if(!supplied){remove(clientKey);client=services.spotifyId=''}
  }
  return {
   connect,resume,play,stop,disconnect,setLoopGain,
+  allowPreviewFallback:false,redirect,useClient,canConfigure:!supplied,
+  takeSelection(){const result=returnTo;returnTo=null;return result},
   pause:() => control('pause'),
   resumeAudio:() => control('resume'),
   seek:fraction => control('seek',Math.round((current?.duration || 0) * Math.min(1,Math.max(0,Number(fraction) || 0)))),

@@ -2,7 +2,7 @@ let streaming = null;
 // El acceso directo del mapa sustituye una pista, sin cambiar la cuenta
 // que se utiliza para las siguientes ni la preferencia del dispositivo.
 let singleVideo=false;
-const playbackSource=()=>singleVideo?'youtube':serviceName;
+const playbackSource=()=>singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
 let previewRetry=false;
 let previewPlan=null;
 function cancelPreviewPlan(){
@@ -303,6 +303,25 @@ function toggleAudio(){
  if(previewRetry){playAt(position,1,!currentService());return}
  if(streaming){streamPlaying?streaming.pause():streaming.resumeAudio();return}
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
+}
+// Al confirmar una canción en el mapa, conservar la salida activa.
+// Inspeccionar, navegar por el historial o estar en pausa no inicia audio.
+function followServiceSelection(v){
+ if(!v?.t||!currentSample||v.id===currentSample.id||!streaming||(!streamPlaying&&!loadingSample))return;
+ const video=singleVideo;
+ if(!video&&streaming!==currentService())return;
+ const index=queue.findIndex(song=>song.id===v.id);
+ if(index>=0&&!loopOn)return playAt(index,1,false,video);
+ if(loopOn){
+  // Un salto manual durante el loop conserva la memoria del recorrido.
+  queue=queue.slice(0,position+1);
+  queue.push(v);
+  if(queue.length>80)queue.shift();
+  loopPlan=null;
+  return playAt(queue.length-1,1,false,video);
+ }
+ queue=[v];queueId=v.id;
+ return playAt(0,1,false,video);
 }
 function playQueue(items,id,start=0){
  if(!items.length){notify(tr('No hay canciones disponibles.','No songs available.'));return}

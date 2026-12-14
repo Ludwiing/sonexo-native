@@ -69,15 +69,22 @@ function artistNetwork(tracks,reference){
  function neighbors(origin){
   const from=artists.get(origin?.key??origin);
   if(!from)return [];
-  const rows=[],left=profiles.get(from);
+  // Filtrar solo las parejas que aportan afinidad. La búsqueda y las
+  // discografías conservan todas las pistas, incluidas las de idioma incierto.
+  const anchor=affinityLanguage==='same'&&reference?.t?reference:null;
+  const eligible=node=>anchor?profiles.get(node).filter(v=>allowsSong(anchor,v)):profiles.get(node);
+  const rows=[],left=eligible(from);
+  if(!left.length)return [];
   for(const node of list){
    if(node===from)continue;
-   const right=profiles.get(node);
+   const right=eligible(node);
+   if(!right.length)continue;
    // Promediar la mejor pareja de cada pista en ambos sentidos evita que
    // un solo éxito decida el parecido entre dos discografías completas.
    const a=left.map(()=>0),b=right.map(()=>0);
    let best=0,ref,target;
    for(let i=0;i<left.length;i++)for(let j=0;j<right.length;j++){
+    if(!anchor&&!allowsSong(left[i],right[j]))continue;
     const value=linkedScore(left[i],right[j]);
     if(value>best){best=value;ref=left[i];target=right[j]}
     a[i]=Math.max(a[i],value);b[j]=Math.max(b[j],value);

@@ -1,0 +1,144 @@
+/* La máscara solo recorta la imagen. Los números, la estrella y los botones
+   viven fuera de ella. El mosaico conserva sus cuatro cuadrantes. */
+[data-covers="round"] .art:not(.mosaic .art),
+[data-covers="round"] #plane .center .bestPin,
+[data-covers="round"] #plane .center .bestPin .art {
+  border-radius: 50%;
+}
+[data-covers="round"] #plane .coverlink .winner {
+  top: calc(var(--s) * .14);
+  right: 14%;
+  translate: 50% -50%;
+}
+[data-covers="round"] #plane .bestPin .winner { top: -5px; right: -5px }
+[data-covers="round"] .artistTree .hitRank { top: -2px; left: -4px }
+
+/* La elección explícita de Neón tiene prioridad sobre el acento del servicio.
+   Los distintivos del proveedor y el dorado del mapa mantienen sus colores. */
+:root[data-theme="neon"] {
+  --bg: #07081a;
+  --top: #11122b;
+  --ink: #f7f8ff;
+  --muted: #b4b6d4;
+  --line: #343657;
+  --raised: #222344;
+  --accent: #69f3f1;
+  --red: #44d9ff;
+  --fill: linear-gradient(125deg, #48f9ed, #84beff 53%, #b99bff);
+  --on-neon: #08132a;
+  --neon-edge: #68ede85c;
+  --neon-surface: #171930;
+}
+[data-theme="neon"] main { --ambient: #3b26ba29 }
+[data-theme="neon"] .sky::after {
+  background-image:
+    radial-gradient(ellipse 40% 30% at 23% 74%, #1ddfff1f, transparent),
+    radial-gradient(ellipse 42% 28% at 77% 28%, #8f42ff30, transparent);
+}
+[data-theme="neon"] .logo img { filter: none }
+[data-theme="neon"] header :is(.segmented,.search),
+[data-theme="neon"] :is(.zoom,.round) {
+  background: #141630ce;
+  border-color: #9d98ff3b;
+}
+[data-theme="neon"] header .search:focus-within {
+  background: #171932;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #69f3f117;
+}
+[data-theme="neon"] .segmented button[aria-pressed=true] {
+  box-shadow: 0 0 11px #55ebff23;
+}
+[data-theme="neon"] .segmented button[aria-pressed=true],
+[data-theme="neon"] #mobileMap,
+[data-theme="neon"] #explore3d[aria-pressed=true],
+[data-theme="neon"] .primary,
+[data-theme="neon"] .icon.sample,
+[data-theme="neon"] .trackPoint:is(.on,.path) .indexDisc {
+  color: var(--on-neon);
+}
+[data-theme="neon"] .primary:hover,
+[data-theme="neon"] .icon.sample:is(:hover,[aria-pressed=true]) {
+  color: var(--on-neon);
+  background: var(--accent);
+}
+@media (max-width: 680px) {
+  [data-theme="neon"] .band .node .coverPlay:not([aria-pressed=true],:hover) {
+    color: white;
+    background: #11142aec;
+  }
+}
+[data-theme="neon"] .focus-actions :is(.chip,.fav),
+[data-theme="neon"] .center #centerLoop {
+  border-color: #afabff44;
+  background-color: #222342;
+}
+[data-theme="neon"] .focus-actions :is(.chip,.fav):hover,
+[data-theme="neon"] .center #centerLoop:hover {
+  background-color: #34385b;
+  border-color: var(--neon-edge);
+}
+[data-theme="neon"] header #tune.adjusted,
+[data-theme="neon"] .fav[aria-pressed=true],
+[data-theme="neon"] .focus-actions .fav[aria-pressed=true],
+[data-theme="neon"] .loopButton[aria-pressed=true],
+[data-theme="neon"] .center #centerLoop[aria-pressed=true] {
+  color: var(--accent);
+  border-color: var(--neon-edge);
+  background: #113442;
+}
+
+/* Solo se cambia el matiz. El peso de los vínculos, la opacidad y el foco
+   los controlan la afinidad, la cámara y la profundidad de cada rama. */
+[data-theme="neon"] .wire.indirect:not(.best) { color: #a79aff }
+[data-theme="neon"] .signalLight:not(.goldenLight) { color: #52ecff; background: #e1fffe }
+[data-theme="neon"] .wire:not(.best) .route.lit { stroke: #a4fff9 }
+[data-theme="neon"] #plane .branch:not(.muted):not(.near) { stroke: #b8a7ff }
+[data-theme="neon"] .center .coverlink > .art {
+  box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent),
+              0 0 36px #56eaff35, 0 10px 46px #703aff2b;
+}
+@media (max-width: 680px) {
+  [data-theme="neon"] .center .coverlink > .art {
+    box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px var(--accent), 0 0 27px #56eaff31;
+  }
+}
+[data-theme="neon"] #plane.deep .center .coverlink > .art {
+  box-shadow: 0 0 0 6px var(--bg), 0 0 0 11px var(--accent), 0 0 46px #56eaff31;
+}
+[data-theme="neon"] #plane.far .band .mixedTrack .art:after,
+[data-theme="neon"] .artistTree .hitRank { border-color: var(--neon-edge) }
+[data-theme="neon"] .indexDisc {
+  border-color: var(--red);
+  background-color: #122238;
+  box-shadow: 0 0 0 4px var(--bg), 0 0 15px #69f3f121;
+}
+[data-theme="neon"] .originTag { background: #203155 }
+[data-theme="neon"] #trace,
+[data-theme="neon"] .why {
+  background: #141731fa;
+  border-color: var(--neon-edge);
+}
+[data-theme="neon"] #trace.bestTrace { border-color: #ffcc6066 }
+[data-theme="neon"] .why { color: #c5fffc }
+
+/* Lector, reproductor y paneles. */
+[data-theme="neon"] :is(#panel,#results,#player,#headerHint,#toast) {
+  background: var(--neon-surface);
+  border-color: #aba7ff42;
+}
+[data-theme="neon"] #panel:has(.lyricReader) {
+  background: linear-gradient(155deg,#22234a,#0e1025 50%);
+}
+[data-theme="neon"] .playing small { color: #c7c9e7 }
+[data-theme="neon"] .songFilter select,
+[data-theme="neon"] #exportResult:not(:empty) { background-color: var(--raised) }
+[data-theme="neon"] .smallLink { text-decoration-color: var(--neon-edge) }
+[data-theme="neon"] .smallLink:hover,
+[data-theme="neon"] .book .icon:hover { color: #cbfffb; text-decoration-color: currentColor }
+[data-theme="neon"] .scoreCard { background: linear-gradient(120deg, #163447, #2a1f51) }
+[data-theme="neon"] #lastMix { background: #55d9fb12 }
+[data-theme="neon"] .scoreCard b,
+[data-theme="neon"] .criterion b,
+[data-theme="neon"] .detailRow .whyText,
+[data-theme="neon"] #lastMix { color: var(--accent) }

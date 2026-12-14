@@ -102,18 +102,19 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
 
 /* El halo acompaña a cada nodo en su propia órbita. Se diluye detrás de
    la portada sin tapar el título ni cambiar los contornos de afinidad. */
-#plane.wide { --halo: .16; --softness: .028; --bloom: .38 }
-#plane.distant { --halo: .18; --softness: .046; --bloom: .42 }
-#plane.deep { --halo: .14; --softness: .065; --bloom: .34 }
+#plane.wide { --halo: .16 }
+#plane.distant { --halo: .18 }
+#plane.deep { --halo: .14 }
 #plane.wide .band.tiny, #plane.wide .behind3d { --halo: .055 }
-/* El desenfoque sigue la misma decisión que oculta el nombre. El filtro
-   solo toca la carátula y se omite mientras se manipula la cámara. */
-:is(#plane.wide.far .node:not(.tagged), #plane.wide.spaceView .node.obscured3d):not(.center,.best,.on,.trackPoint,.loopIncoming,:focus-within) {
-  --halo: var(--bloom);
-  --soft-cover: blur(clamp(1px, calc(var(--s) * var(--softness)), 5px)) saturate(1.22) brightness(1.14);
-}
-#stage:not(.quickMap) #plane.wide .band .art {
-  filter: var(--soft-cover, none);
+/* En 3D manda la distancia al plano de enfoque. En 2D solo se suavizan las
+   capas muy comprimidas. Limitar el radio en pantalla incluso al ampliar.
+   Los nombres y botones quedan fuera del filtro. */
+#stage:not(.quickMap) :is(
+  #plane.spaceView .band .node.outOfFocus,
+  #plane.wide:not(.spaceView) .band.tiny .node
+):not(.center,.best,.on,.trackPoint,.loopIncoming,:focus-within) .art {
+  --radius: min(calc(var(--s) * .07), calc(3.25px * var(--bandInverse, 1) * min(1, var(--inverse, 1))));
+  filter: blur(calc(var(--defocus, .4) * var(--radius)));
 }
 @media (prefers-reduced-motion: no-preference) and (pointer: fine) {
   .flowing #stage:not(.quickMap) #plane .band .node .art {

@@ -204,11 +204,28 @@ function mapCamera(net,zoom,level,yaw,pitch){
  return {center,point,project,rings,controls};
 }
 
+// La cámara enfoca el plano de la referencia. Tanto las portadas que
+// vienen hacia el observador como las que se alejan pierden detalle.
+function depthOfField(z){
+ const d=limit((Math.abs(z)-.20)/.60,0,1);
+ return d*d*(3-2*d);
+}
 const explorer3d=(()=>{
  const toggle=$('explore3d');
  let enabled=false,yaw=0,pitch=0,lastGraph,pose;
  const widths=new WeakMap();
  const groups=new WeakMap();
+ const lens=new WeakMap();
+ // Evitar filtros sobre el plano nítido y no invalidar los estilos en
+ // cada cuadro por cambios de desenfoque imperceptibles.
+ function focusCover(el,amount){
+  const step=Math.round(amount*16);
+  if(step===(lens.get(el)||0))return;
+  lens.set(el,step);
+  el.classList.toggle('outOfFocus',step>0);
+  if(step)el.style.setProperty('--defocus',step/16);
+  else el.style.removeProperty('--defocus');
+ }
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
  function reset(){
@@ -315,6 +332,10 @@ const explorer3d=(()=>{
     const back=limit(-q.z,0,1);
     el.style.setProperty('--air',(1-.54*back*back*(3-2*back)).toFixed(3));
     if(quick&&!following)continue;
+    if(!quick){
+     q.defocus=depthOfField(q.z);
+     focusCover(el,q.defocus);
+    }
     el.style.setProperty('--bandInverse',1/q.size);
     el.style.setProperty('--tilt',limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg');
    }
@@ -331,7 +352,11 @@ const explorer3d=(()=>{
     const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
     path.setAttribute('d',d);
     if(!side){
-     if(!quick)path.style.setProperty('--wireAir',limit(.83+.52*b.z,.56,1).toFixed(2));
+     if(!quick){
+      const air=limit(.87+.25*b.z,.6,1)*(1-.28*b.defocus);
+      // Un enlace directo conserva contraste aun detrás del plano focal.
+      path.style.setProperty('--wireAir',(records[i].parent<0?.5+.5*air:air).toFixed(2));
+     }
      b.route=d;
     }
    }
@@ -422,6 +447,7 @@ const explorer3d=(()=>{
    for(const i of graph.bands[depth]){
     const el=graph.records[i].el;
     if(!el)continue;
+    focusCover(el,0);
     for(const name of ['transform','z-index','--air','--bandInverse','--tilt'])el.style.removeProperty(name);
     el.classList.remove('obscured3d');
     el.classList.remove('behind3d');

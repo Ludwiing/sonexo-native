@@ -2,21 +2,31 @@
 // sesiones independientes. Solo la segunda permite controlar el mapa.
 const providers = {apple: applePlayback, spotify: spotifyPlayback, youtube: youtubePlayback};
 const names = {apple: 'Apple Music', spotify: 'Spotify', youtube: 'YouTube'};
-let serviceName = '', pendingService = null, appleRestoreError = null;
+let serviceName = '', pendingService = null, appleRestoreError = null, restoreChoice = '';
+function playbackChoice(){ return serviceName || restoreChoice; }
 function currentService() {
   const provider = providers[serviceName];
   return provider?.connected ? provider : null;
 }
+// Mantener la elección explícita si la autorización caduca o falla la red.
+// El reproductor no debe reemplazar una suscripción por una muestra.
 function appleSessionProblem() {
-  if (appleRestoreError !== null) return appleRestoreError || tr('No se pudo recuperar tu sesión de Apple Music. Vuelve a conectar tu cuenta.','Could not restore your Apple Music session. Reconnect your account.');
-  return (serviceName === 'apple' && !applePlayback.connected ?
-    tr('La sesión de Apple Music ha caducado. Vuelve a conectar tu cuenta.','Your Apple Music session has expired. Reconnect your account.') : '');
+  const name=playbackChoice();
+  if(!['spotify','apple'].includes(name)||currentService())return '';
+  if(appleRestoreError)return appleRestoreError;
+  if(name==='spotify'){
+    return !services.spotifyId ? tr('Falta conectar Spotify en esta pestaña.','Connect Spotify in this tab.') :
+      tr('Vuelve a conectar tu cuenta de Spotify Premium.','Reconnect your Spotify Premium account.');
+  }
+  if(!services.appleToken&&!services.appleServer)return tr('La conexión con MusicKit aún no está configurada.','MusicKit is not configured yet.');
+  return tr('La sesión de Apple Music ha caducado. Vuelve a conectar tu cuenta.','Your Apple Music session has expired. Reconnect your account.');
 }
 const brandImage = document.querySelector('.logo img');
 const defaultLogo = brandImage.src;
 const tabIcon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
 function selectService(name) {
   serviceName = name;
+  restoreChoice = '';
   appleRestoreError = null;
   save('playService', name);
   const button = $('musicAccount');
@@ -46,21 +56,30 @@ function syncServiceLabels() {
 function restoreService() {
   if (pendingService) return pendingService;
   const returned = new URL(location.href).searchParams.get('state')?.startsWith('sx-play-');
-  const name = returned ? 'spotify' : read('playService','');
+  const preference=read('playService','');
+  const name = returned ? 'spotify' : preference;
   if (services.appleServer && name !== 'apple' && typeof refreshAppleService === 'function')
     refreshAppleService().catch(()=>{});
   if (!Object.hasOwn(providers,name)) return;
+  const initial=returned?renderId:null;
   pendingService = (async () => {
     let reason = '';
     try {
       if (await providers[name].resume()) {
         selectService(name);
-        if (returned) notify(tr('Spotify conectado. Pulsa reproducir para escuchar.','Spotify connected. Press play to start listening.'));
+        if(returned){
+          // Recuperar la canción que motivó el acceso si aún no se ha navegado.
+          const selected=spotifyPlayback.takeSelection?.();
+          if(selected && initial===renderId && !currentSample && overlay.hidden && results.hidden) {
+            try { const song=restore(selected);if(song)go(song); } catch {}
+          }
+          notify(tr('Spotify conectado. Pulsa reproducir para escuchar.','Spotify connected. Press play to start listening.'));
+        }
         return;
       }
     } catch (e) { reason=e.message; }
-    if (name === 'apple') {
-      // Conservar la elección si hubo un corte de red o falta la configuración.
+    if (name === 'apple' || name==='spotify' && preference==='spotify') {
+      restoreChoice=name;
       appleRestoreError=reason;
       notify(appleSessionProblem(),4700);
     } else {
@@ -76,8 +95,16 @@ function accountPanel(action) {
   const connected=videoMode?youtubePlayback:currentService();
   const problem=videoMode?fullProblem:(singleVideo?'':fullProblem)||appleSessionProblem();
   const restoring=!videoMode&&!!pendingService;
-  const gettingToken=!connected && !restoring && services.appleServer && !services.appleToken && typeof refreshAppleService==='function';
+  const gettingToken=action!=='noApple' && !connected && !restoring && services.appleServer && !services.appleToken && typeof refreshAppleService==='function';
   const preparing=services.appleToken && !connected && !restoring ? appleExport.prepare(services.appleToken) : null;
+  const setupSpotify=spotifyPlayback.canConfigure ? '<details id="spotifySetup"><summary>'+
+    (services.spotifyId?tr('Cambiar el Client ID de Spotify','Change Spotify Client ID'):tr('Conectar Spotify Premium con una app propia','Connect Spotify Premium with your own app'))+
+    '</summary><p class="note">'+tr('Registra esta dirección de retorno en tu aplicación de ','Register this redirect URI in your app on ')+
+    anchor('https://developer.spotify.com/dashboard','Spotify for Developers ↗')+'</p><code>'+esc(spotifyPlayback.redirect())+'</code>'+
+    '<form id="spotifyClientForm"><label for="spotifyClientId">Client ID</label>'+
+    '<input id="spotifyClientId" name="client" required pattern="[a-zA-Z0-9]{32}" maxlength="32" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="spotifyClientHint">'+
+    '<p id="spotifyClientHint" class="note">'+tr('Solo el ID público de tu propia app. Nunca introduzcas el Client Secret. El ID se guarda en esta pestaña.','Only use the public ID of your own app. Never enter your Client Secret. The ID stays in this tab.')+'</p>'+
+    '<button type="submit" class="chip">'+tr('Conectar Spotify','Connect Spotify')+'</button></form></details>' : '';
   const choices = ['youtube','apple','spotify'].map(name => {
     if(name==='youtube')return '<button class="provider youtube" data-service="youtube">'+ic('youtube')+
       '<span><b>YouTube</b><small>'+tr('Reproducir videos completos en el mapa','Play full videos on the map')+'</small></span>'+ic('next')+'</button>';
@@ -87,7 +114,7 @@ function accountPanel(action) {
     return '<button class="provider '+name+'" data-service="'+name+'">'+
       ic(name === 'apple'?'music':'spotify')+'<span><b>'+names[name]+'</b><small>'+desc+'</small></span>'+
       ic('next')+'</button>';
-  }).join('');
+  }).join('')+setupSpotify;
   const v=currentSample || cur;
   const youtube=videoMode||serviceName==='youtube';
   const quickVideo=!youtube&&v.t&&(connected||restoring||gettingToken)?
@@ -121,7 +148,7 @@ function accountPanel(action) {
       videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
       (restoring || gettingToken ? '<p role="status" id="accountLoading">'+(restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>' :
       (choices ? '<h3>'+tr('Escuchar canciones completas en Sonexo','Play full songs in Sonexo')+'</h3>'+choices : ''))+
-      (!services.appleToken && !gettingToken && !restoring ? '<p>'+tr('También puedes abrir la canción completa en Apple Music con tu suscripción.','You can also listen to the full song in Apple Music with your subscription.')+'</p>' : ''))+
+      (!services.appleToken && !gettingToken && !restoring ? '<p class="note">'+tr('La reproducción directa con Apple Music requiere activar MusicKit en Sonexo. Mientras tanto, puedes abrir la canción en Apple Music.','Direct Apple Music playback requires setting up MusicKit in Sonexo. You can open the song in Apple Music meanwhile.')+'</p>' : ''))+
     '<div class="externalMusic">'+openApple+anchor('https://open.spotify.com/search/'+term,'Spotify ↗')+'</div>'+
     (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
@@ -161,7 +188,11 @@ function accountPanel(action) {
     wait.catch(()=>false).then(ready=>{
       if (version!==panelVersion) return;
       if (restoring || ready && services.appleToken) accountPanel();
-      else $('accountLoading').textContent=tr('No se pudo conectar con Apple Music. Puedes abrir la canción en la app o volver a intentarlo.','Could not connect to Apple Music. Open the song in the app or try again.');
+      else {
+        // Un fallo de MusicKit no debe ocultar las otras formas de reproducción.
+        accountPanel('noApple');
+        $('connectionStatus').textContent=tr('No se pudo conectar con Apple Music. Vuelve a abrir el panel para reintentar.','Could not connect to Apple Music. Reopen this panel to retry.');
+      }
     });
   }
   function busy(value) {
@@ -170,6 +201,23 @@ function accountPanel(action) {
       button.disabled=value;
     }
   }
+  const setup=$('spotifyClientForm');
+  if(setup)setup.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=setup.querySelector('button');
+    if(submit.disabled)return;
+    try {
+      if(!spotifyPlayback.useClient($('spotifyClientId').value)){
+        status.textContent=tr('Comprueba el Client ID de Spotify.','Check your Spotify Client ID.');
+        return;
+      }
+      submit.disabled=true;
+      busy(true);
+      await spotifyPlayback.connect(pack(v));
+    }catch(error){
+      if(version===panelVersion){submit.disabled=false;busy(false);status.textContent=error.message}
+    }
+  };
   for (const button of panel.querySelectorAll('[data-service]')) {
     button.onclick=async () => {
       if (button.disabled) return;
@@ -177,7 +225,7 @@ function accountPanel(action) {
       busy(true);
       status.textContent=tr('Conectando con ','Connecting to ')+names[name]+'…';
       try {
-        if (await providers[name].connect()) {
+        if (await providers[name].connect(name==='spotify'?pack(v):undefined)) {
           if(name==='youtube'){
             if(version!==panelVersion)return;
             dismiss();selectService(name);
@@ -210,7 +258,7 @@ function accountPanel(action) {
     if (version===panelVersion) accountPanel();
   };
   if ($('forgetApple')) $('forgetApple').onclick=()=>{
-    stopSample(); selectService(''); accountPanel();
+    stopSample(); if(playbackChoice()==='spotify')spotifyPlayback.disconnect(); selectService(''); accountPanel();
   };
   if ($('retryMusic')) $('retryMusic').onclick=()=>{dismiss();playAt(position,1,false,videoMode)};
   if ($('choosePreview')) $('choosePreview').onclick=()=>{dismiss();playAt(position,1,true)};

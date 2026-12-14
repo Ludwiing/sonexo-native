@@ -28,11 +28,13 @@ Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6
 
 ## Idioma y navegación
 
-La [cabecera](src/styles/header.css) reúne la marca, la navegación, el buscador y las acciones en una fila. Según el espacio disponible, algunas acciones pasan a **Más opciones**, la lupa despliega el buscador y el selector **Tipo de mapa** reúne las cuatro vistas. En un teclado, pulsa `/` para buscar. El campo busca artistas en **Artistas**, géneros en **Géneros** y títulos o intérpretes en los mapas de canciones y álbumes.
+La [cabecera](src/styles/header.css) centra los modos entre la marca y los botones circulares. Puedes leer el nombre de cada acción al pasar el cursor, pulsarla o enfocarla con el teclado. Según el espacio disponible, algunas acciones pasan a **Más opciones**, la lupa despliega el buscador y el selector **Tipo de mapa** reúne las cuatro vistas. En un teclado, pulsa `/` para buscar. El campo busca artistas en **Artistas**, géneros en **Géneros** y títulos o intérpretes en los mapas de canciones y álbumes.
 
-El selector **ES / EN** de la cabecera permite usar español, inglés o el idioma del dispositivo. En modo automático se toma el primer idioma compatible de las preferencias del navegador. Si ninguno coincide, Sonexo abre en español. La selección manual se conserva en este navegador cuando el almacenamiento local está disponible. Cambiar de idioma no interrumpe la música ni cambia las puntuaciones o los nombres del catálogo.
+El selector de idioma de la cabecera o de **Más opciones** permite usar español, inglés o el idioma del dispositivo. En modo automático se toma el primer idioma compatible de las preferencias del navegador. Si ninguno coincide, Sonexo abre en español. La selección manual se conserva en este navegador cuando el almacenamiento local está disponible. Cambiar de idioma no interrumpe la música ni cambia las puntuaciones o los nombres del catálogo.
 
-**Language and zoom.** Use **ES / EN** in the header to select English, Spanish or **Device language**. The map keeps its zoom when you pick a new song or Affinity Loop moves to the next one. Select the zoom percentage to return to 100%.
+**Language and zoom.** Use the language selector in the header or under **More options** to select English, Spanish or **Device language**. The map keeps its zoom when you pick a new song or Affinity Loop moves to the next one. Select the zoom percentage to return to 100%.
+
+En **Ajustar afinidad** puedes combinar el tema **Clásico** o **Neón** con portadas **Originales** o **Circulares**. Se aplican al instante. La opción clásica usa el rojo de Sonexo o el verde de Spotify si ese servicio está activo. Neón usa cian para las conexiones directas y violeta para las secundarias. La afinidad destacada sigue en dorado. Cambiar estas opciones conserva el mapa, la música, los pesos y la cámara.
 
 En 2D y en 3D, el mapa centra la nueva canción con el mismo zoom. El historial restaura la vista guardada de cada paso. El porcentaje de zoom y el botón de centrar restablecen la vista.
 
@@ -76,7 +78,7 @@ La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](
 
 ### Navegación en 3D
 
-En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. Al ocultarse los nombres, la imagen se desenfoca levemente para formar el halo. Al acercarse o enfocar la portada vuelve la nitidez. El zoom por sí solo no reduce la opacidad de la carátula. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
+En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. En 2D se suavizan las capas muy comprimidas. En 3D el foco se sitúa en el plano central. Las imágenes que se acercan mucho a la cámara y las alejadas se desenfocan con una transición gradual. La portada central, la estrella, la selección y los nombres siguen nítidos. En gestos rápidos el filtro se suspende hasta que la cámara se estabiliza. El zoom por sí solo no reduce la opacidad de la carátula. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
 
 | Acción | Control |
 | --- | --- |
@@ -130,11 +132,12 @@ Sonexo guarda estos datos por sitio y navegador cuando el almacenamiento está d
 
 | Almacenamiento | Claves | Uso |
 | --- | --- | --- |
+| Local | `theme`, `covers` | Paleta y forma de las portadas en este navegador. |
 | Local | `language`, `stillMap`, `weights`, `affinityPreset` | Idioma automático o elegido, preferencia de movimiento y perfil con sus pesos de afinidad. |
 | Local | `saved`, `recent`, `lastMix` | Guardados, hasta 50 mapas recientes y última playlist con nombre, referencia y pistas. Las referencias externas pueden incluir metadatos del álbum para reconstruir la vista. |
 | Local | `chart`, `harmony` | Última edición identificada del ranking y correcciones personales de acordes y estructura. |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Servicio elegido, indicador para intentar recuperar la sesión de Apple Music y hasta 200 asociaciones manuales de canción y video. |
-| Sesión | `sonexo.playback.pkce`, `sonexo.playback.session` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
+| Sesión | `sonexo.playback.pkce`, `sonexo.playback.session`, `sonexo.playback.client` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
 | Sesión | `sonexo.spotify.pending.v1` | [Exportación a Spotify](src/services/spotify.js) guarda la lista y los datos de autorización pendientes durante la redirección. |
 
 Las consultas en línea pueden enviar texto de búsqueda, títulos, artistas e identificadores a los servicios correspondientes. Las letras pegadas en [Comparar](src/features/compare/vocabulary.js) se procesan en el dispositivo y se descartan al cerrar el panel. Sonexo guarda referencias a las grabaciones. Los archivos de audio y video se reproducen desde sus proveedores.
@@ -160,7 +163,7 @@ Sonexo redondea el porcentaje al mostrarlo. Para ordenar conserva la precisión 
 | Estilo e instrumentos | 95 | Etiquetas de estilo del álbum y rasgos de la pista, como guitarra rítmica o sintetizadores retro. Excluye las etiquetas ya usadas como género y la categoría «otros». |
 | Género | 90 | Coincidencia entre los géneros asignados a los discos. |
 | Ritmo y tempo | 60 | $e^{-\Delta\text{BPM}/15}$, con la diferencia absoluta en pulsos por minuto. Para un álbum se usa la mediana redondeada de al menos cuatro tempos disponibles. |
-| Temas de la letra | 20 | Coincidencia de etiquetas editoriales. En los álbumes del catálogo inicial se toman hasta cuatro temas frecuentes. |
+| Letra | 20 | Similitud de letras disponibles o coincidencia de etiquetas editoriales. En los álbumes del catálogo inicial se toman hasta cuatro temas frecuentes. |
 | Época | 8 | $\max(0,1-\Delta\text{años}/24)$, con la diferencia absoluta entre los años de publicación. |
 | Secuencia de acordes | 30 | Orden de las raíces y los tipos de acorde. |
 | Progresión armónica | 75 | Cambios de intervalo entre raíces y tipos de acorde en cada transición. |
@@ -180,7 +183,7 @@ Los pesos son relativos. Duplicarlos todos sin superar el límite deja intacto e
 | Letra | 35 | 40 | 15 | 100 | 10 | 10 | 20 | 10 |
 | Estilo | 100 | 85 | 25 | 10 | 15 | 10 | 20 | 10 |
 
-El [filtro de idioma musical](src/core/song-language.js) es independiente de la traducción de la interfaz. En **Ajustar afinidad**, elige cualquier idioma, el mismo de la pista de referencia, español, inglés o cualquiera de estos dos. La selección se guarda en el navegador. Se usan los datos declarados, una tabla local y, para ciertos títulos externos, indicios del título y el alfabeto. Es una estimación que puede fallar en canciones multilingües o con títulos cortos. Las instrumentales y las pistas sin idioma conocido se omiten con un filtro activo. El ajuste general las admite.
+El [filtro de idioma musical](src/core/song-language.js) es independiente de la traducción de la interfaz. En **Ajustar afinidad**, elige cualquier idioma, el mismo de la pista de referencia, español, inglés o cualquiera de estos dos. La selección se guarda en el navegador. Se usan el idioma declarado, las versiones identificadas, una tabla por grabación y el análisis de letras disponibles. Un título escrito en inglés no basta para aceptar una pista como inglesa. Por ejemplo, el filtro distingue grabaciones en punyabí de Shubh aunque lleven títulos en inglés. La detección puede fallar con poco texto, transliteraciones o canciones multilingües. Las instrumentales y las pistas sin idioma conocido se omiten con un filtro activo. El ajuste general las admite.
 
 Los perfiles cambian las comparaciones entre canciones, entre álbumes y entre los repertorios de dos artistas. El árbol de géneros conserva su organización editorial.
 
@@ -242,6 +245,12 @@ Cada campo admite de 2 a 48 elementos o puede quedar vacío. Para recuperar la f
 Al comparar álbumes, para cada métrica de composición se busca la mejor coincidencia de cada pista de A en B y luego de cada pista de B en A. Se promedian los resultados disponibles de ambas direcciones. Varias pistas pueden compartir su mejor pareja. Conviene revisar la cobertura, ya que una única pareja con ficha puede determinar toda la similitud armónica de dos discos.
 
 ### Qué ocurre al comparar letras
+
+Pulsa **Letra** bajo la canción central o en el reproductor para abrir el [lector](src/features/player/lyric-reader.js). El [servidor](api/lyrics.js) consulta [LRCLIB](https://lrclib.net/) por título e intérprete y contrasta la edición con el álbum. Prefiere una coincidencia exacta y descarta versiones incompatibles. El lector mantiene los saltos de línea y enlaza la fuente. Si la pista es instrumental, falta la letra o el proveedor está temporalmente indisponible, explica lo sucedido.
+
+El [mapa](src/features/map/lyric-affinity.js) aparece primero con los datos que tiene el navegador. Si el criterio Letra está activo y hay letra para el centro, consulta hasta tres recomendaciones directas, u ocho con peso de 80 o más. Con un filtro de idioma activo también puede buscar la letra central para resolver el idioma. El ahorro de datos del navegador desactiva la carga automática del mapa cuando esa señal está disponible. Al comparar un par de canciones con Letra activo se consultan ambas. Las solicitudes comparten una [cola](src/services/lyrics.js) y envían título, artista y nombre del álbum a la API de Sonexo. La pestaña reutiliza hasta doce resultados durante diez minutos y conserva hasta 128 perfiles en memoria. Los textos completos no se escriben en el almacenamiento local.
+
+El [análisis](src/core/lyric-profile.js) omite marcas de sección, normaliza el texto y compara vectores de frecuencias logarítmicas mediante coseno. El vocabulario aporta 45 %, las familias temáticas de un diccionario multilingüe 30 %, los pares contiguos de palabras 10 %, la longitud media de los versos 7,5 % y la repetición de versos 7,5 %. Se normaliza por la suma de componentes disponibles. Una coincidencia de al menos 40 % aporta un criterio de letra. El idioma por sí solo no suma puntos. Si una letra falta o no tiene suficientes palabras útiles, se utilizan las etiquetas editoriales disponibles. Los resultados cambian a medida que se conocen más letras y el mapa espera hasta que termina el gesto para recalcularlos.
 
 En **Comparar mis textos**, el [comparador de vocabulario](src/features/compare/vocabulary.js) convierte el texto a minúsculas, elimina marcas de acentuación y cuenta las palabras. El coseno entre los dos vectores de frecuencias sustituye la similitud temática en ese informe. Las palabras frecuentes tienen más influencia y el orden no cuenta. Dos textos pueden compartir vocabulario y expresar ideas distintas. El navegador procesa los textos sin guardarlos ni enviarlos a un servicio externo.
 
@@ -344,7 +353,7 @@ Al alejar la cámara, `extendChart` propone entre 5 y 11 posiciones por capa en 
 
 ### Enlaces, estrella y porcentajes
 
-`weightBand` calcula la intensidad visual dentro de cada capa mediante `(score − mínimo) / (máximo − mínimo)`. Si todos empatan, usa 1. Esta intensidad ajusta el tamaño de la portada. Para los enlaces musicales, `wireAppearance` utiliza la puntuación de cada pareja normalizada de 0 a 1. El grosor aumenta con el cuadrado de la afinidad y la opacidad con su potencia 1,5. El zoom modula ambos valores. En el mapa de géneros se usa la intensidad relativa de la relación editorial. `routes` dibuja curvas cúbicas para las ramas habituales y cuadráticas para el álbum desplegado. `crossLinks` admite hasta dos conexiones laterales por nodo y descarta los segmentos que cruzarían una portada.
+`weightBand` calcula la intensidad visual dentro de cada capa mediante `(score − mínimo) / (máximo − mínimo)`. Si todos empatan, usa 1. Esta intensidad ajusta el tamaño de la portada. Para los enlaces musicales, `wireAppearance` utiliza la puntuación de cada pareja normalizada de 0 a 1. El grosor aumenta con el cuadrado de la afinidad y la opacidad con su potencia 1,5. El zoom modula ambos valores. Un vínculo directo con el centro recibe más grosor y contraste que cualquier conexión secundaria, aunque las dos estén en la misma órbita. Las ramas secundarias y los cruces pierden opacidad más rápidamente a medida que se comprimen las capas. En el mapa de géneros se usa la intensidad relativa de la relación editorial. `routes` dibuja curvas cúbicas para las ramas habituales y cuadráticas para el álbum desplegado. `crossLinks` admite hasta dos conexiones laterales por nodo y descarta los segmentos que cruzarían una portada.
 
 En [render.js](src/features/map/render.js), `branchDetails` compara cada enlace con su padre inmediato. En una rama indirecta del mismo tipo que el centro, salvo en el álbum desplegado, la ficha destaca primero la afinidad con la referencia central y luego indica la afinidad con el origen de la rama. Por ejemplo, en una cadena A → B → C, C podría tener un 10 % con A y un 81 % con B. Un vínculo fuerte entre B y C no desplaza la estrella de A. Las pistas numeradas muestran su posición en el disco. Para AcousticBrainz se multiplica la puntuación acústica por 100.
 
@@ -390,13 +399,15 @@ La [integración de MusicKit](src/services/apple-playback.js) espera a que se re
 
 ### Spotify
 
-La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth con PKCE y Web Playback SDK. Solicita los permisos `streaming` y `user-modify-playback-state`, guarda la sesión en `sessionStorage` y activa el tema verde. Requiere Spotify Premium y una cuenta autorizada para la aplicación. Si la reproducción falla, Sonexo avisa e intenta reproducir el fragmento. Desconectar Spotify restaura el color coral.
+La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth con PKCE y Web Playback SDK. Solicita los permisos `streaming` y `user-modify-playback-state`, guarda la sesión en `sessionStorage` y activa el tema verde. Requiere Spotify Premium y una cuenta autorizada para la aplicación. Si falla la reproducción con Spotify o Apple Music, puedes volver a intentar la canción completa o pedir un fragmento expresamente. Si falta el ID público de Spotify en la compilación, **Tu música** permite registrar el Client ID de tu app para esa pestaña. Registra la URL de retorno exacta en Spotify for Developers. No introduzcas un secreto de cliente. Al volver de la autorización se recupera la selección.
 
 ### Videos de YouTube
 
+Con un servicio activo y reproduciendo, seleccionar una nueva canción como centro en el mapa cambia la pista del mismo servicio. Si está en pausa, puedes seguir explorando. Abrir la ficha de afinidad o recorrer el historial tampoco empieza a reproducir audio.
+
 Pulsa **YouTube** junto a la portada central de la canción o selecciónalo en **Tu música**. Si hay un video disponible que permite la inserción, Sonexo lo reproduce en un [reproductor visible](src/services/youtube-playback.js). Pulsa ▶ dentro del video si el navegador bloquea el inicio. Abrir un panel u ocultar la pestaña pausa el video. Si el video falta o está restringido, abre YouTube o pega un enlace de YouTube o YouTube Music en **Tu música** y pulsa **Reproducir video**. Usa **Otro video** para cambiarlo.
 
-Tu enlace se guarda en el navegador y tiene prioridad sobre el [catálogo incluido](src/data/youtube.js). Para otras canciones, [`/api/youtube`](api/youtube.js) consulta MusicBrainz y, si hay una clave configurada y falta un enlace, busca en YouTube Data API. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
+Tu enlace se guarda en el navegador y tiene prioridad sobre el [catálogo incluido](src/data/youtube.js). Para otras canciones, [`/api/youtube`](api/youtube.js) consulta los enlaces de las grabaciones identificadas en MusicBrainz. Con una clave de YouTube Data API se amplía la búsqueda y se comprueban la privacidad y el permiso de inserción. Si el reproductor rechaza el video, Sonexo prueba otras coincidencias sin repetir las que ya fallaron. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
 ### Configuración del proyecto
 
@@ -433,7 +444,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 | `src/data/`, `src/core/` | Catálogo, etiquetas, almacenamiento local y motor de afinidad. |
 | `src/features/` | Mapa, perspectiva 3D, búsqueda, comparador, reproductor, sesión, listas, ranking, biblioteca, ajustes y animación. |
 | `src/shared/`, `src/services/` | Componentes comunes y adaptadores de servicios musicales. |
-| `api/chart.js`, `api/artists.js`, `api/streams.js`, `api/preview.js`, `api/musickit.js`, `api/youtube.js` | Listas diaria y semanal, muestras, firma del token web de MusicKit y búsqueda de videos para Node y Vercel. |
+| `api/chart.js`, `api/artists.js`, `api/streams.js`, `api/lyrics.js`, `api/preview.js`, `api/musickit.js`, `api/youtube.js` | Listas diaria y semanal, muestras, firma del token web de MusicKit y búsqueda de videos para Node y Vercel. |
 | `tests/` | Pruebas de comportamiento, integraciones simuladas y compilación. |
 | `build.mjs`, `server.mjs`, `vercel.json` | Compilación, servidor local y despliegue. |
 
@@ -450,6 +461,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 
 | Ruta | Solicitud | Resultado |
 | --- | --- | --- |
+| [`/api/lyrics`](api/lyrics.js) | GET o HEAD con `artist`, `title` y `album` opcional | Letra, indicador instrumental y enlace a la fuente. Una consulta sin coincidencia devuelve 404. Se respeta la pausa del proveedor. |
 | [`/api/streams`](api/streams.js) | GET o HEAD con parámetro opcional `artist` | Reproducciones acumuladas de Spotify por artista y título, fuente y fecha. Solo se consultan informes individuales con un identificador registrado. |
 | [`/api/chart`](api/chart.js) | GET o HEAD | Artista, título, fecha y fuente de la lista global. La interfaz puede usar la última edición disponible si falla la consulta. |
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |

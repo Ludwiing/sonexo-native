@@ -471,15 +471,19 @@ test('La escala y el brillo de los enlaces siguen el pellizco en 2D y 3D sin rec
   let calls=0;
   style.setProperty=(key,value)=>{calls++;style[key]=+value};
   fire('pointerdown',60,300);fire('pointerdown',300,300,2);
-  let prev=1,brightness=1;
-  for(const x of [270,240,210,180,150]){
+  let prev=1,brightness=1,relative=1;
+  for(const x of [270,240,210,180,150,120]){
    fire('pointermove',x,300,2);paint();
    assert(style['--wireScale']<prev&&style['--wireScale']>.4);
-   assert(style['--wireLight']<brightness&&style['--wireLight']>.56);
+   assert(style['--wireLight']<brightness&&style['--wireLight']>.15);
+   assert(style['--indirectLight']<relative&&style['--indirectLight']>.5);
+   relative=style['--indirectLight'];
    prev=style['--wireScale'];brightness=style['--wireLight'];
   }
+  assert(brightness<.33,'A 25 % de zoom queda menos de un tercio del brillo inicial');
+  assert(brightness*relative<.21,'Las ramas de las afines se atenúan más rápido que las del centro');
   const total=calls;
-  fire('pointerup',150,300,2);fire('pointerup',60,300);paint();
+  fire('pointerup',120,300,2);fire('pointerup',60,300);paint();
   fire('pointerdown',100,150);fire('pointermove',160,180);paint();fire('pointerup',160,180);paint();
   assert.equal(calls,total);
  }

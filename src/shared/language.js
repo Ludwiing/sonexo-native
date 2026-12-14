@@ -14,6 +14,7 @@ let language=resolveLanguage(languageMode,navigator);
 function tr(es,en){return language==='en'?en:es}
 
 const interfaceText={
+ 'Letra':'Lyrics',
  'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',
  'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',

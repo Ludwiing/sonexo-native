@@ -8,7 +8,7 @@ const source=readFileSync(new URL('../src/services/spotify-playback.js', import.
 const create=spanishModule('services','window','location','history','sessionStorage','fetch','crypto',source+'\nreturn spotifyPlayback;');
 const id='c'.repeat(32);
 const song={title:'Saoko',artist:'Rosalía',a:{title:'Motomami'}};
-function setup() {
+function setup(spotifyId=id) {
  const requests=[],events=[],cache=new Map(),settings={};
  const location=new URL('https://sonexo.example/');
  location.assign=url=>{settings.login=new URL(url)};
@@ -41,13 +41,14 @@ function setup() {
    return Response.json({tracks:{items:settings.empty?wrong:[...wrong,track]}});
   }
   if(uri.pathname==='/v1/me/player/play'){
+   if(settings.notReady){settings.notReady=false;return new Response(null,{status:404})}
    if(settings.free)settings.player.send('account_error',{});
    else state(0,false);
    return new Response(null,{status:204});
   }
   throw Error('Petición inesperada');
  }
- const load=()=>create({spotifyId:id},{Spotify:{Player}},location,history,storage,fetch,webcrypto);
+ const load=()=>create({spotifyId},{Spotify:{Player}},location,history,storage,fetch,webcrypto);
  const callbacks={playing:()=>events.push('playing'),pause:()=>events.push('pause'),progress:x=>settings.progress=x,
   ended:()=>events.push('ended'),error:m=>events.push(m)};
  async function begin(){
@@ -56,7 +57,7 @@ function setup() {
   location.search='?state='+q.get('state')+'&code=test';
   return q;
  }
- return {load,begin,settings,requests,events,state,location,cache,callbacks};
+ return {load,begin,settings,requests,events,state,location,cache,callbacks,track};
 }
 test('Spotify reproduce en el dispositivo local, renueva la sesión PKCE y reconoce el final',async t=>{
  const f=setup();f.settings.early=true;
@@ -103,7 +104,7 @@ test('Spotify ignora OAuth de playlists y rechaza un state distinto o reutilizad
  await assert.rejects(app.resume(),/esta sesión/);
  assert.equal(f.requests.length,0);
 });
-test('Una pista ambigua, una cancelación y una cuenta sin Premium permiten volver al fragmento',async t=>{
+test('Una pista ambigua, una cancelación y una cuenta sin Premium detienen el intento',async t=>{
  const f=setup();await f.begin();
  const app=f.load();t.after(()=>app.disconnect());
  await app.resume();
@@ -144,4 +145,42 @@ test('Spotify aplica el fundido relativo al volumen de la sesión y lo restablec
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(volume,.8);
  assert.deepEqual(values,[.2,.1,.4,.2,.8]);
+});
+test('Un Client ID propio funciona sin credenciales de servidor y se limita a la sesión de esa pestaña',async t=>{
+ const f=setup(''),initial=f.load();
+ assert.equal(initial.canConfigure,true);
+ assert.equal(initial.allowPreviewFallback,false);
+ assert.equal(initial.redirect(),'https://sonexo.example/');
+ assert.equal(initial.useClient('unvalor'),false);
+ assert.equal(initial.useClient(id),true);
+ const song={a:'r',t:'Canción'};
+ await initial.connect(song);
+ const q=f.settings.login.searchParams;
+ assert.equal(q.get('client_id'),id);
+ assert(!f.settings.login.href.includes('Canción'));
+ f.location.search='?state='+q.get('state')+'&code=test';
+ const app=f.load();t.after(()=>app.disconnect());
+ assert(await app.resume());
+ assert.deepEqual(app.takeSelection(),song);
+ assert.equal(app.takeSelection(),null);
+ assert.equal(app.useClient('f'.repeat(32)),false);
+ app.disconnect();
+ assert.equal(f.cache.size,0);
+ await assert.rejects(f.load().connect(),/Client ID/);
+ const deployed=setup().load();
+ assert.equal(deployed.canConfigure,false);
+ assert(!deployed.useClient('f'.repeat(32)));
+});
+test('Spotify reconoce el invitado en los créditos y reintenta el dispositivo en preparación una vez',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ f.track.artists.push({name:'Artista'});
+ f.settings.notReady=true;
+ assert(await app.play({...song,title:'Saoko (feat. Artista)'},f.callbacks));
+ const starts=f.requests.filter(x=>x.init.method==='PUT');
+ assert.equal(starts.length,2);
+ assert(starts.every(req=>req.url.searchParams.get('device_id')==='web-device'));
+ assert.deepEqual(f.events,['activate','playing']);
+ await assert.rejects(app.play({...song,title:'Saoko (feat. Otra)'},f.callbacks),/coincidencia segura/);
+ assert.equal(f.requests.filter(x=>x.init.method==='PUT').length,2);
 });

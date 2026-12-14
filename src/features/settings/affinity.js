@@ -20,7 +20,7 @@ function settings(){
    hint:tr('Da más peso a las progresiones, los acordes y la estructura.','Emphasizes chord progressions, chord sequences and song structure.')},
   lyrics:{label:tr('Letra','Lyrics'),
    values:{style:35,genre:40,tempo:15,lyrics:100,era:10,chords:10,progression:20,structure:10},
-   hint:tr('Da prioridad a los temas que comparten las letras.','Favors songs whose lyrics explore similar themes.')},
+   hint:tr('Compara las letras disponibles de las canciones cercanas. Si faltan, usa los temas del catálogo.','Compares available lyrics for nearby songs. Falls back to catalog themes if needed.')},
   style:{label:tr('Estilo','Style'),
    values:{style:100,genre:85,tempo:25,lyrics:10,era:15,chords:10,progression:20,structure:10},
    hint:tr('Destaca los instrumentos, el estilo y el género.','Highlights instruments, style and genre.')},
@@ -62,20 +62,21 @@ function settings(){
   const rows=active.map(({v,reasons},i)=>'<button class="result detailRow" data-num="'+i+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small class="whyText">'+esc(reasons.slice(0,3).map(musicTerm).map(cap).join(' · '))+'</small></span></button>').join('');
   results='<div class="meta"><strong>'+count+' '+countLabel+'</strong><span>'+(mode==='sound'?'AcousticBrainz':mode==='community'?'ListenBrainz':title)+'</span></div>'+rows;
  }
- showPanel(tr('Conexiones','Connections'),'tune','<div class="instructions prefs"><h3>'+title+'</h3><p>'+intro+'</p>'+
+ showPanel(tr('Conexiones','Connections'),'tune','<div class="instructions prefs">'+appearance.controls()+'<h3>'+title+'</h3><p>'+intro+'</p>'+
   '<div class="affinityPresets" role="group" aria-label="'+tr('Modos de afinidad','Affinity modes')+'">'+buttons+'</div>'+
   '<p id="presetHint" aria-live="polite"></p>'+languageControl+'<div class="weightGrid">'+sliders+'</div>'+
   '<div class="actions"><button id="apply" class="primary">'+tr('Aplicar al mapa','Apply to map')+'</button><button id="defaults">'+tr('Restablecer','Reset')+'</button></div>'+
   '<label class="motionPref"><input type="checkbox" id="moveMesh" '+(motion.enabled?'checked ':'')+(reduced.matches?'disabled':'')+'> '+animate+'</label>'+
   info+'</div>'+results);
+ appearance.bind();
  $('moveMesh').onchange=e=>motion.setEnabled(e.target.checked);
  const filter=$('songFilter');
  function explainLanguage(){
   let hint='';
   if(filter.value!=='any'){
-   hint=tr('Usamos datos del catálogo y estimaciones por título. Se omiten instrumentales y temas sin idioma identificado.',
-    'Uses catalog data and title estimates. Instrumentals and songs with unknown language are omitted.');
-   if(filter.value==='same'&&!atlas&&cur.t&&['','zxx'].includes(songLanguage(cur))){
+   hint=tr('Usamos la letra y los datos del catálogo. El título por sí solo no determina el idioma. Se omiten instrumentales y temas sin idioma identificado.',
+    'Uses lyrics and catalog data. Titles alone do not determine the language. Instrumentals and songs with unknown language are omitted.');
+   if(filter.value==='same'&&!atlas&&cur.t&&['','zxx'].includes(songLanguage(cur,true))){
     hint=tr('No identificamos el idioma de esta canción. Elige otro filtro para ver sugerencias.',
      'This song’s language is unknown. Choose another filter to see suggestions.');
    }
@@ -152,7 +153,7 @@ function topMatch(){
  function collect(rows){
   for(const row of rows){
    const t=row.v;
-   if(!t||!!t.t!==!!v.t||row.number||row.linked===false||looping&&row.origin)continue;
+   if(!t||!!t.t!==!!v.t||row.number||row.linked===false||looping&&row.origin||!allowsSong(from,t))continue;
    const key=identity(t);
    if(excluded.has(key)||looping&&(loopVisited.has(key)||loopUnavailable.has(key)))continue;
    // AcousticBrainz usa mediciones de 0 a 1. Las escuchas de ListenBrainz

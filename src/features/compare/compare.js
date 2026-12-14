@@ -1,4 +1,4 @@
-function comparisonReport(a,b,words){
+function comparisonReport(a,b,words=null,loading=false){
  const m=match(a,b,true,words);
  const same=tags=>tags.length?tags.map(musicTerm).map(cap).join(' · '):tr('Sin etiquetas en común','No shared tags');
  const notes=compositionNotes(a,b);
@@ -7,7 +7,9 @@ function comparisonReport(a,b,words){
   style:[criterionLabels.style,same(unique([...m.specific,...m.tags]))],
   genre:[criterionLabels.genre,same(m.genre)],
   tempo:[criterionLabels.tempo,a.bpm+both+b.bpm+' BPM'],
-  lyrics:[words===null?criterionLabels.lyrics:tr('Vocabulario de las letras','Lyric vocabulary'),words===null?same(m.themes):tr('Frecuencia de las palabras','Word frequency')],
+  lyrics:words!=null?[tr('Vocabulario de las letras','Lyric vocabulary'),tr('Frecuencia de las palabras','Word frequency')]:
+   m.lyricScore!=null?[criterionLabels.lyrics+' · LRCLIB',tr('Palabras, temas, fraseo y repetición de versos','Words, themes, phrasing and repeated lines')]:
+   [criterionLabels.lyrics,same(m.themes)],
   era:[criterionLabels.era,a.a.year+both+b.a.year],
   chords:[criterionLabels.chords,notes.chords],
   progression:[criterionLabels.progression,notes.progression],
@@ -15,6 +17,12 @@ function comparisonReport(a,b,words){
  };
  const included=Object.keys(captions).filter(k=>weights[k]&&m.values[k]!==null);
  const percent=m.percent;
+ const lyricNote=words!=null?tr('Los textos se comparan en este dispositivo.','Your texts are compared on this device.'):
+  !weights.lyrics?'':
+  m.lyricScore!=null?tr('Sonexo analiza las letras de LRCLIB en este dispositivo.','Sonexo analyzes lyrics from LRCLIB on this device.'):
+  loading?tr('Buscando letras en LRCLIB. Por ahora se usan las etiquetas editoriales disponibles.','Checking LRCLIB for lyrics. Available editorial tags are used for now.'):
+  a.t?tr('Falta texto para comparar las dos letras. Se usan las etiquetas editoriales disponibles.','There is too little text to compare the lyrics. Available editorial tags are used.'):
+  tr('Los temas de las letras son etiquetas editoriales.','Lyric themes are editorial tags.');
  return '<div class="scoreCard"><b>'+(percent===null?'—':percent+'%')+'</b><div><strong>'+tr('Afinidad estimada','Estimated affinity')+'</strong><small>'+included.length+tr(' de ',' of ')+Object.keys(captions).length+tr(' criterios disponibles y activos',' criteria available and enabled')+'</small></div></div>'+
  Object.entries(captions).map(([k,[name,why]])=>{
   const n=m.values[k]===null?null:Math.round(m.values[k]*100);
@@ -23,7 +31,7 @@ function comparisonReport(a,b,words){
  }).join('')+
  '<p class="note">'+tr('Promedio ponderado según tus ajustes. Los criterios sin datos se excluyen. ','A weighted average based on your settings. Criteria without data are excluded. ')+
  (a.t?tr('Los acordes representan una sección de cada tema. ','Chords represent one section of each song. '):tr('Los factores de composición usan las pistas con ficha de cada álbum. ','Composition scores use tracks with profiles on each album. '))+
- (words===null?tr('Los temas de las letras son etiquetas editoriales.','Lyric themes are editorial tags.'):tr('Los textos se comparan en este dispositivo.','Your texts are compared on this device.'))+'</p>';
+ lyricNote+'</p>';
 }
 function comparePanel(){
  let songs=Boolean(cur.t||graph.disc);
@@ -77,23 +85,35 @@ function comparePanel(){
   syncPlayer();
   for(const input of panel.querySelectorAll('.findPair'))input.oninput=input.onfocus=()=>resultsFor(input);
   if(!pair.every(Boolean)){const input=panel.querySelector('.findPair');resultsFor(input);return}
+  const id=seq,stale=()=>view!==panelVersion||seq!==id;
+  let words=null,loading=songs&&weights.lyrics&&compareLyrics(...pair)==null;
   const compare=()=>{
-   $('pairReport').innerHTML=comparisonReport(...pair,wordAffinity($('lyricA')?.value||'',$('lyricB')?.value||''));
+   if(!stale())$('pairReport').innerHTML=comparisonReport(...pair,words,loading);
   };
+  async function loadPairLyrics(){
+   for(const v of pair){
+    if(stale())return;
+    try{await getLyrics(v,stale)}catch{/* Conservar la comparación editorial si falla el proveedor. */}
+   }
+   loading=false;
+   if(words==null)compare();
+  }
   if(songs){
    compositionEditor(pair,compare);
    $('textOption').innerHTML='<details><summary>'+tr('Comparar mis textos','Compare my texts')+'</summary><p class="note">'+
-    tr('Pega los dos textos para sustituir los temas editoriales por la similitud de vocabulario. No se guardan ni se envían.',
-     'Paste both texts to compare their vocabulary instead of the editorial themes. The texts stay on your device and are never saved.')+'</p>'+
+    tr('Pega los dos textos para calcular la afinidad de las letras según la frecuencia de las palabras. No se guardan ni se envían.',
+     'Paste both texts to calculate the lyrics score using their vocabulary. The texts stay on your device and are never saved.')+'</p>'+
     pair.map((v,i)=>'<label>'+esc(v.title)+'<textarea spellcheck="false" autocomplete="off" maxlength="40000" id="lyric'+(i?'B':'A')+'"></textarea></label>').join('')+
     '<button class="primary" id="compareWords">'+tr('Calcular con mis textos','Calculate with my texts')+'</button></details>';
    $('compareWords').onclick=()=>{
-    if(wordAffinity($('lyricA').value,$('lyricB').value)===null){notify(tr('Escribe los dos textos para compararlos.','Enter both texts to compare them.'));return}
+    words=wordAffinity($('lyricA').value,$('lyricB').value);
+    if(words===null){notify(tr('Escribe los dos textos para compararlos.','Enter both texts to compare them.'));return}
     compare();$('pairReport').scrollIntoView({block:'start'});
    };
-   panel.querySelectorAll('textarea').forEach(t=>t.oninput=()=>{$('pairReport').innerHTML=comparisonReport(...pair,null)});
+   panel.querySelectorAll('textarea').forEach(t=>t.oninput=()=>{if(words!=null){words=null;compare()}});
   }
   compare();
+  if(loading)loadPairLyrics();
  }
  $('pairSongs').onclick=()=>{if(!songs){songs=true;render()}};
  $('pairAlbums').onclick=()=>{if(songs){songs=false;render()}};

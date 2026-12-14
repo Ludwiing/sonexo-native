@@ -9,6 +9,7 @@ const rel=(resource,props={})=>({type:'free streaming',url:{resource},...props})
 const item=(name,channel='ArcticMonkeysVEVO',id=video)=>({
   id:{videoId:id},snippet:{title:name,channelTitle:channel,liveBroadcastContent:'none'}
 });
+const playable=(id,status={})=>({id,status:{privacyStatus:'public',embeddable:true,uploadStatus:'processed',...status}});
 let version=0;
 async function mock(t,replies=[],key='') {
   const before=process.env.SONEXO_YOUTUBE_API_KEY;
@@ -30,7 +31,7 @@ async function mock(t,replies=[],key='') {
     await handler({method,url:'/api/youtube'+params,headers},output);
     return output;
   }
-  return {calls,get};
+  return {calls,get,handler};
 }
 
 test('YouTube rechaza entradas no válidas y no hace consultas externas',async t=>{
@@ -68,7 +69,7 @@ test('La búsqueda oficial exige la canción, el canal del artista y un video in
   const {get,calls}=await mock(t,[{recordings:[]},{items:[
     item(title,'Otra banda','abcdefg-123'),item(title+' (Live at Glastonbury)',artist,'abcdefg-124'),
     item(title+' (Remix)',artist,'abcdefg-125'),item(title+' (Cover)',artist,'abcdefg-126'),
-    item(title,artist,'not-an-id'),item(artist+' – '+title+' (Official Video)')]}],'dummy-key');
+    item(title,artist,'not-an-id'),item(artist+' – '+title+' (Official Video)')]},{items:[playable(video)]}],'dummy-key');
   const out=await get();
   assert.deepEqual(out.data,{id:video});
   assert.ok(!JSON.stringify(out).includes('dummy-key'));
@@ -95,4 +96,50 @@ test('Las peticiones concurrentes tienen presupuesto por fuente y por instancia'
   assert.ok(results.every(r=>r.data.id===null));
   assert.equal(calls.filter(c=>c.url.hostname==='www.googleapis.com').length,8);
   assert.equal(calls.filter(c=>c.url.hostname==='musicbrainz.org').length,2);
+});
+
+test('Sin clave acepta enlaces alternativos de la grabación correcta y permite solo Sites como origen externo',async t=>{
+  const {get,calls}=await mock(t,[{...row,relations:[
+    rel('https://youtu.be/'+video),rel('https://www.youtube.com/watch?v='+video),
+    rel('https://music.youtube.com/watch?v=also_valid1'),rel('https://www.youtube.com/embed/another_id2')
+  ]}]);
+  const headers={'sec-fetch-site':'cross-site',origin:'https://sonexo.chatgpt.site'};
+  const r=await get(direct,'GET',headers);
+  assert.equal(r.headers['Access-Control-Allow-Origin'],headers.origin);
+  assert.deepEqual(r.data,{id:video,alternatives:['also_valid1','another_id2']});
+  for(const origin of ['https://otherchatgpt.site','https://sonexo.chatgpt.site.evil','http://sonexo.chatgpt.site'])
+    assert.equal((await get(direct,'GET',{...headers,origin})).statusCode,403);
+  assert.equal(calls.length,1);
+});
+test('Sin clave prueba la siguiente ficha si la primera no contiene el videoclip',async t=>{
+  const next={...row,id:mbid.slice(0,-1)+'3',video:false};
+  const {get,calls}=await mock(t,[{recordings:[next,row]},row,
+    {...next,relations:[rel('https://www.youtube.com/watch?v='+video)]}]);
+  assert.deepEqual((await get()).data,{id:video});
+  assert.equal(calls.length,3);
+  assert.match(calls[0].url.searchParams.get('query'),/video:false/);
+  assert(calls[1].url.pathname.endsWith(row.id));
+});
+test('Prioriza coincidencias oficiales y verifica privacidad e inserción por lotes antes de devolver alternativas',async t=>{
+  const ids=['abcde_fg001','abcde_fg002','abcde_fg003','abcde_fg004','abcde_fg005','abcde_fg006','abcde_fg007'];
+  const {get,calls}=await mock(t,[{recordings:[]},{items:[
+    item(artist+' - '+title,'Discográfica',ids[0]),item(title,'Arctic Monkeys - Topic',ids[1]),
+    ...ids.slice(2).map(id=>item(artist+' - '+title+' (Official Music Video) [4K]',artist,id))
+  ]},{items:[
+    playable(ids[0]),playable(ids[1]),playable(ids[2],{privacyStatus:'private'}),
+    playable(ids[3],{embeddable:false}),playable(ids[4],{privacyStatus:'unlisted'}),
+    {...playable(ids[5]),contentDetails:{contentRating:{ytRating:'ytAgeRestricted'}}},playable(ids[6])
+  ]}],'dummy-key');
+  assert.deepEqual((await get()).data,{id:ids[6],alternatives:[ids[1],ids[0]]});
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url.pathname,'/youtube/v3/videos');
+  assert.equal(calls[2].url.searchParams.get('id').split(',').length,7);
+});
+test('Reconoce parámetros separados de la ruta en adaptadores de servidor y acentos del crédito',async t=>{
+  const {handler,calls}=await mock(t,[{...row,title:"God’s Plan",'artist-credit':[{name:'Drake'}],relations:[rel('https://youtu.be/'+video)]}]);
+  const result={setHeader(){},end(body){this.data=JSON.parse(body)}};
+  await handler({url:'/api/youtube',query:{title:"God's Plan",artist:'Drake',mbid},method:'GET'},result);
+  assert.equal(result.statusCode,200);assert.equal(result.data.id,video);
+  await handler({url:'/api/youtube',query:{title:['X','Y'],artist:'Drake'},method:'GET'},result);
+  assert.equal(result.statusCode,400);assert.equal(calls.length,1);
 });

@@ -143,15 +143,6 @@
   stroke: var(--accent);
 }
 
-.wide .branch {
-  stroke-width: 1.4;
-}
-
-.far .branch {
-  stroke-width: 2.2;
-  stroke-dasharray: 6 10;
-}
-
 #plane.enter .newBand .route,
 .newBand .route {
   animation: draw .52s var(--ease) both;
@@ -408,7 +399,7 @@
 
 #plane .branch:not(.muted):not(.near) {
   stroke: #cba7ae;
-  opacity: .45;
+  opacity: .23;
 }
 
 @media (pointer: coarse) {
@@ -675,10 +666,25 @@ body:has(#player:not([hidden])) #details {
   touch-action: none;
 }
 
-#plane.far .branch {
+#plane .branch {
   vector-effect: non-scaling-stroke;
-  stroke-width: .9;
+  stroke-width: calc(.8 * var(--wireScale, 1));
   stroke-dasharray: 3 5;
+}
+
+/* Las conexiones directas siguen siendo legibles aunque su órbita se
+   comprima. Las derivadas y los cruces se atenúan antes al alejarse. */
+#plane .wire:not(.indirect) {
+  --falloff: calc(1.35 - .35 * var(--wireLight, 1));
+}
+
+.wire.indirect,
+.branch {
+  --falloff: calc(var(--indirectLight, 1) * var(--bandLight, 1));
+}
+
+#plane .branch:not(.near) {
+  stroke-opacity: calc(var(--wireLight, 1) * var(--falloff));
 }
 
 #plane.far .band .node .label {
@@ -847,7 +853,7 @@ body:has(#player:not([hidden])) #details {
   fill: none;
   stroke: currentColor;
   stroke-width: calc((var(--weight) + var(--boost, 0)) * var(--wireScale, 1));
-  stroke-opacity: calc(var(--alpha) * var(--wireLight, 1));
+  stroke-opacity: calc(var(--alpha) * var(--wireLight, 1) * var(--falloff, 1));
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   transition: stroke-opacity .18s, stroke-width .18s;
