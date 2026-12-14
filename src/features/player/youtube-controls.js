@@ -158,13 +158,11 @@ const videoList=(()=>{
     const detail=[row.title||v.title,row.channel].filter(Boolean).join(' · ');
     return '<option value="'+i+'"'+(row.id===id?' selected':'')+'>'+(i+1)+' · '+esc(detail)+'</option>';
    }).join('')+'</select></label>':'';
-  const search=tr('Buscar en YouTube','Search YouTube');
   const tip=tr('Continuar desde aquí en la app de YouTube. El segundo plano requiere Premium.',
    'Continue from here in the YouTube app. Background play requires Premium.');
   box.innerHTML='<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
    '" aria-label="'+tip+'">'+ic('share')+'<span>'+tr('Segundo plano ↗','Background play ↗')+'</span></a>'+
-   picker+'<a href="'+esc(youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer" aria-label="'+
-   search+'" title="'+search+'">'+ic('search')+'<span>'+tr('Buscar','Search')+'</span></a>';
+   picker;
   box.onchange=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    const choice=rows[Number(e.target.value)];
@@ -172,12 +170,8 @@ const videoList=(()=>{
   };
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
-   const link=e.target.closest('a');
-   if(link){
-    if(link.classList.contains('youtubeBackground'))youtubePlayback.openExternal(link);
-    else youtubePlayback.pause();
-    return;
-   }
+   const link=e.target.closest('a.youtubeBackground');
+   if(link)youtubePlayback.openExternal(link);
   };
  }
  function show(v,rows,id){

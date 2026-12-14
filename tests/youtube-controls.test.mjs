@@ -130,7 +130,7 @@ test('Videos mantiene un motivo legible y el reintento manual respeta la canció
  assert.deepEqual(calls,['song','close',[0,1,false,true]]);
 });
 
-test('Segundo plano abre el video activo mientras Buscar solo pausa el visor',()=>{
+test('Segundo plano abre el video activo sin mostrar Buscar',()=>{
  const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
  const youtubePlayback={url:'https://www.youtube.com/watch?v=yKNxeF4KMsY',search:()=>'/search',
   openExternal:link=>calls.push(link),pause:()=>calls.push('pause')};
@@ -139,9 +139,10 @@ test('Segundo plano abre el video activo mientras Buscar solo pausa el visor',()
  const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
  list.show(v,[], 'yKNxeF4KMsY');
  assert.match(box.innerHTML,/youtubeBackground.*youtube.com\/watch.*Premium.*Segundo plano ↗/);
- const open={classList:{contains:cls=>cls==='youtubeBackground'}},search={classList:{contains:()=>false}};
- for(const link of [open,search])box.onclick({target:{closest:()=>link}});
- assert.deepEqual(calls,[open,'pause']);
+ assert.doesNotMatch(box.innerHTML,/Buscar|Search|\/search/);
+ const open={};
+ box.onclick({target:{closest:selector=>selector==='a.youtubeBackground'?open:null}});
+ assert.deepEqual(calls,[open]);
 });
 
 test('Si falla también el visor estándar se ofrecen alternativas sin repetir el mismo reintento',async()=>{
@@ -163,6 +164,8 @@ test('El selector del visor permite cambiar a la décima opción y muestra el vi
  const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
  const rows=Array.from({length:10},(_,i)=>({title:'Version '+i,id:'ID'+i,channel:'Channel'}));
  list.show(v,rows,'ID2');
+ assert.doesNotMatch(box.innerHTML,/Buscar|Search|\/search/);
+ assert.match(box.innerHTML,/<\/select><\/label>$/);
  assert.match(box.innerHTML,/Video 3 \/ 10/);
  assert.match(box.innerHTML,/<option value="2" selected>3 · Version 2 · Channel/);
  assert.equal(box.innerHTML.match(/<option /g).length,10);
