@@ -128,8 +128,8 @@ const youtubePlayback=(()=>{
  function options(v){
   const row=cached(v),details=row?.details;
   return [...new Set([...idsOf(v),...(row?.suggestions||[])])].map(id=>{
-   const info=details?.get(id);
-   return {id,title:info?.title||v.title,channel:info?.channel||'',url:watch(id)};
+   const info=details?.get(id),fallback=catalogVideoInfo.get(id);
+   return {id,title:info?.title||fallback?.title||v.title,channel:info?.channel||fallback?.channel||'',url:watch(id)};
   });
  }
  async function candidates(v,owner={},refresh=false){

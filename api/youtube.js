@@ -1,6 +1,6 @@
 // El servidor resuelve identificadores y metadatos públicos. La reproducción y la
 // comprobación de disponibilidad corresponden al iframe oficial de YouTube.
-import {catalogVideos,videoIdentity,videoText as normalize} from '../src/data/youtube.js';
+import {catalogVideoInfo,catalogVideos,videoIdentity,videoText as normalize} from '../src/data/youtube.js';
 
 const recordingId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const videoId = /^[\w-]{11}$/;
@@ -343,7 +343,7 @@ export default async function handler(req,res) {
   const {song,details,exclude}=input;
   const publicOnly=!process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   const bundled=publicOnly?catalogVideos(song).filter(id=>!exclude.has(id))
-    .map(id=>({id,title:label(input.displayTitle),channel:''})):[];
+    .map(id=>({id,...(catalogVideoInfo.get(id) || {title:label(input.displayTitle),channel:''})})):[];
   function respond(candidates,suggestions){
     if(candidates.length&&!exclude.size){
       res.setHeader('Cache-Control','public, max-age=300');

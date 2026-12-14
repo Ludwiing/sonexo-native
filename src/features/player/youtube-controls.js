@@ -75,6 +75,7 @@ async function showVideoOptions(v,version,offer,refresh=false){
  const warning=emptySearch&&choices?heading:issue?'<div class="videoReason">'+heading+'<p>'+esc(videoFailureText(issue))+'</p>'+
   '<button type="button" class="chip" data-video-retry>'+retryLabel+'</button></div>':'';
  // Mostrar primero los videos que se pueden probar en el reproductor.
+ const order=new Map(options.map((row,i)=>[row.id,i+1]));
  options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
  box.scrollTop=0;
@@ -82,9 +83,9 @@ async function showVideoOptions(v,version,offer,refresh=false){
   const unavailable=failed.has(id);
   const caption=title||v.title;
   const repeated=options.some((item,j)=>i!==j&&(item.title||v.title)===caption&&item.channel===channel);
-  const videoTitle=repeated?caption+' · '+tr('Opción ','Option ')+(i+1):caption;
+  const videoTitle=repeated?caption+' · '+tr('Opción ','Option ')+order.get(id):caption;
   if(unavailable)return '<a class="videoOption" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+
-   ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+tr('Abrir en YouTube ↗','Open on YouTube ↗')+'</small></span></a>';
+   ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+(channel?esc(channel)+' · ':'')+tr('Abrir en YouTube ↗','Open on YouTube ↗')+'</small></span></a>';
   const note=url===current?tr('Video actual','Current video'):channel||'YouTube';
   return '<button type="button" class="videoOption" data-index="'+i+'">'+
    ic('youtube')+'<span><b>'+esc(videoTitle)+'</b><small>'+esc(note)+'</small></span>'+ic('play')+'</button>';

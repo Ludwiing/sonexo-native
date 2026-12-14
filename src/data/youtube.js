@@ -502,6 +502,68 @@ const youtubePicks=[
   ["Arctic Monkeys","505","KfEEm4Zx-EU"],
 ];
 
+// Fichas públicas ya comprobadas. Permiten identificar las versiones
+// en el móvil antes de reproducirlas, sin una petición por alternativa.
+const catalogVideoInfo=new Map([
+  ["zzCGlkpn3Vc",{"title":"Martin Garrix - This Dream Of You (Lyrics)","channel":"WaveMusic"}],
+  ["e1wuXSQFbQ0",{"title":"Martin Garrix - This Dream of You","channel":"Colorave Records"}],
+  ["nV2_ehKrjHg",{"title":"This Dream Of You","channel":"Martin Garrix - Topic"}],
+  ["Pe_170rl0XI",{"title":"Ytram & Elderbrook - Fire (Official Video) @Ytram","channel":"Martin Garrix"}],
+  ["HutrjE2GLcM",{"title":"Fire (with Elderbrook)","channel":"Martin Garrix - Topic"}],
+  ["SpIgOm5vFkE",{"title":"Martin Garrix & Zedd - Follow (Official Video)","channel":"Martin Garrix"}],
+  ["kHDoNY3d3UU",{"title":"Follow","channel":"Martin Garrix - Topic"}],
+  ["QX21I1LhlJo",{"title":"Martin Garrix & Sentinel feat. Bonn - Hurricane (Official Video)","channel":"Martin Garrix"}],
+  ["WOs7XrWpqCE",{"title":"Hurricane","channel":"Martin Garrix - Topic"}],
+  ["kGT73GcwhCU",{"title":"Martin Garrix feat. Bono & The Edge - We Are The People [UEFA EURO 2020 Song] (Official Video)","channel":"Martin Garrix"}],
+  ["VjPXdubfIG8",{"title":"We Are The People (Official UEFA EURO 2020 Song)","channel":"Martin Garrix - Topic"}],
+  ["67auoS0oMzU",{"title":"Martin Garrix & U2 - Fireflies (Official Video)","channel":"Martin Garrix"}],
+  ["GdMOmi27vSM",{"title":"Martin Garrix & U2 - Fireflies (Official Audio)","channel":"Martin Garrix"}],
+  ["Sf9NZF5qBak",{"title":"Martin Garrix & Ed Sheeran - Repeat It (Official Video)","channel":"Martin Garrix"}],
+  ["oIwKImnWZBU",{"title":"Martin Garrix, Ed Sheeran - Repeat It (Lyrics)","channel":"WaveMusic"}],
+  ["G00dmXhboaw",{"title":"Martin Garrix - Catharina (Official Video)","channel":"Martin Garrix"}],
+  ["IQhkoEX-ju4",{"title":"Catharina","channel":"Martin Garrix - Topic"}],
+  ["tEFjpcNpQeU",{"title":"Martin Garrix & Aitana - Not Giving Up On Us (Official Video)","channel":"Martin Garrix"}],
+  ["9Qpe2qlERWY",{"title":"Drake - Dust","channel":"DrakeVEVO"}],
+  ["cdpofb3Pzx8",{"title":"Dust","channel":"Drake - Topic"}],
+  ["YhUqxWR4mnE",{"title":"Drake - Whisper My Name","channel":"DrakeVEVO"}],
+  ["m1R221hG4J8",{"title":"Whisper My Name","channel":"Drake - Topic"}],
+  ["SD4yRDY9mek",{"title":"Drake - Janice STFU","channel":"DrakeVEVO"}],
+  ["ipOSrQNrp1U",{"title":"Drake, Future, Molly Santana - Ran To Atlanta","channel":"DrakeVEVO"}],
+  ["KrKeZZafngg",{"title":"Ran To Atlanta","channel":"Drake - Topic"}],
+  ["MoR47PedfaU",{"title":"Drake - shabang","channel":"DrakeVEVO"}],
+  ["alREBKH_AJg",{"title":"Shabang","channel":"Drake - Topic"}],
+  ["XSiEA19SeNE",{"title":"Make Them Pay","channel":"Drake - Topic"}],
+  ["bpD-JVy2zV4",{"title":"Drake - Burning Bridges","channel":"DrakeVEVO"}],
+  ["x9vAtL3ghUI",{"title":"Burning Bridges","channel":"Drake - Topic"}],
+  ["JffHTWti1es",{"title":"Drake - National Treasures","channel":"DrakeVEVO"}],
+  ["sfDPlxAQ_vM",{"title":"National Treasures","channel":"Drake - Topic"}],
+  ["IrOTmo_OTUo",{"title":"B’s On The Table","channel":"Drake - Topic"}],
+  ["weU76DGHKU0",{"title":"DRAKE - WHAT DID I MISS","channel":"Drake"}],
+  ["85stUoBMbcY",{"title":"What Did I Miss?","channel":"Drake - Topic"}],
+  ["QW29Ly55Kvs",{"title":"Drake - Plot Twist","channel":"DrakeVEVO"}],
+  ["XLjHztmFhnQ",{"title":"Plot Twist","channel":"Drake - Topic"}],
+  ["Q8eOdXdSxJQ",{"title":"2 Hard 4 The Radio","channel":"Drake - Topic"}],
+  ["Nq5bP2RdZ6A",{"title":"Drake - Make Them Remember","channel":"DrakeVEVO"}],
+  ["OzSX0r2JJ_Q",{"title":"Make Them Remember","channel":"Drake - Topic"}],
+  ["4mROydqA2zg",{"title":"Drake - Little Birdie","channel":"DrakeVEVO"}],
+  ["e3Td8oVfhjs",{"title":"Drake - Don’t Worry","channel":"DrakeVEVO"}],
+  ["fH5j1LX4C-U",{"title":"Don’t Worry","channel":"Drake - Topic"}],
+  ["6xQgI_e9VMg",{"title":"Firm Friends","channel":"Drake - Topic"}],
+  ["nZttjylChnI",{"title":"Firm Friends","channel":"Drake - Topic"}],
+  ["rThDEqJsRtk",{"title":"Drake - Make Them Know","channel":"DrakeVEVO"}],
+  ["mGUjVbsYG6E",{"title":"No. 1 Party Anthem","channel":"Arctic Monkeys - Topic"}],
+  ["dtr8sYswtKM",{"title":"Arctic Monkeys - No. 1 Party Anthem","channel":"LatinHype"}],
+  ["ZM8mlA_P8-I",{"title":"Goodbye Weekend","channel":"Mac DeMarco - Topic"}],
+  ["cGNZGp1BaMA",{"title":"Let My Baby Stay","channel":"Mac DeMarco - Topic"}],
+  ["9aYa921BMmQ",{"title":"Mac DeMarco - Let my baby stay //LYRICS//","channel":"Honeybear"}],
+  ["wCA7Rq0EBU4",{"title":"Mac DeMarco -Treat Her Better","channel":"Migalhas Podcast"}],
+  ["wUiFHn2hPdc",{"title":"Treat Her Better","channel":"Mac DeMarco - Topic"}],
+  ["gipRnqwAKl4",{"title":"Aventura - Perdí el control","channel":"edson xls"}],
+  ["gF29nDtTvbs",{"title":"Aventura - Perdi el control ( Letra) 💔","channel":"Andrew Diamante A"}],
+  ["_No8J08lGnQ",{"title":"Year One, One Ufo","channel":"M83 - Topic"}],
+  ["50iOSG8aZ14",{"title":"M83 - Year One, One UFO [Music Video]","channel":"Psybrations"}],
+]);
+
 // Las tiendas pueden mover el invitado entre título e intérprete. Solo
 // separar créditos explícitos, conservando subtítulos y versiones.
 const videoText = value => String(value ?? '').normalize('NFKD').toLowerCase()
@@ -546,4 +608,4 @@ const catalogVideos=(()=>{
   };
 })();
 
-export {videoIdentity,videoText,catalogVideos};
+export {videoIdentity,videoText,catalogVideos,catalogVideoInfo};

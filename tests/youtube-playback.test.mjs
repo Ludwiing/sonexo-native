@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
-import {videoIdentity,catalogVideos} from '../src/data/youtube.js';
+import {videoIdentity,catalogVideos,catalogVideoInfo} from '../src/data/youtube.js';
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
@@ -49,7 +49,7 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,window,document,overlay,videoIdentity,catalogVideos,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  $,clean,window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
@@ -1152,5 +1152,18 @@ test('El pase a YouTube desde el visor minimizado respeta el avance y evita una 
  assert.equal(link.href,watch(video)+'&t=180s');
  $('youtubeMaximize').onclick();
  assert.equal(p.calls.filter(x=>x==='play').length,1);
+ api.stop();
+});
+
+test('El visor distingue las opciones de Garrix por canal desde el inicio sin buscar metadatos',async()=>{
+ const {api,callbacks,requests}=setup();
+ const song={artist:'Martin Garrix',title:'This Dream of You',t:'This Dream of You',a:{}};
+ let rows;
+ callbacks.options=options=>{rows=options};
+ await api.play(song,callbacks);
+ assert.equal(requests.length,0);
+ assert.equal(api.url,watch('zzCGlkpn3Vc'));
+ assert.deepEqual(rows.map(x=>x.channel),['WaveMusic','Colorave Records','Martin Garrix - Topic']);
+ assert.match(rows[0].title,/Lyrics/);
  api.stop();
 });

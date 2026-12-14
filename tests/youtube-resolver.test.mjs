@@ -519,3 +519,11 @@ test('Una reedición sin video propone el original solo para elección manual y 
   assert.deepEqual((await get('?artist=Other&title=Arkangel+%28Live%29&details=1')).data,{id:null});
   assert.deepEqual((await get('?artist=Thornhill&title=Arkangel+Live&details=1')).data,{id:null});
 });
+
+test('Las alternativas de This Dream of You se identifican aun sin clave ni red',async t=>{
+  const {get,calls}=await mock(t);
+  const {data}=await get('?title=This+Dream+of+You&artist=Martin+Garrix&details=1');
+  assert.deepEqual(data.candidates.map(x=>x.channel),['WaveMusic','Colorave Records','Martin Garrix - Topic']);
+  assert.equal(data.candidates[0].id,data.id);
+  assert.equal(calls.length,0);
+});
