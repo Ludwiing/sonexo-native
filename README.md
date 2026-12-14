@@ -425,6 +425,10 @@ Las pruebas de [expansión](tests/branch-performance.test.mjs), [proyección](te
 
 ## Reproducción y cuentas
 
+El marcador del reproductor permite guardar la canción que suena o la galaxia visible con su nombre y sus conexiones. Si la pista ya está guardada, puedes quitarla sin borrar las galaxias.
+
+Al recargar una pestaña con audio activo, Sonexo recupera la galaxia y solicita la reproducción desde la posición anterior. El navegador puede pedir otro toque en ▶. Si pausas o cierras el reproductor antes de recargar, se mantiene el inicio habitual. La recuperación se guarda solo en esa pestaña, por separado para cada perfil.
+
 Pulsa ▶ en una canción para escucharla o en un álbum para recorrer sus pistas en orden. En **Tu música** eliges el servicio que usará el [reproductor](src/features/player/player.js) para el mapa, las playlists y Affinity Loop. La barra identifica la fuente junto al artista. El [panel de cuentas](src/features/account/account.js) recuerda el servicio elegido en este navegador e intenta recuperar la sesión al abrir Sonexo.
 
 ### Fragmentos de iTunes
@@ -468,8 +472,6 @@ En la aplicación instalada en vertical, la barra inferior reserva hasta 12 px a
 El [visor](src/services/youtube-playback.js) abre el primer video disponible con sonido. Si el navegador bloquea el inicio, pulsa **Reproducir con sonido**. Este botón también aparece si el visor queda preparado o pausado al inicio sin notificar un bloqueo. Sonexo respeta los cambios de volumen durante la canción. El selector bajo el video reúne las [opciones](src/features/player/youtube-controls.js) disponibles y permite cambiar de versión sin perder la cola. Los títulos y los canales se aprovechan cuando ya están disponibles en los resultados.
 
 Si hay resultados, se inicia el primer video disponible, incluso si el título o el canal difieren. Las fuentes públicas aceptan títulos parecidos, errores de escritura y otras ediciones. Si YouTube rechaza un video antes de que empiece la reproducción, Sonexo prueba las alternativas en orden, con un máximo de cinco intentos. Una pausa o una elección manual detienen el cambio automático. **Otro video** busca entre cinco y diez opciones distintas cuando estén disponibles. Se pueden obtener menos en grabaciones poco documentadas. Si se agotan los videos, aparece un aviso y se prueba el fragmento de Apple Music sin cambiar de pista. **Videos** permite reintentar o elegir otra versión. Si también falla el fragmento, Affinity Loop intenta la siguiente canción disponible.
-
-El **ojo** junto al volumen deja visible el video con una pequeña asa para moverlo. Oculta la barra superior de Sonexo y conserva el audio y la posición de reproducción. Vuelve a pulsarlo para recuperar el tamaño anterior.
 
 **Minimizar** reduce el visor a los [200 × 200 píxeles que requiere YouTube](https://developers.google.com/youtube/iframe_api_reference#Requirements). La barra de controles queda encima. El mismo video sigue sonando con su volumen actual. Si lo habías pausado, permanece en pausa. Arrastra el asa de seis puntos con el dedo o el ratón, o tócala para cambiar de esquina. Al arrastrar el video, la letra lo acompaña. La barra de reproducción queda centrada al pie de la pantalla, sobre el menú en teléfonos verticales. En horizontal con poco espacio se centra en la zona libre junto al video. Con el teclado, enfoca el asa y usa las flechas. **Mayúsculas** amplía el paso. **Maximizar** restaura el visor y **Cerrar** detiene la reproducción.
 

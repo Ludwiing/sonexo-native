@@ -1519,57 +1519,15 @@ test('Una pista nueva en iPhone no hereda pantalla completa ni el botón de la p
  api.stop();
 });
 
-test('El ojo conserva el mismo iframe visible, el audio, la pausa y la posición, con y sin PiP',async()=>{
- for(const supported of [true,false])for(const paused of [true,false])for(const mini of [true,false]){
-  const {api,window,document,$,callbacks,players,timers,events}=setup();
-  window.innerWidth=supported?1440:390;
-  let opens=0;
-  if(supported)window.documentPictureInPicture={requestWindow:async()=>{opens++}};
-  await api.play(track,callbacks);
-  const p=players[0],eye=$('playerEye'),dock=$('youtubeDock');
-  assert(eye.hidden);
-  p.ready();p.state(1);
-  if(mini)$('youtubeSize').onclick();
-  if(paused)p.state(2);
-  const count=p.calls.length,before=timers.size;
-  for(let i=0;i<3;i++){
-   $(mini?'playerEye':'youtubeEye').onclick();
-   assert(!dock.hidden);assert(api.floating);assert(dock.classList.compactVideo);
-   assert.equal(document.activeElement,eye);
-   assert.equal(eye['aria-expanded'],'false');
-   assert.equal($('youtubeFrame').children[0],p.frame);
-   assert.equal(p.calls.length,count);
-   eye.onclick();
-   assert(!dock.hidden);assert(!dock.classList.compactVideo);
-   assert.equal(eye['aria-expanded'],'true');
-   assert.equal(api.floating,mini);
-   assert.equal(timers.size,before);
-  }
-  assert.equal(players.length,1);assert.equal(opens,0);
-  assert.equal(p.calls.length,count);
-  eye.onclick();
-  api.seek(.5);assert.deepEqual(p.calls.at(-1),[120,true]);
-  if(!paused){
-   p.getCurrentTime=()=>127;
-   for(const timer of [...timers])timer();
-   assert.deepEqual(events.at(-1),['progress',127/240,240]);
-  }
-  api.stop();assert(eye.hidden);assert(dock.hidden);
-  assert(!dock.classList.compactVideo);
- }
-});
-
-test('La canción siguiente recupera el visor normal al salir del modo compacto',async()=>{
- const {api,players,callbacks,$}=setup();
+test('Recargar distingue la pausa del oyente de la pausa automática al ocultarse la pestaña',async()=>{
+ const {api,callbacks,players,listeners,document}=setup();
  await api.play(track,callbacks);
- players[0].ready();players[0].state(1);
- $('playerEye').onclick();
- api.stop();assert($('playerEye').hidden);
- api.assign(other,watch(custom));await api.play(other,callbacks);
- players[1].ready();players[1].state(1);
- assert(!$('youtubeDock').hidden);
- assert(!$('youtubeDock').classList.compactVideo);
- assert.equal($('playerEye')['aria-expanded'],'true');
- assert(!api.floating);
- api.stop();
+ const [p]=players;p.ready();p.state(1);
+ assert(api.reloadPlaying);
+ document.hidden=true;listeners.visibilitychange();p.state(2);
+ assert(api.reloadPlaying);
+ document.hidden=false;listeners.visibilitychange();p.state(1);
+ api.pause();assert(!api.reloadPlaying);
+ p.state(2);document.hidden=true;listeners.visibilitychange();assert(!api.reloadPlaying);
+ api.stop();assert(!api.reloadPlaying);
 });

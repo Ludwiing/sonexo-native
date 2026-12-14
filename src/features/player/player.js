@@ -59,7 +59,6 @@ function refreshPlayerLanguage(){
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
  if(typeof videoList!=='undefined')videoList.translate();
- youtubePlayback.syncEye?.();
  const frame=$('youtubeFrame').querySelector('iframe');
  if(frame&&currentSample)frame.title=currentSample.title+' · '+currentSample.artist+tr(' en YouTube',' on YouTube');
  syncPlayer();
@@ -125,9 +124,9 @@ function syncPlayer(){
  if(typeof idleOrbit!=='undefined')idleOrbit.sync();
  if(typeof audioSessionControls!=='undefined')audioSessionControls.sync();
 }
-let seeking=false;
+let seeking=false,playbackFraction=0,resumeFraction=0;
 function resetAudio(handoff,nextVideo){
- seeking=false;
+ seeking=false;resumeFraction=0;
  if(typeof idleOrbit!=='undefined')idleOrbit.cancelSeek();
  cancelPreviewPlan();
  if(awaitingVideo){awaitingVideo=false;videoList.closeOffer()}
@@ -253,7 +252,7 @@ function showPlayer(title,album){
   loadArt(cover);
  }
 }
-async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null){
+async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null,startFraction=null){
  if(!queue[index])return stopSample();
  fullProblem='';previewIssue=issue;
  if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
@@ -263,6 +262,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
   !(typeof pendingService!=='undefined'&&pendingService)&&
   !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
  resetAudio(handoff,nextVideo);let token=sampleRequest;
+ resumeFraction=startFraction??0;
  singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  showPlayer(v.title,v.a);
@@ -331,7 +331,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
       $('storeLink').href=provider.url||v.a.url;
       $('storeLink').hidden=!validUrl($('storeLink').href);
       $('storeLink').textContent=names[playbackSource()];
-      credit(v);syncPlayer();followPlayback();
+      credit(v);syncPlayer();followPlayback(startFraction!==null);
      },
      pause(){if(valid()){streamPlaying=false;syncPlayer()}},
      volume(value){if(valid()&&typeof playerTools!=='undefined')playerTools.volumeChanged(value)},
@@ -443,11 +443,11 @@ async function playSample(v){
  playQueue(a.tracks.map(t=>item(a,t)),v.id);
 }
 bindPreview();
-function followPlayback(){
+function followPlayback(restored=false){
  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
   openLyricReader(currentSample,true);
  if(typeof rememberListen==='function')rememberListen(currentSample);
- if(!loopOn&&streaming?.service==='soundcloud'&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
+ if(!loopOn&&streaming?.service==='soundcloud'&&!restored&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
  loopMotion.begin();
@@ -464,6 +464,7 @@ function playbackEnded(){
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el
 // tramo recorrido si cambió, incluso al arrastrar o saltar de canción.
 function updateSeek(value){
+ playbackFraction=value/100;
  const seek=$('seek');
  seek.value=value;
  const played=seek.value+'%';
@@ -472,6 +473,13 @@ function updateSeek(value){
 function setPlaybackPosition(fraction,seconds){
  // Un aviso del proveedor puede traer la posición anterior al arrastre.
  if(seeking)return;
+ // Los SDK solo aceptan el salto una vez conocida la duración.
+ if(resumeFraction&&seconds>0&&Number.isFinite(seconds)){
+  fraction=resumeFraction;resumeFraction=0;
+  if(typeof idleOrbit!=='undefined')idleOrbit.seek(fraction);
+  if(streaming)streaming.seek(fraction);
+  else audio.currentTime=seconds*fraction;
+ }
  updateSeek(fraction*100);
  if(loopOn&&streaming)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
@@ -499,6 +507,7 @@ seekBar.onchange=seekBar.onpointerup=seekBar.onpointercancel=seekBar.onlostpoint
  seeking=false;
 };
 seekBar.oninput=()=>{
+ resumeFraction=0;
  updateSeek(seekBar.value);
  const f=seekBar.value/100;
  if(typeof idleOrbit!=='undefined')idleOrbit.seek(f);

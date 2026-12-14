@@ -67,3 +67,10 @@
 .miniCover.core { width: 23%; z-index: 1; box-shadow: 0 0 0 1px #060610, 0 0 0 2px var(--red), 0 0 17px #ff326044 }
 .miniCover.lead { width: 15%; box-shadow: 0 0 0 1.5px var(--gold), 0 0 10px #ffcc604d }
 .miniCover img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit }
+
+#saveOnlySong .art { flex: none; width: 54px; border-radius: 12px }
+#saveOnlySong:hover { background: #ffffff12 }
+.saveMapHeader { display: flex; align-items: center; gap: 12px; text-align: left }
+.saveMapHeader .galaxyShot { flex: none; width: min(32%,104px); border-radius: 10px }
+.saveMapHeader > span:last-child { min-width: 0 }
+.saveMapHeader small { display: block; overflow-wrap: anywhere }

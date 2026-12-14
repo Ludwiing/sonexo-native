@@ -1,7 +1,7 @@
 nodes.addEventListener('click',ev=>{
  const node=ev.target.closest('.node');if(!node)return;
  const j=Number(node.dataset.i),v=j<0?cur:graph.records[j]?.v;if(!v)return;
- if(ev.target.closest('.fav')){cancelClick();toggleSave(v);return}
+ if(ev.target.closest('.fav')){cancelClick();if(v.t)galaxies.saveChoice(v);else toggleSave(v);return}
  if(ev.target.closest('#seeTracks')){
   cancelClick();
   if(graph.disc)openRecord(v);else expandAlbum(item(v.a));

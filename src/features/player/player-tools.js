@@ -5,13 +5,13 @@ const playerTools=(()=>{
  start.onclick=()=>playSample(track());
  $('playerAlbum').onclick=()=>expandAlbum(item(track().a));
  $('playerShare').onclick=()=>galaxies.panelView(track());
- bookmark.onclick=()=>toggleSave(track());
+ bookmark.onclick=()=>galaxies.saveChoice(track());
  function syncSave(){
   const v=track();
   if(!v?.t)return;
   const saved=isSaved(v);
   bookmark.setAttribute('aria-pressed',String(saved));
-  bookmark.title=saved?tr('Quitar de guardados','Remove from saved'):tr('Guardar canción','Save song');
+  bookmark.title=saved?tr('Canción guardada · Opciones de guardado','Song saved · Save options'):tr('Guardar canción o galaxia','Save song or galaxy');
   bookmark.setAttribute('aria-label',bookmark.title);
  }
 

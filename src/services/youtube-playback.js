@@ -659,7 +659,7 @@ const youtubePlayback=(()=>{
      run.ready=true;
      clearTimeout(run.watchdog);
      if(transfer){
-      presentation.bind(true);
+      bindPip(true);
       try{
        if(Number.isFinite(transfer.volume))e.target.setVolume?.(transfer.volume);
        if(transfer.muted)e.target.mute?.();
@@ -800,41 +800,7 @@ const youtubePlayback=(()=>{
   active:()=>current,externalUrl,openExternal,
   openWindow:openPip,windowActive:()=>!!pip
  });
- const {guide:showPipGuide}=presentation;
- const eye=$('playerEye'),windowEye=$('youtubeEye'),dock=$('youtubeDock');
- let compact=false,wasFloating=false;
- function syncEye(enabled=!!current?.started){
-  const label=compact?tr('Restaurar visor de YouTube','Restore YouTube player'):
-   tr('Reducir video sin pausar','Shrink video without pausing');
-  for(const button of [eye,windowEye]){
-   button.hidden=!enabled;
-   button.title=label;
-   button.setAttribute('aria-label',label);
-   button.setAttribute('aria-expanded',String(!compact));
-  }
- }
- // Solo cambia la presentación. Mantener el iframe visible y en su sitio
- // en el DOM evita reiniciar el audio y perder el gesto de inicio en iOS.
- function compactView(on){
-  if(on===compact)return;
-  if(on)wasFloating=floatingVideo.active;
-  compact=on;
-  dock.classList.toggle('compactVideo',on);
-  floatingVideo.set(on||wasFloating);
- }
- function bindPip(on){
-  presentation.bind(on);
-  if(!on)compactView(false);
-  syncEye(on);
- }
- function toggleEye(){
-  if(!current?.started||current.ended||opening)return;
-  if(pip)return closePip(true);
-  eye.focus({preventScroll:true});
-  compactView(!compact);
-  syncEye();
- }
- eye.onclick=windowEye.onclick=toggleEye;
+ const {bind:bindPip,guide:showPipGuide}=presentation;
  let pip,opening;
  function nativePresentation(run){
   return document.hidden&&run.started&&
@@ -984,7 +950,7 @@ const youtubePlayback=(()=>{
  $('youtubeMaximize').onclick=maximize;
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,getVolume,setVolume,syncEye,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
+  play,stop,pause,resumeAudio,seek,getVolume,setVolume,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   // Consultar el visor sin iniciar ni interrumpir una reproducción.
@@ -996,6 +962,10 @@ const youtubePlayback=(()=>{
    return [manual.get(k),playing,...idsOf(v)].find(id=>valid(id)&&!failed.includes(id))||'';
   },
   connect:async()=>true,resume:async()=>true,disconnect:stop,connected:true,
+  get reloadPlaying(){
+   if(pip)return pip.playing;
+   return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
+  },
   get buffering(){return current?.stall!=null},
   get floating(){return floatingVideo.active},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}

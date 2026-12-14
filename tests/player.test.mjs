@@ -85,7 +85,7 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {loopMotion,playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
+ return {playAt,loopMotion,playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
@@ -692,4 +692,22 @@ test('SoundCloud conserva su cola aunque YouTube automático esté activo y acom
  assert.equal(moves.at(-1)[0],rows[1].id);
  $('prevAudio').onclick();assert.equal(current(),rows[0]);assert.equal(videos.length,0);
  $('closeAudio').onclick();
+});
+
+test('Al recargar, el salto se aplica una vez al recibir la duración y respeta un arrastre manual',async()=>{
+ const {playAt,playQueue,tracks,calls,seek,$}=setup();
+ playQueue(tracks,'disc');
+ await playAt(0,1,false,false,null,null,.43);
+ const {cb}=calls.at(-1);
+ cb.progress(0,0);
+ assert.deepEqual(seek,[]);
+ cb.progress(0,200);
+ cb.progress(.45,200);
+ assert.deepEqual(seek,[.43]);
+ await playAt(0,1,false,false,null,null,.7);
+ $('seek').value=25;
+ $('seek').oninput();
+ $('seek').onchange();
+ calls.at(-1).cb.progress(.26,200);
+ assert.deepEqual(seek,[.43,.25]);
 });

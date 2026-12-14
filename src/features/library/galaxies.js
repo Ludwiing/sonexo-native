@@ -21,6 +21,10 @@ const galaxies=(()=>{
  function decodeTrack(track){
   const [source,t,artist,title,year,art,store,genres]=track;
   if(track.length===2)return item(byId.get(source),t);
+  if(/^sc-\d+$/.test(source)&&typeof soundcloudLibrary!=='undefined'){
+   const local=soundcloudLibrary.find(source);
+   if(local?.t===t&&local.artist===artist)return local;
+  }
   const numeric=/^[1-9]\d{0,14}$/.test(source);
   const id=numeric?source:'shared-'+clean(artist)+'-'+clean(title);
   const known=byId.get(id);
@@ -94,7 +98,14 @@ const galaxies=(()=>{
   notify(tr('Este enlace de galaxia está incompleto.','This galaxy link is incomplete.'));
   return false;
  }
- function panelView(v=cur){
+ function visibleRoot(song){
+  return cur?.t&&!graph?.atlas&&!graph?.disc?cur:song;
+ }
+ function saveChoice(song){
+  if(!song?.t)return;
+  panelView(visibleRoot(song),song);
+ }
+ function panelView(v=cur,song=null){
   const data=snapshot(v);
   if(!data||!valid(data))return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
   const title=v.title+' · '+v.artist;
@@ -102,13 +113,20 @@ const galaxies=(()=>{
   const existing=list.find(x=>JSON.stringify(x.data)===JSON.stringify(data));
   const suggested=existing?.title||galaxyCards.suggestion(data,list);
   const share=navigator.share?'<button class="primary" id="nativeShare">'+ic('share')+tr('Compartir enlace','Share link')+'</button>':'';
-  showPanel(tr('Tu galaxia','Your galaxy'),'share','<div class="libraryPanel"><div class="galaxySong">'+
-    picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div>'+
-    galaxyCards.preview({data,layout})+'<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
+  const heading=song?tr('¿Qué quieres guardar?','What would you like to save?'):tr('Tu galaxia','Your galaxy');
+  const songButton=song?'<button id="saveOnlySong" class="profileEntry">'+picture(song.a)+
+   '<span><b>'+(isSaved(song)?tr('Quitar canción de guardados','Remove saved song'):tr('Guardar canción','Save song'))+'</b>'+
+   '<small>'+esc(song.title+' · '+song.artist)+'</small></span>'+ic('bookmark')+'</button>':'';
+  const preview=galaxyCards.preview({data,layout});
+  const shareTools=song?'':'<div class="galaxySong">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div>'+
+   preview+'<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
-    share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
-    '<input id="galaxyUrl" aria-label="URL" readonly hidden><form id="saveGalaxyForm"><label>'+tr('Nombre de la galaxia','Galaxy name')+
-    '<input name="title" id="galaxyName" maxlength="80" value="'+esc(suggested)+'"></label>'+
+   share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
+   '<input id="galaxyUrl" aria-label="URL" readonly hidden>';
+  const mapHeader=song?'<div class="saveMapHeader">'+preview+'<span><b>'+tr('Galaxia','Galaxy')+'</b><small>'+esc(title)+'</small></span></div>':'';
+  showPanel(heading,song?'bookmark':'share','<div class="libraryPanel">'+songButton+shareTools+
+   '<form id="saveGalaxyForm">'+mapHeader+'<label>'+tr('Nombre de la galaxia','Galaxy name')+
+   '<input name="title" id="galaxyName" maxlength="80" value="'+esc(suggested)+'"></label>'+
     '<button class="chip" type="submit" id="saveGalaxy">'+ic('bookmark')+
     (existing?tr('Actualizar galaxia','Update galaxy'):tr('Guardar galaxia','Save galaxy'))+'</button></form>'+
     '<button class="smallLink" id="myGalaxies">'+tr('Ver mis galaxias','View my galaxies')+'</button><small role="status" id="galaxyStatus"></small></div>');
@@ -127,7 +145,10 @@ const galaxies=(()=>{
    if(!field||status!==$('galaxyStatus'))return;
    field.value=href;field.hidden=false;field.focus();field.select();
   }
-  $('copyGalaxy').onclick=async()=>{
+  if(song)$('saveOnlySong').onclick=()=>{
+   dismiss();toggleSave(song);
+  };
+  if(!song)$('copyGalaxy').onclick=async()=>{
    const ready=url();
    try{
     if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
@@ -150,6 +171,9 @@ const galaxies=(()=>{
    $('galaxyName').value=name;
    const maps=galaxyCards.records().filter(row=>JSON.stringify(row.data)!==JSON.stringify(data));
    const ok=save('galaxies',[{title:name,data,layout},...maps])&&await profileSession.flush();
+   if(song&&ok&&status===$('galaxyStatus')){
+    dismiss();notify(tr('Galaxia guardada · ','Galaxy saved · ')+name);return;
+   }
    status.textContent=ok?(profileSession.name?tr('Guardada en tu cuenta.','Saved to your account.'):
     tr('Guardada en este dispositivo.','Saved on this device.')):tr('No se pudo guardar.','Could not save.');
    if(!ok)button.disabled=false;
@@ -157,5 +181,5 @@ const galaxies=(()=>{
   };
   $('myGalaxies').onclick=()=>libraryPanel();
  }
- return {panelView,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
+ return {panelView,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
 })();

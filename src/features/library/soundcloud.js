@@ -96,5 +96,9 @@ const soundcloudLibrary=(()=>{
    }
   };
  }
- return {open,list};
+ function find(id){
+  const track=tracks.get(id.slice(3));
+  if(track)return song(track);
+ }
+ return {open,list,find};
 })();

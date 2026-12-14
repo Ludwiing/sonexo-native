@@ -21,13 +21,17 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='0')fit();
 });
 countVisit();
-const chartReady=startChart();
+let restoredPlayback;
+const chartReady=startChart(()=>restoredPlayback=playbackReload.restore());
 const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
-if(!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
+if(!restoredPlayback&&!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
 window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
 restoreService();
 resumeTransfer();
-if(shortGalaxy)galaxies.fromShortLink().then(loaded=>automaticVideo.start(Promise.resolve(),loaded));
+if(restoredPlayback){
+ automaticVideo.start(chartReady,false);
+ playbackReload.resume(restoredPlayback);
+}else if(shortGalaxy)galaxies.fromShortLink().then(loaded=>automaticVideo.start(Promise.resolve(),loaded));
 else automaticVideo.start(chartReady);
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.

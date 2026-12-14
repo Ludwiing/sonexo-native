@@ -99,7 +99,7 @@ function prepareChartSong() {
   const next=pickChartEntry(missing);
   if(next)resolveTop(next).catch(()=>{});
 }
-function startChart() {
+function startChart(restorePlayback) {
   for (const a of seasonalTracks) {
     a.topicTrack=a.tracks[0];
     const record=addAlbum(a);
@@ -130,7 +130,8 @@ function startChart() {
         chartSongs.set(chartKey(row),song);
     }
   }
-  readyChartSong();
+  const restored=restorePlayback?.();
+  if(!restored)readyChartSong();
   const initial=renderId,camera=explorer3d.revision,request=sampleRequest;
   const endpoint=location.hostname.endsWith('.chatgpt.site')?
     'https://sonexo-music.vercel.app/api/chart':'./api/chart';
@@ -144,6 +145,7 @@ function startChart() {
       }
       // Un cambio de puesto solo actualiza la insignia. No volver a sortear
       // ni reiniciar el reproductor al recibir la lista del día.
+      if(restored)return;
       const active=homeChart.tracks.find(row=>chartKey(row)===chartKey(topChart));
       if(active&&(active.rank!==topChart.rank||topChart.date!==homeChart.date)){
         topChart={...active,date:homeChart.date};

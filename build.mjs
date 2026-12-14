@@ -105,6 +105,7 @@ const scripts = [
   'features/library/galaxy-cards.js',
   'features/account/profile.js',
   'features/player/player-tools.js',
+  'features/player/reload.js',
   'main.js',
 ];
 
