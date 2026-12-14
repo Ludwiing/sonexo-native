@@ -42,7 +42,7 @@ function loopMorph(from,to,pose){
   angle:Math.atan2(x,-y)*180/Math.PI,blend:loopEase((mix-.18)/.64),outline:[]};
  if(!liquid)return result;
  const low=Math.min(-a,d-b),high=Math.max(a,d+b);
- const soft=Math.min(.39,Math.min(a,b)*1.1)*loopEase(d/.5);
+ const soft=Math.min(.24,Math.min(a,b)*.84)*loopEase(d/.5);
  const top=[],bottom=[];
  // Muestreo más denso en los extremos verticales de la curva.
  for(let i=0;i<=72;i++){
@@ -76,10 +76,16 @@ function paintLiquid(center,el,shape){
    layer.append(copy);
    return copy;
   });
+  // Las dos texturas desenfocadas rellenan únicamente la unión entre
+  // las portadas. No se aplica un filtro a todo el mapa.
+  const bridge=document.createElement('span');
+  bridge.className='liquidBridge';
+  for(const image of images)bridge.append(image.cloneNode(true));
+  layer.prepend(bridge);
   center.querySelector('.unit').append(layer);
-  liquidPair={old,next,layer,images};
+  liquidPair={old,next,layer,images,bridge};
  }
- const {layer,images:[first,second]}=liquidPair;
+ const {layer,bridge,images:[first,second]}=liquidPair;
  const pct=n=>(50+25*n).toFixed(3)+'%';
  layer.style.clipPath='polygon('+shape.outline.map(([x,y])=>pct(x)+' '+pct(y)).join(',')+')';
  layer.style.background='linear-gradient('+shape.angle+'deg,'+(old.style.getPropertyValue('--c1')||'#292536')+','+(next.style.getPropertyValue('--c2')||'#50394a')+')';
@@ -88,9 +94,16 @@ function paintLiquid(center,el,shape){
  first.style.width=50*shape.a*bleed+'%';
  second.style.width=50*shape.b*bleed+'%';
  second.style.left=pct(shape.dx);second.style.top=pct(shape.dy);
- const edge=9-65*shape.blend;
+ bridge.style.left=pct(shape.dx/2);bridge.style.top=pct(shape.dy/2);
+ bridge.lastElementChild.style.opacity=shape.blend;
+ // Recortar la textura en coordenadas radiales antes de llegar a la
+ // esquina de la foto. Así no queda una arista recta dentro del cuello.
+ const fade=loopEase((1-shape.blend)/.34);
+ const radial='radial-gradient(circle closest-side,black '+(100-27*fade)+'%,transparent '+(120-20*fade)+'%)';
+ first.style.webkitMaskImage=first.style.maskImage=radial;
+ const edge=6-65*shape.blend;
  const mask='linear-gradient('+shape.angle+'deg,transparent '+edge+'%,black '+(edge+45)+'%)';
- second.style.webkitMaskImage=second.style.maskImage=mask;
+ second.style.webkitMaskImage=second.style.maskImage=radial+','+mask;
  layer.hidden=false;layer.style.opacity=shape.alpha;
 }
 
