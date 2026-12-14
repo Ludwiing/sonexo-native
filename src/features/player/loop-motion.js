@@ -18,10 +18,36 @@ function loopPose(fraction,from,to,duration) {
  const {outgoing}=loopEnvelope(f,duration);
  // Reservar la última parte del trayecto para el fundido. Al llegar, la
  // velocidad es cero y la portada entrante mide exactamente lo que la central.
- const travel=1-(1-.67*f)*outgoing;
+ // Antes del fundido, dejar sitio para ambas portadas incluso en órbitas cortas.
+ const distance=Math.hypot(to.x-from.x,to.y-from.y);
+ const gap=(to.s+from.s)*.55;
+ const approach=Math.min(.67,.8*Math.max(0,1-gap/Math.max(1,distance))+.05);
+ const travel=1-(1-approach*f)*outgoing;
  return {x:(to.x-from.x)*travel,y:(to.y-from.y)*travel,travel,
   scale:1+(to.s/from.s-1)*(1-(1-.2*f)*outgoing),outgoing,
   caption:Math.max(0,Math.min(1,(.68-f)/.2))};
+}
+
+// Deformación en el eje que une las portadas. Una matriz simétrica
+// estira en esa dirección sin girar las imágenes ni sus controles.
+function loopMorph(from,to,pose){
+ const dx=from.x-to.x,dy=from.y-to.y,d=Math.hypot(dx,dy);
+ const x=d?dx/d:1,y=d?dy/d:0;
+ const mix=1-pose.outgoing;
+ const radius=(to.s+from.s*pose.scale)/2;
+ const separation=d*(1-pose.travel)/radius;
+ const contact=loopEase((1.35-separation)/.85);
+ const pulse=4*mix*(1-mix);
+ const stretch=pulse*(.055+.12*contact);
+ const a=1+stretch*x*x,b=stretch*x*y,c=1+stretch*y*y;
+ return {
+  matrix:'matrix('+[a,b,b,c].map(v=>v.toFixed(4)).join(',')+',0,0)',
+  angle:(Math.atan2(x,-y)*180/Math.PI).toFixed(2)+'deg',
+  blend:contact*pulse,
+  opacity:1-loopEase((mix-.2)/.8),
+  rim:1-loopEase(mix/.36),
+  round:20*pulse
+ };
 }
 
 // Formatos de routes() y mapCamera(): M…C… y M…Q…. Se corrigen también
@@ -110,7 +136,7 @@ const loopMotion=(()=>{
   el.style.removeProperty('--arrival-scale');
   el.style.removeProperty('--arrival-label');
   el.classList.remove('loopIncoming');
-  plane.style.removeProperty('--loop-out');
+  if(binding.outgoing<1)clearMorph();
   plane.classList.remove('loopFading');
   center.classList.remove('loopOutgoing');
   wire.classList.remove('loopPull');
@@ -152,6 +178,12 @@ const loopMotion=(()=>{
   wire.classList.add('loopPull');
   return {el,center,from,to,wire,edges};
  }
+ function clearMorph(){
+  plane.style.removeProperty('--loop-out');
+  for(const node of [binding.el,binding.center])
+   for(const key of ['matrix','angle','blend','opacity','rim','round'])
+    node.style.removeProperty('--loop-'+key);
+ }
  function paint(f){
   if(offscreen()||typeof motion!=='undefined'&&motion.suspended)return;
   if(!canMove()){release();return}
@@ -164,10 +196,21 @@ const loopMotion=(()=>{
   el.style.setProperty('--arrival-scale',pose.scale.toFixed(4));
   el.style.setProperty('--arrival-label',pose.caption.toFixed(3));
   if(binding.outgoing!==pose.outgoing){
+   const wasFading=binding.outgoing<1;
    binding.outgoing=pose.outgoing;
    plane.classList.toggle('loopFading',pose.outgoing<1);
-   if(pose.outgoing<1)plane.style.setProperty('--loop-out',pose.outgoing.toFixed(4));
-   else plane.style.removeProperty('--loop-out');
+   if(pose.outgoing<1){
+    const shape=loopMorph(from,to,pose);
+    plane.style.setProperty('--loop-out',pose.outgoing.toFixed(4));
+    for(const node of [el,binding.center]){
+     node.style.setProperty('--loop-matrix',shape.matrix);
+     node.style.setProperty('--loop-rim',shape.rim.toFixed(4));
+     node.style.setProperty('--loop-round',shape.round.toFixed(2)+'%');
+    }
+    el.style.setProperty('--loop-angle',shape.angle);
+    el.style.setProperty('--loop-blend',shape.blend.toFixed(4));
+    binding.center.style.setProperty('--loop-opacity',shape.opacity.toFixed(4));
+   }else if(wasFading)clearMorph();
   }
   for(const e of edges)updateEdge(e,e.move(pose));
  }

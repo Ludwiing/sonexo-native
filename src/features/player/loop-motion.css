@@ -61,3 +61,27 @@
   from { opacity: 0 }
   to { opacity: 1 }
 }
+
+/* Las dos siluetas se alargan en el eje de contacto. El borde de la
+   portada entrante se difumina sobre la saliente y recupera su nitidez. */
+#plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
+  transform: var(--loop-matrix) !important;
+  transition: none;
+}
+#plane.loopFading .node.loopOutgoing .coverlink > .art {
+  opacity: var(--loop-opacity);
+  scale: calc(.86 + .14 * var(--loop-out));
+  box-shadow: 0 0 0 4px rgb(20 21 26 / var(--loop-rim)),
+    0 0 0 6px rgb(251 55 80 / var(--loop-rim)), 0 0 38px #fb375034;
+}
+#plane.loopFading .band .node.loopIncoming .coverlink > .art {
+  outline-color: transparent;
+  box-shadow: 0 0 0 4px rgb(255 200 89 / var(--loop-rim)), 0 0 30px #ffbc4521;
+  --seam: linear-gradient(var(--loop-angle), rgb(0 0 0 / calc(1 - var(--loop-blend))), #000 82%);
+  -webkit-mask-image: var(--seam);
+  mask-image: var(--seam);
+}
+#plane.loopFading .node.loopIncoming .winner { opacity: var(--loop-rim); pointer-events: none }
+[data-covers]:not([data-covers="round"]) #plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
+  border-radius: calc(clamp(6px, var(--s) * .08, 12px) + var(--loop-round));
+}
