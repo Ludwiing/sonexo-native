@@ -6,17 +6,38 @@
     <meta name="theme-color" content="#121214">
     <meta
       name="description"
-      content="Encuentra canciones similares en el mapa musical de Sonexo. Explora álbumes, artistas y géneros en 3D y ajusta las recomendaciones por ritmo, letra o estilo."
+      content="Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra."
     >
     <meta name="referrer" content="no-referrer">
     <meta name="google-site-verification" content="ERiTMdoPmQEcQ3Q-RzRW6oO9Ag6Ty03ahUluUFFP8BA">
     <title>Sonexo — Mapa musical para descubrir canciones similares</title>
     <link rel="canonical" href="https://www.sonexo.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Sonexo">
+    <meta property="og:title" content="Sonexo — Mapa musical para descubrir canciones similares">
+    <meta property="og:description" content="Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.">
+    <meta property="og:url" content="https://www.sonexo.app/">
+    <meta property="og:image" content="https://www.sonexo.app/assets/sonexo-512.png">
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebSite",
+        "@id": "https://www.sonexo.app/#website",
         "name": "Sonexo",
+        "alternateName": "Sonexo.app",
+        "description": "Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.",
+        "image": "https://www.sonexo.app/assets/sonexo-512.png",
+        "sameAs": "https://github.com/sr3m/sonexo",
+        "about": {
+          "@type": "WebApplication",
+          "name": "Sonexo",
+          "url": "https://www.sonexo.app/",
+          "applicationCategory": "MultimediaApplication",
+          "operatingSystem": "Web",
+          "browserRequirements": "JavaScript",
+          "isAccessibleForFree": true,
+          "inLanguage": ["es", "en"]
+        },
         "url": "https://www.sonexo.app/",
         "inLanguage": ["es", "en"]
       }
@@ -149,6 +170,11 @@
         <div id="results" hidden>
           <div id="matches" role="listbox" aria-label="Resultados musicales"></div>
           <div id="searchMsg" role="status" hidden></div>
+          <nav class="guideLinks" aria-label="Guías de Sonexo">
+            <a href="/canciones-similares" data-href-en="/en/find-similar-songs">Canciones similares</a>
+            <a href="/artistas-similares" data-href-en="/en/similar-artists">Artistas similares</a>
+            <a href="/apps-para-descubrir-musica" data-href-en="/en/music-discovery-apps">Apps para descubrir música</a>
+          </nav>
         </div>
       </div>
     </header>
@@ -158,6 +184,7 @@
       <h1 class="sr">Sonexo — Mapa musical para descubrir canciones similares</h1>
       <noscript>
         <p>Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.</p>
+        <a href="/apps-para-descubrir-musica">Apps para descubrir música</a>
       </noscript>
       <div id="stage">
         <div id="plane">

@@ -21,9 +21,30 @@ document.addEventListener('keydown',ev=>{
 });
 countVisit();
 const chartReady=startChart();
+openGuideExample();
 restoreService();
 resumeTransfer();
 automaticVideo.start(chartReady);
+
+// Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
+// Solo las búsquedas de las guías pueden iniciarse desde un fragmento.
+function openGuideExample(){
+ if(location.search||!location.hash)return;
+ const example=new Map([
+  ['#ejemplo=obsesion',['Obsesión Aventura']],
+  ['#ejemplo=blinding-lights',['Blinding Lights The Weeknd']],
+  ['#ejemplo=bachata-rosa',['Bachata Rosa Juan Luis Guerra']],
+  ['#ejemplo=ojitos-lindos',['Ojitos Lindos Bad Bunny']],
+  ['#ejemplo=aventura',['Aventura','artists']],
+  ['#ejemplo=the-weeknd',['The Weeknd','artists']],
+  ['#ejemplo=bachata',['Bachata','genres']]
+ ]).get(location.hash);
+ if(!example)return;
+ const [term,kind]=example;
+ if(kind)enterNetwork(kind,'');
+ query.value=term;
+ openMusicSearch();
+}
 
 // Solo páginas públicas del dominio principal. No medir devoluciones de OAuth,
 // búsquedas ni cambios de canción. Una transición del mapa no es una visita.

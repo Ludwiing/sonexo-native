@@ -14,8 +14,12 @@ let language=resolveLanguage(languageMode,navigator);
 function tr(es,en){return language==='en'?en:es}
 
 const interfaceText={
+ 'Guías de Sonexo':'Sonexo guides',
+ 'Canciones similares':'Similar songs',
+ 'Artistas similares':'Similar artists',
+ 'Apps para descubrir música':'Music discovery apps',
  'Sonexo — Mapa musical para descubrir canciones similares':'Sonexo — Discover similar songs on an interactive music map',
- 'Encuentra canciones similares en el mapa musical de Sonexo. Explora álbumes, artistas y géneros en 3D y ajusta las recomendaciones por ritmo, letra o estilo.':'Find similar songs on the Sonexo music map. Explore albums, artists and genres in 3D and fine-tune your recommendations by rhythm, lyrics or style.',
+ 'Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.':'Sonexo is a music discovery app with an interactive 3D map. Find similar songs and artists, explore albums and compare rhythm, harmony and lyrics.',
  'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
  'Letra':'Lyrics',
  'Sonexo, volver al mapa inicial':'Sonexo, return to the starting map',
@@ -45,6 +49,9 @@ const interfaceText={
 // resultados. No se observa el DOM ni se recorre el mapa durante los gestos.
 function staticLabels(root){
  const bindings=[];
+ function bindLink(link,es,en){
+  bindings.push(()=>link.setAttribute('href',tr(es,en)));
+ }
  function bind(node,field,value){
   if(!Object.hasOwn(interfaceText,value))return;
   const en=interfaceText[value];
@@ -52,6 +59,8 @@ function staticLabels(root){
   else bindings.push(()=>{node.nodeValue=tr(value,en)});
  }
  for(const el of root.querySelectorAll('*')){
+  const englishLink=el.getAttribute('data-href-en');
+  if(englishLink)bindLink(el,el.getAttribute('href'),englishLink);
   for(const field of ['aria-label','title','placeholder'])bind(el,field,el.getAttribute(field));
   for(const child of el.childNodes)if(child.nodeType===3)bind(child,null,child.nodeValue);
  }

@@ -1675,3 +1675,38 @@ body:has(#results:not([hidden])) main:after {
     align-self: center;
   }
 }
+
+/* Dejar todo el espacio a los resultados al escribir una consulta. */
+#searchZone:has(#query:not(:placeholder-shown)) .guideLinks {
+  display: none;
+}
+
+.guideLinks {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  border-top: 1px solid var(--line);
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.9;
+}
+
+.guideLinks a {
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line);
+}
+
+.guideLinks a:is(:focus-visible, :hover) {
+  color: var(--ink);
+  text-decoration-color: var(--accent);
+}
+
+main noscript a {
+  display: block;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}

@@ -29,7 +29,52 @@ test('La portada, los datos estructurados y el sitemap identifican el mismo domi
   assert.equal(site.url, home);
   assert.match(files['robots.txt'], /^User-agent: \*\s+Allow: \/$/m);
   assert.ok(files['robots.txt'].includes('Sitemap: ' + home + 'sitemap.xml'));
-  assert.deepEqual([...files['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), [home]);
+  assert.equal(site['@id'], home+'#website');
+  assert.equal(site.about.name, site.name);
+  assert.equal(site.about.url, site.url);
+  assert.match(html, /name="google-site-verification" content="[^"]+"/);
+  assert.ok(files['sitemap.xml'].includes('<loc>'+home+'</loc>'));
+});
+
+test('Las guías enlazan las dos versiones, sus ejemplos y las páginas canónicas del sitemap', () => {
+  const files=compile(), origin='https://www.sonexo.app';
+  const paths=[
+    ['/apps-para-descubrir-musica','/en/music-discovery-apps'],
+    ['/canciones-similares','/en/find-similar-songs'],
+    ['/artistas-similares','/en/similar-artists']
+  ];
+  const urls=[...files['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+  assert.deepEqual(urls.sort(),['/',...paths.flat()].map(path=>origin+path).sort());
+  const titles=new Set(), descriptions=new Set();
+  for (const [es,en] of paths) {
+    assert.ok(files['index.html'].includes('href="'+es+'" data-href-en="'+en+'"'));
+    for (const [lang,path] of Object.entries({es,en})) {
+      const html=files[path.slice(1)+'.html'];
+      assert.ok(html.includes('<html lang="'+lang+'">'));
+      assert.doesNotMatch(html,/noindex|undefined/);
+      assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]+)"/g)].map(m=>m[1]), [origin+path]);
+      for(const [code, route] of Object.entries({es,en,'x-default':es})) {
+        assert.ok(html.includes('rel="alternate" hreflang="'+code+'" href="'+origin+route+'"'));
+      }
+      const page=JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
+      assert.equal(page.url, origin+path);
+      assert.equal(page.isPartOf['@id'], origin+'/#website');
+      assert.ok(html.includes('<h1>'+page.name+'</h1>'));
+      assert.ok(html.includes('<title>'+page.name+' | Sonexo</title>'));
+      assert.ok(html.includes('name="description" content="'+page.description+'"'));
+      titles.add(page.name);
+      descriptions.add(page.description);
+      checkedPath(html.match(/rel="stylesheet" href="([^"]+)"/)[1], files);
+      const examples=[...html.matchAll(/href="\/(#ejemplo=[a-z-]+)"/g)];
+      assert.equal(examples.length,3);
+      for(const [,hash] of examples)assert.ok(files['assets/sonexo.js'].includes("'"+hash+"'"));
+      for(const [,href] of html.matchAll(/href="(\/[^"#]*)"/g)){
+        assert.ok(urls.includes(origin+href)||files[new URL(href,origin).pathname.slice(1)],href);
+      }
+    }
+  }
+  assert.equal(titles.size,6);
+  assert.equal(descriptions.size,6);
 });
 
 test('La página carga su CSS, JS y logo por separado', () => {

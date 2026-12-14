@@ -26,6 +26,16 @@ Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6
 | Por qué una canción se oye como fragmento | [Reproducción y cuentas](#reproducción-y-cuentas) · [Configuración](#configuración-del-proyecto) |
 | Cómo modificar o desplegar la aplicación | [Arquitectura](#organización-del-proyecto) · [API](#api-del-servidor) · [Pruebas](#pruebas-y-diagnóstico) |
 
+## Guías para descubrir música
+
+| Español | English |
+| --- | --- |
+| [Apps para descubrir música](https://www.sonexo.app/apps-para-descubrir-musica) | [Music discovery apps](https://www.sonexo.app/en/music-discovery-apps) |
+| [Buscar canciones similares](https://www.sonexo.app/canciones-similares) | [Find similar songs](https://www.sonexo.app/en/find-similar-songs) |
+| [Explorar artistas similares](https://www.sonexo.app/artistas-similares) | [Explore similar artists](https://www.sonexo.app/en/similar-artists) |
+
+Las guías se pueden leer sin JavaScript. Los ejemplos abren una búsqueda en la app. La compilación genera el HTML y el [sitemap](https://www.sonexo.app/sitemap.xml) a partir de [las mismas rutas](guides/content.mjs).
+
 ## Idioma y navegación
 
 La [cabecera](src/styles/header.css) centra los modos entre la marca y los botones circulares. Puedes leer el nombre de cada acción al pasar el cursor, pulsarla o enfocarla con el teclado. Según el espacio disponible, algunas acciones pasan a **Más opciones**, la lupa despliega el buscador y el selector **Tipo de mapa** reúne las cuatro vistas. En un teclado, pulsa `/` para buscar. El campo busca artistas en **Artistas**, géneros en **Géneros** y títulos o intérpretes en los mapas de canciones y álbumes.

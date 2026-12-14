@@ -1,5 +1,6 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {guideFiles} from './guides/render.mjs';
 import {Script} from 'node:vm';
 import {createHash} from 'node:crypto';
 
@@ -165,7 +166,7 @@ export function compile() {
   const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
   const files = {
     'robots.txt': source('robots.txt'),
-    'sitemap.xml': source('sitemap.xml'),
+    ...guideFiles(),
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
     'assets/sonexo-squircle.svg': logo,
     'assets/sonexo.svg': logo,
@@ -192,9 +193,10 @@ export function compile() {
 export function build() {
   const files = compile();
   const dist = new URL('./dist/', import.meta.url);
-  mkdirSync(new URL('assets/', dist), {recursive: true});
   for (const [file, content] of Object.entries(files)) {
-    writeFileSync(new URL(file, dist), content);
+    const destination = new URL(file, dist);
+    mkdirSync(new URL('.', destination), {recursive: true});
+    writeFileSync(destination, content);
   }
   console.log('Sonexo · ' + Object.keys(files).length + ' archivos en ' + fileURLToPath(dist));
 }
