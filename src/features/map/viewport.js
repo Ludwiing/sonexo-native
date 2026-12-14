@@ -30,6 +30,17 @@ function setQuickMap(active){
 }
 
 const maxMagnification=()=>explorer3d.enabled?4:2.4;
+// Actualizar solo el SVG y solo con cambios de escala. Por encima del 100 %
+// el plano completo ya crece por CSS, compensamos esa ampliación del trazo.
+let lastWireZoom;
+function syncWireZoom(){
+ if(zoom===lastWireZoom)return;
+ lastWireZoom=zoom;
+ const style=$('wires').style;
+ const scale=zoom<1?.4+.6*Math.sqrt(zoom):1+.16*Math.log2(zoom);
+ style.setProperty('--wireScale',(scale/Math.max(1,zoom)).toFixed(4));
+ style.setProperty('--wireLight',(.56+.44*scale).toFixed(4));
+}
 // El nivel es logarítmico. La escala CSS del mapa nunca se aproxima a cero.
 function setTransform(continuous=false){
  if(mapFrame){cancelAnimationFrame(mapFrame);mapFrame=0}
@@ -55,6 +66,7 @@ function setTransform(continuous=false){
  }
  if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
  if(graph){showBranches(continuous);explorer3d.render()}
+ syncWireZoom();
  const badge=$('zoomVal');
  const caption=level<7.5?Math.round(zoom*100)+'%':tr('N ','L ')+Math.round(level);
  if(badge.textContent!==caption)badge.textContent=caption;

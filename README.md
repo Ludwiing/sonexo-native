@@ -61,14 +61,14 @@ Puedes cambiar el puerto con la variable de entorno `PORT`. Para conservar la ac
 
 En Safari para iPhone o iPad, abre https://www.sonexo.app, pulsa Compartir y elige **Añadir a pantalla de inicio**. Deja activa la opción de abrir como app web si aparece. En Android, usa **Añadir a pantalla de inicio** o **Instalar aplicación** desde el menú de Chrome. Los accesos ya creados pueden conservar el icono anterior. Añade el nuevo y verifica que funcione antes de retirar el anterior. La aplicación requiere conexión.
 
-La [onda orbital](src/assets/sonexo-squircle.svg) y sus cuatro extremos se dibujan en blanco sobre el degradado de la cabecera. La pestaña conserva el recorte transparente y los accesos de inicio llevan fondo oscuro. El [nombre en minúsculas](src/assets/sonexo-wordmark.svg) usa seis letras vectoriales propias. El navegador aplica el color de texto mediante una máscara y conserva «sonexo» como texto si el motor no admite máscaras. La compilación genera una variante verde para Spotify. Al cambiar el dibujo, actualiza también los PNG de inicio, `src/assets/favicon.ico` y las dos versiones blancas del logotipo para GitHub.
+La cabecera y la pestaña del navegador usan el mismo SVG con la [onda orbital](src/assets/sonexo-squircle.svg) y sus cuatro extremos en blanco. El degradado cambia a verde con Spotify. Para navegadores sin soporte de iconos SVG, `src/assets/favicon.ico` incluye el símbolo blanco sobre rojo a 16, 32, 48 y 64 píxeles. Los accesos de inicio conservan el diseño en negativo sobre fondo oscuro. El [nombre en minúsculas](src/assets/sonexo-wordmark.svg) usa seis letras vectoriales propias. El navegador aplica el color de texto mediante una máscara y conserva «sonexo» como texto si el motor no admite máscaras. Al cambiar el dibujo, actualiza también los PNG de inicio, el ICO y las dos versiones blancas del logotipo para GitHub.
 
 ## Cómo explorar
 
 1. La pantalla de inicio muestra el número uno de la lista diaria global de Spotify con su fuente y fecha. La insignia abre el ranking. El logo vuelve a ese mapa.
 2. Busca una canción, artista o álbum. En la red, un clic centra la portada. Con el dedo, el primer toque sobre una canción afín muestra su ficha y el siguiente sobre la misma portada la lleva al centro. La reproducción continúa. Un doble clic o doble toque en un álbum despliega las pistas numeradas, cada una con una recomendación cuando hay datos suficientes.
-3. Arrastra para moverte y aléjate para descubrir nuevas ramas. En un álbum, cada pista y su recomendación comparten la misma dirección. Las vistas [Artistas y Géneros](#explorar-por-género-y-artista) abren sus propios mapas. Elige una rama para centrarla y pulsa el nodo central o **Canciones** debajo de él para consultar sus pistas.
-4. Las conexiones directas más afines ocupan los lugares más próximos al centro en la vista frontal. El grosor de una rama indica su fuerza dentro del nivel. Al pasar el cursor, usar Tab o tocar una canción indirecta puedes consultar la afinidad con el centro y con la canción de su rama. La estrella y la línea dorada identifican la mejor conexión directa que cumple los criterios. Pulsa **Mayor afinidad** para ver los motivos y hasta cinco alternativas con sus porcentajes.
+3. Arrastra para moverte y aléjate para descubrir nuevas ramas. En un álbum, cada pista y su recomendación comparten la misma dirección. Las vistas [Artistas y Géneros](#explorar-por-género-y-artista) abren sus propios mapas. Pulsa un artista para desplegar su árbol o el botón **Canciones** para consultar la lista.
+4. Las conexiones directas más afines ocupan los lugares más próximos al centro en la vista frontal. Cuanto mayor es la afinidad, más grueso y visible es el enlace. Al alejar el mapa se afina para reducir los cruces visuales. Al pasar el cursor, usar Tab o tocar una canción indirecta puedes consultar la afinidad con el centro y con la canción de su rama. La estrella y la línea dorada identifican la mejor conexión directa que cumple los criterios. Pulsa **Mayor afinidad** para ver los motivos y hasta cinco alternativas con sus porcentajes.
 5. En **Comparar**, elige dos canciones o dos álbumes. Puedes cambiar ambos títulos. Los resultados se separan por criterio y muestran cuántos intervienen. Ajusta su importancia con el botón de controles del mapa.
 6. Pulsa ▶ para escuchar. En un álbum sigue el orden del disco. **Playlist similar** prepara hasta 15 pistas con su porcentaje respecto al título de partida, evita duplicados, permite quitar canciones y cambiar el nombre. La última selección queda en **Guardados**.
 7. Con una canción en el centro, pulsa **Shuffle Affinity** para renovar las recomendaciones sin interrumpir la reproducción. También está en el menú del celular. La mezcla favorece las canciones afines que todavía no has visto y la variedad de artistas. Conserva la canción central, el origen y los pesos elegidos. Cambia la selección mediante un sorteo ponderado, sin reentrenar un modelo ni alterar las puntuaciones. **Restaurar afinidad** recupera las conexiones originales incluso después de varias mezclas. **Mapa anterior** retrocede una mezcla. En el celular también puedes restaurar desde **Más opciones**.
@@ -76,7 +76,7 @@ La [onda orbital](src/assets/sonexo-squircle.svg) y sus cuatro extremos se dibuj
 
 ### Navegación en 3D
 
-En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. El halo se atenúa en las portadas pequeñas o parcialmente ocultas. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
+En 2D y 3D hay una nébula difuminada, polvo y estrellas. Al alejar el mapa, aparece una capa tenue de humo y las portadas reflejan suavemente el color de su paleta. Al ocultarse los nombres, la imagen se desenfoca levemente para formar el halo. Al acercarse o enfocar la portada vuelve la nitidez. El zoom por sí solo no reduce la opacidad de la carátula. El fondo y el humo comparten dos texturas pequeñas y se detienen durante los gestos. En **3D** las órbitas tenues dibujan brazos en espiral. Las portadas más lejanas pierden opacidad y la canción central mira siempre al frente. El polvo galáctico sigue el movimiento de la cámara. Puedes desactivar las estrellas fugaces y el resto de la animación en **Ajustar afinidad → Animar el fondo y las conexiones**.
 
 | Acción | Control |
 | --- | --- |
@@ -101,7 +101,7 @@ Sonexo descarta ediciones anteriores y busca la grabación por título y artista
 
 ### Los tres artistas de Billboard
 
-Al entrar en **Artistas**, [Sonexo](src/features/map/affinity-tabs.js) abre el primer puesto de [Billboard Artist 100](https://www.billboard.com/charts/artist-100/). La flecha junto a **Canciones** recorre los tres puestos. La insignia enlaza con la fuente e indica el puesto y la semana. La edición de respaldo del **12 de diciembre de 2026** incluye a Olivia Rodrigo, Morgan Wallen y Ella Langley. La palabra **archivo** identifica una edición guardada.
+Desde una canción, **Artistas** abre el mapa del intérprete y **Géneros** abre el de su estilo. Vuelve a pulsar la pestaña activa para ir al índice general. En la vista general de artistas, [Sonexo](src/features/map/affinity-tabs.js) abre el primer puesto de [Billboard Artist 100](https://www.billboard.com/charts/artist-100/). La flecha junto a **Canciones** recorre los tres puestos. La insignia enlaza con la fuente e indica el puesto y la semana. La edición de respaldo del **12 de diciembre de 2026** incluye a Olivia Rodrigo, Morgan Wallen y Ella Langley. La palabra **archivo** identifica una edición guardada.
 
 [El servidor](api/artists.js) consulta la lista semanal con un límite de cuatro segundos. Comprueba la fecha, los puestos del 1 al 3 y que los tres nombres sean distintos. Si falla la consulta o llega una edición anterior, conserva el último corte válido de esa instancia. El navegador puede reutilizar la respuesta cinco minutos. Vercel puede conservar una respuesta verificada seis horas y servirla una hora más mientras la actualiza. El respaldo tiene una vigencia de cinco minutos en la caché de Vercel.
 
@@ -179,6 +179,8 @@ Los pesos son relativos. Duplicarlos todos sin superar el límite deja intacto e
 | Armonía | 35 | 25 | 20 | 5 | 5 | 85 | 100 | 60 |
 | Letra | 35 | 40 | 15 | 100 | 10 | 10 | 20 | 10 |
 | Estilo | 100 | 85 | 25 | 10 | 15 | 10 | 20 | 10 |
+
+El [filtro de idioma musical](src/core/song-language.js) es independiente de la traducción de la interfaz. En **Ajustar afinidad**, elige cualquier idioma, el mismo de la pista de referencia, español, inglés o cualquiera de estos dos. La selección se guarda en el navegador. Se usan los datos declarados, una tabla local y, para ciertos títulos externos, indicios del título y el alfabeto. Es una estimación que puede fallar en canciones multilingües o con títulos cortos. Las instrumentales y las pistas sin idioma conocido se omiten con un filtro activo. El ajuste general las admite.
 
 Los perfiles cambian las comparaciones entre canciones, entre álbumes y entre los repertorios de dos artistas. El árbol de géneros conserva su organización editorial.
 
@@ -280,6 +282,14 @@ El [buscador contextual](src/features/search/network-search.js) reconoce nombres
 
 **Artistas.** Puedes recorrer los tres puestos de Billboard, seguir un intérprete relacionado o buscar por nombre. El buscador muestra resultados locales y, a partir de dos caracteres sin una coincidencia exacta, consulta iTunes tras 550 ms de inactividad. La carátula del nodo pertenece a uno de sus discos. El número de canciones corresponde al repertorio disponible en la sesión.
 
+#### Reproducciones y top de cada artista
+
+Al pulsar un artista, o **Top 10** debajo del intérprete actual, se despliega un [árbol](src/features/map/artist-tree.js). El orden se lee de izquierda a derecha, por filas de dos, cuatro y cuatro portadas. El número indica la posición y las líneas entre puestos organizan la vista. **Artistas afines** vuelve a su red. Al alejar el mapa, cada canción busca una conexión musical propia. Si dos pistas proponen el mismo tema, la de mayor afinidad elige primero y la otra busca una alternativa. Solo se dibujan conexiones con candidatos válidos. La estrella distingue la afinidad musical, independientemente del número de reproducciones.
+
+Las listas de géneros y artistas ordenan las canciones por reproducciones acumuladas en **Spotify a nivel mundial**, recogidas por [Kworb](https://kworb.net/spotify/songs.html). Un género clasifica las grabaciones identificadas en su rama. El total excluye las demás plataformas. Las canciones sin un recuento verificable quedan al final de la lista y fuera de los puestos numerados. Si hay menos de diez con cifra publicada, se muestran únicamente los puestos disponibles.
+
+El [servidor](api/streams.js) consulta el informe mundial o el de un artista registrado. El informe mundial lleva la fecha de consulta UTC y los informes individuales conservan la fecha publicada por Kworb. El navegador reutiliza las consultas durante una hora. Un [archivo de respaldo](src/data/stream-reports.json) contiene cifras fechadas de 37 intérpretes. Al abrir el árbol se [contrastan los títulos y los créditos](src/features/search/artist-hits.js) con el catálogo e iTunes para obtener ediciones y portadas. Si se desconoce el disco se omite su enlace. Estos datos no constituyen un contador en vivo.
+
 El [motor de perfiles](src/core/musical-network.js) recorre el catálogo inicial y los lanzamientos externos más recientes con un presupuesto de 1.600 entradas, contando pistas y discos. Excluye introducciones, interludios etiquetados como *skit*, cierres y versiones duplicadas. Conserva los créditos de cada pista y agrupa una colaboración bajo su intérprete principal cuando coincide con la firma del disco.
 
 Para comparar dos artistas, Sonexo toma hasta seis canciones de cada uno, alterna discos y da prioridad a pistas con tempo, rasgos instrumentales o ficha de composición. Compara cada pareja mediante `linkedScore` y considera cero los enlaces ausentes. Para cada canción de A elige el mejor resultado entre las de B y promedia esos máximos. Repite en sentido inverso y promedia ambas medias con el mismo peso. Así, si los promedios son 70 % y 60 %, la afinidad es 65 % en ambas direcciones.
@@ -334,7 +344,7 @@ Al alejar la cámara, `extendChart` propone entre 5 y 11 posiciones por capa en 
 
 ### Enlaces, estrella y porcentajes
 
-`weightBand` calcula la intensidad visual dentro de cada capa mediante `(score − mínimo) / (máximo − mínimo)`. Si todos empatan, usa 1. Esta intensidad controla el tamaño de la portada, el grosor y la opacidad del enlace. `routes` dibuja curvas cúbicas para las ramas habituales y cuadráticas para el álbum desplegado. `crossLinks` admite hasta dos conexiones laterales por nodo y descarta los segmentos que cruzarían una portada.
+`weightBand` calcula la intensidad visual dentro de cada capa mediante `(score − mínimo) / (máximo − mínimo)`. Si todos empatan, usa 1. Esta intensidad ajusta el tamaño de la portada. Para los enlaces musicales, `wireAppearance` utiliza la puntuación de cada pareja normalizada de 0 a 1. El grosor aumenta con el cuadrado de la afinidad y la opacidad con su potencia 1,5. El zoom modula ambos valores. En el mapa de géneros se usa la intensidad relativa de la relación editorial. `routes` dibuja curvas cúbicas para las ramas habituales y cuadráticas para el álbum desplegado. `crossLinks` admite hasta dos conexiones laterales por nodo y descarta los segmentos que cruzarían una portada.
 
 En [render.js](src/features/map/render.js), `branchDetails` compara cada enlace con su padre inmediato. En una rama indirecta del mismo tipo que el centro, salvo en el álbum desplegado, la ficha destaca primero la afinidad con la referencia central y luego indica la afinidad con el origen de la rama. Por ejemplo, en una cadena A → B → C, C podría tener un 10 % con A y un 81 % con B. Un vínculo fuerte entre B y C no desplaza la estrella de A. Las pistas numeradas muestran su posición en el disco. Para AcousticBrainz se multiplica la puntuación acústica por 100.
 
@@ -346,7 +356,7 @@ En [render.js](src/features/map/render.js), `branchDetails` compara cada enlace 
 
 `cameraDepth` estima el nivel visible a partir de la escala y el desplazamiento. `showBranches` mantiene montados ese nivel y hasta seis anteriores. Si un padre queda fuera de la ventana, la primera capa visible conecta visualmente con el centro y conserva su índice de padre para calcular afinidades. Cambiar de canción conserva el zoom. `inheritedLevel` permite mantenerlo aunque la nueva canción tenga menos conexiones.
 
-En [explore3d.js](src/features/explore3d/explore3d.js), `orbitLayer` ordena los puntos por ángulo y desplaza cada anillo 0,52 radianes por nivel. Para las conexiones directas se calcula una vez la distancia proyectada con la cámara frontal, se reservan las direcciones más próximas para las afinidades altas y se interpola el radio de la guía. Durante el giro los nodos conservan su sitio en la órbita. La perspectiva puede cambiar las distancias aparentes en pantalla. Las recomendaciones de un álbum comparten ángulo con su pista y ocupan el anillo exterior. `mapCamera` aplica giro e inclinación, acentúa el relieve cerca de la vista de canto y usa el factor de perspectiva `1 / (1 − 0.06 × z)`. La profundidad determina tamaño, opacidad, orden de apilado y prioridad de las etiquetas.
+En [explore3d.js](src/features/explore3d/explore3d.js), `orbitLayer` ordena los puntos por ángulo y desplaza cada anillo 0,52 radianes por nivel. Para las conexiones directas se calcula una vez la distancia proyectada con la cámara frontal, se reservan las direcciones más próximas para las afinidades altas y se interpola el radio de la guía. Durante el giro los nodos conservan su sitio en la órbita. La perspectiva puede cambiar las distancias aparentes en pantalla. Las recomendaciones de un álbum comparten ángulo con su pista y ocupan el anillo exterior. `mapCamera` aplica giro e inclinación, acentúa el relieve cerca de la vista de canto y usa el factor de perspectiva `1 / (1 − 0.16 × z)`. La profundidad determina tamaño, opacidad, orden de apilado y prioridad de las etiquetas.
 
 Para mantener las conexiones al girar, `render` elimina las matrices de escala 2D y calcula una posición proyectada por índice. Usa ese mismo resultado para las portadas y ambos extremos de cada curva. Los destellos siguen el trazado SVG mediante `offset-path`. Al salir de 3D se recuperan los trazados originales.
 
@@ -356,7 +366,7 @@ Para mantener las conexiones al girar, `render` elimina las matrices de escala 2
 
 `scheduleMapTransform` agrupa eventos continuos mediante `requestAnimationFrame`. Durante el movimiento se genera a lo sumo una capa nueva por cuadro. Un desplazamiento puro reutiliza las curvas. En un pellizco rápido sin cambio de ángulo ni Affinity Loop activo, la vista 3D aplica una matriz por grupo HTML y SVG hasta la proyección definitiva. [motion.js](src/features/motion/motion.js) limita los destellos simultáneos a tres en móvil y cinco en escritorio, y respeta la preferencia de movimiento reducido.
 
-En los arrastres táctiles y en redes densas de cuatro capas visibles o más, la vista rápida aplaza el trazado de las guías orbitales y el ajuste de opacidad de los enlaces. Las conexiones principales siguen a las portadas. Al terminar el gesto se recupera el detalle. Con rueda o panel táctil, la pausa que cierra una ráfaga es de 130 ms. El [halo de color](src/features/motion/motion.css) escala su opacidad con la profundidad y se dibuja detrás de cada portada.
+En los arrastres táctiles y en redes densas de cuatro capas visibles o más, la vista rápida aplaza el trazado de las guías orbitales y el ajuste de opacidad de los enlaces. Las conexiones principales siguen a las portadas. Al terminar el gesto se recupera el detalle. Con rueda o panel táctil, la pausa que cierra una ráfaga es de 130 ms. El [halo de color](src/features/motion/motion.css) acompaña el desenfoque al ocultarse las etiquetas. Al hacer clic en una canción en modo Girar, pasa al frente sin perder la escala. Desplazar el puntero durante el gesto permite girar sin seleccionar una canción.
 
 Las pruebas de [expansión](tests/branch-performance.test.mjs), [proyección](tests/3d.test.mjs) y [gestos](tests/gestures.test.mjs) cubren el orden de los candidatos, la coincidencia de los extremos SVG con las portadas y la agrupación de eventos. Se ejecutan con `node --test tests/branch-performance.test.mjs tests/3d.test.mjs tests/gestures.test.mjs`.
 
@@ -384,7 +394,7 @@ La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth c
 
 ### Videos de YouTube
 
-En **Tu música → YouTube**, Sonexo reproduce el video en un [reproductor visible](src/services/youtube-playback.js). Pulsa ▶ dentro del video si el navegador bloquea el inicio. Abrir un panel u ocultar la pestaña pausa el video. Si el video falta o está restringido, abre YouTube o pega un enlace de YouTube o YouTube Music en **Tu música** y pulsa **Reproducir video**. Usa **Otro video** para cambiarlo.
+Pulsa **YouTube** junto a la portada central de la canción o selecciónalo en **Tu música**. Si hay un video disponible que permite la inserción, Sonexo lo reproduce en un [reproductor visible](src/services/youtube-playback.js). Pulsa ▶ dentro del video si el navegador bloquea el inicio. Abrir un panel u ocultar la pestaña pausa el video. Si el video falta o está restringido, abre YouTube o pega un enlace de YouTube o YouTube Music en **Tu música** y pulsa **Reproducir video**. Usa **Otro video** para cambiarlo.
 
 Tu enlace se guarda en el navegador y tiene prioridad sobre el [catálogo incluido](src/data/youtube.js). Para otras canciones, [`/api/youtube`](api/youtube.js) consulta MusicBrainz y, si hay una clave configurada y falta un enlace, busca en YouTube Data API. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
@@ -423,7 +433,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 | `src/data/`, `src/core/` | Catálogo, etiquetas, almacenamiento local y motor de afinidad. |
 | `src/features/` | Mapa, perspectiva 3D, búsqueda, comparador, reproductor, sesión, listas, ranking, biblioteca, ajustes y animación. |
 | `src/shared/`, `src/services/` | Componentes comunes y adaptadores de servicios musicales. |
-| `api/chart.js`, `api/artists.js`, `api/preview.js`, `api/musickit.js`, `api/youtube.js` | Listas diaria y semanal, muestras, firma del token web de MusicKit y búsqueda de videos para Node y Vercel. |
+| `api/chart.js`, `api/artists.js`, `api/streams.js`, `api/preview.js`, `api/musickit.js`, `api/youtube.js` | Listas diaria y semanal, muestras, firma del token web de MusicKit y búsqueda de videos para Node y Vercel. |
 | `tests/` | Pruebas de comportamiento, integraciones simuladas y compilación. |
 | `build.mjs`, `server.mjs`, `vercel.json` | Compilación, servidor local y despliegue. |
 
@@ -440,6 +450,7 @@ También puedes copiar la selección o descargar un TXT con una línea por canci
 
 | Ruta | Solicitud | Resultado |
 | --- | --- | --- |
+| [`/api/streams`](api/streams.js) | GET o HEAD con parámetro opcional `artist` | Reproducciones acumuladas de Spotify por artista y título, fuente y fecha. Solo se consultan informes individuales con un identificador registrado. |
 | [`/api/chart`](api/chart.js) | GET o HEAD | Artista, título, fecha y fuente de la lista global. La interfaz puede usar la última edición disponible si falla la consulta. |
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |

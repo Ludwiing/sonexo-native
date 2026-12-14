@@ -84,6 +84,28 @@
   font-size: .87rem;
   line-height: 1.4;
 }
+.prefs .songFilter {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.songFilter select {
+  color-scheme: dark;
+  font: inherit;
+  font-size: 16px;
+  color: #f5f5fa;
+  padding: 0 10px;
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  border: 1px solid #ffffff26;
+  border-radius: 11px;
+  background: #25252d;
+}
+.songFilter small { line-height: 1.4; color: #b3b3c1; font-weight: 400; font-size: .82rem }
+.songFilter small:empty { display: none }
 .prefs .weightGrid {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -100,4 +122,36 @@
   .instructions.prefs { padding-inline: 4px }
   .prefs .weightGrid { column-gap: 14px }
   .affinityPresets button { font-size: .85rem }
+}
+
+/* Distinguir el puesto de una canción de su afinidad con las ramas. */
+#plane.artistTree:not(.wide) .center .label { margin-top: 9px }
+#plane.artistTree:not(.wide) .center .label strong { font-size: 19px }
+#plane.artistTree .center .label span { margin-top: 1px; font-size: 13px }
+#plane.artistTree .focus-actions { margin-top: 6px }
+#plane.artistTree .focus-actions .chip { height: 34px; padding-inline: 10px; font-size: 13px }
+.artistTree:not(.far) .band .label { margin-top: 5px }
+.artistTree .band[data-depth="0"] .node .label span { display: none }
+.artistTree .hitRank {
+  position: absolute;
+  top: -6px;
+  left: -9px;
+  padding: 2px 5px;
+  color: #fff;
+  background: #211c25;
+  border: 1px solid #ff6b8196;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px #0006;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.artistTree.far .hitRank { visibility: hidden }
+@media (max-height: 530px) {
+  #plane.artistTree .center .label span { display: none }
+  #plane.artistTree:not(.wide) .center .label strong { font-size: 15px }
+  #plane.artistTree:not(.wide) .band .label strong { font-size: 12px }
+  #plane.artistTree .focus-actions { margin-top: 3px }
 }

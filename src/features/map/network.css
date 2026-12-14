@@ -638,7 +638,7 @@ body:has(#player:not([hidden])) #details {
 }
 
 /* Las capas comparten el centro de la cámara. Solo se mantienen montadas las
-   que aún se pueden distinguir. El grosor de las líneas no depende del zoom. */
+   que aún se pueden distinguir. */
 #nodes .band {
   position: absolute;
   inset: 0;
@@ -762,6 +762,12 @@ body:has(#player:not([hidden])) #details {
   display: none;
 }
 
+/* La nueva referencia viaja por delante de la malla y se reconoce por
+   su título incluso si la vista general oculta los nombres secundarios. */
+#plane .node.center.pickedSong { z-index: 2500 }
+#plane.enter .node.center.pickedSong .unit { animation: none }
+#plane.deep .node.center.pickedSong .label { display: block }
+
 #plane.deep .center .art {
   box-shadow: 0 0 0 6px #101216, 0 0 0 11px var(--accent), 0 0 56px #fe234535;
 }
@@ -832,7 +838,7 @@ body:has(#player:not([hidden])) #details {
   }
 }
 
-/* El color y el peso se conservan al resaltar la cadena y al ampliar el mapa. */
+/* La intensidad del trazo y la transparencia por profundidad 3D se combinan. */
 .wire {
   color: var(--red);
 }
@@ -840,12 +846,14 @@ body:has(#player:not([hidden])) #details {
 .route {
   fill: none;
   stroke: currentColor;
-  stroke-width: var(--weight);
-  stroke-opacity: var(--alpha);
+  stroke-width: calc((var(--weight) + var(--boost, 0)) * var(--wireScale, 1));
+  stroke-opacity: calc(var(--alpha) * var(--wireLight, 1));
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   transition: stroke-opacity .18s, stroke-width .18s;
 }
+
+#stage.quickMap .wire .route { transition: none }
 
 .wire .joint {
   fill: currentColor;
@@ -858,6 +866,7 @@ body:has(#player:not([hidden])) #details {
 }
 
 .wire.best .route {
+  --boost: 1;
   stroke-opacity: 1;
 }
 
@@ -867,27 +876,17 @@ body:has(#player:not([hidden])) #details {
 
 .wire .route.lit {
   stroke-opacity: 1;
-  stroke-width: calc(var(--weight) + .8);
+  --boost: .8;
 }
+
+.wire.best .route.lit { --boost: 1.5 }
 
 .wire:not(.best) .route.lit {
   stroke: #ff7284;
 }
 
-#plane.far .route {
-  stroke-width: calc(var(--weight) * .76);
-}
-
-#plane.far .route.lit {
-  stroke-width: calc(var(--weight) * .76 + .8);
-}
-
 #plane.far .joint {
   display: none;
-}
-
-#plane.deep .wire:not(.best) .route:not(.lit) {
-  stroke-opacity: calc(var(--alpha) * .68);
 }
 
 #plane .band .best .art {

@@ -8,14 +8,19 @@ nodes.addEventListener('click',ev=>{
   return;
  }
  if(!ev.target.closest('.coverlink'))return;
+ const start=node.querySelector('.art')?.getBoundingClientRect();
  if(graph.atlas){
   cancelClick();
-  if(j===-1)openNetworkTracks();
+  if(j>=0&&graph.artistTree)go(v,true,start);
+  else if(j===-1&&graph.atlas.kind==='artists')$('showArtistTree').click();
+  else if(j===-1)openNetworkTracks();
   else enterNetwork(graph.atlas.kind,v.node.key);
   return;
  }
  if(graph.disc&&j===-1){cancelClick();fit();return}
- const start=node.querySelector('.art')?.getBoundingClientRect();
+ // Solo los álbumes necesitan esperar un posible doble clic. Una canción
+ // se centra antes de que la inercia de la rueda cancele la selección.
+ if(j>=0&&v.t){cancelClick();go(v,true,start);return}
  if(!start){cancelClick();go(v);return}
  if(ev.detail===0&&!ev.pointerType&&j===-1&&!v.t){expandAlbum(v);return}
  chooseCover(ev,v,()=>j===-1?openRecord(v):go(v,true,start));
@@ -25,7 +30,7 @@ nodes.addEventListener('dblclick',ev=>{
  const node=ev.target.closest('.coverlink')?.closest('.node');
  if(!node)return;
  const i=+node.dataset.i;
- if(i===-1&&graph.disc)return;
+ if(i===-1?graph.disc:graph.records[i]?.v.t)return;
  if(node.querySelector('.art'))doubleCover(ev,i===-1?cur:graph.records[i]?.v);
 });
 $('home').onclick=()=>go(topSong,true,null,false,null,true);
@@ -128,7 +133,10 @@ function syncRotationLabel(active){
  // pasar por debajo del dedo. Interceptarlo antes del reproductor delegado.
  function guardClick(ev){
   if(!stage.contains(ev.target))return;
-  if(dragging||gesture||performance.now()<blockedUntil||rotating&&ev.target.closest('.coverlink')){
+  // Un clic táctil tardío sigue sin tener una pulsación nueva sobre la
+  // portada. pointerdown levanta el bloqueo al iniciar otra interacción.
+  const stale=blockedUntil&&ev.detail>0&&ev.target.closest('.coverlink');
+  if(dragging||gesture||stale||performance.now()<blockedUntil){
    ev.preventDefault();ev.stopImmediatePropagation();
   }
  }
@@ -180,25 +188,25 @@ function syncRotationLabel(active){
   // el botón izquierdo y la rueda pulsada siempre desplaza la cámara.
   const spin=right||explorer3d.enabled&&!control&&ev.button===0&&
     (mouse&&ev.shiftKey?!rotating:rotating);
-  const tap=(!spin||touch)&&!control&&!points.size&&ev.button===0;
+  const tap=!right&&!control&&!points.size&&ev.button===0;
   const node=tap&&ev.target.closest('.coverlink')?.closest('.node');
   const cover=node&&node.querySelector('.art')?(+node.dataset.i<0?cur:graph.records[+node.dataset.i]?.v):null;
-  // En Girar, esperar a que el dedo se desplace antes de orbitar si
-  // empezó sobre una canción. El botón de reproducción actúa de inmediato.
+  // En Girar, distinguir una pulsación de un arrastre sobre la portada
+  // con el mismo umbral de 6 px para el puntero y el dedo.
   const song=touch&&cover?.t&&+node.dataset.i>=0&&!graph.records[+node.dataset.i].number?node:null;
   const confirm=song&&song===touchBranch&&!$('trace').hidden;
   if(!confirm){
    dismissBranch();
    if(!$('trace').hidden){$('trace').hidden=true;lightPath(-1)}
   }
-  const repeat=tap&&!spin&&!song&&!graph?.atlas&&beginCoverPress(cover);
+  const repeat=tap&&!song&&!graph?.atlas&&beginCoverPress(cover);
   points.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,repeat,spin,touch,song,confirm});
   if(gesture)gesture.pointer=true;
-  if(points.size>1||spin&&!song||ev.button===1){
+  if(points.size>1||spin&&!node||ev.button===1){
    ev.preventDefault();twist=0;startDrag();return;
   }
   if(song){cancelClick();ev.preventDefault()}
-  if(node&&!mouse&&+node.dataset.i>=0){
+  if(node&&!mouse&&(!spin||song)&&+node.dataset.i>=0){
    held=setTimeout(()=>{
     if(!node.isConnected)return;
     cancelClick();blockedUntil=Infinity;

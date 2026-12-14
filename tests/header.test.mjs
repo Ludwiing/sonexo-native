@@ -6,12 +6,13 @@ const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const html=read('index.html'),header=html.match(/<header>([\s\S]*?)<\/header>/)[1];
 test('El mapa queda libre de la segunda barra y conserva un solo control por acción',()=>{
  for(const id of ['home','albums','songs','genres','artists','pager','query','mobileSearch','mobileMap',
-  'explore3d','shuffleAffinity','restoreAffinity','mix','tune','lucky','compare','saved','history',
+  'explore3d','shuffleAffinity','restoreAffinity','mix','lucky','tune','compare','saved','history',
   'help','language','musicAccount','mobileMore']){
   const tag='id="'+id+'"';
   assert.ok(header.includes(tag),id);
   assert.equal(html.split(tag).length,2,id);
  }
+ assert.match(header,/id="lucky"[^]*?<\/button>\s*<button\s+class="round"\s+id="tune"/);
  assert.doesNotMatch(html,/class="map-bar"/);
  assert.match(header,/class="wordmark">sonexo</);
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
@@ -55,14 +56,14 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['prev','musicAccount','compare','restoreAffinity','tune','lucky','saved','history','help']);
+ assert.deepEqual(actions(),['prev','musicAccount','compare','restoreAffinity','lucky','tune','saved','history','help']);
  view.buttons[0].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('musicAccount').visible=$('pager').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['compare','mix','shuffleAffinity','tune','lucky','saved','history','help']);
+ assert.deepEqual(actions(),['compare','mix','shuffleAffinity','lucky','tune','saved','history','help']);
 });
 
 test('En pantallas estrechas, abrir la búsqueda habilita el campo antes de darle el foco',()=>{

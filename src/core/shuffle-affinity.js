@@ -11,7 +11,7 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  function consider(v){
   if(!v?.t||/^(intro|skit|outro)\b/i.test(v.t)||v.a.id===seed.a.id)return;
   const key=keyOf(v);
-  if(excluded.has(key))return;
+  if(excluded.has(key)||!allowsSong(seed,v))return;
   const score=linkedScore(seed,v);
   if(score>0&&score>(candidates.get(key)?.score??0))
    candidates.set(key,{v,key,score,artist:clean(v.artist)});

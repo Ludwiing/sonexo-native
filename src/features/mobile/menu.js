@@ -34,7 +34,7 @@ $('mobileMore').onclick=()=>{
   ...(showPager?[['prev','prev'],['next','next']]:[]),
   ...($('musicAccount').getClientRects().length?[]:[['musicAccount','account']]),
   ['compare','compare'],['mix','mix',tr('Playlist similar','Similar playlist')],
-  ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['tune','tune'],['lucky','sparkles'],
+  ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
   ['saved','bookmark'],['history','history'],['help','help',$('help').title]
  ]);
 };

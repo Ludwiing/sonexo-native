@@ -35,7 +35,7 @@ function setup(){
  const env={document,stage,plane,app,graph,palettes,read:()=>false,window:{CSS:{supports:()=>true}},
   reduced:{matches:true},audio:element()};
  const {motion,haloTint}=Function(...Object.keys(env),code+';return {motion,haloTint}')(...Object.values(env));
- return {motion,haloTint,local,external,graph,stage,plane,tiles,draws,img,app};
+ return {motion,haloTint,local,external,graph,stage,plane,tiles,draws,img,app,art};
 }
 
 test('El halo de cada álbum conserva el matiz de su paleta aun en portadas oscuras',()=>{
@@ -63,6 +63,35 @@ test('Una sola muestra de la imagen externa al alejarse y ninguna descarga ni le
  plane.classList.add('spaceView');motion.refresh();
  assert.equal(draws.length,1);
  assert.doesNotMatch(code,/getImageData|toDataURL|\bfetch\(/);
+});
+
+test('El género aporta su matiz, el artista conserva su portada y las pistas numeradas quedan libres',()=>{
+ const {motion,art,external,local,graph,plane,tiles}=setup();
+ plane.classList.add('wide');
+ local.classList.add('entity');
+ local.querySelector=()=>art;
+ art.style['--tone']='0';
+ external.classList.add('trackPoint');
+ motion.refresh();
+ assert.equal(local.style['--coverTint'],'hsl(0 80% 65%)');
+ assert.equal(external.style['--coverTint'],undefined);
+ assert.equal(tiles.length,0);
+ const artist=setup();
+ artist.external.classList.add('entity');
+ artist.graph.records[1].v.a=graph.records[0].v.a;
+ artist.plane.classList.add('wide');
+ artist.motion.refresh();
+ assert.equal(artist.local.style['--coverTint'],artist.external.style['--coverTint']);
+ assert.equal(artist.tiles.length,0);
+});
+
+test('El desenfoque de fotos sin título respeta la selección, la estrella y los gestos',()=>{
+ const [scope,body]=css.match(/[^{}]+\{[^{}]*--soft-cover:\s*blur\([^{}]+\}/)[0].split('{');
+ assert.match(scope,/\.wide\.far .node:not\(\.tagged\)/);
+ assert.match(scope,/\.wide\.spaceView .node\.obscured3d/);
+ for(const state of ['.center','.best','.on','.loopIncoming',':focus-within'])assert.ok(scope.includes(state));
+ assert.match(body,/--halo: var\(--bloom\)/);
+ assert.match(css,/#stage:not\(\.quickMap\) #plane\.wide \.band \.art\s*\{\s*filter: var\(--soft-cover, none\)/);
 });
 
 test('Una sola lámina de humo sobre el mapa, fondos comunes y reposo con movimiento reducido',()=>{

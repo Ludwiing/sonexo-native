@@ -10,6 +10,22 @@ function initialWeights(){
  return {...defaultWeights,...saved};
 }
 let weights=initialWeights();
+// Este filtro decide qué canciones se pueden recomendar. No añade puntos
+// al comparar dos obras ni altera el idioma de la interfaz o la búsqueda.
+const songFilters=['any','same','es','en','es-en'];
+function validSongFilter(value){return songFilters.includes(value)?value:'any'}
+let affinityLanguage=validSongFilter(read('affinityLanguage','any'));
+function allowsSong(seed,v){
+ if(affinityLanguage==='any'||!v.t)return true;
+ const lang=songLanguage(v);
+ if(!lang||lang==='zxx')return false;
+ if(affinityLanguage==='same'){
+  if(seed.t)return songLanguage(seed)===lang;
+  // Al completar una playlist de álbum, considerar los idiomas de sus pistas.
+  return seed.a.tracks.some(t=>songLanguage(item(seed.a,t))===lang);
+ }
+ return affinityLanguage==='es-en'?lang==='es'||lang==='en':lang===affinityLanguage;
+}
 const criterionLabels={
  get style(){return tr('Estilo e instrumentos','Style and instruments')},
  get genre(){return tr('Género','Genre')},
@@ -137,7 +153,7 @@ function evaluateMatch(v,w,details,words,scoreOnly){
 }
 const neighborsCache=new Map();
 function related(v,max=8){
- const k=[v.id,...Object.values(weights),albums.length].join('|');
+ const k=[v.id,affinityLanguage,...Object.values(weights),albums.length].join('|');
  if(albums.length>100)return rankNeighbors(v,max);
  if(neighborsCache.size>500)neighborsCache.clear();
  if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,albums.length));
@@ -152,7 +168,8 @@ function rankNeighbors(v,max){
   if(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist)))continue;
   if(!v.t)choices.push(match(v,item(a)));
   else{
-   const tracks=a.tracks.filter(t=>!/^(intro|skit|outro)\b/i.test(t)).map(t=>match(v,item(a,t)));
+   const tracks=a.tracks.filter(t=>!/^(intro|skit|outro)\b/i.test(t))
+    .map(t=>item(a,t)).filter(u=>allowsSong(v,u)).map(u=>match(v,u));
    tracks.sort(bestFirst);
    if(tracks.length)choices.push(tracks[0]);
   }
@@ -164,7 +181,7 @@ function rankNeighbors(v,max){
   r.push(m);seen.add(artist);
  }
  if(v.t&&v.a.i==null&&r.length<4){
-  const siblings=v.a.tracks.map(t=>item(v.a,t)).filter(u=>keyOf(u)!==keyOf(v)).slice(0,3).map(u=>({...match(v,u),reasons:['mismo álbum']}));
+  const siblings=v.a.tracks.map(t=>item(v.a,t)).filter(u=>keyOf(u)!==keyOf(v)&&allowsSong(v,u)).slice(0,3).map(u=>({...match(v,u),reasons:['mismo álbum']}));
   rest.push(...siblings.filter(m=>m.linked));
  }
  const seenTitles=new Set([keyOf(v)]);

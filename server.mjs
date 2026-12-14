@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import chart from './api/chart.js';
+import streams from './api/streams.js';
 import artists from './api/artists.js';
 import preview from './api/preview.js';
 import musicKit from './api/musickit.js';
@@ -23,6 +24,7 @@ let files = compile();
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0];
   if (path === '/api/chart') return chart(req, res);
+  if (path === '/api/streams') return streams(req, res);
   if (path === '/api/artists') return artists(req, res);
   if (path === '/api/preview') return preview(req, res);
   if (path === '/api/musickit') return musicKit(req, res);

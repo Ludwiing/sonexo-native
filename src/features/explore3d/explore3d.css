@@ -29,10 +29,6 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
   opacity: max(.76, var(--air, 1));
 }
 
-#plane.spaceView .node.behind3d:not(.on,.best,.loopIncoming,:focus-within) {
-  opacity: .32;
-}
-
 #plane.spaceView .orbitGuide {
   pointer-events: none;
   fill: none;
@@ -101,9 +97,8 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
   overscroll-behavior: contain;
 }
 
-/* En reposo las portadas mantienen la ficha. El gesto bloquea los clics
-   en events.js desde que se pulsa el botón del ratón. */
-#stage.rotating .coverlink { cursor: grab }
+/* Las portadas aceptan clics hasta que el puntero inicia un arrastre. */
+#stage.rotating .coverlink { cursor: pointer }
 #stage.drag #nodes *,
 #stage.gesturing #nodes * {
   pointer-events: none !important;

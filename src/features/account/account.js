@@ -14,8 +14,7 @@ function appleSessionProblem() {
 }
 const brandImage = document.querySelector('.logo img');
 const defaultLogo = brandImage.src;
-const tabIcon = document.querySelector('link[rel="icon"]');
-const defaultIcon = tabIcon.href;
+const tabIcon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
 function selectService(name) {
   serviceName = name;
   appleRestoreError = null;
@@ -25,7 +24,7 @@ function selectService(name) {
   document.documentElement.dataset.music = name;
   const logo = green ? brandImage.dataset.spotify : defaultLogo;
   brandImage.src = logo;
-  tabIcon.href = green ? tabIcon.dataset.spotify : defaultIcon;
+  tabIcon.href = logo;
   button.innerHTML = ic(name==='youtube'?'youtube':name ? (green ? 'spotify' : 'music') : 'account');
   button.classList.toggle('connected', Boolean(name));
   syncServiceLabels();
@@ -72,10 +71,12 @@ function restoreService() {
   return pendingService;
 }
 
-function accountPanel() {
-  const connected=currentService(), problem=fullProblem||appleSessionProblem();
-  const restoring=!!pendingService;
-  const gettingToken=!restoring && services.appleServer && !services.appleToken && typeof refreshAppleService==='function';
+function accountPanel(action) {
+  const videoMode=action==='video';
+  const connected=videoMode?youtubePlayback:currentService();
+  const problem=videoMode?fullProblem:(singleVideo?'':fullProblem)||appleSessionProblem();
+  const restoring=!videoMode&&!!pendingService;
+  const gettingToken=!connected && !restoring && services.appleServer && !services.appleToken && typeof refreshAppleService==='function';
   const preparing=services.appleToken && !connected && !restoring ? appleExport.prepare(services.appleToken) : null;
   const choices = ['youtube','apple','spotify'].map(name => {
     if(name==='youtube')return '<button class="provider youtube" data-service="youtube">'+ic('youtube')+
@@ -88,7 +89,10 @@ function accountPanel() {
       ic('next')+'</button>';
   }).join('');
   const v=currentSample || cur;
-  const youtube=serviceName==='youtube';
+  const youtube=videoMode||serviceName==='youtube';
+  const quickVideo=!youtube&&v.t&&(connected||restoring||gettingToken)?
+    '<button id="playYouTubeOnce" class="provider youtube">'+ic('youtube')+'<span><b>YouTube</b><small>'+
+    tr('Reproducir solo esta canción completa','Play this full song only')+'</small></span>'+ic('play')+'</button>':'';
   const ytUrl=youtube&&v.t?youtubePlayback.link(v):'';
   const videoChoice=youtube&&v.t?'<form id="youtubeForm">'+
     '<div class="actions">'+(ytUrl?anchor(ytUrl,tr('Abrir video ↗','Open video ↗')):'')+
@@ -111,7 +115,8 @@ function accountPanel() {
   const body='<div class="instructions accountPanel">'+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
-    (connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
+    quickVideo+
+    (videoMode ? videoChoice : connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
       (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
       videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
       (restoring || gettingToken ? '<p role="status" id="accountLoading">'+(restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>' :
@@ -121,10 +126,11 @@ function accountPanel() {
     (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
       '<p class="note">'+tr('La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.','Signing in here only works inside this player. The map is not yet connected to Apple Music.')+'</p>' : '')+
-    (appleSessionProblem() ? '<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>' : '')+
+    (!videoMode&&appleSessionProblem() ? '<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>' : '')+
     '<p id="connectionStatus" role="status"></p></div>';
-  const version=showPanel(tr('Tu música','Your music'),'account',body);
+  const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
   const status=$('connectionStatus');
+  if(quickVideo)$('playYouTubeOnce').onclick=()=>{dismiss();playOnYouTube(v)};
   if(videoChoice){
     $('youtubeForm').onsubmit=e=>{
       e.preventDefault();
@@ -133,7 +139,8 @@ function accountPanel() {
         $('videoAddress').focus();return;
       }
       dismiss();
-      if(currentSample===v&&queue[position])playAt(position);
+      if(currentSample===v&&queue[position])playAt(position,1,false,videoMode);
+      else if(videoMode)playOnYouTube(v);
       else playSample(v);
     };
   }
@@ -205,13 +212,13 @@ function accountPanel() {
   if ($('forgetApple')) $('forgetApple').onclick=()=>{
     stopSample(); selectService(''); accountPanel();
   };
-  if ($('retryMusic')) $('retryMusic').onclick=()=>{dismiss();playAt(position)};
+  if ($('retryMusic')) $('retryMusic').onclick=()=>{dismiss();playAt(position,1,false,videoMode)};
   if ($('choosePreview')) $('choosePreview').onclick=()=>{dismiss();playAt(position,1,true)};
   $('openApple').onclick=()=>{if(isRunning())toggleAudio()};
   // El enlace funciona de inmediato con una búsqueda. Al conocer la grabación,
   // pasar al enlace de esa pista sin abrir ventanas fuera del gesto del usuario.
   let resolving;
-  if (v.t && !appleId && !gettingToken && !restoring) {
+  if (!videoMode && v.t && !appleId && !gettingToken && !restoring) {
     resolving=resolvePreview(v,sampleRequest).then(sample=>{
       if (version!==panelVersion || !/^\d+$/.test(sample?.appleId)) return;
       appleId=String(sample.appleId);

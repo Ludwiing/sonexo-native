@@ -192,3 +192,23 @@ for(const [style,tempo,era] of [[0,100,0],[100,0,0],[0,0,100]]){
  run(net,15);
 }
 console.log('Álbumes',catalog.length,'Pistas',tracks,'Sugerencias iniciales',tips);
+
+// Una capa empatada al 52 % no debe pesar tanto como una al 85 %.
+// La forma del arco tampoco depende de la puntuación.
+{
+ const wire=(fraction,acoustic=false,depth=0)=>{
+  const p={parent:-1,x:92,y:52,depth,strength:1,score:acoustic?fraction:24*fraction};
+  if(acoustic)p.seedBpm=110;
+  const d=routes({w:100,h:100,center:{x:50,y:50},records:[p],atlas:{kind:'artists'}},[0]);
+  return d.match(/--weight:([\d.]+);--alpha:([\d.]+)/).slice(1).map(Number);
+ };
+ for(const depth of [0,1]){
+  const medium=wire(.52,false,depth),high=wire(.85,false,depth);
+  assert(medium[0]<high[0]&&medium[1]<high[1]&&high[1]<=1);
+  assert.deepEqual(high,wire(.85,true,depth));
+ }
+ const arc=Function(source('features/map/layout.js')+';return flatArc')();
+ const [x1,y1,x2,y2]=arc({w:800,h:500},{x:150,y:250},{x:650,y:250},true);
+ assert(Math.abs((x1+x2)/2-400)<.01);
+ assert(Math.abs((y1+y2)*.375+62.5-250)>130);
+}

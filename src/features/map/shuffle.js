@@ -3,7 +3,7 @@
 const shuffleHistory=new Map();
 let pendingShuffle;
 function shuffleMemory(seed){
- const k=JSON.stringify([keyOf(seed),weights]);
+ const k=JSON.stringify([keyOf(seed),weights,affinityLanguage]);
  const seen=shuffleHistory.get(k)||new Set();
  shuffleHistory.delete(k);
  shuffleHistory.set(k,seen);

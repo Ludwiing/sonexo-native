@@ -55,47 +55,77 @@ function crossLinks(graph,indices){
  for(const i of indices){
   const a=records[i];
   for(let j=start;j<i;j++){
-   const b=records[j];
-   if(a.parent===j||a.depth-b.depth>1)continue;
+   const other=records[j];
+   if(a.parent===j||a.depth-other.depth>1)continue;
+   const b=a.depth===other.depth?other:projectPoint(graph,other,a.depth);
    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
    if(d>Math.max(2.1*(a.s+b.s),graph.w*.18))continue;
-   const rel=match(a.v,b.v);
+   const rel=match(a.v,other.v);
    if(!rel.linked||rel.score<3.2)continue;
    const crosses=c=>{
     if(c===a||c===b)return false;
     const t=limit(((c.x-a.x)*dx+(c.y-a.y)*dy)/(d*d),0,1);
     return Math.hypot(a.x+dx*t-c.x,a.y+dy*t-c.y)<c.s*.73;
    };
-   if(crosses(center)||local.some(crosses))continue;
-   candidates.push({i,j,priority:rel.score/d});
+   if(crosses(projectPoint(graph,center,a.depth))||local.some(crosses))continue;
+   candidates.push({i,j,b,priority:rel.score/d});
   }
  }
- for(const {i,j} of candidates.sort((a,b)=>b.priority-a.priority)){
+ for(const {i,j,b} of candidates.sort((a,b)=>b.priority-a.priority)){
   if((degree.get(i)||0)>=2||(degree.get(j)||0)>=2)continue;
-  const a=records[i],b=records[j];
+  const a=records[i];
   const x=(a.x+b.x)*.5+(a.y-b.y)*.076,y=(a.y+b.y)*.5+(b.x-a.x)*.076;
   out.push('<path class="branch" data-between="'+i+' '+j+'" d="M'+a.x+' '+a.y+' Q'+x+' '+y+' '+b.x+' '+b.y+'"/>');
   for(const n of [i,j])degree.set(n,(degree.get(n)||0)+1);
  }
  return out.join('');
 }
+// Interpolar ángulo y radio en el plano de la elipse. Tomar el giro corto
+// evita que un enlace entre anillos atraviese la portada central.
+function flatArc(graph,a,p,deep){
+ const {w,h}=graph,dx=p.x-a.x,dy=p.y-a.y;
+ if(!deep){
+  // En móvil las dos conexiones inferiores rodean los controles centrales.
+  const lower=w<681&&dy>h*.21;
+  const bend=lower?Math.sign(dx)*Math.min(w*.29,dy*.48):dy*w/h*.15;
+  return [a.x+dx*.34+bend,a.y+dy*.29-dx*h/w*.12,
+   a.x+dx*.7+bend*.68,a.y+dy*.68-dx*h/w*.08];
+ }
+ const ax=(a.x-w/2)/w,ay=(a.y-h/2)/h,bx=(p.x-w/2)/w,by=(p.y-h/2)/h;
+ const r0=Math.hypot(ax,ay),r1=Math.hypot(bx,by);
+ if(r0<.025||r1<.025)return flatArc(graph,a,p,false);
+ const sweep=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
+ const tangent=4/3*Math.tan(sweep/4);
+ const dr=(r1-r0)/3;
+ return [a.x+w*(dr*ax/r0-tangent*ay),a.y+h*(dr*ay/r0+tangent*ax),
+  p.x-w*(dr*bx/r1-tangent*by),p.y-h*(dr*by/r1+tangent*bx)];
+}
+// La escala absoluta evita que una coincidencia débil parezca intensa
+// solo porque los demás vecinos del nivel tienen la misma puntuación.
+function wireAppearance(p,fan,genres){
+ if(p.rank)return {width:1.4,opacity:.52};
+ if(p.number)return {width:1,opacity:.36};
+ const value=genres?p.strength:p.score/(Number.isFinite(p.seedBpm)?1:24);
+ const affinity=Number.isFinite(value)?limit(value,0,1):0;
+ const pressure=affinity*affinity;
+ const width=p.depth?.75+1.8*pressure:fan?.85+2.55*pressure:.9+3*pressure;
+ const opacity=(p.depth?.21:.25)+(p.depth?.53:.61)*affinity**1.5;
+ return {width,opacity};
+}
 function routes(graph,indices,collapsed=false){
  const lines=[graph.atlas||graph.disc&&indices[0]===0?'':crossLinks(graph,indices)];
  for(const i of indices){
   const p=graph.records[i],parent=p.parent<0?graph.center:graph.records[p.parent];
   const a=collapsed?{x:graph.w/2,y:graph.h/2}:p.depth?projectPoint(graph,parent,p.depth):parent;
-  const dx=p.x-a.x,dy=p.y-a.y,deep=p.parent>=0,mobileLower=!graph.disc&&!deep&&graph.w<681&&dy>graph.h*.21;
-  const x1=a.x+dx*(mobileLower?1.54:.47),y1=a.y+dy*(mobileLower?.34:deep?.19:.054);
-  const x2=p.x-dx*(mobileLower?-.22:.35),y2=p.y-dy*(mobileLower?.35:deep?.16:.06);
+  const dx=p.x-a.x,dy=p.y-a.y,deep=p.parent>=0;
+  const [x1,y1,x2,y2]=p.rank?[a.x+dx*.08,a.y+dy*.45,p.x-dx*.08,p.y-dy*.45]:flatArc(graph,a,p,deep);
   const fan=graph.disc&&!p.depth;
   const d=fan?'M'+a.x+' '+a.y+' Q'+(a.x+dx*.52-dy*.064)+' '+(a.y+dy*.52+dx*.064)+' '+p.x+' '+p.y:'M'+a.x+' '+a.y+' C'+x1+' '+y1+' '+x2+' '+y2+' '+p.x+' '+p.y;
-  const strength=p.strength??0;
-  const width=p.number?1:p.depth?1+strength*2.15:fan?1.25+strength*3.45:1.4+strength*4.05;
-  const opacity=p.number?.36:p.depth?.42+.43*strength:.49+.48*strength;
+  const {width,opacity}=wireAppearance(p,fan,graph.atlas?.kind==='genres');
   const t=[.59,.64,.46,.63,.63,.62,.56,.39][i%8],u=1-t;
   const at=(v,c1,c2,z)=>u*u*u*v+3*u*u*t*c1+3*u*t*t*c2+t*t*t*z;
   const x=at(a.x,x1,x2,p.x),y=at(a.y,y1,y2,p.y);
-  const dot=deep||fan?'':'<circle cx="'+x+'" cy="'+y+'" r="'+(2.4+strength*2).toFixed(1)+'" class="joint"/>';
+  const dot=deep||fan||p.rank?'':'<circle cx="'+x+'" cy="'+y+'" r="'+(1.75+width*.55).toFixed(1)+'" class="joint"/>';
   lines.push('<g class="wire" data-line="'+i+'" style="--weight:'+width.toFixed(3)+';--alpha:'+opacity.toFixed(3)+'"><path d="'+d+'" class="route" pathLength="1"/>'+dot+'</g>');
  }
  return lines.join('');

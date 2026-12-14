@@ -19,6 +19,10 @@ function syncMapTabs(disc){
   button.querySelector('.tabValue').textContent=label;
   button.setAttribute('aria-pressed',String(!!on));
   button.title=on&&graph.atlas?title+' · '+graph.atlas.node.name:groupHeading(kind);
+  if(on&&graph.atlas?.node.key&&!graph.atlas.step.week){
+   button.title+=' · '+(kind==='artists'?tr('Ver el top 3 de Billboard','Show Billboard top 3'):
+    tr('Ver todos los géneros','Show all genres'));
+  }
   button.setAttribute('aria-label',on?button.title:title);
  }
  const current=document.querySelector('header .segmented [aria-pressed=true]');
@@ -79,15 +83,18 @@ async function checkArtistWeek(step){
   draw(false);
  }catch{checkingWeek=null}
 }
-function enterNetwork(kind,key='',rank=0){
+function enterNetwork(kind,key,rank=0,expand=kind==='artists'&&!!key){
  if(!groupKinds.includes(kind)||!cur)return;
  if(duringMix()){notify(tr('Espera a que termine el fundido.','Wait for the crossfade to finish.'));return}
  for(const a of chartArtists)addAlbum(a);
  cancelClick();dismiss();closeSearch(true);query.blur();
  ++renderId;opening=null;loopMotion.release();
  artistWeek??=initialWeek();
- const ranked=kind==='artists'&&!key;
- const step={kind,key};
+ // Solo las pestañas omiten la clave. Al repetir la pestaña activa se
+ // abre el índice general. Las búsquedas y el top 3 eligen su propio nodo.
+ const reference=key===undefined&&cur.t&&graph?.atlas?.kind!==kind?cur:null;
+ const ranked=kind==='artists'&&!key&&!reference;
+ const step={kind,key:key||'',reference,expand};
  if(ranked){
   const week=artistWeek,who=week.artists[rank];
   Object.assign(step,{rank,week,key:clean(who)});
@@ -96,7 +103,8 @@ function enterNetwork(kind,key='',rank=0){
  trail[at].atlas=step;
  mode=kind;level=tx=ty=0;suggestionCache=null;
  draw();
- if(ranked)checkArtistWeek(step);
+ if(step.week)checkArtistWeek(step);
+ if(reference&&kind==='genres'&&!step.key)notify(tr('Sin género identificado. Explora todas las familias.','No genre identified. Explore all genres.'));
 }
 function weekLabel(step){
  const date=new Date(step.week.date+'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -114,8 +122,9 @@ function networkLink(kind,link){
   criteria:link.criteria||[],starEligible:!!link.starEligible,linked:true};
 }
 function buildNetwork(step,w,h){
- const {kind}=step,net=musicNetwork(kind);
- let node=net.list.find(n=>n.key===step.key);
+ const {kind}=step,net=musicNetwork(kind,step.reference);
+ let node=step.key?net.list.find(n=>n.key===step.key):net.focus;
+ if(node)step.key=node.key;
  if(kind==='artists'&&!node){
   const week=initialWeek();
   node=net.list.find(n=>n.key===clean(week.artists[step.rank??0]))||net.list[0];
@@ -123,6 +132,10 @@ function buildNetwork(step,w,h){
   if(step.rank<0)delete step.week;
  }
  if(!node)node={key:'',name:groupTitle(kind),tracks:[...new Set(net.roots.flatMap(n=>n.tracks))]};
+ if(kind==='artists'&&step.expand){
+  step.hits??=artistHits(node);
+  if(step.hits.length)return artistTreeMap({kind,net,node,step,more:[]},w,h);
+ }
  const children=node.key?net.neighbors(node):net.roots.map(n=>({node:n,score:20,label:tr('Familia','Family')}));
  const rows=children.map(c=>networkLink(kind,c));
  const g=geometry(w,h,rows.length),root=networkValue(kind,node);
@@ -132,6 +145,7 @@ function buildNetwork(step,w,h){
  return view;
 }
 function extendNetwork(view){
+ if(view.artistTree)return extendArtistTree(view);
  const {atlas,records,w,h}=view,{net,kind}=atlas;
  const depth=view.depth+1,indices=[],levelSpots=branchSlots(w,h,depth);
  // Completar antes los hermanos de la raíz que no cabían en la pantalla.
@@ -179,15 +193,22 @@ function networkArt(kind,v){
 }
 function networkBox(i,x,y,size,width){
  const center=i<0,p=graph.records[i],v=center?graph.root:p.v,{kind,step}=graph.atlas;
- const label=center?v.artist:kind==='artists'?Math.round(p.score*100/24)+tr('% de afinidad','% affinity'):p.relation;
+ const subtitle=graph.artistTree?'Top '+step.hits.length+' · Spotify':v.artist;
+ const label=center?subtitle:kind==='artists'?Math.round(p.score*100/24)+tr('% de afinidad','% affinity'):p.relation;
  const badge=center&&step.week?'<a id="artistWeek" class="chartBadge" href="'+artistListURL+'" target="_blank" rel="noopener noreferrer">'+esc(weekLabel(step))+'</a>':'';
  const more=step.week?'<button class="icon" id="nextChartArtist" aria-label="'+tr('Siguiente del top 3','Next top 3 artist')+'">'+ic('next')+'</button>':'';
- const action='<div class="focus-actions"><button class="chip" id="openEntityTracks">'+ic('music')+tr('Canciones','Songs')+'</button>'+more+'</div>';
+ const toggle=kind==='artists'?'<button class="chip" id="showArtistTree">'+(graph.artistTree?groupHeading(kind):'Top 10')+'</button>':'';
+ const action='<div class="focus-actions">'+toggle+'<button class="chip" id="openEntityTracks">'+ic('music')+tr('Canciones','Songs')+'</button>'+more+'</div>';
  return '<div class="node entity '+(center?'center':'')+'" data-i="'+i+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((i+1)%9*18)+'ms"><div class="unit">'+badge+
   '<button class="coverlink" aria-label="'+esc(v.title+' · '+label)+'">'+networkArt(kind,v)+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(label)+'</span></span></button>'+
   (center?action:'')+'</div></div>';
 }
-function bindNetworkActions({step}){
+function bindNetworkActions(atlas){
+ const {step,node,kind}=atlas;
+ if(kind==='artists'){
+  $('showArtistTree').onclick=()=>enterNetwork(kind,node.key,0,!graph.artistTree);
+  if(step.expand)loadArtistTree(atlas);
+ }
  $('openEntityTracks').onclick=openNetworkTracks;
  if(step.week)$('nextChartArtist').onclick=()=>enterNetwork('artists','',(step.rank+1)%3);
 }

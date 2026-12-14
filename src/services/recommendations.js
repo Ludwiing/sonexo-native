@@ -26,8 +26,10 @@ async function neighbors(v,dead){
   if(!a||a.id===v.a.id)continue;
   if(!a.complete&&!a.tracks.includes(t))a.tracks.push(t);
   (a.ids||={})[clean(t)]=r.recording_mbid;
+  const candidate=item(a,t);
+  if(!allowsSong(v,candidate))continue;
   recordings.add(key);
-  found.push({v:item(a,t),score:Number(r.score)||0,reasons:['escuchas en común','ListenBrainz']});seen.add(clean(name));if(found.length===12)break;
+  found.push({v:candidate,score:Number(r.score)||0,reasons:['escuchas en común','ListenBrainz']});seen.add(clean(name));if(found.length===12)break;
  }
  if(!found.some(m=>m.score>0))found.forEach((m,i)=>m.score=found.length-i);
  return found;

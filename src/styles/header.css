@@ -19,7 +19,7 @@ header {
   width: 100%;
   height: calc(var(--height) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right)) 0 max(var(--edge),env(safe-area-inset-left));
-  gap: clamp(4px, .6vw, 10px);
+  gap: clamp(4px, .6vw, 12px);
   background: linear-gradient(180deg, #080914a6, #08091470 72%, #08091420);
 }
 @media (max-width: 680px) { header { --height: 52px } }
@@ -47,17 +47,25 @@ header .logo {
   min-width: 40px;
   min-height: 40px;
   padding: 0;
-  gap: 9px;
+  margin-inline-end: clamp(0px, 1.5cqi - 12px, 16px);
+  gap: 10px;
   font-size: 24px;
   letter-spacing: -1.2px;
 }
-header .logo img { width: 38px; margin: 0 }
-header .logo small { font-size: 10.5px; margin-top: 5px }
+header .logo img { width: 40px; margin: 0 }
+header .logo small {
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.1;
+  letter-spacing: -.15px;
+  font-weight: 400;
+  color: #a8a9b8;
+}
 @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
   .wordmark {
     display: block;
-    width: 102px;
-    height: 17px;
+    width: 132px;
+    height: 22px;
     overflow: hidden;
     text-indent: -200%;
     background-color: currentColor;
@@ -65,8 +73,10 @@ header .logo small { font-size: 10.5px; margin-top: 5px }
     mask: url("./sonexo-wordmark.svg") left center / contain no-repeat;
   }
 }
-header .nav, header .side-tools { gap: 5px; flex: none }
+header .side-tools { flex: none; gap: 6px }
 header .nav {
+  flex: none;
+  gap: 5px;
   padding-left: 9px;
   border-left: 1px solid #ffffff1c;
 }
@@ -89,13 +99,15 @@ header .side-tools .chip { padding-inline: 10px }
 header .side-tools #tune { width: 40px; height: 40px }
 header .segmented {
   flex: none;
-  gap: 0;
+  gap: 3px;
   padding: 3px;
 }
 header .segmented button {
-  padding-inline: 8px;
+  min-width: 5.4em;
+  padding-inline: 12px;
+  padding-inline: clamp(8px, .75cqi, 15px);
   font-size: 13.5px;
-  gap: 5px;
+  gap: 7px;
   white-space: nowrap;
   height: 34px;
 }
@@ -154,14 +166,17 @@ header #results { left: 50%; transform: translateX(-50%); width: max(100%, 422px
 
 /* Primero se acortan las etiquetas. Comparar, Guardados y las herramientas
    conservan su nombre accesible y la descripción al pasar el ratón. */
-@container toolbar (max-width: 1950px) {
+@container toolbar (max-width: 1980px) {
   header .nav :is(#compare span,#savedText) { display: none }
   header .nav { gap: 2px }
 }
-@container toolbar (max-width: 1810px) {
+@container toolbar (max-width: 1830px) {
   header #lucky span { display: none }
   header #lucky { padding: 0 }
   header .logo small { display: none }
+  header .logo { gap: 9px }
+  header .logo img { width: 38px }
+  header .wordmark { width: 102px; height: 17px }
 }
 @container toolbar (max-width: 1680px) {
   header #shuffleAffinity span { display: none }
@@ -174,7 +189,7 @@ header #results { left: 50%; transform: translateX(-50%); width: max(100%, 422px
   header #mix span, header #explore3d i { display: none }
   header .side-tools :is(#mix,#explore3d) { padding: 0 }
   header .side-tools { gap: 4px }
-  header .segmented button { padding-inline: 6px; font-size: 13px }
+  header .segmented button { font-size: 13px }
   header .wordmark { width: 78px; height: 13px }
   header .logo { font-size: 21px; gap: 6px }
   header .logo img { width: 34px }

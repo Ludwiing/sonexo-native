@@ -23,7 +23,7 @@ function affinityGroups(seed,kind,extra=[]){
  function consider(v){
   if(!v||!!v.t!==songs||songs&&/^(intro|skit|outro)\b/i.test(v.t))return;
   const key=identity(v);
-  if(key===center)return;
+  if(key===center||!allowsSong(seed,v))return;
   // Volver a puntuar los resultados externos con los pesos vigentes. La
   // puntuación de ListenBrainz no está en la misma escala que la local.
   const row=match(seed,v);

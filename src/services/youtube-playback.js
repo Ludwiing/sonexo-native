@@ -156,7 +156,7 @@ const youtubePlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  $('youtubeOpen').onclick=pause;
- $('youtubeReplace').onclick=()=>{pause();accountPanel()};
+ $('youtubeReplace').onclick=()=>{pause();accountPanel('video')};
  $('youtubeMove').onclick=()=>$('youtubeDock').classList.toggle('opposite');
  $('youtubeClose').onclick=()=>stopSample();
  return {

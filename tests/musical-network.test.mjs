@@ -9,7 +9,7 @@ const source=engineFiles.map(read).join('\n');
 function setup(language='es'){
  const locale={language};
  const api=localizedModule(locale,'SEED','matchMedia',source+
-  '\nreturn {musicNetwork,weights,addAlbum,clean,keyOf,linkedScore,match};')(
+  '\nreturn {musicNetwork,weights,addAlbum,clean,keyOf,linkedScore,match,item};')(
    JSON.parse(read('data/catalog.json')),()=>({matches:false}));
  return {...api,locale};
 }
@@ -125,8 +125,8 @@ test('Las redes de artistas se ordenan por similitud y no por popularidad',()=>{
 });
 
 test('Las colaboraciones conservan los créditos y no crean un duplicado del intérprete principal',()=>{
- const {musicNetwork,addAlbum}=setup();
- addAlbum({id:'colab',artist:'Ana',title:'Dos voces',tracks:['Juntas','Sola'],artists:{juntas:'Ana & Sara'},
+ const {musicNetwork,addAlbum,item}=setup();
+ const album=addAlbum({id:'colab',artist:'Ana',title:'Dos voces',tracks:['Juntas','Sola'],artists:{juntas:'Ana & Sara'},
   profileGenres:['rock alternativo'],tags:['guitarras']});
  addAlbum({id:'colab2',artist:'Sara',title:'Despedida',tracks:['Verano','Invierno'],
   profileGenres:['rock alternativo'],tags:['guitarras']});
@@ -134,4 +134,61 @@ test('Las colaboraciones conservan los créditos y no crean un duplicado del int
  assert.equal(lookup(net,'ana').tracks[0].artist,'Ana & Sara');
  assert(!lookup(net,'ana sara'));
  assert(link(net,'ana','sara').starEligible);
+ assert.equal(musicNetwork('artists',item(album,'Juntas')).focus.key,'ana');
+});
+
+test('La canción elegida mantiene su edición, intérprete y género fuera de la ventana de importaciones',()=>{
+ const {musicNetwork,item,addAlbum}=setup('en');
+ const old=addAlbum({id:'old',artist:'Various Artists',title:'Collection',tags:[],tracks:['A Song','Another'],
+  artists:{'a song':'Nina',another:'Jo'},storeGenre:'Pop',trackGenres:{'a song':['Post-rock']}});
+ const song=item(old,'A Song');
+ addAlbum({id:'huge',artist:'Other',title:'Imports',tags:[],tracks:Array(1601).fill('Demo')});
+ assert(!lookup(musicNetwork('artists'),'nina'));
+ assert.deepEqual(musicNetwork('artists',song).focus.tracks,[song]);
+ const genre=musicNetwork('genres',song).focus;
+ assert.equal(genre.name,'Post-rock');
+ assert.deepEqual(genre.tracks,[song]);
+ assert.equal(musicNetwork('genres',item(old,'Another')).focus.key,'pop');
+});
+
+test('Las pestañas parten del tema, conservan la selección y permiten volver al árbol y a Billboard',()=>{
+ const actions={};
+ const env={artistHits:()=>[],SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),innerHeight:830,
+  $:k=>actions[k]??={},limit:(x,a,b)=>Math.max(a,Math.min(b,x)),duringMix:()=>false,query:{blur(){}},
+  cancelClick(){},dismiss(){},closeSearch(){},loopMotion:{release(){}},networkTrackCount:String,
+  location:{hostname:'localhost'},fetch:async()=>({ok:false})};
+ const api=localizedModule({language:'es'},...Object.keys(env),source+'\n'+read('data/chart-artists.js')+'\n'+
+  read('features/map/affinity-tabs.js')+`
+   const trail=[];
+   let at=-1,graph,renderId=0,opening,mode,level,tx,ty;
+   let cur=item(SEED[5],'Do I Wanna Know?');
+   function pushMapStep(v){trail[++at]={v}}
+   function draw(){graph=buildNetwork(trail[at].atlas,1400,820)}
+   return {cur,trail,view:()=>graph,enterNetwork,initialWeek,album(){cur=item(SEED[5])}};
+  `)(...Object.values(env));
+ const {view,cur,trail}=api;
+ actions.artists.onclick();
+ assert.equal(view().root.title,'Arctic Monkeys');
+ assert(view().records.length>0&&!view().atlas.step.week);
+ actions.genres.onclick();
+ assert.equal(view().root.title,'Indie rock');
+ assert(view().root.node.tracks.includes(cur)&&view().records.length>0);
+ actions.genres.onclick();
+ assert.equal(view().root.title,'Géneros');
+ api.enterNetwork('genres','bachata');
+ assert.equal(view().root.title,'Bachata');
+ actions.artists.onclick();
+ assert.equal(view().root.title,'Arctic Monkeys');
+ actions.artists.onclick();
+ assert.equal(view().root.title,api.initialWeek().artists[0]);
+ api.enterNetwork('artists','',1);
+ assert.equal(view().root.title,api.initialWeek().artists[1]);
+ api.enterNetwork('artists','bad bunny');
+ assert.equal(view().root.title,'Bad Bunny');
+ assert(trail.every(step=>step.v===cur));
+ api.album();
+ actions.genres.onclick();
+ assert.equal(view().root.title,'Géneros');
+ actions.artists.onclick();
+ assert.equal(view().root.title,api.initialWeek().artists[0]);
 });

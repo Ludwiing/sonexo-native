@@ -89,3 +89,19 @@ test('Aplicar conserva la vista de álbum, artista o género y omite contenido a
   assert.match(state.html,kind==='genres'?/clasificación editorial/:/canciones de cada artista/);
  }
 });
+
+test('El idioma de canciones es independiente de los pesos y de la interfaz y se restablece al aplicar',()=>{
+ const {state,els,select}=setup('en');
+ assert.match(state.html,/Same language as the song/);
+ assert.equal(els.songFilter.value,'any');
+ els.songFilter.value='es';els.songFilter.onchange();
+ assert.match(els.songFilterHint.textContent,/title estimates/);
+ select('style');assert.deepEqual(state.store,{});
+ els.apply.onclick();assert.equal(state.store.affinityLanguage,'es');
+ const spanish=setup('es','style',state.store);
+ assert.equal(spanish.els.songFilter.value,'es');
+ spanish.els.defaults.onclick();assert.equal(spanish.els.songFilter.value,'any');
+ assert.equal(state.store.affinityLanguage,'es');
+ spanish.els.apply.onclick();assert.equal(state.store.affinityLanguage,'any');
+ assert.equal(setup('en','style',{affinityLanguage:'??'}).els.songFilter.value,'any');
+});

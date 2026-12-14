@@ -431,3 +431,56 @@ test('El ratón conserva la ficha al pasar y centra con un clic. El teclado resp
  send('click',{target:b.btn,detail:0});
  assert.deepEqual(visits,[a.v,b.v]);
 });
+
+test('Un clic centra la canción de una capa lejana incluso en Girar y antes de la siguiente rueda',()=>{
+ for(const space of [false,true]){
+  const {fire,send,graph,stage,rotations,visits,covers:[a,b],$}=listeningMap(space);
+  if(space)$('rotateMap').onclick();
+  graph.records[0].depth=5;
+  fire('pointerdown',80,205,1,'mouse',0,a.art);
+  fire('pointermove',83,207,1,'mouse',0,a.art);
+  assert(!stage.classList.contains('drag'));
+  fire('pointerup',83,207,1,'mouse',0,a.art);
+  send('click',{target:a.art,detail:1,pointerType:'mouse'});
+  assert.deepEqual(visits,[a.v]);assert.deepEqual(rotations,[]);
+  send('wheel',{deltaMode:0,deltaY:120,deltaX:0});
+  fire('pointerdown',80,205,1,'mouse',0,b.art);
+  fire('pointermove',94,220,1,'mouse',0,b.art);
+  assert(stage.classList.contains('drag'));
+  fire('pointerup',94,220,1,'mouse',0,b.art);
+  assert(send('click',{target:b.art,detail:1,pointerType:'mouse'}).blocked);
+  assert.deepEqual(visits,[a.v]);assert.equal(rotations.length,space?1:0);
+ }
+});
+
+test('Las recomendaciones del árbol del artista se centran con ratón o dos toques sin interrumpir el audio',()=>{
+ const {tap,graph,visits,covers:[a,b],$,trace,current,playback}=listeningMap();
+ graph.atlas={kind:'artists'};graph.artistTree=true;
+ graph.records[1].depth=3;
+ $('rotateMap').onclick();
+ tap(a,{kind:'mouse'});assert.deepEqual(visits,[a.v]);
+ tap(b);assert(!trace.hidden);assert.deepEqual(visits,[a.v]);
+ tap(b);assert.deepEqual(visits,[a.v,b.v]);
+ assert.deepEqual(playback,[current]);
+});
+
+test('La escala y el brillo de los enlaces siguen el pellizco en 2D y 3D sin recalcular al desplazar',()=>{
+ for(const space of [false,true]){
+  const {fire,paint,$}=setup(space,true);
+  const style=$('wires').style;
+  let calls=0;
+  style.setProperty=(key,value)=>{calls++;style[key]=+value};
+  fire('pointerdown',60,300);fire('pointerdown',300,300,2);
+  let prev=1,brightness=1;
+  for(const x of [270,240,210,180,150]){
+   fire('pointermove',x,300,2);paint();
+   assert(style['--wireScale']<prev&&style['--wireScale']>.4);
+   assert(style['--wireLight']<brightness&&style['--wireLight']>.56);
+   prev=style['--wireScale'];brightness=style['--wireLight'];
+  }
+  const total=calls;
+  fire('pointerup',150,300,2);fire('pointerup',60,300);paint();
+  fire('pointerdown',100,150);fire('pointermove',160,180);paint();fire('pointerup',160,180);paint();
+  assert.equal(calls,total);
+ }
+});

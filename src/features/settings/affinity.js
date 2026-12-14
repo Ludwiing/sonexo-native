@@ -1,5 +1,14 @@
 function settings(){
  const atlas=!!graph?.atlas,disc=mode==='tracks';
+ const languages={
+  any:tr('General · cualquier idioma','General · any language'),
+  same:tr('Mismo idioma que la canción','Same language as the song'),
+  es:tr('Español','Spanish'),en:tr('Inglés','English'), 'es-en':tr('Español o inglés','Spanish or English')
+ };
+ const languageOptions=songFilters.map(id=>'<option value="'+id+'">'+languages[id]+'</option>').join('');
+ const languageControl='<div class="songFilter"><label for="songFilter">'+tr('Idioma de las canciones afines','Language of similar songs')+'</label>'+
+  '<select id="songFilter" aria-describedby="songFilterHint">'+languageOptions+'</select>'+
+  '<small id="songFilterHint" aria-live="polite"></small></div>';
  const presets={
   original:{label:tr('Original','Original'),values:defaultWeights,
    hint:tr('Combina estilo, género, ritmo y progresión armónica.','Balances style, genre, rhythm and chord progression.')},
@@ -55,11 +64,27 @@ function settings(){
  }
  showPanel(tr('Conexiones','Connections'),'tune','<div class="instructions prefs"><h3>'+title+'</h3><p>'+intro+'</p>'+
   '<div class="affinityPresets" role="group" aria-label="'+tr('Modos de afinidad','Affinity modes')+'">'+buttons+'</div>'+
-  '<p id="presetHint" aria-live="polite"></p><div class="weightGrid">'+sliders+'</div>'+
+  '<p id="presetHint" aria-live="polite"></p>'+languageControl+'<div class="weightGrid">'+sliders+'</div>'+
   '<div class="actions"><button id="apply" class="primary">'+tr('Aplicar al mapa','Apply to map')+'</button><button id="defaults">'+tr('Restablecer','Reset')+'</button></div>'+
   '<label class="motionPref"><input type="checkbox" id="moveMesh" '+(motion.enabled?'checked ':'')+(reduced.matches?'disabled':'')+'> '+animate+'</label>'+
   info+'</div>'+results);
  $('moveMesh').onchange=e=>motion.setEnabled(e.target.checked);
+ const filter=$('songFilter');
+ function explainLanguage(){
+  let hint='';
+  if(filter.value!=='any'){
+   hint=tr('Usamos datos del catálogo y estimaciones por título. Se omiten instrumentales y temas sin idioma identificado.',
+    'Uses catalog data and title estimates. Instrumentals and songs with unknown language are omitted.');
+   if(filter.value==='same'&&!atlas&&cur.t&&['','zxx'].includes(songLanguage(cur))){
+    hint=tr('No identificamos el idioma de esta canción. Elige otro filtro para ver sugerencias.',
+     'This song’s language is unknown. Choose another filter to see suggestions.');
+   }
+  }
+  $('songFilterHint').textContent=hint;
+ }
+ filter.value=affinityLanguage;
+ filter.onchange=explainLanguage;
+ explainLanguage();
  const inputs=panel.querySelectorAll('input[data-w]'),options=panel.querySelectorAll('[data-preset]');
  // Los valores del panel son un borrador hasta que se confirma con Aplicar.
  const current=Object.keys(presets).find(key=>{
@@ -81,19 +106,22 @@ function settings(){
  options.forEach(btn=>btn.onclick=()=>select(btn.dataset.preset));
  inputs.forEach(el=>el.oninput=()=>{$('n'+el.dataset.w).textContent=el.value;select('manual')});
  select(read('affinityPreset','')==='manual'?'manual':current||'manual');
- $('defaults').onclick=()=>select('original');
+ $('defaults').onclick=()=>{select('original');filter.value='any';explainLanguage()};
  $('apply').onclick=()=>{
   const vals={...defaultWeights};
   inputs.forEach(el=>vals[el.dataset.w]=+el.value);
   if(!Object.values(vals).some(Boolean)){notify(tr('Elige al menos un criterio.','Choose at least one criterion.'));return}
-  const before=weights;weights=vals;
+  const before=weights,previousLanguage=affinityLanguage;
+  weights=vals;affinityLanguage=validSongFilter(filter.value);
   const candidates=atlas?null:disc?albumTracks(cur.a):keepOrigin(cur,related(cur),trail[at]?.origin);
-  if(!atlas&&!disc&&!candidates.some(m=>m.linked!==false)){weights=before;notify(tr('Faltan datos para estos criterios. Prueba a incluir el estilo.','Not enough data for these criteria. Try including style.'),3500);return}
-  save('weights',weights);save('affinityPreset',selected);
+  if(!atlas&&!disc&&!candidates.some(m=>m.linked!==false)&&affinityLanguage==='any'&&previousLanguage==='any'){
+   weights=before;notify(tr('Faltan datos para estos criterios. Prueba a incluir el estilo.','Not enough data for these criteria. Try including style.'),3500);return
+  }
+  save('weights',weights);save('affinityPreset',selected);save('affinityLanguage',affinityLanguage);
   dismiss();++renderId;suggestionCache=null;
   if(atlas){draw(false);return}
   if(trail[at])delete trail[at].selection;
-  mode=disc?'tracks':'style';active=candidates;fit();draw();
+  mode=disc?'tracks':'style';active=candidates;if(disc)fit();draw();
  };
  if($('sound'))$('sound').onclick=()=>{dismiss();compareSound()};
  if($('social'))$('social').onclick=()=>{dismiss();listen(++renderId,true)};
@@ -106,7 +134,7 @@ function settings(){
 function topMatch(){
  const p=graph.records[graph.leader];
  if(!qualifies(p))return;
- if(graph.atlas)return inspectArtistMatch(p);
+ if(graph.atlas&&!graph.artistTree)return inspectArtistMatch(p);
  const from=graph.records[p.parent]?.v||cur,v=p.v;
  const affinity=branchDetails(graph,graph.leader).affinity;
  const acoustic=Number.isFinite(p.seedBpm);
@@ -162,7 +190,7 @@ function topMatch(){
   '<p><b>'+p.criteria.length+tr(' criterios en común',' shared criteria')+'</b><br>'+esc(cap(matches))+'</p><div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
   '<button class="primary" id="followBest">'+ic('map')+(v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album'))+'</button></div>'+
   metadata+more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
-  tr('. Cuanto más gruesa es la línea, mayor es la similitud dentro de su nivel.','. Thicker lines indicate closer matches at the same level.')+'</p>'+
+  tr('. Las líneas más gruesas y luminosas indican mayor afinidad.','. Thicker, brighter lines indicate closer matches.')+'</p>'+
   '<button class="smallLink" id="changeWeights">'+tr('Ajustar afinidad','Adjust affinity')+'</button></div>';
  showPanel(graph.guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match'),'star',body);
  if(v.t)panel.querySelector('.sample').sampleItem=v;

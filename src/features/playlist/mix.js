@@ -4,7 +4,7 @@ function makeMix(seed,initial=[],max=15){
  if(!seed.t)for(const title of seed.a.tracks)included.add(keyOf(item(seed.a,title)));
  const include=m=>{
   const v=m.v,key=keyOf(v);
-  if(tracks.length>=max||!v.t||v.a.id===seed.a.id||m.linked===false||included.has(key))return;
+  if(tracks.length>=max||!v.t||v.a.id===seed.a.id||m.linked===false||included.has(key)||!allowsSong(seed,v))return;
   included.add(key);tracks.push(v);
  };
  // Conserva los vínculos de la vista actual antes de completar con el catálogo.

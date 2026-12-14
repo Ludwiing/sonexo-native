@@ -2,15 +2,15 @@
   <title>sonexo</title>
   <rect x="1" y="1" width="622" height="194" rx="46" fill="#101116"/>
   <g transform="translate(45 39.425) scale(.355)">
-    <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
-    <circle cx="28" cy="114" r="28" fill="#ffffff"/>
-    <circle cx="218" cy="28" r="28" fill="#ffffff"/>
-    <g transform="rotate(180 165 165)">
-      <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
-      <circle cx="28" cy="114" r="28" fill="#ffffff"/>
-      <circle cx="218" cy="28" r="28" fill="#ffffff"/>
-    </g>
-    <circle cx="165" cy="165" r="38" stroke="#ffffff" stroke-width="26"/>
+    <path d="M16 111 C10 167 7 219 39 219 C63 219 85 185 111 134 C142 66 165 39 200 39 L200 14 C149 14 117 43 79 120 C62 157 49 181 41 190 Q39 192 38 189 C35 177 36 148 41 115Z" fill="#ffffff"/>
+    <path d="M187 30 C196 47 183 90 163 129 L188 142 C210 96 225 48 212 21Z" fill="#ffffff"/>
+    <path d="M137 183 C111 222 95 262 87 298 L112 305 C125 266 143 228 162 198Z" fill="#ffffff"/>
+    <path d="M186 132 C213 103 237 85 255 85 C277 85 281 115 257 168 C250 183 248 188 247 191 Q246 194 249 192 C262 180 279 152 291 121 L317 132 C295 184 261 220 241 220 C214 220 216 191 231 156 C241 134 245 122 246 118 Q247 115 244 117 C232 124 218 138 202 158Z" fill="#ffffff"/>
+    <circle cx="28" cy="113" r="28.5" fill="#ffffff"/>
+    <circle cx="200" cy="26" r="28.5" fill="#ffffff"/>
+    <circle cx="304" cy="127" r="28.5" fill="#ffffff"/>
+    <circle cx="100" cy="301" r="28.5" fill="#ffffff"/>
+    <circle cx="165" cy="165" r="36" stroke="#ffffff" stroke-width="28"/>
   </g>
   <g transform="translate(188 65.4) scale(1.63)" fill="#ffffff">
     <path transform="translate(0)" d="M33.4 13H22.7C22.2 10.1 20.1 8.8 16.4 8.8C13.1 8.8 11.4 10.1 11.4 11.9C11.4 14.3 14.3 14.9 20 16.1C28.3 17.8 34 20.2 34 27.7C34 35.5 27.2 40 17.2 40C6.8 40 .7 35.1 0 26.6H10.9C11.4 29.7 13.8 31.3 17.6 31.3C21.4 31.3 23.1 30 23.1 28.2C23.1 25.9 20.7 25.3 14 24C5.5 22.4 .7 19 .7 12.4C.7 5.2 6.9 0 16.6 0C26.3 0 32.7 4.7 33.4 13Z"/>

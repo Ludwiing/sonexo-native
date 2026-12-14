@@ -1,3 +1,22 @@
+#playYouTube {
+  gap: 6px;
+  padding-inline: 11px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#playYouTube .ic { display: block; width: 20px; height: 20px }
+#playYouTube rect { fill: #ff0033; stroke: #ff0033 }
+#playYouTube path { fill: white; stroke: white; stroke-width: 1 }
+#playYouTube[aria-pressed=true] { background: #3d1720; border-color: #ff466b }
+@media (max-width: 680px) {
+  #playYouTube { font-size: 12px; gap: 4px; padding-inline: 8px }
+  .center .focus-actions:has(#playYouTube) { gap: 5px }
+}
+@media (max-width: 370px) {
+  #playYouTube ~ #seeTracks { width: 37px; font-size: 0; gap: 0; padding: 0 }
+  #playYouTube ~ #seeTracks svg { display: block }
+}
+
 /* El video y los controles de YouTube permanecen completos y visibles.
    Los botones de Sonexo están en una franja independiente. */
 #youtubeDock {

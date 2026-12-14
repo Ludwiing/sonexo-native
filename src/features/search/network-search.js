@@ -79,11 +79,97 @@ async function loadGenreTracks(node,dead){
  return musicNetwork('genres').list.find(g=>g.key===node.key)?.tracks||[];
 }
 
+const genreStreamsSource='https://kworb.net/spotify/songs.html';
+const streamsEndpoint=()=>location.hostname.endsWith('.chatgpt.site')?
+ 'https://sonexo-music.vercel.app/api/streams':'./api/streams';
+const artistReports=new Map();
+function genreStreamsSnapshot(){
+ if(typeof streamSources==='undefined'||!streamSources)return null;
+ const tracks=[];
+ let latest='';
+ for(const [artist,{id,date,totals}] of Object.entries(streamSources)){
+  const source='https://kworb.net/spotify/artist/'+id+'_songs.html';
+  if(date>latest)latest=date;
+  for(const [title,streams] of Object.entries(totals))tracks.push({artist,title,streams,date,source});
+ }
+ return {date:latest,source:genreStreamsSource,tracks};
+}
+// Para grabaciones fuera del top mundial, consultar los informes de los
+// artistas presentes en el panel. Compartir la descarga entre géneros.
+function refreshArtistTotals(artist,entry){
+ const {id,date}=entry,old=artistReports.get(id);
+ if(old?.expires>Date.now())return old.job;
+ const job=(async()=>{
+  try{
+   const data=await jsonGet(streamsEndpoint()+'?artist='+id,8500);
+   const source='https://kworb.net/spotify/artist/'+id+'_songs.html';
+   if(data?.source!==source||!streamDate(data.date)||data.date<date||!Array.isArray(data.tracks))return;
+   const tracks=data.tracks.filter(t=>t?.artist===artist).map(t=>({...t,source}));
+   const report=indexGenreStreams({...data,source:genreStreamsSource,tracks},true);
+   if(!report)return;
+   for(const [key,info] of report.counts){
+    const prev=streamArchive.counts.get(key);
+    if(!prev||info.date>=prev.date)streamArchive.counts.set(key,info);
+   }
+  }catch{} // Siempre se conserva el último informe fechado.
+ })();
+ artistReports.set(id,{job,expires:Date.now()+3600000});
+ return job;
+}
+let streamReport,streamRequest,streamArchive;
+// Un título a secas puede corresponder a varios intérpretes. Conservar
+// también los subtítulos de versión para distinguir un directo del original.
+function streamIdentity(artist,title){
+ const text=s=>clean(s.replace(/['’]/g,'').replace(/\s+[([]\s*(?:feat(?:uring)?|ft)\.?\s[^)\]]+[)\]]/ig,'').replace(/\s+(?:feat(?:uring)?|ft)\.?\s[^–-]+$/i,''));
+ const a=text(artist),t=text(title);
+ return a&&t?a+'|'+t:'';
+}
+function streamDate(value){
+ if(!/^\d{4}-\d\d-\d\d$/.test(value))return null;
+ const date=new Date(value+'T00:00:00Z');
+ return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value?date:null;
+}
+function indexGenreStreams(data,archive=false){
+ const date=streamDate(data?.date);
+ if(!date||data.source!==genreStreamsSource||!Array.isArray(data.tracks))return null;
+ const counts=new Map();
+ for(const row of data.tracks){
+  if(typeof row?.artist!=='string'||typeof row.title!=='string'||!Number.isSafeInteger(row.streams)||row.streams<=0)continue;
+  const key=streamIdentity(row.artist,row.title);
+  if(!key||(counts.get(key)?.streams||0)>=row.streams)continue;
+  if(archive){
+   const stamp=streamDate(row.date??data.date),source=row.source??data.source;
+   if(!stamp||source!==genreStreamsSource&&!/^https:\/\/kworb\.net\/spotify\/artist\/[a-zA-Z0-9]+_songs\.html$/.test(source))continue;
+   counts.set(key,{streams:row.streams,date:stamp,source});
+  }else counts.set(key,{streams:row.streams});
+ }
+ return counts.size?{date,counts}:null;
+}
+async function genreStreamReport(){
+ if(streamReport?.expires>Date.now())return streamReport;
+ if(streamRequest)return streamRequest;
+ streamRequest=(async()=>{
+  let report;
+  try{
+   report=indexGenreStreams(await jsonGet(streamsEndpoint(),8500));
+  }catch{}
+  if(report)streamReport={...report,expires:Date.now()+3600000};
+  return report;
+ })();
+ try{return await streamRequest}finally{streamRequest=null}
+}
+
 // El panel solo se abre al pedir las canciones del nodo central.
 function openNetworkTracks(){
  const atlas=graph?.atlas;
  if(!atlas)return;
- const {node,kind,net}=atlas,tracks=node.tracks;
+ const {node,kind,net}=atlas;
+ // El árbol puede conocer éxitos que todavía no tienen edición local.
+ // La lista comparte las mismas grabaciones, sin incorporarlas como discos.
+ const hits=kind==='artists'?(atlas.step?.hits?.length?atlas.step.hits:artistHits(node)):[];
+ const identity=v=>recordingKey({artist:node.name,t:v.t});
+ const top=new Map(hits.map(hit=>[identity(hit.v),hit]));
+ const tracks=top.size?[...hits.map(hit=>hit.v),...node.tracks.filter(v=>!top.has(identity(v)))]:node.tracks;
  if(!tracks.length){
   const related=net.neighbors(node).filter(r=>r.node.tracks.length).map(r=>r.node);
   const alternatives=related.length?related:net.roots.filter(r=>r.tracks.length);
@@ -120,29 +206,44 @@ function openNetworkTracks(){
   return;
  }
  const hint=tr('Buscar canción, artista o álbum','Search for a song, artist or album');
+ const status='<div id="networkStreams" role="status">'+
+  tr('Consultando reproducciones mundiales de Spotify…','Loading worldwide Spotify streams…')+'</div>';
  showPanel(node.name,kind,'<div class="networkFilter"><label>'+ic('search')+
   '<input type="search" autocomplete="off" placeholder="'+hint+'" aria-label="'+hint+'"></label>'+
-  '<span role="status" id="networkCount"></span></div><div id="networkTracks"></div>');
+  '<span role="status" id="networkCount"></span>'+status+'</div><div id="networkTracks"></div>');
  const input=panel.querySelector('.networkFilter input'),list=$('networkTracks');
- const catalog=tracks.map(v=>({v,search:clean(v.title+' '+v.artist+' '+v.a.title)}));
- let visible,limit=24;
+ const catalog=tracks.map(v=>{
+  const key=streamIdentity(v.artist,v.title),artistKey=kind==='artists'?streamIdentity(node.name,v.title):key;
+  const hit=top.size&&top.get(identity(v));
+  return {v,key,artistKey,hit:hit&&{streams:hit.streams,source:hit.source,date:streamDate(hit.date)},
+   search:clean(v.title+' '+v.artist+' '+v.a.title)};
+ });
+ const locale=tr('es-DO','en-US'),numbers=new Intl.NumberFormat(locale);
+ const dates=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+ let visible,limit=24,ranked=false;
  function render(){
   const page=visible.slice(0,limit);
   $('networkCount').textContent=visible.length?networkTrackCount(visible.length):tr('Sin resultados','No results');
-  list.innerHTML=page.map(({v},i)=>'<div class="audioRow"><button class="result" data-network-track="'+i+'">'+
-   picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+' · '+esc(v.a.title)+'</small></span>'+ic('map')+
-   '</button>'+sampleButton(v)+'</div>').join('')+
+  list.innerHTML=page.map(({v,info},i)=>{
+   const unlisted=ranked&&!info&&(!i||page[i-1].info);
+   const divider=unlisted?'<div class="sectionTitle">'+tr('Sin recuento disponible','Stream counts unavailable')+'</div>':'';
+   const total=info?'<small class="streamCount">'+ic('genres')+numbers.format(info.streams)+tr(' reproducciones',' streams')+'</small>':'';
+   const date=info?.date?'<a class="streamDate" href="'+esc(info.source)+'" target="_blank" rel="noopener noreferrer" aria-label="'+
+    esc('Kworb · '+v.title+' · '+dates.format(info.date))+'">'+esc(dates.format(info.date))+' ↗</a>':'';
+   return divider+'<div class="audioRow"><button class="result" data-network-track="'+i+'">'+
+    picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+(v.a.title?' · '+esc(v.a.title):'')+'</small>'+total+'</span>'+(date?'':ic('map'))+
+    '</button>'+date+sampleButton(v)+'</div>';
+  }).join('')+
    (visible.length>page.length?'<button class="smallLink" id="networkMore">'+tr('Ver más','Show more')+'</button>':'');
   list.querySelectorAll('[data-sample]').forEach((button,i)=>button.sampleItem=page[i].v);
   loadArt(list);syncPlayer();
  }
  function filter(){
-  limit=24;
   const parts=clean(input.value).split(' ').filter(Boolean);
   visible=parts.length?catalog.filter(row=>parts.every(t=>row.search.includes(t))):catalog;
-  render();$('details').scrollTop=0;
+  render();
  }
- input.oninput=filter;
+ input.oninput=()=>{limit=24;filter();$('details').scrollTop=0};
  list.onclick=ev=>{
   const song=ev.target.closest('[data-network-track]');
   if(song){go(visible[+song.dataset.networkTrack].v);return}
@@ -151,5 +252,51 @@ function openNetworkTracks(){
    list.querySelector('[data-network-track="'+first+'"]')?.focus({preventScroll:true});
   }
  };
- filter();
+ const note=$('networkStreams');
+ if(streamArchive===undefined)streamArchive=indexGenreStreams(genreStreamsSnapshot(),true);
+ function rank(report){
+  // El total vigente gana siempre. Cada cifra de respaldo conserva la
+  // fecha y la fuente de su informe, no la fecha de la consulta global.
+  for(const row of catalog){
+   const saved=streamArchive?.counts.get(row.artistKey)??streamArchive?.counts.get(row.key);
+   const fallback=row.hit&&(!saved||row.hit.date>=saved.date)?row.hit:saved;
+   row.info=report?.counts.get(row.key)??report?.counts.get(row.artistKey)??fallback;
+  }
+  const latest=report?tr('Consulta del ','Checked ')+esc(dates.format(report.date)):tr('Datos guardados','Saved data');
+  note.innerHTML=tr('Reproducciones acumuladas en Spotify global','All-time worldwide Spotify streams')+
+   ' · <a target="_blank" rel="noopener noreferrer" href="'+genreStreamsSource+'">Kworb ↗</a> · '+latest+
+   (report&&catalog.some(row=>row.info?.date)?tr('. Los datos guardados llevan su fecha.','. Saved totals show their own dates.'):'');
+  // Orden estable, sin sustituir los datos ausentes por ceros ni alterar
+  // el orden original del género en la red o el historial.
+  catalog.sort((a,b)=>(b.info?.streams||0)-(a.info?.streams||0));
+  ranked=true;
+  filter();
+ }
+ const current=()=>list===$('networkTracks')&&sameNetwork(atlas);
+ const cached=streamReport?.expires>Date.now()?streamReport:null;
+ if(cached||streamArchive||top.size)rank(cached);else filter();
+ return genreStreamReport().then(async report=>{
+  if(!current())return;
+  if(report&&report!==cached)rank(report);
+  else if(!report&&!streamArchive&&!top.size)note.textContent=tr('Recuentos de Spotify no disponibles. Se muestra el catálogo.','Spotify counts unavailable. Showing catalog order.');
+  if(!streamArchive)return;
+  const artists=new Set();
+  for(const row of catalog){
+   const name=Object.hasOwn(streamSources,row.v.artist)?row.v.artist:row.v.a.artist||row.v.artist;
+   if(!report?.counts.has(row.key)&&Object.hasOwn(streamSources,name))artists.add(name);
+  }
+  const queue=[...artists].filter(name=>{
+   const source=streamSources[name];
+   return !artistReports.has(source.id)||artistReports.get(source.id).expires<=Date.now();
+  });
+  if(!queue.length)return;
+  async function update(){
+   while(queue.length&&current()){
+    const artist=queue.shift();
+    await refreshArtistTotals(artist,streamSources[artist]);
+   }
+  }
+  await Promise.all([update(),update()]);
+  if(current())rank(report);
+ });
 }

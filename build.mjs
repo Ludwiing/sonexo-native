@@ -11,6 +11,7 @@ export const engineFiles = [
   'core/catalog.js',
   'core/storage.js',
   'core/versions.js',
+  'core/song-language.js',
   'data/holiday-harmony.js',
   'data/rock-harmony.js',
   'data/pop-harmony.js',
@@ -54,6 +55,7 @@ const scripts = [
   'features/map/shuffle.js',
   'features/map/events.js',
   'features/map/affinity-tabs.js',
+  'features/map/artist-tree.js',
   'shared/panel.js',
   'features/library/album.js',
   'features/library/collection.js',
@@ -77,6 +79,7 @@ const scripts = [
   'features/explore3d/explore3d.js',
   'features/search/local.js',
   'features/search/network-search.js',
+  'features/search/artist-hits.js',
   'features/search/search.js',
   'features/mobile/menu.js',
   'main.js',
@@ -117,7 +120,7 @@ function serviceConfig() {
 
 // Cada URL cambia solo cuando cambia el archivo al que apunta.
 function versionUrls(text, files) {
-  return text.replace(/"\.\/(assets\/[^"]+|manifest\.webmanifest)"/g, (_, path) => {
+  return text.replace(/"\.\/(assets\/[^"]+|manifest\.webmanifest|favicon\.ico)"/g, (_, path) => {
     const hash = createHash('sha256').update(files[path]).digest('hex').slice(0, 12);
     return '"./' + path + '?v=' + hash + '"';
   });
@@ -133,14 +136,21 @@ export function compile() {
   const js = [
     "(() => {\n'use strict';",
     'const SEED = ' + JSON.stringify(catalog) + ';',
+    'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
     'const services = ' + JSON.stringify(serviceConfig()) + ';',
     bundle(scripts),
     '})();',
   ].join('\n');
   new Script(js, {filename: 'sonexo.js'});
-  // Un solo trazado. La capa blanca solo se aplica detrás del calado en la cabecera.
+  // El acceso de inicio conserva el calado. La pestaña usa el mismo
+  // símbolo blanco que la cabecera, también al cambiar a Spotify.
   const logo = source('assets/sonexo-squircle.svg');
-  const headerMark = svg => svg.replace('</defs>', '</defs>\n  <use xlink:href="#plate" fill="#ffffff"/>');
+  function headerMark(svg) {
+    return svg.replace('viewBox="0 0 330 330"', 'viewBox="-14 -14 358 358"')
+      .replace(/    <mask [\s\S]*?<\/mask>\n/, '')
+      .replace(' mask="url(#network)"', '')
+      .replace('</svg>', '  <use xlink:href="#wave" color="#ffffff"/>\n</svg>');
+  }
   const green = logo.replace('#ff714f', '#73f6a1').replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50');
   const files = {
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),

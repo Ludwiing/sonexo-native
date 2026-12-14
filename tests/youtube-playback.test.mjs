@@ -1,4 +1,4 @@
-import {spanishModule} from './localized-module.mjs';
+import {localizedModule,spanishModule} from './localized-module.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -12,6 +12,19 @@ const other={artist:'José & Luz',title:'Otra',t:'Otra',a:{ids:{otra:'f5aec138-4
 const video='yKNxeF4KMsY',custom='Test_id-123';
 const watch=id=>'https://www.youtube.com/watch?v='+id;
 const response=id=>({ok:true,json:async()=>({id})});
+
+test('La canción central tiene un botón de YouTube visible y traducido junto a Play',()=>{
+ const locale={language:'es'};
+ const env={graph:{records:[{depth:0}]},cur:track,mode:'style',esc:t=>t,cap:t=>t,ic:k=>'['+k+']',
+  fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>'};
+ const box=localizedModule(locale,...Object.keys(env),source('features/map/render.js')+'\nreturn box')(...Object.values(env));
+ const center=()=>box(track,-1,150,200,90,70);
+ assert.match(center(),/Play<\/button><button id="playYouTube"[^>]+aria-label="Reproducir canción completa en YouTube">\[youtube\]YouTube<\/button>/);
+ locale.language='en';
+ assert.match(center(),/aria-label="Play full song on YouTube"/);
+ assert.doesNotMatch(box(track,0,150,200,90,70),/playYouTube/);
+ assert.doesNotMatch(box(item(track.a),-1,150,200,90,70),/playYouTube/);
+});
 
 function setup({fetch=async()=>response(null),store=new Map()}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];

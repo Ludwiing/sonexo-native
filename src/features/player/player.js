@@ -1,4 +1,8 @@
 let streaming = null;
+// El acceso directo del mapa sustituye una pista, sin cambiar la cuenta
+// que se utiliza para las siguientes ni la preferencia del dispositivo.
+let singleVideo=false;
+const playbackSource=()=>singleVideo?'youtube':serviceName;
 let previewRetry=false;
 let previewPlan=null;
 function cancelPreviewPlan(){
@@ -18,7 +22,7 @@ function setPlayerNote(es,en=es){
 }
 function refreshPlayerLanguage(){
  // Un error anterior puede contener texto del servicio en otro idioma.
- if(fullProblem)fullProblem=(names[serviceName]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
+ if(fullProblem)fullProblem=(names[playbackSource()]||'Apple Music')+tr(' no pudo reproducir la canción completa. Pulsa ▶ para reintentar.',' could not play the full song. Press ▶ to retry.');
  if(appleRestoreError)appleRestoreError='';
  if(playerNote)setPlayerNote(...playerNote);
  const frame=$('youtubeFrame').querySelector('iframe');
@@ -28,7 +32,7 @@ function refreshPlayerLanguage(){
 function credit(v) {
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
  const by = prefix + v.artist + ' · ';
- if(streaming)setPlayerNote(by+names[serviceName]);
+ if(streaming)setPlayerNote(by+names[playbackSource()]);
  else setPlayerNote(by+'Fragmento',by+'Preview');
 }
 
@@ -36,7 +40,7 @@ function syncPlayer(){
  if(!loopOn)cancelPreviewPlan();
  const running=isRunning();
  app.classList.toggle('audible',running);
- const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&serviceName!=='youtube'&&currentSample?.t&&
+ const directApple=!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
   !services.appleServer&&!services.appleToken&&!services.spotifyId;
  const link=$('storeLink');
  if(directApple){
@@ -50,8 +54,8 @@ function syncPlayer(){
   link.setAttribute('aria-label',link.title);
   link.hidden=false;
  }else if(!streaming)link.hidden=true;
- else if(link.textContent===names[serviceName]){
-  link.title=tr('Abrir en ','Open in ')+names[serviceName];link.setAttribute('aria-label',link.title);
+ else if(link.textContent===names[playbackSource()]){
+  link.title=tr('Abrir en ','Open in ')+names[playbackSource()];link.setAttribute('aria-label',link.title);
  }
  $('listenMore').hidden=Boolean(streaming||directApple)||loadingSample;
  $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
@@ -63,6 +67,12 @@ function syncPlayer(){
    b.setAttribute('aria-pressed',String(playing));
   }
   if(playing)b.title=tr('Pausar','Pause');
+ }
+ const video=$('playYouTube');
+ if(video){
+  const playing=running&&streaming&&playbackSource()==='youtube'&&currentSample?.id===cur.id;
+  video.setAttribute('aria-pressed',String(!!playing));
+  video.title=playing?tr('Pausar video de YouTube','Pause YouTube video'):video.getAttribute('aria-label');
  }
  const mix=$('playMix');
  if(mix){
@@ -92,7 +102,7 @@ function resetAudio(handoff){
  }
 }
 function stopSample(){
- fullProblem='';
+ fullProblem='';singleVideo=false;
  resetLoop();
  resetAudio();loadingSample=false;queueId='';queue=[];position=-1;currentSample=null;
  playerNote=null;$('player').hidden=true;syncPlayer();
@@ -166,41 +176,51 @@ async function resumeAudio(token,dir=1){
   else if(audio.onerror)audio.onerror();else skipMissing(token,dir);
  }
 }
-async function playAt(index,dir=1,previewOnly=false){
+function playOnYouTube(v){
+ if(!v?.t)return;
+ if(currentSample?.id===v.id&&queue[position]){
+  if(streaming===youtubePlayback){toggleAudio();return}
+  return playAt(position,1,false,true);
+ }
+ resetLoop();queue=[v];queueId=v.id;
+ return playAt(0,1,false,true);
+}
+async function playAt(index,dir=1,previewOnly=false,video=false){
  if(!queue[index])return stopSample();
  fullProblem='';
- const handoff=loopOn&&!streaming&&!currentService()&&
+ const handoff=!video&&loopOn&&!streaming&&!currentService()&&
   !(typeof pendingService!=='undefined'&&pendingService)&&
   !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
  resetAudio(handoff);let token=sampleRequest;
+ singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
  $('player').hidden=false;$('now').textContent=v.title;
  $('storeLink').hidden=true;setPlayerNote('Preparando audio…','Preparing audio…');syncPlayer();
  function fullUnavailable(message){
   if(token!==sampleRequest)return;
   resetAudio();loadingSample=false;
-  const source=names[serviceName]||'Apple Music';
+  const source=names[playbackSource()]||'Apple Music';
   fullProblem=message||source+tr(' no pudo reproducir la canción completa.',' could not play the full song.');
   $('storeLink').hidden=true;setPlayerNote(source+' · Pulsa ▶ para reintentar',source+' · Press ▶ to retry');
   syncPlayer();
-  if(overlay.hidden)accountPanel();
+  if(overlay.hidden)accountPanel(video?'video':undefined);
   else notify(fullProblem,5200);
  }
  try{
   // Si el oyente conectó una cuenta, la primera pulsación debe esperar
   // a que vuelva la sesión. Sin cuenta, el gesto táctil sigue siendo inmediato.
-  if(!previewOnly&&typeof pendingService!=='undefined'&&pendingService){
+  if(!video&&!previewOnly&&typeof pendingService!=='undefined'&&pendingService){
    setPlayerNote('Recuperando tu sesión…','Restoring your session…');
    await pendingService;
    if(token!==sampleRequest)return;
   }
-  const provider=previewOnly?null:currentService();
+  const provider=previewOnly?null:video?youtubePlayback:currentService();
   if(!previewOnly&&!provider&&typeof appleSessionProblem==='function'&&appleSessionProblem())
    return fullUnavailable(appleSessionProblem());
   if(provider){
-   if(serviceName==='youtube'&&!overlay.hidden)dismiss();
+   if(playbackSource()==='youtube'&&!overlay.hidden)dismiss();
    streaming=provider;
-   setPlayerNote('Conectando con '+names[serviceName]+'…','Connecting to '+names[serviceName]+'…');
+   setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
    const fallback=message=>{
     if(!valid())return;
@@ -219,7 +239,7 @@ async function playAt(index,dir=1,previewOnly=false){
       streamPlaying=true;loadingSample=false;
       $('storeLink').href=provider.url||v.a.url;
       $('storeLink').hidden=!validUrl($('storeLink').href);
-      $('storeLink').textContent=names[serviceName];
+      $('storeLink').textContent=names[playbackSource()];
       credit(v);syncPlayer();followPlayback();
      },
      pause(){if(valid()){streamPlaying=false;syncPlayer()}},
@@ -279,7 +299,7 @@ async function playAt(index,dir=1,previewOnly=false){
 }
 function toggleAudio(){
  if(!currentSample||loadingSample)return;
- if(fullProblem){playAt(position);return}
+ if(fullProblem){playAt(position,1,false,singleVideo);return}
  if(previewRetry){playAt(position,1,!currentService());return}
  if(streaming){streamPlaying?streaming.pause():streaming.resumeAudio();return}
  if(audio.paused)resumeAudio(sampleRequest);else audio.pause();
@@ -331,7 +351,7 @@ function bindPreview(){
  };
 }
 $('storeLink').onclick=()=>{if(isRunning())toggleAudio()};
-$('listenMore').onclick=()=>accountPanel(true);
+$('listenMore').onclick=()=>accountPanel(singleVideo?'video':undefined);
 $('seek').oninput=()=>{
  const f=$('seek').value/100;
  if(streaming)streaming.seek(f);
@@ -346,8 +366,9 @@ $('prevAudio').onclick=()=>playAt(position-1,-1);
 $('nextAudio').onclick=advanceAudio;
 $('closeAudio').onclick=stopSample;
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-sample]');if(!b)return;
+ const b=e.target.closest('[data-sample],#playYouTube');if(!b)return;
  e.stopPropagation();cancelClick();
+ if(b.id==='playYouTube'){playOnYouTube(cur);return}
  const v=b.sampleItem??(b.dataset.sample===cur.id?cur:graph.records.find(p=>p.v.id===b.dataset.sample)?.v);
  if(v)playSample(v);
 },true);

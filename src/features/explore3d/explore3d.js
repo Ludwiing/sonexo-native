@@ -3,6 +3,22 @@
 // orden angular los enlaces vecinos forman brazos y cada pista del álbum
 // comparte radio con su recomendación. La geometría se calcula una sola vez.
 const orbitLayers=new WeakMap();
+function orbitSample(theta,depth){
+ const z=.12*Math.sin(2*theta+.52-depth*.61);
+ const radial=Math.sqrt(1-z*z);
+ return {theta,depth,x:Math.cos(theta)*radial,y:Math.sin(theta)*radial,z,
+  lift:z*1.9+.11*Math.cos(theta*3-depth*.83)};
+}
+// Elegir el arco antes de proyectar. Así al girar el disco, incluso al
+// atravesar un polo, el enlace se mantiene en la misma cara de la órbita.
+function orbitArc(from,to){
+ const start=from?.theta??to.theta-.52;
+ const depth=from?.depth??to.depth;
+ const turn=2*Math.PI,delta=to.theta-start;
+ const sweep=delta-turn*Math.round(delta/turn);
+ const at=t=>orbitSample(start+sweep*t,depth+(to.depth-depth)*t);
+ return {from,to,first:at(1/3),second:at(2/3)};
+}
 // La ordenación usa la misma perspectiva que la cámara frontal. Se resuelve
 // una vez al construir el nivel, nunca se intercambian nodos durante un giro.
 function orbitVector(x,y,height,tiltY,tiltZ,mobile){
@@ -38,12 +54,7 @@ function orbitLayer(net,depth){
  const start=Math.round((entries[0]?.a||0)/step-phase)+phase;
  // Los puntos intermedios describen el mismo disco que las portadas.
  // Se muestrean una sola vez y no generan nodos del DOM ni líneas de afinidad.
- function sample(theta){
-  const z=.12*Math.sin(2*theta+.52-depth*.61);
-  const radial=Math.sqrt(1-z*z);
-  return {x:Math.cos(theta)*radial,y:Math.sin(theta)*radial,z,
-   lift:z*1.9+.11*Math.cos(theta*3-depth*.83)};
- }
+ const sample=theta=>orbitSample(theta,depth);
  const knots=[],segments=Math.ceil(12/Math.max(count,1));
  for(let k=0;k<count;k++){
   const theta=(start+k)*step+depth*.52;
@@ -100,6 +111,37 @@ function mapCamera(net,zoom,level,yaw,pitch){
  // La corrección se escala con el zoom para que los pellizcos rápidos y
  // la proyección completa produzcan exactamente las mismas coordenadas.
  const correction=(h-net.center.y)*layerScale(0,Math.max(0,level));
+ if(net.artistTree){
+  // La vista frontal coincide con las filas 2D. El tronco queda anclado
+  // bajo el artista y las ramas giran alrededor de su propio plano.
+  const edge=1-cyaw*cyaw*cp*cp;
+  function point(p,i){
+   const scale=layerScale(p.depth,Math.max(0,level));
+   const pivot=p.depth?0:h*.24;
+   // La fracción áurea reparte a hermanos contiguos en profundidad.
+   // Acentuar el relieve de canto evita reducir el árbol a una línea.
+   const z=edge*1.04*(((i+1)*.61803398875)%1-.5);
+   const q=project((p.x-w)/w,(p.y-h-pivot)/h,z,w*scale,h*scale,correction+pivot*scale);
+   q.size=Math.min(scale,1.26)*(1-.21*edge)*q.gain;
+   q.rank=p.rank;
+   return q;
+  }
+  function controls(a,b){
+   const dx=b.x-a.x,dy=b.y-a.y;
+   if(b.rank)return [
+    {x:a.x+.08*dx,y:a.y+.45*dy},
+    {x:b.x-.08*dx,y:b.y-.45*dy}
+   ];
+   // Las recomendaciones siguen una curva suave que cambia de cara
+   // junto al árbol, sin forzar las filas de las canciones principales.
+   const bend=.12*cp*cyaw;
+   return [
+    {x:a.x+dx/3+dy*bend,y:a.y+dy/3-dx*bend},
+    {x:b.x-dx/3+dy*bend,y:b.y-dy/3-dx*bend}
+   ];
+  }
+  return {center,point,project,rings:()=>[],controls};
+ }
  let prev=-1,layer,s;
  function useLayer(depth){
   if(depth!==prev){
@@ -108,14 +150,35 @@ function mapCamera(net,zoom,level,yaw,pitch){
    layer=net.bands?.[prev]&&orbitLayer(net,prev);
   }
  }
- function onOrbit(v,ring){
+ function onDisk(v,rx,ry,offset){
   const x=v.x*cyaw-v.y*sy,y=v.x*sy+v.y*cyaw;
   const height=v.z+edge*v.lift;
   const q=orbitVector(x,y,height,tiltY,tiltZ,net.w<=680);
-  const scale=s*(v.reach??1);
-  q.x=w+layer.rx*q.x*scale*ring;
-  q.y=cy+(prev?correction:layer.shift*scale)+layer.ry*q.y*scale*ring;
+  q.x=w+rx*q.x;
+  q.y=cy+offset+ry*q.y;
   return q;
+ }
+ function onOrbit(v,ring){
+  const scale=s*(v.reach??1);
+  const rx=layer.rx*scale*ring,ry=layer.ry*scale*ring,offset=prev?correction:layer.shift*scale;
+  const q=onDisk(v,rx,ry,offset);
+  q.orbit=v;q.rx=rx;q.ry=ry;q.offset=offset;
+  return q;
+ }
+ // Ajustar una cúbica a los puntos del disco a 1/3 y 2/3 del arco.
+ // Las muestras angulares se calculan una sola vez por enlace. Durante
+ // el giro solo cambian la cámara y los radios proyectados de cada capa.
+ function controls(a,b,wire){
+  if(!b.orbit||(!a.orbit&&a!==center))return [a,b];
+  if(wire.arc?.from!==a.orbit||wire.arc?.to!==b.orbit)wire.arc=orbitArc(a.orbit,b.orbit);
+  const rx=a.rx||0,ry=a.ry||0,offset=a.offset||0;
+  const p=onDisk(wire.arc.first,(2*rx+b.rx)/3,(2*ry+b.ry)/3,(2*offset+b.offset)/3);
+  const q=onDisk(wire.arc.second,(rx+2*b.rx)/3,(ry+2*b.ry)/3,(offset+2*b.offset)/3);
+  const handle=(a,p,q,b)=>(-5*a+18*p-9*q+2*b)/6;
+  return [
+   {x:handle(a.x,p.x,q.x,b.x),y:handle(a.y,p.y,q.y,b.y)},
+   {x:handle(b.x,q.x,p.x,a.x),y:handle(b.y,q.y,p.y,a.y)}
+  ];
  }
  function rings(depth){
   useLayer(depth);
@@ -138,7 +201,7 @@ function mapCamera(net,zoom,level,yaw,pitch){
   q.size=Math.min(s,1.26)*(net.h<460?.69:net.w<=680&&!net.disc?.8:.9)*(1+q.z*.31)*(1-.28*edge);
   return q;
  }
- return {center,point,project,rings};
+ return {center,point,project,rings,controls};
 }
 
 const explorer3d=(()=>{
@@ -187,10 +250,6 @@ const explorer3d=(()=>{
    d+=(i?'S':'')+handle(next,points[i],points[(i+2)%n])+' '+pair(next);
   }
   return d+'Z';
- }
- function curve(a,b,turn){
-  const cx=(a.x+b.x)/2+(a.y-b.y)*turn,cy=(a.y+b.y)/2+(b.x-a.x)*turn;
-  return 'M'+pair(a)+'Q'+number(cx)+' '+number(cy)+' '+pair(b);
  }
  function render(){
   if(!enabled||!graph)return;
@@ -251,7 +310,10 @@ const explorer3d=(()=>{
     projected.set(i,q);if(!quick)rows.push({p,q});
     el.style.transform='translate(-50%,-50%) translate('+number(q.x-p.x)+'px,'+number(q.y-p.y)+'px) scale('+q.size.toFixed(4)+')';
     el.style.zIndex=String(1420+Math.round(q.z*820));
-    el.style.setProperty('--air',limit(.78+q.z*.84,.38,1).toFixed(2));
+    // El zoom y el tamaño en pantalla no son profundidad. Conservar el
+    // frente opaco y atenuar gradualmente al pasar detrás del plano central.
+    const back=limit(-q.z,0,1);
+    el.style.setProperty('--air',(1-.54*back*back*(3-2*back)).toFixed(3));
     if(quick&&!following)continue;
     el.style.setProperty('--bandInverse',1/q.size);
     el.style.setProperty('--tilt',limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg');
@@ -260,12 +322,13 @@ const explorer3d=(()=>{
   for(const [depth,{lines}] of graph.mounted){
    const {guide,items}=paths(lines);
    if(!quick)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
-   for(const {path,i,j,side} of items){
+   for(const wire of items){
+    const {path,i,j,side}=wire;
     const a=projected.get(side?j:records[i].parent)||camera.center,b=projected.get(i);
     if(!b)continue;
-    // Curvatura uniforme en sentido de giro. El extremo siempre coincide
-    // con el centro proyectado y los destellos recorren esa misma curva.
-    const d=curve(a,b,side?-.055:records[i].depth?-.14:-.21);
+    // Una sola cúbica sirve también para los destellos y Affinity Loop.
+    const [u,v]=camera.controls(a,b,wire);
+    const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
     path.setAttribute('d',d);
     if(!side){
      if(!quick)path.style.setProperty('--wireAir',limit(.83+.52*b.z,.56,1).toFixed(2));
@@ -310,7 +373,7 @@ const explorer3d=(()=>{
    const {q,p,behind}=row;
    const el=p.el,s=q.size*p.s;
    let width=0,above=false;
-   if(!behind&&s>=(p.number?16:23)){
+   if(!behind&&s>=minimumLabelSize(p,p===graph.records[graph.leader],p.number?16:23,zoom,graph.w)){
     const text=p.v.title;
     let measured=widths.get(p);
     if(measured===undefined){

@@ -20,9 +20,9 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const assets = [...html.matchAll(/(?:src|href|data-spotify)="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
-    'assets/sonexo.css', 'assets/sonexo.js', 'assets/sonexo-squircle.svg',
+    'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg',
-    'assets/sonexo-green.svg', 'manifest.webmanifest', 'assets/apple-touch-icon.png',
+    'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
   const dir = new URL('../src/', import.meta.url);
   for (const path of readdirSync(dir, {recursive:true})) {
@@ -70,18 +70,24 @@ test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir
  plane.classList.contains=()=>false;orient(0,0,1);assert.equal(background.deep,false);
 });
 
-test('La onda es blanca en la cabecera y transparente en la pestaña, también con Spotify', () => {
+test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado de respaldo', () => {
   const files = compile();
   const html = files['index.html'];
-  const icon = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)[1];
+  const icon = html.match(/<link rel="icon" type="image\/svg\+xml"[^>]*href="([^"]+)"/)[1];
+  const fallback = html.match(/<link rel="icon" type="image\/x-icon"[^>]*href="([^"]+)"/)[1];
+  assert.ok(html.indexOf(fallback) < html.indexOf(icon));
   const [,logo,spotify] = html.match(/id="home"[^>]*>\s*<img src="([^"]+)" data-spotify="([^"]+)"/);
-  assert.notEqual(logo,icon);
+  assert.equal(logo,icon);
   const original = files['assets/sonexo-squircle.svg'];
-  assert.equal(files[checkedPath(icon, files)],original);
   const header = files[checkedPath(logo,files)];
-  assert.match(header,/xlink:href="#plate" fill="#ffffff"/);
+  assert.match(header,/xlink:href="#wave" color="#ffffff"/);
+  assert.match(header,/viewBox="-14 -14 358 358"/);
+  assert.doesNotMatch(header,/<mask/);
+  assert.match(original,/<mask[^>]*id="network"/);
   assert.doesNotMatch(original, /fill="#ffffff"/);
-  assert.equal(header.replace('\n  <use xlink:href="#plate" fill="#ffffff"/>',''),original);
+  const wave = svg => svg.match(/<g id="wave">[\s\S]*?<\/g>/)[0];
+  assert.equal(wave(header),wave(original));
+  assert.match(original,/<use xlink:href="#wave" color="black"\/>/);
   assert.equal(files['assets/sonexo.svg'],original);
   const green = files[checkedPath(spotify, files)];
   const geometry = svg => svg.replace(/#[0-9a-f]{6}/gi, '');
@@ -89,13 +95,13 @@ test('La onda es blanca en la cabecera y transparente en la pestaña, también c
   assert.equal(geometry(files['assets/sonexo-green.svg']),geometry(original));
   assert.match(green,/#1ed760/);
   assert.doesNotMatch(files['assets/sonexo.css'], /content:\s*url\([^)]*sonexo/);
-  const ico = files['favicon.ico'];
+  const ico = files[checkedPath(fallback, files)];
   assert.equal(ico.readUInt16LE(2),1);
   assert.equal(ico.readUInt16LE(4),4);
   assert.deepEqual([0,1,2,3].map(i=>ico[6+16*i]),[16,32,48,64]);
 });
 
-test('El símbolo de GitHub conserva la red simétrica y el nombre en blanco en ambos temas',()=>{
+test('GitHub conserva la onda, los cuatro extremos y el nombre en blanco en ambos temas',()=>{
  const source=file=>readFileSync(new URL('../src/assets/'+file,import.meta.url),'utf8');
  const icon=source('sonexo-squircle.svg');
  const word=compile()['assets/sonexo-wordmark.svg'];
@@ -103,12 +109,15 @@ test('El símbolo de GitHub conserva la red simétrica y el nombre en blanco en 
  assert.match(word,/<title>sonexo<\/title>/);
  const letters=word.match(/<path [^>]+\/>/g);
  assert.equal(letters.length,6);
- const network=icon.match(/<(?:path|circle) [^>]+="black"[^>]*\/>/g);
- assert.equal(network.length,7);
+ const network=icon.match(/<(?:path|circle) [^>]+="currentColor"[^>]*\/>/g);
+ assert.equal(network.filter(part=>part.startsWith('<path ')).length,4);
+ const ends=network.filter(part=>part.startsWith('<circle ')&&part.includes('fill="currentColor"'));
+ assert.deepEqual(ends.map(part=>part.match(/cx="(\d+)" cy="(\d+)"/).slice(1).map(Number)),
+  [[28,113],[200,26],[304,127],[100,301]]);
+ assert.match(icon,/<circle cx="165" cy="165" [^>]*stroke="currentColor"/);
  for(const theme of ['light','dark']){
   const logo=source('sonexo-readme-'+theme+'.svg');
-  assert.match(logo,/rotate\(180 165 165\)/);
-  for(const part of network)assert.ok(logo.includes(part.replace('"black"','"#ffffff"')));
+  for(const part of network)assert.ok(logo.includes(part.replace('"currentColor"','"#ffffff"')));
   const lettering=logo.match(/<g [^>]+fill="#ffffff">([\s\S]+?)<\/g>/)[1];
   assert.deepEqual(lettering.match(/<path [^>]+\/>/g),letters);
   assert.doesNotMatch(logo,/gradient/i);

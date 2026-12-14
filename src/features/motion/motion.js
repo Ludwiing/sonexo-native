@@ -33,10 +33,16 @@ function haloTint(pair){
 }
 
 function addHalo(node,album,tints){
- const tint=tints[album.i];
- const art=tint?null:node.querySelector('.art');
+ if(node.classList.contains('trackPoint'))return;
+ // Un género comparte datos con su primer álbum, pero tiene su propio
+ // espectro de color. Respetar su matiz incluso si coincide con un disco local.
+ const palette=tints[album.i];
+ const art=!palette||node.classList.contains('entity')?node.querySelector('.art'):null;
+ const hue=art?.style.getPropertyValue('--tone');
+ const tint=hue?'hsl('+hue+' 80% 65%)':palette;
  node.style.setProperty('--coverTint',tint||art?.style.getPropertyValue('--c1')||'#94b5e4');
  node.classList.add('coverGlow');
+ if(tint)return;
  // En búsquedas externas el color de sustitución no identifica al disco.
  // La miniatura de 2 × 2 se interpola en CSS. No se leen píxeles ni se
  // solicitan permisos de origen cruzado. Los fallos conservan la paleta.

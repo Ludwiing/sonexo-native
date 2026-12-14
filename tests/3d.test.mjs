@@ -74,14 +74,16 @@ const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}
  cancelAnimationFrame:noop,cancelClick:noop,refreshMotion:noop,notify:noop};
 const mapCode=['network','viewport','render'].map(name=>
  readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8')).join('\n');
-const {view,travel,setQuickMap,replace,pan}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
- '\ngraph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()}}')(...Object.values(ctx));
+const {view,travel,setQuickMap,replace,pan,projectAt}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
+ '\ngraph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()},'+
+ 'projectAt:n=>{level=n;zoom=layerScale(0,n);explorer3d.render()}}')(...Object.values(ctx));
 function checkProjection(){
  for(const {group,lines} of graph.mounted.values()){
   assert(!lines.hasAttribute('transform'),'El SVG aún aplica la escala 2D');
   assert(!group.style.transform,'Las portadas aún aplican la escala 2D');
   assert.equal(lines.firstChild.attrs.class,'orbitGuide');
-  assert.match(lines.firstChild.attrs.d,/^M.*C.*S.*Z$/);
+  if(graph.artistTree)assert.equal(lines.firstChild.attrs.d,'');
+  else assert.match(lines.firstChild.attrs.d,/^M.*C.*S.*Z$/);
  }
  const positions=graph.records.map(({x,y,el})=>{
   const [,dx,dy]=el.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px\)/);
@@ -89,6 +91,7 @@ function checkProjection(){
  });
  const center=[graph.center.x,parseFloat(graph.centerEl.style.top)];
  for(const {path,i,j} of edges){
+  assert.match(path.attrs.d,/^M[^A-Z]+C[^A-Z]+$/);
   const coords=path.attrs.d.match(/[-.\d]+/g).map(Number);
   const ends=[...coords.slice(0,2),...coords.slice(-2)];
   const expected=[...(positions[j]||center),...positions[i]];
@@ -154,6 +157,39 @@ test('Las órbitas 3D son elipsoidales en móvil y escritorio y mantienen el cen
   assert(Math.min(...depths)<0&&Math.max(...depths)>0);
  }
 });
+test('Los lazos recorren el arco corto de la órbita, incluso al cruzar la costura o girar el disco',()=>{
+ const sample=(curve,t)=>{
+  const s=1-t,weights=[s*s*s,3*s*s*t,3*s*t*t,t*t*t];
+  const axis=k=>curve.reduce((sum,p,i)=>sum+weights[i]*p[k],0);
+  return {x:axis('x'),y:axis('y')};
+ };
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ for(const [w,h] of [[393,739],[1366,786]]){
+  const records=Array.from({length:12},(_,i)=>{
+   const angle=(i-5.5)*Math.PI/6;
+   return {depth:0,x:w/2+100*Math.cos(angle),y:h/2+100*Math.sin(angle),s:48};
+  });
+  const net={w,h,center:{x:w/2,y:h/2},records,bands:[records.map((_,i)=>i)]};
+  for(const [start,end,one,two] of [[10,1,11,0],[1,10,0,11],[0,3,1,2]]){
+   const wire={};
+   let cache;
+   for(const [yaw,pitch] of [[0,0],[.8,.3],[.45,Math.PI/2-.24],[2,Math.PI]]){
+    const cam=mapCamera(net,.73,1,yaw,pitch);
+    const node=i=>cam.point(records[i],i);
+    const a=node(start),b=node(end),curve=[a,...cam.controls(a,b,wire),b];
+    cache??=wire.arc;
+    assert.equal(wire.arc,cache);
+    assert(distance(sample(curve,1/3),node(one))<1e-8);
+    assert(distance(sample(curve,2/3),node(two))<1e-8);
+   }
+  }
+  const cam=mapCamera(net,1,0,0,0);
+  const a=cam.point(records[0],0),b=cam.point(records[6],6);
+  const arc=[a,...cam.controls(a,b,{}),b];
+  // Dos portadas opuestas conservan un pasillo libre alrededor del origen.
+  for(let i=0;i<=20;i++)assert(distance(sample(arc,i/20),cam.center)>.18*Math.min(w,h));
+ }
+});
 test('En un álbum cada sugerencia comparte la dirección de su pista al girar',()=>{
  const net={disc:true,w:400,h:720,center:{x:200,y:315},
    records:[{depth:0,x:120,y:180,s:30,number:1},{depth:0,x:280,y:460,s:30,number:2},
@@ -169,6 +205,47 @@ test('En un álbum cada sugerencia comparte la dirección de su pista al girar',
   assert(Math.abs((p.x-200)/(q.x-200)-.625)<1e-8);
   assert(Math.abs((p.y-315-shift)/(q.y-315-shift)-.625)<1e-8);
  }
+});
+test('El árbol de artista conserva las filas frontales, no dibuja anillos y mantiene relieve de canto',()=>{
+ for(const [w,h] of [[375,590],[1366,820]]){
+  const center={x:w/2,y:.16*h};
+  const records=Array.from({length:10},(_,i)=>{
+   const rank=i+1,row=Math.floor(Math.log2(rank)),n=2**row;
+   return {x:w*(rank-n+.5)/n,y:h*(.33+.17*row),depth:0,rank,parent:Math.floor(rank/2)-1};
+  });
+  records.push({x:.93*w,y:.69*h,depth:1,parent:6});
+  const net={artistTree:true,w,h,center,records};
+  for(const level of [0,1.35,3]){
+   const zoom=layerScale(0,level),front=mapCamera(net,zoom,level,0,0);
+   assert.deepEqual(front.rings(0),[]);
+   assert.deepEqual(front.rings(1),[]);
+   for(const [i,p] of records.entries()){
+    const q=front.point(p,i),k=layerScale(p.depth,level);
+    assert(Math.abs(q.x-(w/2+k*(p.x-w/2)))<1e-8);
+    assert(Math.abs(q.y-(h/2+k*(p.y-h/2)))<1e-8);
+   }
+  }
+  for(const [yaw,pitch] of [[0,Math.PI/2],[Math.PI/2,0],[-Math.PI/2,-Math.PI/2]]){
+   const view=mapCamera(net,1,0,yaw,pitch);
+   const points=records.slice(0,10).map((p,i)=>view.point(p,i));
+   const span=k=>Math.max(...points.map(q=>q[k]))-Math.min(...points.map(q=>q[k]));
+   assert(span('x')>.25*w&&span('y')>.25*h);
+   assert(points.every(q=>Number.isFinite(q.x+q.y+q.z+q.size)&&q.size>0));
+   assert.equal(view.center.y,center.y);
+  }
+ }
+});
+test('El giro y el zoom mantienen unidas las ramas del árbol y suprimen las guías circulares',()=>{
+ graph.artistTree=true;graph.records[0].rank=1;
+ try{
+  travel(2);toggle.onclick();checkProjection();
+  view.orbit(190,-245);frame();checkProjection();
+  travel(2.24);checkProjection();
+ }finally{
+  if(view.enabled)toggle.onclick();
+  delete graph.artistTree;delete graph.records[0].rank;
+ }
+ checkFlat(2.24);
 });
 test('Pellizcar en 3D conserva los enlaces sin redibujar cada trayectoria ni medir títulos',()=>{
  travel(2.03);toggle.onclick();checkProjection();
@@ -263,7 +340,14 @@ test('La rotación vertical no tiene topes, cambia la opacidad y sobrevive al re
  const opacity=()=>graph.records.map(r=>+r.el.style['--air']);
  travel(2);toggle.onclick();
  const original=opacity(),before=graph.mounted.get(0).lines.firstChild.attrs.d;
- assert(original.every(v=>v>=.38&&v<=1));
+ assert(original.every(v=>v>=.46&&v<=1));
+ assert(original.some(v=>v===1));
+ // Variar únicamente la cámara mantiene las tres capas montadas durante
+ // la prueba. Acercar la misma escena no atenúa las portadas.
+ for(const level of [1,0,-1,-4]){
+  projectAt(level);assert.deepEqual(opacity(),original);
+ }
+ travel(2);
  view.orbit(0,-600);frame();checkProjection();
  assert(Math.abs(angles.at(-1)[1]-Math.PI)<1e-8);
  assert.notDeepEqual(opacity(),original);

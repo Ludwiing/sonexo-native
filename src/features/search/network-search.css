@@ -52,9 +52,44 @@
 
 #networkTracks .result { flex: 1; min-width: 0; padding-inline: 6px }
 #networkTracks .sample { flex: none; width: 42px; height: 42px; margin-right: 4px }
+#networkStreams {
+  font-size: .8rem;
+  line-height: 1.45;
+  margin: 4px;
+  color: var(--muted);
+}
+#networkStreams a { color: var(--ink); white-space: nowrap; text-underline-offset: 3px }
+#networkTracks .streamDate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  flex: 0 0 5.5em;
+  min-height: 44px;
+  line-height: 1.4;
+  font-size: .75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#networkTracks .streamDate:is(:hover,:focus-visible) { color: var(--ink); text-decoration: underline }
+#networkTracks .streamCount {
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.streamCount .ic {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--accent);
+}
 #networkMore { width: 100%; min-height: 44px }
 
 @media (max-width: 410px) {
   #networkTracks .result { gap: 8px }
   #networkTracks .result > .ic { display: none }
+  #networkTracks .streamCount { display: flex; align-items: center; overflow: visible; white-space: normal }
+  #networkTracks .streamCount .ic { display: none }
 }

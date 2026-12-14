@@ -1,7 +1,15 @@
 // Catálogo disponible en esta sesión. No se examinan todos los títulos
 // importados en una exploración larga cada vez que el usuario cambia de mapa.
-function musicNetwork(kind){
+function musicNetwork(kind,reference){
  const tracks=[],seen=new Set(),recordingGenres=new Map();
+ // Incluir la edición seleccionada aunque proceda del historial y ya
+ // no esté entre las últimas importaciones. Conservar su crédito exacto.
+ if(reference?.t){
+  const key=keyOf(reference);
+  const tags=reference.a.trackGenres?.[clean(reference.t)];
+  if(kind==='genres'&&Array.isArray(tags))recordingGenres.set(key,tags);
+  seen.add(key);tracks.push(reference);
+ }
  function scan(album,limit){
   for(let i=0;i<Math.min(album.tracks.length,limit);i++){
    const title=album.tracks[i];
@@ -21,11 +29,12 @@ function musicNetwork(kind){
   scan(albums[i],budget);
   budget-=1+albums[i].tracks.length;
  }
- return kind==='artists'?artistNetwork(tracks):genreNetwork(tracks,recordingGenres);
+ return kind==='artists'?artistNetwork(tracks,reference):genreNetwork(tracks,recordingGenres,reference);
 }
 
-function artistNetwork(tracks){
+function artistNetwork(tracks,reference){
  const artists=new Map();
+ let focus;
  for(const song of tracks){
   // Agrupar colaboraciones solo si la firma principal coincide con la
   // del álbum. Conservar intactos los créditos y el artista de cada pista.
@@ -35,6 +44,7 @@ function artistNetwork(tracks){
   if(!key||key==='various artists'||key==='varios artistas')continue;
   if(!artists.has(key))artists.set(key,{key,name,search:key,tracks:[]});
   artists.get(key).tracks.push(song);
+  if(song===reference)focus=artists.get(key);
  }
  // Muestrear hasta seis títulos distintos por intérprete. Alternar álbumes
  // y preferir las pistas que tienen más datos para comparar.
@@ -87,10 +97,10 @@ function artistNetwork(tracks){
   }
   return rows.sort((a,b)=>b.score-a.score||groupNames.compare(a.node.name,b.node.name));
  }
- return {list,roots:[],neighbors};
+ return {list,roots:[],neighbors,focus};
 }
 
-function genreNetwork(tracks,recordingGenres){
+function genreNetwork(tracks,recordingGenres,reference){
  // Árbol editorial de navegación. Un disco puede pertenecer a varias
  // familias. Un enlace lateral nunca copia sus canciones a otro género.
  const list=[],roots=[],aliases=new Map(),links=new Map(),parents=new Map();
@@ -194,7 +204,22 @@ function genreNetwork(tracks,recordingGenres){
 
  // Las etiquetas de iTunes se expanden para el comparador. Aquí se usa
  // únicamente su categoría original, sin inferir subgéneros de esas pistas.
+ // Respetar el primer género reconocido y afinarlo si su propio
+ // subgénero también está documentado, sin saltar a otra familia.
+ function preferred(tags){
+  let first;
+  for(const tag of tags){
+   const candidate=aliases.get(clean(tag));
+   if(!candidate)continue;
+   if(!first){first=candidate;continue}
+   for(let p=parents.get(candidate);p;p=parents.get(p)){
+    if(p===first){first=candidate;break}
+   }
+  }
+  return first;
+ }
  const memberships=new Map();
+ let focus;
  for(const track of tracks){
   const album=track.a;
   if(!memberships.has(album)){
@@ -207,6 +232,10 @@ function genreNetwork(tracks,recordingGenres){
   }
   const groups=new Set(memberships.get(album));
   const specific=recordingGenres.get(keyOf(track))||[];
+  if(track===reference){
+   focus=preferred(specific)||preferred(track.profile)||preferred(musicalGenres(album))||
+    (album.i!=null?preferred(album.tags):undefined);
+  }
   for(const tag of [...track.profile,...specific]){
    for(let node=aliases.get(clean(tag));node;node=parents.get(node))groups.add(node);
   }
@@ -218,5 +247,5 @@ function genreNetwork(tracks,recordingGenres){
   return [...links.get(node).values()].sort((a,b)=>b.score-a.score||
    Number(!!b.node.tracks.length)-Number(!!a.node.tracks.length));
  }
- return {list,roots,neighbors};
+ return {list,roots,neighbors,focus};
 }

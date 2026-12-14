@@ -195,7 +195,7 @@ const accountSource=readFileSync(new URL('../src/features/account/account.js',im
 function accountUI({configured=false,server=false,id='11'}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
- const icon={href:'./assets/sonexo-squircle.svg?v=red',dataset:{spotify:'./assets/sonexo-green.svg?v=green'}};
+ const icon={href:brand.src};
  const make=()=>({setAttribute(){},removeAttribute(){},toggleAttribute(){},classList:{toggle(){}}});
  const $=name=>nodes.get(name);
  nodes.set('musicAccount',make());nodes.set('prevAudio',make());
@@ -207,10 +207,11 @@ function accountUI({configured=false,server=false,id='11'}={}){
   querySelectorAll:()=> $('apple')?[$('apple')]:[]
  };
  const env={
-  $,applePlayback,panel,spotifyPlayback:{},youtubePlayback:{},services,currentSample:song,cur:song,
+  $,applePlayback,panel,spotifyPlayback:{},youtubePlayback:{link:()=>'',search:()=>''},services,currentSample:song,cur:song,
+  singleVideo:false,playOnYouTube:v=>calls.push(['youtube',v.id]),
   navigator:{language:'es-DO'},samples:new Map(),queue:[song],position:0,fullProblem:'',
   appleExport:{prepare:async()=>true},refreshAppleService:async()=>{services.appleToken='developer';return true},
-  document:{documentElement:{dataset:{}},querySelector:selector=>selector==='.logo img'?brand:icon,querySelectorAll:()=>[]},
+  document:{documentElement:{dataset:{}},querySelector:selector=>({'.logo img':brand,'link[rel="icon"][type="image/svg+xml"]':icon})[selector],querySelectorAll:()=>[]},
   isRunning:()=>true,playAt:i=>calls.push(['play',i]),dismiss:()=>calls.push('dismiss'),
   resolvePreview:async()=>{},sampleRequest:0,save(){},syncPlayer(){},ic:x=>x,anchor:()=>'',safeUrl:x=>x,
   esc:x=>x,clean:x=>x.toLowerCase(),
@@ -234,6 +235,17 @@ test('Sin MusicKit el panel prioriza la pista de Apple Music y separa la sesión
  assert.match(fallback.shown[0],/apple.com\/do\/search\?term=Canci%C3%B3n%20Jos%C3%A9/);
 });
 
+test('El acceso a YouTube sigue disponible mientras se configura Apple y permite cambiar de video',()=>{
+ const {open,$,shown,calls}=accountUI({server:true});
+ open();
+ assert.match(shown[0],/id="playYouTubeOnce"/);
+ $('playYouTubeOnce').onclick();
+ assert.deepEqual(calls,['dismiss',['youtube',track.id]]);
+ open('video');
+ assert.match(shown.at(-1),/id="youtubeForm"/);
+ assert.doesNotMatch(shown.at(-1),/id="disconnectMusic"/);
+});
+
 test('Al conectar Apple Music desde un fragmento activo se reinicia la canción desde la cuenta',async()=>{
  for(const options of [{configured:true},{server:true}]){
   const {open,shown,calls,$}=accountUI(options);
@@ -244,13 +256,12 @@ test('Al conectar Apple Music desde un fragmento activo se reinicia la canción 
  }
 });
 
-test('Alternar servicios conserva las variantes distintas para cabecera y pestaña',()=>{
+test('Alternar servicios mantiene la misma onda blanca en la cabecera y en la pestaña',()=>{
  const {select,brand,icon}=accountUI();
- const standard=brand.src,standardIcon=icon.href;
+ const standard=brand.src;
  for(const service of ['spotify','apple','spotify','']){
   select(service);
   assert.equal(brand.src,service==='spotify'?brand.dataset.spotify:standard);
-  assert.equal(icon.href,service==='spotify'?icon.dataset.spotify:standardIcon);
-  assert.notEqual(icon.href,brand.src);
+  assert.equal(icon.href,brand.src);
  }
 });

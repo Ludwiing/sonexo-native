@@ -7,18 +7,21 @@
       <stop offset="1" stop-color="#ed0b45"/>
     </linearGradient>
     <path id="plate" d="M165 0 C294 0 330 36 330 165 S294 330 165 330 S0 294 0 165 S36 0 165 0Z"/>
+    <g id="wave">
+      <path d="M16 111 C10 167 7 219 39 219 C63 219 85 185 111 134 C142 66 165 39 200 39 L200 14 C149 14 117 43 79 120 C62 157 49 181 41 190 Q39 192 38 189 C35 177 36 148 41 115Z" fill="currentColor"/>
+      <path d="M187 30 C196 47 183 90 163 129 L188 142 C210 96 225 48 212 21Z" fill="currentColor"/>
+      <path d="M137 183 C111 222 95 262 87 298 L112 305 C125 266 143 228 162 198Z" fill="currentColor"/>
+      <path d="M186 132 C213 103 237 85 255 85 C277 85 281 115 257 168 C250 183 248 188 247 191 Q246 194 249 192 C262 180 279 152 291 121 L317 132 C295 184 261 220 241 220 C214 220 216 191 231 156 C241 134 245 122 246 118 Q247 115 244 117 C232 124 218 138 202 158Z" fill="currentColor"/>
+      <circle cx="28" cy="113" r="28.5" fill="currentColor"/>
+      <circle cx="200" cy="26" r="28.5" fill="currentColor"/>
+      <circle cx="304" cy="127" r="28.5" fill="currentColor"/>
+      <circle cx="100" cy="301" r="28.5" fill="currentColor"/>
+      <circle cx="165" cy="165" r="36" stroke="currentColor" stroke-width="28"/>
+    </g>
     <mask id="network" maskUnits="userSpaceOnUse" x="0" y="0" width="330" height="330">
       <rect width="330" height="330" fill="white"/>
-      <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="black" stroke-width="24" stroke-linecap="round"/>
-      <circle cx="28" cy="114" r="28" fill="black"/>
-      <circle cx="218" cy="28" r="28" fill="black"/>
-      <g transform="rotate(180 165 165)">
-        <path d="M28 114 C14 273 49 222 101 110 C141 24 184 11 218 28 C265 52 258 131 202 152" stroke="black" stroke-width="24" stroke-linecap="round"/>
-        <circle cx="28" cy="114" r="28" fill="black"/>
-        <circle cx="218" cy="28" r="28" fill="black"/>
-      </g>
-      <circle cx="165" cy="165" r="38" stroke="black" stroke-width="26"/>
-      <circle cx="165" cy="165" r="25" fill="white"/>
+      <use xlink:href="#wave" color="black"/>
+      <circle cx="165" cy="165" r="22" fill="white"/>
     </mask>
   </defs>
   <use xlink:href="#plate" fill="url(#orbit)" mask="url(#network)"/>

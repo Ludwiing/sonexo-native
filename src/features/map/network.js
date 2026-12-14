@@ -119,7 +119,7 @@ function branchItem(a,t){
 // Solo se reutilizan títulos que ya salieron del área visible. Se anteponen
 // títulos inéditos y enlaces distintos a los recorridos, incluso sin red.
 function expandPool(net,depth){
- const pool={songs:[],discs:[]},seen=new Set(),songsOnly=net.root.t||net.disc;
+ const pool={songs:[],discs:[]},seen=new Set(),songsOnly=net.root.t||net.disc||net.artistTree;
  const add=(a,t='')=>{
   const v=branchItem(a,t),key=keyOf(v),last=net.shown.get(key);
   if(last>=depth-retained-2||seen.has(key))return;
@@ -144,7 +144,7 @@ function branchOptions(net,origin,pool,depth,capacity){
  const parent=origin.v,options=[];
  function score(candidate){
   const {v,key,last}=candidate;
-  if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===key)return;
+  if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===key||!allowsSong(parent,v))return;
   // Un título ya visto alcanza como máximo 12 + 20 + 18 + 19.
   // Si el corte ya es superior, no hace falta calcular su perfil.
   if(last!=null&&options.length===capacity&&options[capacity-1].rank>69)return;

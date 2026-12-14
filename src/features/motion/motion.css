@@ -102,10 +102,27 @@ main:has(#stage:is(.drag, .gesturing, .quickMap)) .shootingStar {
 
 /* El halo acompaña a cada nodo en su propia órbita. Se diluye detrás de
    la portada sin tapar el título ni cambiar los contornos de afinidad. */
-#plane.wide { --halo: .16 }
-#plane.distant { --halo: .18 }
-#plane.deep { --halo: .14 }
+#plane.wide { --halo: .16; --softness: .028; --bloom: .38 }
+#plane.distant { --halo: .18; --softness: .046; --bloom: .42 }
+#plane.deep { --halo: .14; --softness: .065; --bloom: .34 }
 #plane.wide .band.tiny, #plane.wide .behind3d { --halo: .055 }
+/* El desenfoque sigue la misma decisión que oculta el nombre. El filtro
+   solo toca la carátula y se omite mientras se manipula la cámara. */
+:is(#plane.wide.far .node:not(.tagged), #plane.wide.spaceView .node.obscured3d):not(.center,.best,.on,.trackPoint,.loopIncoming,:focus-within) {
+  --halo: var(--bloom);
+  --soft-cover: blur(clamp(1px, calc(var(--s) * var(--softness)), 5px)) saturate(1.22) brightness(1.14);
+}
+#stage:not(.quickMap) #plane.wide .band .art {
+  filter: var(--soft-cover, none);
+}
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+  .flowing #stage:not(.quickMap) #plane .band .node .art {
+    transition: filter .2s ease, transform .23s var(--ease), box-shadow .2s;
+  }
+  .flowing #stage:not(.quickMap) #plane.spaceView .band .node .art {
+    transition: filter .2s ease, box-shadow .2s;
+  }
+}
 #plane.wide .node.coverGlow::before,
 #plane.wide .node .coverLight {
   position: absolute;

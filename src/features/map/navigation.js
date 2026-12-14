@@ -33,9 +33,13 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false){
   else if(view)level=view.level;
  }
  draw(true,sameSize?view.depth:-1,stored);
- if(start&&motion.enabled&&!explorer3d.enabled){
+ if(start&&v.t)graph.centerEl.classList.add('pickedSong');
+ if(start&&motion.enabled){
   const to=nodes.querySelector('.center .art'),r=to.getBoundingClientRect();
-  const dx=start.left+start.width/2-r.left-r.width/2,dy=start.top+start.height/2-r.top-r.height/2;
+  // El desplazamiento se mide en pantalla, pero se anima dentro de la
+  // escala de la portada y del plano. Compensar ambas también en 3D.
+  const scale=Math.max(.32,zoom);
+  const dx=(start.left+start.width/2-r.left-r.width/2)/scale,dy=(start.top+start.height/2-r.top-r.height/2)/scale;
   to.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+start.width/r.width+')'},{transform:'none'}],{duration:510,easing:'cubic-bezier(.2,.72,.24,1)'});
  }
  if(disc||stored||selection||graph.atlas)return;
