@@ -153,14 +153,23 @@ const videoList=(()=>{
    b.title=name+' · '+row.title;
    b.setAttribute('aria-label',(row.id===id?tr('Video actual','Current video'):tr('Reproducir','Play'))+' · '+b.title);
   }
-  box.innerHTML=rows.map((row,i)=>'<button type="button" data-option="'+i+'" aria-pressed="'+(row.id===id)+'">'+
+  const tip=tr('Continuar desde aquí en la app de YouTube. El segundo plano requiere Premium.',
+   'Continue from here in the YouTube app. Background play requires Premium.');
+  box.innerHTML='<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
+   '" aria-label="'+tip+'">'+tr('Segundo plano ↗','Background play ↗')+'</a>'+
+   rows.map((row,i)=>'<button type="button" data-option="'+i+'" aria-pressed="'+(row.id===id)+'">'+
    ic(row.id===id?'youtube':'play')+'<span></span></button>').join('')+
    '<a href="'+esc(youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+tr('Buscar ↗','Search ↗')+'</a>';
   const buttons=box.querySelectorAll('button');
   buttons.forEach((b,i)=>label(b,rows[i],i));
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
-   if(e.target.closest('a')){youtubePlayback.pause();return}
+   const link=e.target.closest('a');
+   if(link){
+    if(link.classList.contains('youtubeBackground'))youtubePlayback.openExternal(link);
+    else youtubePlayback.pause();
+    return;
+   }
    const button=e.target.closest('button[data-option]');
    if(!button)return;
    const choice=rows[Number(button.dataset.option)];

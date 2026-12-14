@@ -1,4 +1,4 @@
-// Las búsquedas públicas de iTunes y MusicBrainz se hacen desde el navegador.
+// Compartir consultas idénticas entre el mapa, el buscador y el reproductor.
 const waitlist=new Map(),memory=new Map(),requests=new Map();
 const uuid=s=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s||'');
 async function cached(key,fn){
@@ -11,7 +11,41 @@ async function jsonGet(url,timeout=7200){
  try{const r=await fetch(url,{signal:ctr.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}
 }
 let cb=0;const appleLog=[];
-function apple(path,params){
+// En iOS iTunes redirige a musics://, incluso al pedir JSON. El servidor
+// recibe el término una sola vez y devuelve las dos clases de resultados.
+function mobileCatalog(){
+ return /iPhone|iPod|iPad|Android/i.test(navigator.userAgent)||
+  navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+}
+function catalogRows(params){
+ const endpoint=location.hostname.endsWith('.chatgpt.site')?'https://sonexo-music.vercel.app/api/search':'./api/search';
+ const url=endpoint+'?'+new URLSearchParams(params);
+ return cached(url,async()=>{
+  if(navigator.onLine===false)throw Error('offline');
+  const data=await jsonGet(url,5700);
+  if(!Array.isArray(data?.results))throw Error('iTunes');
+  return data;
+ }).then(data=>{
+  if(data.partial||!data.results.length)memory.delete(url);
+  return data.results;
+ });
+}
+async function apple(path,params){
+ const lookup=path==='lookup'&&/^\d+$/.test(params.id);
+ const search=path==='search'&&params.entity==='song'&&params.term?.length>=2;
+ if(mobileCatalog()&&(lookup||search)){
+  const filter=lookup?(params.entity==='album'?{artistId:params.id}:{id:params.id}):
+   (params.attribute==='artistTerm'?{artist:params.term}:{term:params.term});
+  const rows=await catalogRows(filter);
+  return rows.filter(row=>params.entity==='album'?row.wrapperType==='collection':row.kind==='song').slice(0,params.limit);
+ }
+ try{return await directApple(path,params)}
+ catch(error){
+  if(lookup&&navigator.onLine!==false)return catalogRows(params.entity==='album'?{artistId:params.id}:{id:params.id});
+  throw error;
+ }
+}
+function directApple(path,params){
  const url='https://itunes.apple.com/'+path+'?'+new URLSearchParams({country:'US',media:'music',...params});
  return cached(url,()=>new Promise((resolve,reject)=>{
   if(navigator.onLine===false)return reject(Error('offline'));
@@ -73,12 +107,20 @@ function chart(vs){
  });
 }
 async function searchApple(term,dead){
- const jobs=['song','album'].map(entity=>apple('search',{term,entity,limit:entity==='song'?28:12}));
- const done=await Promise.allSettled(jobs);
+ let rows;
+ if(mobileCatalog())rows=await catalogRows({term});
+ else{
+  const jobs=['song','album'].map(entity=>directApple('search',{term,entity,limit:entity==='song'?40:20}));
+  const done=await Promise.allSettled(jobs);
+  rows=done.flatMap(d=>d.value||[]);
+  if(!dead()&&done.some(r=>r.status==='rejected')){
+   try{rows.push(...await catalogRows({term}))}
+   catch(error){if(!rows.length)throw error}
+  }
+ }
  if(dead())return [];
- if(done.every(d=>d.status==='rejected'))throw Error('iTunes');
  const result=[];
- for(const x of done.flatMap(d=>d.value||[])){
+ for(const x of rows){
   const a=fromStore(x);if(!a)continue;
   let title='';
   if(x.kind==='song'&&x.trackName){

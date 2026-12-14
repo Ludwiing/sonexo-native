@@ -254,10 +254,14 @@ const youtubePlayback=(()=>{
  }
  // El enlace abre el mismo video en YouTube desde el segundo actual.
  // Es una salida deliberada, así que al volver no debe sonar dos veces.
- function openExternal(link){
+ function openExternal(link,signIn=false){
   if(!current?.id)return;
-  const t=Math.floor(current.player?.getCurrentTime?.()||0);
-  link.href=watch(current.id)+(Number.isFinite(t)&&t>0?'&t='+t+'s':'');
+  const player=current.player,state=current.minimized;
+  const t=Math.floor(state?.seek!=null?state.seek*player?.getDuration?.():player?.getCurrentTime?.());
+  const url=new URL(watch(current.id));
+  if(Number.isFinite(t)&&t>0)url.searchParams.set('t',t+'s');
+  link.href=signIn?'https://www.youtube.com/signin?next='+encodeURIComponent(url.pathname+url.search):url.href;
+  if(state)state.resume=false;
   pause();
  }
  // La barra conserva la sesión y el iframe. YouTube solo se reproduce

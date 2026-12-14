@@ -12,6 +12,26 @@
   padding:16px;
   margin:10px 0;
 }
+.accountPanel .youtubeAccess {
+  margin:12px 0 16px;
+  padding:6px 14px;
+  border-radius:15px;
+  background:#ffffff09;
+  border:1px solid var(--line);
+}
+.accountPanel .youtubeAccess a {
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  min-height:42px;
+  font-size:14px;
+  font-weight:650;
+  color:var(--accent);
+  text-decoration:none;
+}
+.accountPanel .youtubeAccess #youtubeSignIn { color:var(--ink) }
+.accountPanel .youtubeAccess .ic { color:#ff4563; width:21px; height:21px; flex:none }
+.accountPanel .youtubeAccess .note { margin:0 0 5px; font-size:13px }
 .accountPanel .provider span { flex:1 }
 .accountPanel .provider svg:first-child { width:26px; height:26px; color:#ff4563 }
 .accountPanel .provider.spotify svg:first-child { color:#1ed760 }

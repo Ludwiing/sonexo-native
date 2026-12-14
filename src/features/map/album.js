@@ -18,13 +18,28 @@ function songBranches(tracks,album){
   const {i,m}=strongest;
   suggestions.set(i,m);used.add(keyOf(m.v));artists.set(m.v.artist,1);
  }
+ const adjusted=(v,score)=>score/(1+.16*(artists.get(v.artist)||0));
  for(const {i,matches} of choices){
   if(suggestions.has(i))continue;
-  let best,top=-Infinity;
+  let best,top=0;
   for(const m of matches){
    if(used.has(keyOf(m.v)))continue;
-   const score=m.score/(1+.16*(artists.get(m.v.artist)||0));
+   const score=adjusted(m.v,m.score);
    if(score>top){best=m;top=score}
+  }
+  // related elige una pista por disco. Si esas pistas ya se asignaron a
+  // otras ramas, comparar las restantes de los mismos discos afines.
+  if(!best){
+   const parent=tracks[i].v;
+   let alternate;
+   for(const {v:{a}} of matches)for(const title of a.tracks){
+    if(/^(intro|skit|outro)\b/i.test(title))continue;
+    const v=branchItem(a,title);
+    if(used.has(keyOf(v))||!allowsSong(parent,v))continue;
+    const score=adjusted(v,linkedScore(parent,v));
+    if(score>top){alternate=v;top=score}
+   }
+   if(alternate)best=match(parent,alternate);
   }
   if(!best)continue;
   suggestions.set(i,best);used.add(keyOf(best.v));

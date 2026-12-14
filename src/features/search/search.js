@@ -1,5 +1,6 @@
 const query=$('query'),results=$('results'),matches=$('matches');
-let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false;
+const searchPageSize=20;
+let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false,displayedJob=-1;
 function syncInput(){
  $('clear').hidden=!query.value;$('slash').hidden=!!query.value;
  query.setAttribute('aria-expanded',String(!results.hidden));query.removeAttribute('aria-activedescendant');
@@ -18,11 +19,30 @@ function choose(v){
  }else go(v);
 }
 function display(vs,caption,info='',extra='',network=false){
- const previous=options[index]?.id;
- options=network?vs:chart(vs);index=-1;results.hidden=false;syncInput();
+ const refresh=displayedJob===job;
+ displayedJob=job;
+ const previous=refresh&&options[index]?.id,scroll=refresh?matches.scrollTop:0;
+ const all=network?vs:chart(vs);
+ const count=network?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
+ options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
  matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>network?networkOption(v,i):row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
- if(!previous)matches.scrollTop=0;
- $('searchMsg').hidden=!info&&!extra;$('searchMsg').innerHTML=esc(info)+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
+ matches.scrollTop=scroll;
+ const more=all.length>count;
+ $('searchMsg').hidden=!info&&!extra&&!more;
+ $('searchMsg').innerHTML=(more?'<button class="smallLink" id="moreResults">'+tr('Ver más','Show more')+' ('+(all.length-count)+')</button>':esc(info))+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
+ if(more)$('moreResults').onclick=()=>{
+  const start=options.length,rows=all.slice(start,start+searchPageSize);
+  options.push(...rows);
+  matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>row(v,start+i,true)).join(''));
+  loadArt(matches);
+  $('opt'+start).scrollIntoView({block:'start'});
+  const remaining=all.length-options.length;
+  if(remaining)$('moreResults').textContent=tr('Ver más','Show more')+' ('+remaining+')';
+  else{
+   $('moreResults').replaceWith(document.createTextNode(info));
+   $('searchMsg').hidden=!info&&!extra;
+  }
+ };
  loadArt(matches);
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
 }
@@ -32,17 +52,9 @@ function highlight(n){
  matches.querySelectorAll('[data-num]').forEach((el,i)=>{el.classList.toggle('hi',i===index);el.setAttribute('aria-selected',String(i===index))});
  $('opt'+index).scrollIntoView({block:'nearest'})
 }
-function groups(vs){
- const first=vs.slice(0,3),tracks=vs.filter(v=>v.t).slice(0,12),albs=vs.filter(v=>!v.t).slice(0,8);
- return chart([...first,...albs.slice(0,3),...tracks,...albs]).slice(0,20)
-}
 function orderByQuery(vs,term){
- const q=clean(term),tokens=q.split(' ');
- const score=v=>{
-  const s=clean(v.title),a=clean(v.artist),both=s+' '+a;
-  return (s===q?120:both===q||a+' '+s===q?155:s.startsWith(q)?85:a===q?60:0)+(v.t?0:q!==s&&q!==a&&q.includes(s)?-3:6)+tokens.filter(t=>both.includes(t)).length*11+(v.a.i!=null?4:0)
- };
- return chart(vs).sort((a,b)=>score(b)-score(a));
+ const q=musicQuery(term);
+ return chart(vs).map(v=>({v,score:searchScore(v,q)})).sort((a,b)=>b.score-a.score).map(r=>r.v);
 }
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
@@ -52,7 +64,7 @@ function search(force=''){
   const suggestions=[item(SEED[9],SEED[9].tracks[6]),item(SEED[0],SEED[0].tracks[6]),item(SEED[18],SEED[18].tracks[8]),item(SEED[12]),item(SEED[7]),item(SEED[25])];
   display(chart([...(recent.length>1?recent.slice(0,3):[]),...suggestions]).slice(0,7),recent.length>1?tr('Recientes y sugerencias','Recent and suggested'):tr('Explora estas conexiones','Explore these connections'));return;
  }
- const base=groups(searchLocal(term));
+ const base=searchLocal(term),parsed=musicQuery(term);
  if(q.length<2&&!force){display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Escribe al menos dos letras para buscar en línea.','Type at least two letters to search online.'));return}
  const dead=()=>current!==job||results.hidden;
  const engine=force||'iTunes';
@@ -60,25 +72,36 @@ function search(force=''){
  display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Buscando «','Searching for “')+term+tr('»…','”…'),tr('Consultando ','Checking ')+engine+'…');
  async function run(){
   if(dead())return;
-  let external=[],message='',next=engine==='MusicBrainz'?'iTunes':'MusicBrainz';
+  let external=[],message='',source=engine;
   try{
-   external=engine==='MusicBrainz'?await searchMB(term,dead):await searchApple(term,dead);
-   if(!dead()&&!external.length&&!base.length&&engine==='iTunes'&&!force){
-    external=await searchMB(term,dead);next='iTunes'
+   external=engine==='MusicBrainz'?await searchMB(parsed.joined,dead):await searchApple(term,dead);
+  }catch{message=engine+tr(' no está disponible ahora.',' is currently unavailable.')}
+  if(dead())return;
+  let sorted=orderByQuery([...base,...external],term);
+  // No dejar que coincidencias de una sola palabra bloqueen el segundo catálogo.
+  if(!force&&(!sorted.length||!searchScore(sorted[0],parsed))){
+   if(sorted.length)display(sorted,tr('Resultados','Results'),tr('Consultando MusicBrainz…','Checking MusicBrainz…'));
+   try{
+    const more=await searchMB(parsed.joined,dead);
+    if(dead())return;
+    if(more.length){
+     sorted=orderByQuery([...sorted,...more],term);
+     source=external.length?'iTunes + MusicBrainz':'MusicBrainz';
+     message='';
+    }
+   }catch{
+    if(message)message=tr('Sin acceso a los catálogos en línea.','Online catalogs are unavailable.');
    }
-  }catch{
-   if(!dead()&&!base.length&&engine==='iTunes'&&!force){
-    try{external=await searchMB(term,dead);next='iTunes'}catch{message=tr('Sin acceso a los catálogos en línea.','Online catalogs are unavailable.')}
-   }else message=engine+tr(' no está disponible ahora.',' is currently unavailable.');
   }
   if(dead())return;
   pending=false;
-  const sorted=groups(orderByQuery([...base,...external],term));
-  if(enterAfterSearch&&sorted.length){choose(sorted[0]);return}
-  display(sorted,sorted.length?tr('Resultados','Results'):tr('No se encontraron coincidencias para «','No matches found for “')+term+tr('».','”.'),message||(external.length?tr('Datos de ','Data from ')+(next==='MusicBrainz'?'iTunes':'MusicBrainz'):tr('Sin más resultados.','No more results.')),tr('Buscar en ','Search on ')+next);
+  if(enterAfterSearch&&sorted.length&&searchScore(sorted[0],parsed)){choose(sorted[0]);return}
+  const next=source==='MusicBrainz'?'iTunes':'MusicBrainz';
+  const info=message||(external.length||source==='MusicBrainz'&&sorted.length?tr('Datos de ','Data from ')+source:tr('Sin más resultados.','No more results.'));
+  display(sorted,sorted.length?tr('Resultados','Results'):tr('No se encontraron coincidencias para «','No matches found for “')+term+tr('».','”.'),info,tr('Buscar en ','Search on ')+next);
   $('otherSource').onclick=()=>search(next);
  }
- later=setTimeout(run,force?0:620);
+ later=setTimeout(run,force?0:420);
 }
 matches.addEventListener('click',ev=>{
  const el=ev.target.closest('[data-num]');if(!el)return;
@@ -96,7 +119,15 @@ $('clear').onclick=()=>{query.value='';query.focus();search()};
 query.onkeydown=ev=>{
  if(ev.isComposing)return;
  if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();if(results.hidden)search();highlight(index<0?(ev.key==='ArrowDown'?0:options.length-1):index+(ev.key==='ArrowDown'?1:-1))}
- if(ev.key==='Enter'){ev.preventDefault();if(options.length&&!results.hidden)choose(options[Math.max(0,index)]);else if(pending)enterAfterSearch=true;else if(results.hidden)search()}
+ if(ev.key==='Enter'){
+  ev.preventDefault();
+  if(results.hidden){search();return}
+  if(index>=0){choose(options[index]);return}
+  const first=options[0],term=query.value.trim().slice(0,140);
+  const score=first&&!first.networkKind&&term?searchScore(first,musicQuery(term)):0;
+  if(pending&&score<550){enterAfterSearch=true;return}
+  if(first&&(!term||first.networkKind||score))choose(first);
+ }
 };
 document.addEventListener('pointerdown',ev=>{if(!results.hidden&&!$('searchZone').contains(ev.target))closeSearch()});
 document.addEventListener('focusin',ev=>{if(!results.hidden&&!$('searchZone').contains(ev.target))closeSearch()});

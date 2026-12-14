@@ -126,3 +126,17 @@ test('Videos mantiene un motivo legible y el reintento manual respeta la canció
  box.onclick({target:{closest:query=>query==='[data-video-retry]'}});
  assert.deepEqual(calls,['song','close',[0,1,false,true]]);
 });
+
+test('Segundo plano abre el video activo mientras Buscar solo pausa el visor',()=>{
+ const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
+ const youtubePlayback={url:'https://www.youtube.com/watch?v=yKNxeF4KMsY',search:()=>'/search',
+  openExternal:link=>calls.push(link),pause:()=>calls.push('pause')};
+ const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
+ box.querySelectorAll=()=>[];
+ const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
+ list.show(v,[], 'yKNxeF4KMsY');
+ assert.match(box.innerHTML,/youtubeBackground.*youtube.com\/watch.*Premium.*Segundo plano ↗/);
+ const open={classList:{contains:cls=>cls==='youtubeBackground'}},search={classList:{contains:()=>false}};
+ for(const link of [open,search])box.onclick({target:{closest:()=>link}});
+ assert.deepEqual(calls,[open,'pause']);
+});

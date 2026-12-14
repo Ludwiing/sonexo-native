@@ -189,6 +189,11 @@
   color: #dddde4;
   gap: 5px;
 }
+#youtubeOptions .youtubeBackground {
+  background: #ffffff12;
+  color: var(--ink);
+  text-decoration: none;
+}
 #youtubeOptions button { background: #ffffff0d; max-width: 43% }
 #youtubeOptions button span { overflow: hidden; text-overflow: ellipsis }
 #youtubeOptions button .ic { width: 14px; height: 14px }

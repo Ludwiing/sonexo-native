@@ -351,6 +351,12 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
     }
   }
   @media (orientation: landscape) {
+    /* Con el teclado horizontal, dejar visible al menos una fila útil. */
+    #matches .sectionTitle { display: none }
+    #matches { padding: 0 4px }
+    #matches .result { padding: 4px 8px }
+    #matches .result .art { width: 36px; height: 36px }
+    #searchMsg { padding: 3px 10px }
     body {
       grid-template-areas: "map video" "player video" "bar bar";
       grid-template-columns: minmax(0,1fr) auto;

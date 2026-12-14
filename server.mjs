@@ -4,6 +4,7 @@ import lyrics from './api/lyrics.js';
 import streams from './api/streams.js';
 import artists from './api/artists.js';
 import preview from './api/preview.js';
+import search from './api/search.js';
 import musicKit from './api/musickit.js';
 import youtube from './api/youtube.js';
 import {compile} from './build.mjs';
@@ -31,6 +32,7 @@ const server = createServer((req, res) => {
   if (path === '/api/streams') return streams(req, res);
   if (path === '/api/artists') return artists(req, res);
   if (path === '/api/preview') return preview(req, res);
+  if (path === '/api/search') return search(req, res);
   if (path === '/api/musickit') return musicKit(req, res);
   if (path === '/api/youtube') return youtube(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();

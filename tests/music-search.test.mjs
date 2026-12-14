@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {spanishModule} from './localized-module.mjs';
+
+const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
+const seed=read('data/catalog.json');
+const source=['core/catalog.js','shared/ui.js','shared/rows.js','services/itunes.js','services/catalog.js',
+ 'features/search/local.js','features/search/search.js'].map(read).join('\n');
+const song=(trackName,artistName,trackId=1)=>({
+ kind:'song',trackName,artistName,trackId,collectionId:42,collectionName:'Disco de prueba'
+});
+
+function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
+ const elements={},selected=[],requests=[],scripts=[],timers=new Set();
+ const noop=()=>{};
+ const $=id=>elements[id]??={
+  value:'',hidden:false,setAttribute:noop,removeAttribute:noop,scrollIntoView:noop,
+  addEventListener(name,fn){this[name]=fn},
+  insertAdjacentHTML(where,text){this.innerHTML+=text},
+  replaceWith(text){this.textContent=text}
+ };
+ let time=0;
+ const env={
+  $,SEED:JSON.parse(seed),graph:{},recent:[],rememberSample:noop,neighborsCache:new Map(),
+  loadArt:noop,picture:()=>'',ic:()=>'',cancelClick:noop,go:v=>selected.push(v),
+  document:{addEventListener:noop,querySelector:()=>({classList:{remove:noop}}),createTextNode:s=>s,
+   createElement(tag){scripts.push(tag);throw Error('No se esperaba JSONP')}},
+  navigator:{...device,onLine:true},location:{hostname:'www.sonexo.app'},
+  // El reloj avanza más que la separación entre las peticiones de MusicBrainz.
+  Date:{now:()=>time+=2000},
+  setTimeout(fn){timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
+  async fetch(path){
+   const url=new URL(path,'https://www.sonexo.app/');
+   requests.push(url);
+   return Response.json(await reply(url));
+  }
+ };
+ const api=spanishModule(...Object.keys(env),source+
+  '\nreturn {searchApple,apple,get options(){return options}}')(...Object.values(env));
+ const find=term=>{$('query').value=term;$('query').input()};
+ const enter=()=>$('query').onkeydown({key:'Enter',preventDefault:noop});
+ function run(){
+  // La búsqueda más reciente se programa después del plazo de la anterior.
+  const fn=[...timers].at(-1);
+  timers.delete(fn);
+  return fn();
+ }
+ return {$,api,find,enter,run,requests,scripts,selected};
+}
+
+test('ICEMAN de Drake y Arkangel de Thornhill se pueden abrir sin esperar a la red',()=>{
+ const {find,enter,api,selected,requests}=setup();
+ for(const [title,artist,album] of [['ICEMAN','Drake','ICEMAN'],['Arkangel','Thornhill','Heroine']]){
+  for(const term of [title,title+' '+artist,title+' de '+artist,title+' by '+artist,artist+' '+title]){
+   find(term.toLowerCase());
+   const first=api.options[0];
+   assert.equal(first.title,title,term);
+   assert.equal(first.artist,artist,term);
+   assert.equal(first.a.title,album,term);
+   assert.equal(first.t,title===album?'':title,term);
+   enter();
+   assert.equal(selected.at(-1),first);
+  }
+ }
+ assert.deepEqual(requests,[]);
+});
+
+test('iPhone y iPad con agente de escritorio consultan canciones y álbumes en una sola petición sin JSONP',async()=>{
+ for(const device of [{userAgent:'iPhone'},{userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:5}]){
+  const track=song('Aire','Brisa');
+  const album={collectionId:42,collectionName:track.collectionName,artistName:track.artistName};
+  const {api,requests,scripts}=setup(()=>({results:[track,album]}),device);
+  const rows=await api.searchApple('Aire & Brisa',()=>false);
+  assert.deepEqual(rows.map(v=>v.title),['Aire',album.collectionName]);
+  assert.deepEqual(await api.apple('lookup',{entity:'song',id:'42',limit:200}),[track]);
+  assert.deepEqual(requests.map(u=>u.href),[
+   'https://www.sonexo.app/api/search?term=Aire+%26+Brisa','https://www.sonexo.app/api/search?id=42'
+  ]);
+  assert.deepEqual(scripts,[]);
+ }
+});
+
+test('Un resultado ajeno al artista no bloquea MusicBrainz y se conserva detrás de la coincidencia',async()=>{
+ const recording={title:'Cobalto','artist-credit':[{name:'Siroco'}],
+  releases:[{id:'30000000-0000-0000-0000-000000000001',title:'Bruma'}]};
+ const {find,run,api,requests}=setup(url=>{
+  if(url.pathname==='/api/search')return {results:[song('Cobalto','Otra banda')],partial:true};
+  return url.pathname.endsWith('/recording')?{recordings:[recording]}:{releases:[]};
+ });
+ find('Cobalto de Siroco');
+ await run();
+ const lookup=requests.find(u=>u.hostname==='musicbrainz.org'&&u.pathname.endsWith('/recording'));
+ assert.doesNotMatch(lookup.searchParams.get('query'),/"de"/);
+ assert.deepEqual(api.options.map(v=>[v.title,v.artist]).slice(0,2),[['Cobalto','Siroco'],['Cobalto','Otra banda']]);
+});
+
+test('Buscar con una coincidencia local incompleta espera la coincidencia exacta en línea',async()=>{
+ const {find,enter,run,api,selected}=setup(()=>({results:[song('Arkan','Siroco')]}));
+ find('Arkan');
+ assert.equal(api.options[0].title,'Arkangel');
+ enter();
+ assert.equal(selected.length,0);
+ await run();
+ assert.deepEqual(selected.map(v=>v.title),['Arkan']);
+});
+
+test('Una respuesta tardía no reemplaza la consulta vigente ni conserva el Enter anterior',async()=>{
+ let release;
+ const pending=new Promise(resolve=>{release=resolve});
+ const {find,enter,run,api,selected,requests}=setup(url=>url.searchParams.get('term')==='Auralis'?
+  pending:{results:[song('Borealis','Siroco')]});
+ find('Auralis');
+ enter();
+ const old=run();
+ await Promise.resolve();
+ assert.equal(requests[0].searchParams.get('term'),'Auralis');
+ find('Borealis');
+ await run();
+ release({results:[song('Auralis','Siroco')]});
+ await old;
+ assert.deepEqual(api.options.map(v=>v.title),['Borealis']);
+ assert.deepEqual(selected,[]);
+});
+
+test('Ver más añade páginas sin duplicar filas ni volver a pedir el catálogo',async()=>{
+ const rows=Array.from({length:45},(_,i)=>song('Nebulario '+i,'Siroco',i+1));
+ const {$,find,run,api,requests}=setup(()=>({results:[...rows,rows[0]]}));
+ find('Nebulario');
+ await run();
+ assert.equal(api.options.length,20);
+ assert.match($('searchMsg').innerHTML,/Ver más \(25\)/);
+ $('moreResults').onclick();
+ assert.equal(api.options.length,40);
+ assert.match($('moreResults').textContent,/Ver más \(5\)/);
+ $('moreResults').onclick();
+ assert.deepEqual(api.options.map(v=>v.title),rows.map(r=>r.trackName));
+ assert.equal(($('matches').innerHTML.match(/role="option"/g)||[]).length,45);
+ assert.equal(requests.length,1);
+});
+
+test('Enter nunca abre una pista ajena si los dos catálogos devuelven coincidencias parciales',async()=>{
+ const {find,enter,run,selected}=setup(url=>url.pathname==='/api/search'?{results:[song('Eco','Otra banda')]}:{});
+ find('Eco de Borealis');
+ await run();
+ enter();
+ assert.deepEqual(selected,[]);
+});
+
+test('Ver más conserva la página y el desplazamiento al recibir datos del catálogo',async()=>{
+ const {$,find,run,api}=setup();
+ find('lo');
+ assert.equal(api.options.length,20);
+ $('moreResults').onclick();
+ const total=api.options.length;
+ assert.ok(total>20);
+ $('matches').scrollTop=550;
+ await run();
+ assert.equal(api.options.length,total);
+ assert.equal($('matches').scrollTop,550);
+ find('Arkangel');
+ assert.equal($('matches').scrollTop,0);
+});
+
+test('Android usa el catálogo móvil para ampliar las canciones y discos de un artista',async()=>{
+ const track=song('Cobalto','Siroco'),album={wrapperType:'collection',artistName:'Siroco',collectionName:'Cobalto'};
+ const {api,requests,scripts}=setup(()=>({results:[track,album]}),{userAgent:'Android'});
+ assert.deepEqual(await api.apple('search',{entity:'song',term:'Siroco',attribute:'artistTerm',limit:100}),[track]);
+ assert.deepEqual(await api.apple('lookup',{entity:'album',id:'42',limit:15}),[album]);
+ assert.deepEqual(requests.map(u=>u.search),['?artist=Siroco','?artistId=42']);
+ assert.deepEqual(scripts,[]);
+});

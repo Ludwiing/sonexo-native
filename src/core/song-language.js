@@ -6,7 +6,7 @@ const songLanguage=(()=>{
  // identifican por nombre para no depender del orden de las pistas.
  const spanish=new Set(['Bachata Rosa','We Broke the Rules','Fórmula, Vol. 1','Un Verano Sin Ti',
   'DeBÍ TiRAR MáS FOToS','MOTOMAMI','VICE VERSA','Prince Royce','MAÑANA SERÁ BONITO']);
- const english=new Set(['Currents','The Slow Rush','Oracular Spectacular','The New Abnormal',
+ const english=new Set(['ICEMAN','Heroine','Currents','The Slow Rush','Oracular Spectacular','The New Abnormal',
   'Plastic Beach','AM','Salad Days','Random Access Memories','Depression Cherry','After Hours',
   'Dawn FM','Future Nostalgia','Discovery',"Hurry Up, We're Dreaming",'Melodrama','1989',
   'In Rainbows','Parachutes','Art Angels','The Fame','A Rush of Blood to the Head']);

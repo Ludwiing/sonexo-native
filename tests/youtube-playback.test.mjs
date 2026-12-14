@@ -986,3 +986,30 @@ test('Letra aprovecha el toque para iniciar un video bloqueado, con sonido y sin
   api.stop();
  }
 });
+
+test('Iniciar sesión en YouTube continúa en el video actual en la página oficial',async()=>{
+ const {api,callbacks,players}=setup(),link={href:'https://www.youtube.com/signin'};
+ api.openExternal(link,true);
+ assert.equal(link.href,'https://www.youtube.com/signin');
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ api.openExternal(link,true);
+ const url=new URL(link.href);
+ assert.equal(url.origin+url.pathname,'https://www.youtube.com/signin');
+ assert.equal(url.searchParams.get('next'),'/watch?v='+video+'&t=60s');
+ assert.equal(p.calls.at(-1),'pause');
+ api.stop();
+});
+
+test('El pase a YouTube desde el visor minimizado respeta el avance y evita una segunda reproducción',async()=>{
+ const {api,callbacks,players,$}=setup(),link={};
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ $('youtubeSize').onclick();
+ api.seek(.75);
+ api.openExternal(link);
+ assert.equal(link.href,watch(video)+'&t=180s');
+ $('youtubeMaximize').onclick();
+ assert.equal(p.calls.filter(x=>x==='play').length,1);
+ api.stop();
+});

@@ -19,7 +19,7 @@ const englishMusicTerms={
  'percusión':'percussion','percusión caribeña':'Caribbean percussion',
  'pop latino':'Latin pop','pop psicodélico':'psychedelic pop','pop tropical':'tropical pop',
  'psicodelia':'psychedelia','r&b':'R&B','reguetón':'reggaeton','ritmo urbano':'urban beat',
- 'rock alternativo':'alternative rock','rock psicodélico':'psychedelic rock',
+ 'metal alternativo':'alternative metal','rock alternativo':'alternative rock','rock psicodélico':'psychedelic rock',
  'romántico':'romantic','saxofón':'saxophone','sintetizadores':'synths',
  'sintetizadores retro':'retro synths','urbano':'urban',
  // Temas de las letras.

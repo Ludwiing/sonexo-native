@@ -116,10 +116,16 @@ function accountPanel(action) {
   const quickVideo=!youtube&&v.t&&(connected||restoring||gettingToken)?
     '<button id="playYouTubeOnce" class="provider youtube">'+ic('youtube')+'<span><b>YouTube</b><small>'+
     tr('Reproducir solo esta canción completa','Play this full song only')+'</small></span>'+ic('play')+'</button>':'';
-  const ytUrl=youtube&&v.t?youtubePlayback.link(v):'';
+  const ytUrl=v.t?(youtubePlayback.url||youtubePlayback.link(v)):'';
+  const youtubeAccess='<div class="youtubeAccess">'+
+    '<a id="youtubeSignIn" href="https://www.youtube.com/signin" target="_blank" rel="noopener noreferrer">'+
+    ic('youtube')+tr('Iniciar sesión en YouTube ↗','Sign in to YouTube ↗')+'</a>'+
+    '<p class="note">'+tr('Con Premium, abre el video en la app de YouTube para escuchar con la pantalla bloqueada. YouTube gestiona tu sesión.',
+     'With Premium, open the video in the YouTube app to listen with your screen locked. YouTube manages your sign-in.')+'</p>'+
+    (v.t?'<a id="youtubeContinue" href="'+safeUrl(ytUrl||youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+
+     (ytUrl?tr('Continuar en YouTube ↗','Continue on YouTube ↗'):tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</a>':'')+'</div>';
   const videoChoice=youtube&&v.t?'<div id="videoChoices" aria-live="polite">'+tr('Buscando videos…','Finding videos…')+'</div><form id="youtubeForm">'+
-    '<div class="actions">'+(ytUrl?anchor(ytUrl,tr('Abrir video ↗','Open video ↗')):'')+
-    anchor(youtubePlayback.search(v),tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</div>'+
+    (ytUrl?'<div class="actions">'+anchor(youtubePlayback.search(v),tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</div>':'')+
     '<label for="videoAddress">'+tr('Usar otro video de esta canción','Use another video for this song')+'</label>'+
     '<input type="url" id="videoAddress" required autocomplete="off" placeholder="https://youtu.be/…">'+
     '<small class="note">'+tr('Sonexo recordará el enlace en este dispositivo.','Sonexo will remember this link on this device.')+'</small>'+
@@ -138,7 +144,7 @@ function accountPanel(action) {
   const body='<div class="instructions accountPanel">'+
     '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
-    (auto?.markup()||'')+quickVideo+
+    (auto?.markup()||'')+quickVideo+youtubeAccess+
     (videoMode ? videoChoice : connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
       (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
       videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
@@ -154,6 +160,11 @@ function accountPanel(action) {
   const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
   const status=$('connectionStatus');
   auto?.bind(v);
+  $('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);
+  if(v.t)$('youtubeContinue').onclick=e=>{
+    if(streaming===youtubePlayback)youtubePlayback.openExternal(e.currentTarget);
+    else if(ytUrl&&isRunning())toggleAudio();
+  };
   if(videoChoice&&typeof showVideoOptions==='function')showVideoOptions(v,version);
   if(quickVideo)$('playYouTubeOnce').onclick=()=>{dismiss();playOnYouTube(v)};
   if(videoChoice){

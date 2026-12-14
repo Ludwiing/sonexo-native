@@ -32,7 +32,7 @@ test('Cada término del catálogo local tiene traducción o se usa igual en ingl
  `)(JSON.parse(read('data/catalog.json')));
  const shared=new Set(['art rock','bachata','blues rock','britpop','country','dance pop','disco',
   'dream pop','electropop','experimental','flamenco','funk','hip hop','house','humor','indie pop',
-  'indie rock','lo-fi','merengue','new wave','nostalgia','piano','pop','pop rock','post punk',
+  'indie rock','lo-fi','merengue','metalcore','new wave','rap','nostalgia','piano','pop','pop rock','post punk',
   'rock','rock and roll','rockabilly','salsa','shoegaze','soul','synth pop','tropical']);
  assert.deepEqual([...all].filter(term=>!shared.has(term)&&musicTerm(term)===term),[]);
 });
