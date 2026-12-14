@@ -99,8 +99,19 @@ function describeBranch(i,btn,touch=false){
    if(r.width&&r.height)controls.push({x:r.left-area.left+r.width/2,y:r.top-area.top+r.height/2,a:r.width/2,b:r.height/2});
   }
  }
- const [x,y]=branchPosition(btn.getBoundingClientRect(),area,trace.offsetWidth,trace.offsetHeight,controls);
- trace.style.left=x+'px';trace.style.top=y+'px';
+ // La órbita solo actualiza la posición. El contenido y el porcentaje
+ // se calculan una vez al entrar, incluso cuando cambia el zoom.
+ function place(bounds){
+  const [x,y]=branchPosition(btn.getBoundingClientRect(),bounds,trace.offsetWidth,trace.offsetHeight,controls);
+  trace.style.left=x+'px';trace.style.top=y+'px';
+ }
+ place(area);
+ graph.followTrace=touch?null:()=>{
+  if(!btn.isConnected){
+   trace.hidden=true;graph.followTrace=null;return;
+  }
+  place(app.getBoundingClientRect());
+ };
 }
 function addBranch(depth,indices,animate=true){
  if(!indices.length)return;
@@ -147,7 +158,7 @@ function addBranch(depth,indices,animate=true){
    if(on)describeBranch(+node.dataset.i,btn);
    else $('trace').hidden=true;
   };
-  node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons&&(typeof idleOrbit==="undefined"||!idleOrbit.moving))highlight(true)};
+  node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)highlight(true)};
   // El dedo sale del nodo al levantarse, incluso tras una pulsación válida.
   node.onpointerleave=e=>{if(e.pointerType!=='touch')highlight(false)};
   btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(true)};
@@ -255,7 +266,7 @@ function showLeader(depth){
   b.innerHTML=picture(p.v.a)+star;
   b.setAttribute('aria-label',label+' · '+p.v.title);
   b.onclick=()=>{ $('trace').hidden=true;topMatch() };
-  b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons&&(typeof idleOrbit==="undefined"||!idleOrbit.moving))describeBranch(i,b)};
+  b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)describeBranch(i,b)};
   b.onpointerleave=b.onblur=()=>{$('trace').hidden=true};
   b.onfocus=()=>{if(b.matches(':focus-visible'))describeBranch(i,b)};
   graph.centerEl.append(b);loadArt(b);

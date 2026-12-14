@@ -10,7 +10,7 @@ function setup(space=false,sample={id:'song',t:'A'},project=null){
  const listen={addEventListener:(name,callback)=>events[name]=callback};
  const classes=new Set();
  const env={
-  $:()=>({hidden:true}),window:listen,document:{...listen,hidden:false},
+  trace:{hidden:true},$:(id)=>id==="trace"?env.trace:{hidden:true},window:listen,document:{...listen,hidden:false},
   app:{...listen,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   performance:{now:()=>now},MutationObserver:class{constructor(fn){events.changed=fn}observe(){}},
   setTimeout:(fn,delay)=>{timers.set(++next,{fn,due:now+delay});return next},
@@ -522,5 +522,20 @@ test('Rebobinar la inclinación 3D conserva la cara y el límite, sin deformar l
  for(const time of [-500,-5,-1,0,1,5]){
   const {ease,radius}=planetMotion(time,3,1,6);
   assert(ease>=0&&ease<=1&&radius>.96&&radius<=1);
+ }
+});
+
+test('La órbita mantiene la ficha abierta y deja de medir al retirar el cursor',()=>{
+ for(const space of [false,true]){
+  const {env,orbit,step}=setup(space);
+  let count=0;
+  env.graph.followTrace=()=>count++;
+  env.trace.hidden=false;
+  orbit.sync();step(5000);step(65);step(65);
+  assert(orbit.moving&&!env.trace.hidden);
+  assert(count>=2);
+  const before=count;
+  env.trace.hidden=true;step(65);
+  assert.equal(count,before);
  }
 });

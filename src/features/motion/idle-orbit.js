@@ -134,6 +134,8 @@ const idleOrbit=(()=>{
   const interval=intervals[Math.max(minimum,quality)];
   if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();
+   // Medir la portada antes de escribir la siguiente proyección.
+   if(!trace.hidden)graph.followTrace?.();
    // Compensar el redondeo al refresco de la pantalla. Nunca acumular
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
    credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
@@ -182,7 +184,7 @@ const idleOrbit=(()=>{
   if(now<due){timer=setTimeout(start,due-now);return}
   // Una portada puede pasar bajo un puntero inmóvil al minimizar el video.
   // Solo los gestos reales reinician el plazo, nunca ese cambio de hover.
-  if(!trace.hidden){
+  if(!trace.hidden&&!graph.followTrace){
    trace.hidden=true;
    for(const node of app.querySelectorAll('.node.on'))node.classList.remove('on');
    lightPath(-1);

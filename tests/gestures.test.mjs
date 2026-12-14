@@ -329,7 +329,7 @@ test('La altura del reproductor no descarta la cámara en 3D',()=>{
 
 // La misma portada emite pointerup, pointerleave y después un clic de
 // compatibilidad. En iOS este último puede llegar sin pointerType.
-function listeningMap(enabled=true){
+function listeningMap(enabled=true,moving=false){
  const map=setup(enabled,false,(ctx,element)=>{
   const {$,nodes,graph,document,app}=ctx;
   const song=(id,title)=>({id,title,t:title,artist:'Grupo '+id,a:{title:'Disco '+id}});
@@ -356,7 +356,7 @@ function listeningMap(enabled=true){
   Object.assign($('trace'),{offsetWidth:150,offsetHeight:110});
   $('player').hidden=false;
   $('player').getBoundingClientRect=()=>({left:0,top:571,width:390,height:72,right:390,bottom:643});
-  Object.assign(ctx,{cur:current,currentSample:current,isRunning:()=>true,
+  Object.assign(ctx,{idleOrbit:{moving,activity(){}},cur:current,currentSample:current,isRunning:()=>true,
    playSample:v=>playback.push(v),stopSample:()=>assert.fail('No debe interrumpir el audio'),
    go:v=>visits.push(v),picture:()=>'',sampleButton:()=>'',routes:()=>'',loadArt(){},
    quickMap:false,esc:s=>s,cap:s=>s,criterionLabels:{tempo:'Ritmo',genre:'Género'},
@@ -543,5 +543,26 @@ test('La escala y el brillo de los enlaces siguen el pellizco en 2D y 3D sin rec
   fire('pointerup',82,300,2);fire('pointerup',60,300);paint();
   fire('pointerdown',100,150);fire('pointermove',160,180);paint();fire('pointerup',160,180);paint();
   assert.equal(calls,total);
+ }
+});
+
+test('La ficha sigue la portada en movimiento sin perder la afinidad ni abrirse al arrastrar',()=>{
+ for(const space of [true,false]){
+  const {graph,trace,covers:[a]}=listeningMap(space,true);
+  a.btn.isConnected=true;
+  let left=150;
+  a.btn.getBoundingClientRect=()=>({left,top:300,width:70,height:70});
+  a.node.onpointerenter({pointerType:'mouse',buttons:1});
+  assert(trace.hidden);
+  a.node.onpointerenter({pointerType:'mouse',buttons:0});
+  assert(!trace.hidden);
+  const x=trace.style.left,html=trace.innerHTML;
+  assert.match(html,/Amanecer.*82% de afinidad/);
+  left+=90;graph.followTrace();
+  assert.notEqual(trace.style.left,x);
+  assert.equal(trace.innerHTML,html);
+  a.btn.isConnected=false;graph.followTrace();
+  assert(trace.hidden);
+  assert.equal(graph.followTrace,null);
  }
 });

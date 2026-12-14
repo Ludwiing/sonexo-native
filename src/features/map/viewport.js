@@ -64,7 +64,7 @@ function setTransform(continuous=false,automatic=false){
   tx=limit(tx,-w*reach,w*reach);ty=limit(ty,offset-h*reach,offset+h*reach);
  }
  const trace=$('trace');
- if(!trace.hidden)trace.hidden=true;
+ if(!trace.hidden&&(!automatic||!graph?.followTrace))trace.hidden=true;
  level=Math.max(levelFor(maxMagnification()),level);
  zoom=layerScale(0,Math.min(level,retained+1));
  const close=Math.max(1,zoom);
