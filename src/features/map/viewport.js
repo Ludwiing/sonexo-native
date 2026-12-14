@@ -88,6 +88,13 @@ function setTransform(continuous=false,automatic=false){
 function orbitZoom(delta){
  const lens=graph.orbitLens??={base:level,time:0,depth:visibleDepth,offset:0};
  lens.time=(lens.time+delta)%110000;
+ // El zoom tarda 110 s en completar su ciclo. Evitar invalidar el árbol
+ // de estilos por cambios subpíxel entre dos cuadros de la órbita móvil.
+ if(motion.lightweight&&explorer3d.enabled){
+  lens.elapsed=(lens.elapsed||0)+delta;
+  if(lens.elapsed<100){explorer3d.render(true);return}
+  lens.elapsed%=100;
+ }
  level=lens.base+.4*(1-Math.cos(2*Math.PI*lens.time/110000));
  const next=layerScale(0,Math.min(level,retained+1));
  const shift=(graph.center.y-graph.h/2)*(zoom-next);

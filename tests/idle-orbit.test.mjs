@@ -232,8 +232,8 @@ test('La órbita móvil comparte el reloj de los haces y descansa entre cuadros 
    step(1000/hz);
    assert.equal(pending(),1);
   }
-  assert(lights>=88&&lights<=91);
-  assert(requests()<=92);
+  assert(lights>=178&&lights<=181);
+  assert(requests()<=182);
   assert(camera.ms>5100&&camera.ms<5450);
   const frozen=camera.ms;
   events.drag(true);
@@ -292,4 +292,23 @@ test('Leer, ajustar el volumen y mover el visor no afectan la espera ni la órbi
  useControls();step(80);
  assert(orbit.moving);
  assert(camera.ms>before);
+});
+
+test('La órbita móvil reduce dibujos bajo carga y sigue el reloj musical al recuperarse',()=>{
+ const {env,step,orbit,camera,pending}=setup(true);
+ let frames=0;
+ Object.assign(env.motion,{lightweight:true,advanceLights:()=>frames++});
+ orbit.sync();step(5000);
+ const advance=(n,ms)=>{frames=0;for(let i=0;i<n;i++)step(ms);return frames};
+ const normal=advance(180,1000/60);
+ advance(12,150);
+ const after=advance(60,1000/60);
+ assert(after<normal/4);
+ advance(900,1000/60);
+ assert(advance(180,1000/60)>=normal-2);
+ assert(pending()===1);
+ env.document.hidden=true;orbit.sync();
+ const previous=camera.ms;
+ assert.equal(advance(120,1000/60),0);
+ assert.equal(camera.ms,previous);
 });

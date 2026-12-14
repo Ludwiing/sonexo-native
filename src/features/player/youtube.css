@@ -203,9 +203,23 @@
   #mediaDock:has(#player:not([hidden])) ~ #toast { bottom: 170px }
 }
 #youtubePip { padding: 5px; color: white; line-height: 0; min-height: 34px }
-#youtubeDock.floating #youtubePip { display: none }
 #youtubeDock:has(#youtubePip:not([hidden])) .videoTools { gap: 1px; padding-inline: 5px }
 #youtubeDock:has(#youtubePip:not([hidden])) #youtubeOpen { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-@media(max-width:680px) and (orientation:portrait) and (max-height:561px) {
-  #youtubeDock:has(#youtubeOptions:not([hidden])) #youtubePip { display: none }
+
+#pipGuide {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(352px, 100vw - 32px);
+  padding: 21px 18px 10px;
+  border: 1px solid #ffffff26;
+  border-radius: 22px;
+  background: #191a22;
+  color: #fff;
+  box-shadow: 0 20px 60px #0008;
 }
+#pipGuide::backdrop { background: #03040ac9 }
+#pipTitle { margin: 0; font-size: 20px }
+#pipInfo { color: #d3d3de; margin: 12px 0 18px; font-size: 15px; line-height: 1.45 }
+#pipGuide :is(a,button) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; font-size: 15px }
+#pipContinue { border-radius: 14px; background: #cd123a; color: white; font-weight: 650; text-decoration: none }
+#pipCancel { margin-top: 4px; color: #e1e2eb }

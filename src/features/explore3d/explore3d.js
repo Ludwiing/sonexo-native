@@ -451,9 +451,10 @@ const explorer3d=(()=>{
   // Las curvas, los haces y las posiciones siguen cada cuadro. En la
   // órbita lenta espaciamos el cálculo de colisiones, sombras y rótulos.
   const far=plane.classList.contains('far');
+  const compactMotion=automatic&&motion.lightweight;
   const details=!automatic||!pose||pose.first!==first||pose.depth!==visibleDepth||
    pose.far!==far||Math.abs(graph.planetTime-pose.detailTime)>.18||Math.abs(pose.detailLevel-levelNow)>.012||
-   Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
+   !compactMotion&&Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
   pose={yaw,pitch,shear,zoom,planetTime:graph.planetTime,detailTime:details?graph.planetTime:pose.detailTime,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
    detailLevel:details?levelNow:pose.detailLevel,detailYaw:details?yaw:pose.detailYaw,
    detailPitch:details?pitch:pose.detailPitch,detailShear:details?shear:pose.detailShear};
@@ -476,7 +477,9 @@ const explorer3d=(()=>{
     const q=settled?projected.get(i):camera.point(p,i);
     if(!settled){
      projected.set(i,q);
-     el.style.transform='translate(-50%,-50%) translate('+number(q.x-p.x)+'px,'+number(q.y-p.y)+'px) scale('+q.size.toFixed(4)+')';
+     const xy=number(q.x-p.x)+'px,'+number(q.y-p.y)+'px';
+     const move=compactMotion&&!depth?'translate3d('+xy+',0)':'translate('+xy+')';
+     el.style.transform='translate(-50%,-50%) '+move+' scale('+q.size.toFixed(4)+')';
     }
     // Durante el arrastre no hace falta reordenar todos los hermanos
     // por diferencias de profundidad imperceptibles. Al soltar, restaurar
@@ -505,7 +508,7 @@ const explorer3d=(()=>{
       const distance=Math.hypot(q.x-camera.center.x,q.y-camera.center.y);
       q.defocus*=.18+.82*limit((distance/extent-.75)*2,0,1);
      }
-     focusCover(el,paint,q.defocus);
+     if(!compactMotion)focusCover(el,paint,q.defocus);
     }
     const inverse=automatic?Math.round(200/q.size)/200:1/q.size;
     const tilt=limit((camera.center.x-q.x)*32/graph.w,-19,19).toFixed(1)+'deg';
@@ -518,14 +521,14 @@ const explorer3d=(()=>{
    // En el giro denso, reutilizar el SVG de la órbita (oculto durante
    // gestos) para dibujar en una única escritura todas las cúbicas de
    // afinidad secundaria. Las directas y la estrella conservan su estilo.
-   const batch=quick&&!following&&depth>0&&items.length>=6&&
+   const batch=(quick||compactMotion)&&!following&&depth>0&&items.length>=6&&
     !items.some(w=>!w.side&&w.i===graph.leader);
    if(Boolean(bundle.batch)!==batch){
     bundle.batch=batch;
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick&&(details||!motion.lightweight))guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
+   if(!quick&&!batch&&(details||!motion.lightweight))guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);

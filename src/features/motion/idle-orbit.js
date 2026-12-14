@@ -2,7 +2,7 @@
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
  const delay=5000,period=120000,speed=.8,trace=$('trace');
- const held=new Set();
+ const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
@@ -17,7 +17,7 @@ const idleOrbit=(()=>{
  }
  function eligible(){
   return graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&
-   overlay.hidden&&results.hidden&&!quickMap&&
+   overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
@@ -75,7 +75,9 @@ const idleOrbit=(()=>{
   // Al despertar, el sello de rAF puede ser el del refresco anterior.
   // Leer el reloj actual evita pedir otro fotograma para la misma posición.
   if(mobile)now=performance.now();
-  const minimum=graph.mounted.size>2||motion.limited||mobile?2:0;
+  // Bajar el consumo si se dejó el mapa abierto sin reproducción.
+  const resting=mobile&&now-started>45000&&!playingHere();
+  const minimum=motion.limited?2:resting?1:graph.mounted.size>2?(mobile?1:2):0;
   if(cost>=0){
    const elapsed=now-last-(mobile?intervals[Math.max(minimum,quality)]:0);
    if(cost>5||elapsed>Math.max(26,intervals[Math.max(minimum,quality)]*.78)){
@@ -87,7 +89,7 @@ const idleOrbit=(()=>{
    }else steady=0;
    cost=-1;
   }
-  simplify(minimum===2||quality>=2);
+  simplify(mobile||minimum===2||quality>=2);
   const interval=intervals[Math.max(minimum,quality)];
   if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();
@@ -115,7 +117,9 @@ const idleOrbit=(()=>{
   }
   // Dormir hasta el siguiente dibujo en vez de descartar 45–105
   // llamadas por segundo en pantallas móviles de 60 y 120 Hz.
-  const wait=interval-credit-(performance.now()-last);
+  // Despertar antes del siguiente refresco. Esperar el intervalo completo
+  // y después otro rAF añadía un cuadro de latencia en cada paso de Safari.
+  const wait=interval-credit-(performance.now()-last)-7;
   if(mobile&&wait>0){
    frame=0;
    wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);
@@ -186,9 +190,10 @@ const idleOrbit=(()=>{
   sync();
  });
  const changes=new MutationObserver(()=>{
-  motion.cover?.(!overlay.hidden||!results.hidden);
+  motion.cover?.(!overlay.hidden||!results.hidden||!!pipGuide?.open);
   sync();
  });
+ if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
  return {sync,reset,activity,get moving(){return !!(frame||wake)}};

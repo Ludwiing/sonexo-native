@@ -1376,3 +1376,46 @@ test('El control de YouTube ajusta el iframe activo y detecta los cambios en el 
  assert.equal(players.length,1);
  api.stop();
 });
+
+test('En iPhone el acceso a PiP entrega el segundo actual y cancelar no interrumpe la pista',async()=>{
+ const {api,callbacks,players,window,$}=setup();
+ window.navigator={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'};
+ const guide=$('pipGuide');
+ guide.showModal=()=>guide.open=true;
+ guide.close=()=>guide.open=false;
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ const button=$('youtubePip');
+ assert.equal(button.hidden,false);
+ button.onclick();
+ assert(guide.open);
+ assert.match($('pipInfo').textContent,/Premium/);
+ assert.match($('pipInfo').textContent,/iOS/);
+ $('pipCancel').onclick();
+ assert(!guide.open);
+ assert.deepEqual(p.calls,['play']);
+ $('youtubeSize').onclick();
+ button.onclick();
+ assert(guide.open);
+ p.getCurrentTime=()=>83.4;
+ $('pipContinue').onclick();
+ assert.equal($('pipContinue').href,watch(video)+'&t=83s');
+ assert.equal(p.calls.at(-1),'pause');
+ assert(!guide.open);
+ api.stop();assert(button.hidden);
+});
+
+test('Si el navegador deniega PiP, se ofrece YouTube sin detener la canción',async()=>{
+ const {api,callbacks,players,window,$}=setup();
+ window.documentPictureInPicture={requestWindow:async()=>{throw Error('NotAllowedError')}};
+ const guide=$('pipGuide');
+ guide.showModal=()=>guide.open=true;
+ guide.close=()=>guide.open=false;
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ await $('youtubePip').onclick();
+ assert(guide.open);
+ assert.equal($('pipContinue').href,watch(video)+'&t=60s');
+ assert.deepEqual(p.calls,['play']);
+ api.stop();assert(!guide.open);
+});

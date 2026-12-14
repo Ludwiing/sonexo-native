@@ -812,7 +812,11 @@ const youtubePlayback=(()=>{
    doc.body.style.cssText='margin:0;background:#000;color:white;font:14px system-ui;display:grid;place-items:center;height:100dvh';
    doc.body.textContent=tr('Abriendo YouTube…','Opening YouTube…');
    win.addEventListener('pagehide',()=>{if(pip===state)closePip(true)},{once:true});
-   const fail=()=>{if(pip===state)closePip(true)};
+   const fail=()=>{
+    if(pip!==state)return;
+    closePip(true);
+    if(!automatic&&current===run&&!document.hidden)showPipGuide(run,true);
+   };
    const script=doc.createElement('script');
    script.src='https://www.youtube.com/iframe_api';
    script.onerror=fail;
@@ -854,12 +858,41 @@ const youtubePlayback=(()=>{
   }catch{
    if(pip&&pip.win===win)closePip(true);
    else win?.close();
-   if(!automatic&&run===current)pipButton.title=tr('Activa la ventana flotante en el navegador','Allow picture-in-picture in the browser');
+   if(!automatic&&run===current)showPipGuide(run,true);
   }finally{opening=null;run.returnedDuringPip=false}
+ }
+ // El iframe de YouTube pertenece a otro origen. En iOS solo YouTube
+ // puede solicitar PiP sobre su video. Entregar el enlace en un toque real.
+ function showPipGuide(run,denied=false){
+  if(!run?.id||run!==current)return;
+  const dialog=$('pipGuide'),link=$('pipContinue');
+  const ios=/iPhone|iPad|iPod/.test(window.navigator?.userAgent||'')||
+   (window.navigator?.platform==='MacIntel'&&window.navigator.maxTouchPoints>1);
+  $('pipTitle').textContent=tr('Imagen en imagen','Picture-in-Picture');
+  $('pipInfo').textContent=denied?
+   tr('El navegador no permitió abrir la ventana. Revisa los permisos de Sonexo o continúa en YouTube.',
+      'Your browser blocked this window. Check permissions for Sonexo or continue on YouTube.'):
+   ios?tr('Abre el video en la app de YouTube y desliza hacia arriba mientras suena. Para música necesitas YouTube Premium y la opción Imagen en imagen activa en iOS y YouTube.',
+          'Open the video in the YouTube app and swipe up while it plays. Music requires YouTube Premium and Picture-in-Picture enabled in both iOS and YouTube.'):
+       tr('Este navegador no permite separar el reproductor de YouTube desde Sonexo. Usa el control de imagen en imagen del video si está disponible o continúa en YouTube.',
+          'This browser cannot detach the YouTube player from Sonexo. Use the video’s Picture-in-Picture control if available or continue on YouTube.');
+  link.textContent=tr('Continuar en YouTube ↗','Continue on YouTube ↗');
+  link.href=externalUrl(run).href;
+  link.onclick=event=>{
+   if(current!==run){event.preventDefault();dialog.close();return}
+   openExternal(link);
+   dialog.close();
+  };
+  const cancel=$('pipCancel');
+  cancel.textContent=tr('Volver a Sonexo','Back to Sonexo');
+  cancel.onclick=()=>dialog.close();
+  if(!dialog.open)dialog.showModal();
  }
  function bindPip(active){
   const supported=!!window.documentPictureInPicture?.requestWindow;
-  pipButton.hidden=!active||!supported;
+  if(!active&&$('pipGuide')?.open)$('pipGuide').close();
+  pipButton.hidden=!active;
+  if(active)pipButton.setAttribute?.('aria-haspopup',supported?'false':'dialog');
   if(!supported)return;
   try{
    window.navigator?.mediaSession?.setActionHandler('enterpictureinpicture',active?event=>{
@@ -867,7 +900,7 @@ const youtubePlayback=(()=>{
    }:null);
   }catch{}
  }
- pipButton.onclick=()=>openPip();
+ pipButton.onclick=()=>window.documentPictureInPicture?.requestWindow?openPip():showPipGuide(current);
  window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
   const run=current;

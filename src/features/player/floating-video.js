@@ -13,18 +13,53 @@ const floatingVideo=(()=>{
   const styles=getComputedStyle(el);
   const inset=side=>Math.max(4,parseFloat(styles.getPropertyValue('--safe-'+side))||0);
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
-  const x=left+inset('left'),y=top+inset('top');
-  const width=Math.max(0,left+(viewport?.width??window.innerWidth)-inset('right')-el.offsetWidth-x);
-  const height=Math.max(0,top+(viewport?.height??window.innerHeight)-inset('bottom')-el.offsetHeight-y);
+  const x=left+inset('left');
+  let y=top+inset('top');
+  // Medir solo al iniciar un gesto o cambiar de tamaño, nunca por cuadro.
+  const map=active&&!temporary&&window.innerWidth<=680&&window.innerHeight>window.innerWidth?
+   $('stage')?.parentElement?.getBoundingClientRect?.():null;
+  let bottom=top+(viewport?.height??window.innerHeight)-inset('bottom');
+  if(map&&map.height>=el.offsetHeight){
+   y=Math.max(y,map.top);
+   bottom=Math.min(bottom,map.bottom);
+  }
+  let right=left+(viewport?.width??window.innerWidth)-inset('right');
+  if(active&&!temporary&&window.innerHeight<=500&&window.innerWidth>window.innerHeight){
+   const reader=$('lyricDock');
+   if(reader&&!reader.hidden){
+    const edge=reader.getBoundingClientRect().left;
+    if(edge>x+el.offsetWidth)right=Math.min(right,edge-4);
+    const transport=$('player')?.getBoundingClientRect?.();
+    if(transport)bottom=Math.min(bottom,transport.top-4);
+   }
+  }
+  const width=Math.max(0,right-el.offsetWidth-x);
+  const height=Math.max(0,bottom-el.offsetHeight-y);
   // En el teléfono se conserva el hueco del reproductor en la cuadrícula.
   const relative=styles.position==='relative';
   const baseX=relative?el.offsetLeft:0,baseY=relative?el.offsetTop:0;
-  return {el,x,y,width,height,baseX,baseY};
+  return {el,x,y,width,height,baseX,baseY,map,miniW:el.offsetWidth,miniH:el.offsetHeight};
+ }
+ function clearOffset(){
+  const style=$('stage')?.style;
+  style?.removeProperty('--mini-x');style?.removeProperty('--mini-y');
  }
  function place(area,point){
   const {el,x,y,width,height,baseX,baseY}=area;
   const left=Math.round(x+width*point.x-baseX),top=Math.round(y+height*point.y-baseY);
   el.style.transform='translate3d('+left+'px,'+top+'px,0)';
+  if(!area.map||drag?.moved)return;
+  // Dejar libre el centro al aparcar la miniatura. Un arrastre libre no
+  // desplaza la cámara ni cambia el zoom elegido por el oyente.
+  const map=area.map,style=$('stage').style;
+  const edge=point.x<.12||point.x>.88;
+  const gap=map.height-area.miniH;
+  const below=top-map.top<20&&gap>185;
+  const above=map.bottom-top-area.miniH<20&&gap>185;
+  const dx=edge&&!below&&!above?Math.round((point.x<.5?1:-1)*(area.miniW+14)/2):0;
+  const dy=below?Math.round(area.miniH/2):above?-Math.round(area.miniH/2):0;
+  style.setProperty('--mini-x',dx+'px');
+  style.setProperty('--mini-y',dy+'px');
  }
  function move(area,left,top){
   const point={x:area.width?limit((left-area.x)/area.width,0,1):0,
@@ -40,6 +75,7 @@ const floatingVideo=(()=>{
    if(dock.hidden)return;
    cancel();
    const area=bounds();
+   if(!area.map)clearOffset();
    const point=temporary?{x:0,y:0}:positions.get(mode());
    if(area.el===group)dock.style.removeProperty('transform');
    if(point)place(area,point);
@@ -86,6 +122,7 @@ const floatingVideo=(()=>{
   const tap=!drag.moved;
   cancel();
   if(tap)shiftCorner();
+  else if(active)resize();
  };
  handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancel()};
  handle.onclick=e=>{if(!e.detail)shiftCorner()};
@@ -107,6 +144,7 @@ const floatingVideo=(()=>{
  function set(on,transient=false){
   if(on===active)return;
   active=on;temporary=on&&transient;
+  clearOffset();
   cancel();
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=0;
@@ -118,7 +156,7 @@ const floatingVideo=(()=>{
    const area=bounds();
    if(temporary)place(area,{x:0,y:0});
    else if(!positions.has('mini')){
-    const top=window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
+    const top=area.map?area.y+6:window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
     move(area,area.x+area.width-8,Math.max(area.y,top));
    }else place(area,positions.get('mini'));
   }else if(group&&positions.has(mode()))place(bounds(),positions.get(mode()));
@@ -129,6 +167,9 @@ const floatingVideo=(()=>{
   if(window.ResizeObserver){
    const observer=new ResizeObserver(resize);
    observer.observe(group);observer.observe(dock);
+   const map=$('stage')?.parentElement;
+   if(map)observer.observe(map);
+   if($('lyricDock'))observer.observe($('lyricDock'));
   }
  }
  return {set,switchSide,get active(){return active}};
