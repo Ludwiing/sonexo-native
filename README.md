@@ -9,6 +9,14 @@
 
 <p align="center"><em>Everything sounds connected.</em></p>
 
+<p align="center">
+  <strong>Inicio</strong> &nbsp; · &nbsp;
+  <a href="docs/README.md"><strong>📖 Documentación</strong></a> &nbsp; · &nbsp;
+  <a href="docs/README.md#afinidad">Algoritmos</a> &nbsp; · &nbsp;
+  <a href="docs/README.md#índice-de-código">Índice de código</a> &nbsp; · &nbsp;
+  <a href="https://www.sonexo.app/">Abrir Sonexo ↗</a>
+</p>
+
 # Sonexo
 
 **Sonexo es un proyecto de código abierto (open source) para explorar la música como una red de afinidades.** Puedes explorar canciones, álbumes, artistas y géneros. Las conexiones entre grabaciones explican qué comparten, desde el tempo hasta la secuencia de acordes. Puedes seguirlas a mano o dejar que **Affinity Loop** escoja el siguiente salto.
