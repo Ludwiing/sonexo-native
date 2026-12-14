@@ -6,7 +6,6 @@
     </picture>
   </a>
 </p>
-
 <p align="center"><em>Everything sounds connected.</em></p>
 
 <p align="center">
