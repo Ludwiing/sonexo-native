@@ -28,26 +28,70 @@ function loopPose(fraction,from,to,duration) {
   caption:Math.max(0,Math.min(1,(.68-f)/.2))};
 }
 
-// Deformación en el eje que une las portadas. Una matriz simétrica
-// estira en esa dirección sin girar las imágenes ni sus controles.
+// Dos perfiles circulares en el eje de unión. El máximo suavizado de
+// sus secciones crea un cuello continuo y se reduce a un disco al llegar.
 function loopMorph(from,to,pose){
- const dx=from.x-to.x,dy=from.y-to.y,d=Math.hypot(dx,dy);
+ const mix=1-pose.outgoing,dx=(from.x-to.x)*(1-pose.travel)/to.s;
+ const dy=(from.y-to.y)*(1-pose.travel)/to.s,d=Math.hypot(dx,dy);
  const x=d?dx/d:1,y=d?dy/d:0;
- const mix=1-pose.outgoing;
- const radius=(to.s+from.s*pose.scale)/2;
- const separation=d*(1-pose.travel)/radius;
- const contact=loopEase((1.35-separation)/.85);
- const pulse=4*mix*(1-mix);
- const stretch=pulse*(.055+.12*contact);
- const a=1+stretch*x*x,b=stretch*x*y,c=1+stretch*y*y;
- return {
-  matrix:'matrix('+[a,b,b,c].map(v=>v.toFixed(4)).join(',')+',0,0)',
-  angle:(Math.atan2(x,-y)*180/Math.PI).toFixed(2)+'deg',
-  blend:contact*pulse,
-  opacity:1-loopEase((mix-.2)/.8),
-  rim:1-loopEase(mix/.36),
-  round:20*pulse
- };
+ const a=.5*(1-.32*mix),b=from.s*pose.scale/(2*to.s);
+ const gap=d-a-b,join=loopEase((.19-gap)/.19);
+ const round=loopEase(mix/.22)*loopEase((1-mix)/.23);
+ const liquid=gap<.19&&mix>.015&&mix<.98;
+ const result={dx,dy,a,b,join,round,alpha:loopEase((mix-.015)/.1)*loopEase((.98-mix)/.12)*loopEase((.19-gap)/.1),
+  angle:Math.atan2(x,-y)*180/Math.PI,blend:loopEase((mix-.18)/.64),outline:[]};
+ if(!liquid)return result;
+ const low=Math.min(-a,d-b),high=Math.max(a,d+b);
+ const soft=Math.min(.39,Math.min(a,b)*1.1)*loopEase(d/.5);
+ const top=[],bottom=[];
+ // Muestreo más denso en los extremos verticales de la curva.
+ for(let i=0;i<=72;i++){
+  const u=low+(high-low)*(.5-.5*Math.cos(Math.PI*i/72));
+  const l=a*a-u*u,r=b*b-(u-d)*(u-d);
+  const h=soft?Math.max(0,1-Math.abs(l-r)/soft):0;
+  const v=Math.sqrt(Math.max(0,Math.max(l,r)+soft*h*h*.25));
+  top.push([x*u-y*v,y*u+x*v]);
+  bottom.push([x*u+y*v,y*u-x*v]);
+ }
+ result.outline=top.concat(bottom.reverse());
+ return result;
+}
+
+// Una sola máscara recorta las dos imágenes sin rotar el arte ni los textos.
+// La cámara 3D vuelve a enlazar las ramas en cada proyección. Reutilizar
+// la capa mientras sean las mismas dos portadas.
+let liquidPair;
+function paintLiquid(center,el,shape){
+ const old=center.querySelector?.('.coverlink > .art'),next=el.querySelector?.('.coverlink > .art');
+ if(!old||!next||!shape.outline.length)return;
+ if(liquidPair?.old!==old||liquidPair.next!==next){
+  liquidPair?.layer.remove();
+  const layer=document.createElement('span');
+  layer.className='liquidPair';
+  layer.setAttribute('aria-hidden','true');
+  const images=[old,next].map(art=>{
+   const copy=art.cloneNode(true);
+   copy.removeAttribute('data-art');
+   copy.className='liquidCover';
+   layer.append(copy);
+   return copy;
+  });
+  center.querySelector('.unit').append(layer);
+  liquidPair={old,next,layer,images};
+ }
+ const {layer,images:[first,second]}=liquidPair;
+ const pct=n=>(50+25*n).toFixed(3)+'%';
+ layer.style.clipPath='polygon('+shape.outline.map(([x,y])=>pct(x)+' '+pct(y)).join(',')+')';
+ layer.style.background='linear-gradient('+shape.angle+'deg,'+(old.style.getPropertyValue('--c1')||'#292536')+','+(next.style.getPropertyValue('--c2')||'#50394a')+')';
+ // El excedente cubre el puente y se retira al recuperar la forma final.
+ const bleed=1+.16*shape.join*(1-shape.blend);
+ first.style.width=50*shape.a*bleed+'%';
+ second.style.width=50*shape.b*bleed+'%';
+ second.style.left=pct(shape.dx);second.style.top=pct(shape.dy);
+ const edge=9-65*shape.blend;
+ const mask='linear-gradient('+shape.angle+'deg,transparent '+edge+'%,black '+(edge+45)+'%)';
+ second.style.webkitMaskImage=second.style.maskImage=mask;
+ layer.hidden=false;layer.style.opacity=shape.alpha;
 }
 
 // Formatos de routes() y mapCamera(): M…C… y M…Q…. Se corrigen también
@@ -180,8 +224,9 @@ const loopMotion=(()=>{
  }
  function clearMorph(){
   plane.style.removeProperty('--loop-out');
+  if(liquidPair)liquidPair.layer.hidden=true;
   for(const node of [binding.el,binding.center])
-   for(const key of ['matrix','angle','blend','opacity','rim','round'])
+   for(const key of ['base','rim','round'])
     node.style.removeProperty('--loop-'+key);
  }
  function paint(f){
@@ -202,14 +247,15 @@ const loopMotion=(()=>{
    if(pose.outgoing<1){
     const shape=loopMorph(from,to,pose);
     plane.style.setProperty('--loop-out',pose.outgoing.toFixed(4));
+    const mix=1-pose.outgoing;
     for(const node of [el,binding.center]){
-     node.style.setProperty('--loop-matrix',shape.matrix);
-     node.style.setProperty('--loop-rim',shape.rim.toFixed(4));
-     node.style.setProperty('--loop-round',shape.round.toFixed(2)+'%');
+     node.style.setProperty('--loop-rim',(1-loopEase(mix/.2)).toFixed(4));
+     node.style.setProperty('--loop-round',(50*shape.round).toFixed(2)+'%');
     }
-    el.style.setProperty('--loop-angle',shape.angle);
-    el.style.setProperty('--loop-blend',shape.blend.toFixed(4));
-    binding.center.style.setProperty('--loop-opacity',shape.opacity.toFixed(4));
+    el.style.setProperty('--loop-base',(1-shape.alpha).toFixed(4));
+    binding.center.style.setProperty('--loop-base',((1-shape.alpha)*(1-shape.blend)).toFixed(4));
+    if(shape.outline.length)paintLiquid(binding.center,el,shape);
+    else if(liquidPair)liquidPair.layer.hidden=true;
    }else if(wasFading)clearMorph();
   }
   for(const e of edges)updateEdge(e,e.move(pose));

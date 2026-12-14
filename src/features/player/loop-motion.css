@@ -62,26 +62,29 @@
   to { opacity: 1 }
 }
 
-/* Las dos siluetas se alargan en el eje de contacto. El borde de la
-   portada entrante se difumina sobre la saliente y recupera su nitidez. */
+/* El contorno se comparte solo durante la unión. Los botones originales
+   siguen recibiendo los gestos y la portada de llegada se conserva. */
 #plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
-  transform: var(--loop-matrix) !important;
+  opacity: var(--loop-base);
   transition: none;
-}
-#plane.loopFading .node.loopOutgoing .coverlink > .art {
-  opacity: var(--loop-opacity);
-  scale: calc(.86 + .14 * var(--loop-out));
-  box-shadow: 0 0 0 4px rgb(20 21 26 / var(--loop-rim)),
-    0 0 0 6px rgb(251 55 80 / var(--loop-rim)), 0 0 38px #fb375034;
-}
-#plane.loopFading .band .node.loopIncoming .coverlink > .art {
+  transform: none !important;
   outline-color: transparent;
-  box-shadow: 0 0 0 4px rgb(255 200 89 / var(--loop-rim)), 0 0 30px #ffbc4521;
-  --seam: linear-gradient(var(--loop-angle), rgb(0 0 0 / calc(1 - var(--loop-blend))), #000 82%);
-  -webkit-mask-image: var(--seam);
-  mask-image: var(--seam);
+  box-shadow: 0 0 0 3px rgb(255 152 96 / var(--loop-rim));
 }
 #plane.loopFading .node.loopIncoming .winner { opacity: var(--loop-rim); pointer-events: none }
-[data-covers]:not([data-covers="round"]) #plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
-  border-radius: calc(clamp(6px, var(--s) * .08, 12px) + var(--loop-round));
+[data-covers="original"] #plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
+  border-radius: max(clamp(6px, var(--s) * .08, 12px), var(--loop-round));
 }
+.liquidPair {
+  position: absolute; pointer-events: none; z-index: 1;
+  width: 400%; aspect-ratio: 1; top: calc(-1.5 * var(--s)); left: -150%;
+}
+.liquidCover {
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+  aspect-ratio: 1; overflow: hidden; container-type: inline-size;
+  background: linear-gradient(135deg,var(--c1),var(--c2));
+}
+.liquidCover img, .liquidCover .substitute {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.liquidCover img:not(.ready) { opacity: 0 }

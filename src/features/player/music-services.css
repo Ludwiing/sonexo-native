@@ -279,7 +279,7 @@
     justify-content: center;
     flex-wrap: nowrap;
     gap: 0;
-    --action-size: min(44px, 16.5cqi);
+    --action-size: min(58px, 16.5cqi);
   }
   #player #playerTools #sourcePicker, #player #playerTools #songActions .icon {
     display: flex;
@@ -288,7 +288,7 @@
     flex: 0 0 var(--action-size);
     width: var(--action-size);
     max-width: none;
-    height: 44px;
+    height: 40px;
   }
   #playerTools #songActions { flex: 0 0 auto; gap: 0; max-width: none }
   #playerTools #sourcePicker { background: transparent; border: none }
@@ -338,7 +338,32 @@
   #player.servicesOnly.withSong #playerArt .art { width: 100%; border-radius: 10px }
 }
 @media (max-width:680px), (max-height:500px) {
-  #player.servicesOnly.withSong { padding-block: 7px }
+  #player.withSong, #player.servicesOnly.withSong {
+    padding: 5px 8px 2px;
+    gap: 0;
+    border-radius: 17px;
+  }
+  #player.withSong #playerMain { flex-wrap: nowrap; gap: 1px }
+  #player.withSong #playerMain #playerArt {
+    display: block; order: -2; flex: none;
+    width: clamp(38px, 12cqi, 48px);
+    margin: 0 5px 0 0;
+  }
+  #player.withSong #playerArt .art {
+    width: 100%; aspect-ratio: 1; border-radius: 9px; box-shadow: none;
+  }
+  #player.withSong #playerMain .playing {
+    order: -1; flex: 1 1 0; min-width: 0; padding-inline: 2px 4px;
+    grid-template-columns: minmax(0,1fr);
+  }
+  #player.withSong #playerMain #seek { width: 100%; min-width: 0; height: 14px; margin: 0 }
+  #player.withSong #playerMain .icon:not(.sample) { width: clamp(30px, 9cqi, 38px) }
+  #player.withSong #playerMain #toggleAudio { width: 36px; height: 36px }
+  #player.withSong #playerMain #listenMore { max-width: 42px; padding: 2px }
+  #player.withSong #playerMain #storeLink { width: 26px }
+  #player.servicesOnly:not(.withSong) { width: 56px; padding: 1px 5px }
+  #player.servicesOnly:not(.withSong) #sourcePicker { --action-size: 44px }
+  #player.servicesOnly:not(.withSong) #musicServices { width: min(220px, 90vw) }
   #player.servicesOnly.withSong #playerMain { flex-wrap: nowrap; gap: 8px }
   #player.servicesOnly.withSong :is(#volumeButton,#closeAudio,#seek) { display: none }
   #player.servicesOnly.withSong #playerArt { margin: 0 }

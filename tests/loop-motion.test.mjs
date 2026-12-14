@@ -44,25 +44,36 @@ test('La portada avanza con el reloj, se puede rebobinar y ocupa el centro justo
  assert.deepEqual(loopPose(2,from,to),final);
 });
 
-test('El morph se orienta al contacto, sin girar la portada ni deformar los extremos',()=>{
+test('La unión líquida conserva el eje y termina en una sola portada desde cualquier ángulo',()=>{
  for(const [x,y] of [[300,0],[0,-300],[200,200],[-100,200],[0,0]]){
   const start={x:to.x+x,y:to.y+y,s:90};
   const shape=f=>loopMorph(start,to,loopPose(f,start,to,30));
   for(const f of [.9,1]){
-   const end=shape(f);
-   assert.equal(end.blend,0);
-   assert.equal(end.round,0);
-   assert.equal(end.opacity,f===1?0:1);
+   assert.equal(shape(f).alpha,0);
+   assert.equal(shape(f).round,0);
+   assert.equal(shape(f).outline.length,0);
   }
   const mid=shape(.95);
-  assert(mid.blend>0&&mid.blend<=1);
-  assert(mid.round>0&&mid.opacity>0&&mid.opacity<1);
-  const [a,b,c,d]=mid.matrix.slice(7,-1).split(',').map(Number);
-  assert.equal(b,c);
-  assert(a*d-b*c>1);
-  assert(Math.abs((a*x+c*y)*y-(b*x+d*y)*x)<10);
+  assert(mid.alpha>.9&&mid.blend>0&&mid.blend<1);
+  assert(mid.outline.length>100);
+  for(const point of mid.outline)assert(point.every(Number.isFinite));
+  assert(Math.abs(mid.dx*y-mid.dy*x)<1e-8);
   assert.deepEqual(shape(.95),mid);
  }
+});
+
+test('Al tocarse las gotas aparece un cuello simétrico que se ensancha al acercarse',()=>{
+ const shape=d=>loopMorph({x:d,y:0,s:1},{x:0,y:0,s:1},{travel:0,outgoing:.5,scale:.84});
+ const width=d=>{
+  const {outline}=shape(d),top=outline.slice(0,outline.length/2);
+  const center=top[36];
+  assert(Math.abs(center[0]-d/2)<1e-6);
+  assert(Math.abs(center[1]+outline[outline.length-37][1])<1e-6);
+  return center[1];
+ };
+ assert(width(.91)>0&&width(.91)<width(.84));
+ assert(width(.84)<width(.60));
+ assert.equal(shape(2).outline.length,0);
 });
 
 test('Los dos extremos, los hijos y los enlaces laterales siguen la portada en 2D y 3D',()=>{
@@ -188,9 +199,8 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const before=first.style.offsetPath;
  env.motion.lightFor=i=>i===0?second:null;
  assert.equal(Number(plane.style['--loop-out']),.5);
- assert(el.style['--loop-matrix']);
- assert.equal(el.style['--loop-matrix'],centerEl.style['--loop-matrix']);
- assert(Number(el.style['--loop-blend'])>0);
+ assert.equal(el.style['--loop-base'],'0.0000');
+ assert.equal(centerEl.style['--loop-base'],'0.0000');
  now+=250;frame(now);
  assert.equal(second.style.offsetPath,'path("'+route.d+'")');
  assert.equal(first.style.offsetPath,before);
@@ -205,8 +215,8 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  assert(levels.at(-1)<.5);
  env.motion.enabled=true;controller.seek(.5,30);
  assert.equal(levels.at(-1),1);assert.notEqual(route.d,original);
- assert.equal(el.style['--loop-matrix'],undefined);
- assert.equal(centerEl.style['--loop-opacity'],undefined);
+ assert.equal(el.style['--loop-base'],undefined);
+ assert.equal(centerEl.style['--loop-base'],undefined);
  controller.finish();
  assert.equal(plane.style['--loop-out'],'0.0000');
  assert.deepEqual(end(route.d),[to.x,to.y]);
