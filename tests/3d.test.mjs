@@ -66,7 +66,7 @@ for(const [depth,ids] of graph.bands.entries()){
  graph.mounted.set(depth,{group:attrs(),lines});
 }
 const noop=()=>{},toggle=attrs(),light={...attrs(),dataset:{routeIndex:'2'}};
-const elements={explore3d:toggle,plane:attrs(),nodes:{querySelectorAll:()=>[light]}};
+const elements={explore3d:toggle,plane:attrs(),nodes:{...attrs(),querySelectorAll:()=>[light]}};
 let frame,scheduled=0;
 const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}],item:v=>v,app:{...attrs(),clientWidth:800,clientHeight:600},
  read:()=>'2d',save:noop,syncMapGestures:noop,
@@ -335,7 +335,8 @@ test('Pellizcar en 3D conserva los enlaces sin redibujar cada trayectoria ni med
  assert.equal(measured,0);
  for(const [depth,{lines,group}] of graph.mounted){
   const [dx,dy,k]=lines.attrs.transform.match(/[-.\d]+/g).map(Number);
-  const [htmlDy,htmlK]=group.style.transform.match(/[-.\d]+/g).map(Number);
+  assert(!group.style.transform);
+  const [htmlDy,htmlK]=elements.nodes.style.transform.match(/[-.\d]+/g).map(Number);
   assert.equal(k,htmlK);
   assert(Math.abs(dy-htmlDy-graph.h/2*(1-k))<1e-7);
   for(const i of graph.bands[depth]){
@@ -469,7 +470,7 @@ test('Al 21 % y al alejarse más, hasta las conexiones débiles conservan trazo 
  const indirect=appearance({score:0},true,false);
  const css=readFileSync(new URL('../src/features/map/network.css',import.meta.url),'utf8');
  assert.match(css,/--falloff: calc\(1.35 - .35 \* var\(--wireLight/);
- assert.match(css,/#plane\.deep \.band \.node\.best \{ z-index: 2600/);
+ assert.match(css,/#plane\.deep:not\(\.spaceView\) \.band \.node\.best \{ z-index: 2600/);
  assert.match(css,/#plane\.deep:not\(\.spaceView\) \.band:has\(\.node\.best\)/);
  graph.awaiting=true;graph.inheritedLevel=7;
  try{
@@ -679,4 +680,48 @@ test('En un giro denso las curvas secundarias comparten el SVG y se restauran al
   if(view.enabled)toggle.onclick();
   [paths.length,edges.length,graph.records.length,graph.bands[2].length]=previous;
  }
+});
+
+test('La órbita automática cruza el sol por delante y por detrás en móvil y escritorio',()=>{
+ for(const [w,h] of [[393,440],[393,739],[1366,820]]){
+  const g=geometry(w,h,8),records=g.spots.map(p=>({...p,depth:0}));
+  const net={w,h,g,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)]};
+  const sides=new Set();
+  for(let j=0;j<=240;j++){
+   net.planetTime=j/10;
+   const phase=net.planetTime*Math.PI/60;
+   const cam=mapCamera(net,1,0,.21*Math.sin(phase),.16*Math.sin(.75*phase),.12*Math.sin(1.25*phase));
+   for(const [i,p] of records.entries()){
+    const q=cam.point(p,i);
+    if(Math.hypot(q.x-g.cx,q.y-g.cy)<g.size/2)sides.add(Math.sign(q.z));
+   }
+  }
+  assert.deepEqual(sides,new Set([1,-1]),w+' × '+h);
+ }
+});
+
+test('Cada planeta cambia de lado respecto al centro incluso durante el arrastre',()=>{
+ const css=readFileSync(new URL('../src/features/explore3d/explore3d.css',import.meta.url),'utf8');
+ const center=Number(css.match(/#plane\.spaceView \.node\.center\s*\{\s*z-index:\s*(\d+)/)[1]);
+ travel(2);toggle.onclick();
+ try{
+  for(const quick of [false,true]){
+   setQuickMap(quick);
+   const sides=new Set();
+   for(let n=0;n<48;n++){
+    const angle=n*Math.PI/24;
+    view.reset();view.drift(angle,1.3);
+    const cam=mapCamera(graph,layerScale(0,2),2,angle,1.3);
+    for(const [i,p] of graph.records.entries()){
+     const q=cam.point(p,i),order=Number(p.el.style.zIndex);
+     assert(q.z>0?order>center:order<center);
+     if(Math.hypot(q.x-cam.center.x,q.y-cam.center.y)<graph.center.s*layerScale(0,2)/2){
+      sides.add(Math.sign(q.z));
+      if(!quick&&q.z<0)assert(p.el.classList.contains('behind3d'));
+     }
+    }
+   }
+   assert.deepEqual(sides,new Set([1,-1]));
+  }
+ }finally{setQuickMap(false);toggle.onclick()}
 });

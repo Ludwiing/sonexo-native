@@ -45,13 +45,13 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
 #plane.spaceView .branch:not(.muted):not(.near) { opacity: .17 }
 #plane.spaceView .wire:not(.best) .route:not(.lit) { opacity: var(--wireAir, 1) }
 
-#plane.spaceView .center {
-  z-index: 2400;
+/* La portada central ocupa el plano z = 0, incluso al reproducirla. */
+#plane.spaceView .node.center {
+  z-index: 1420;
 }
 
 #plane.spaceView .node.on,
 #plane.spaceView .node:focus-within {
-  z-index: 4000 !important;
   opacity: 1;
 }
 

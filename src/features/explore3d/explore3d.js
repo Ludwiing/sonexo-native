@@ -146,7 +146,10 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
  // El giro vertical atraviesa ambos polos y deja ver el reverso del disco.
  // Cerca de la vista de canto acentuamos su relieve para que las portadas
  // se distribuyan en profundidad en lugar de alinearse en una recta.
- const inclination=(net.h<460?.16:.24)+pitch;
+ // El mismo reloj que mueve los planetas inclina el disco hacia la cámara.
+ // Al interrumpir la animación se conserva el ángulo que se ve en pantalla.
+ const transit=net.planetTime&&!net.disc&&!net.atlas?Math.sin(net.planetTime*.135)**2:0;
+ const inclination=(net.h<460?.16:.24)+pitch+1.2*transit;
  const tiltY=Math.cos(inclination),tiltZ=Math.sin(inclination);
  const t=limit((Math.abs(tiltZ)-.48)/.52,0,1),edge=t*t*(3-2*t);
  const inner=net.slim?.68:.625;
@@ -198,7 +201,8 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   const angle=yaw+shear*v.drift;
   const cos=shear?Math.cos(angle):cyaw,sin=shear?Math.sin(angle):sy;
   const x=v.x*cos-v.y*sin,y=v.x*sin+v.y*cos;
-  const height=v.z+edge*v.lift;
+  // Mantener relieve en los polos sin desviar el paso por el centro.
+  const height=v.z+edge*v.lift*(1-.7*transit);
   const q=orbitVector(x,y,height,tiltY,tiltZ,net.w<=680);
   q.x=w+rx*q.x;
   q.y=cy+offset+ry*q.y;
@@ -209,7 +213,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   // En un disco estrecho los números aprovechan el alto entre las
   // sugerencias. Ambas órbitas conservan su ángulo y su profundidad.
   const vertical=!prev&&net.g?.shortDisc&&ring<1?.91:ring;
-  const rx=layer.rx*scale*ring,ry=layer.ry*scale*vertical,offset=prev?correction:layer.shift*scale;
+  const rx=layer.rx*scale*ring,ry=layer.ry*scale*vertical,offset=(prev?correction:layer.shift*scale)*(net.disc?1:1-edge);
   const q=onDisk(v,rx,ry,offset);
   q.orbit=v;q.rx=rx;q.ry=ry;q.offset=offset;
   return q;
@@ -290,7 +294,18 @@ const explorer3d=(()=>{
  }
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
+ function clearPreview(){
+  if(pose?.previewLevel==null)return;
+  nodes.style.removeProperty('transform');
+  const center=graph?.centerEl;
+  if(center){
+   center.style.top=graph.h/2+(graph.center.y-graph.h/2)*Math.min(1,zoom)+'px';
+   center.style.transform='translate(-50%,-50%) scale('+limit(zoom,.32,1)+')';
+  }
+  for(const {lines} of graph?.mounted.values()??[])lines.removeAttribute('transform');
+ }
  function reset(){
+  clearPreview();
   yaw=pitch=shear=0;pose=null;
  }
  function orbit(dx,dy){
@@ -389,7 +404,7 @@ const explorer3d=(()=>{
    return;
   }
   if(lastGraph!==graph){
-   if(lastGraph&&lastGraph.root===graph.root)pose=null;else reset();
+   if(lastGraph&&lastGraph.root===graph.root){clearPreview();pose=null}else reset();
    lastGraph=graph;
   }
   const quick=quickMap;
@@ -407,8 +422,8 @@ const explorer3d=(()=>{
    return;
   }
   const camera=mapCamera(graph,zoom,level,yaw,pitch,shear);
-  // En un pellizco no cambian las órbitas. Aplicar una matriz por capa
-  // desde el último fotograma completo y no volver a medir cada portada.
+  // Escalar todos los nodos juntos. Transformar cada anillo por separado
+  // aislaría su orden de apilado y ocultaría los tránsitos durante el zoom.
   if(quick&&aligned&&!following){
    pose.previewLevel=levelNow;
    const scale=layerScale(pose.level,levelNow);
@@ -416,12 +431,13 @@ const explorer3d=(()=>{
    const offset=dy-graph.h*.5*(1-scale);
    const html='translateY('+(Math.abs(offset)<1e-7?0:offset)+'px) scale('+scale+')';
    const svg='translate('+dx+' '+dy+') scale('+scale+')';
-   for(const {group,lines} of graph.mounted.values()){
-    group.style.transform=html;
-    lines.setAttribute('transform',svg);
-   }
+   nodes.style.transform=html;
+   graph.centerEl.style.top=pose.cy+'px';
+   graph.centerEl.style.transform='translate(-50%,-50%) scale('+limit(zoom,.32,1)/scale+')';
+   for(const {lines} of graph.mounted.values())lines.setAttribute('transform',svg);
    return;
   }
+  clearPreview();
   // Al desplazar la vista sin cambiar el ángulo basta mover el plano y
   // revisar los rótulos junto a las barras. Conservar los trazos proyectados.
   if(panOnly&&pose.previewLevel==null&&pose.rows){
@@ -443,6 +459,7 @@ const explorer3d=(()=>{
    detailPitch:details?pitch:pose.detailPitch,detailShear:details?shear:pose.detailShear};
   const projected=settled||new Map();
   const {records}=graph;
+  const sunRadius=graph.center.s*limit(zoom,.32,1)/2;
   const rows=[];
   // La cámara proyecta los puntos con el zoom incluido. Eliminar la escala
   // de ambas capas en el DOM evita que SVG vuelva a aplicar el zoom plano.
@@ -464,10 +481,16 @@ const explorer3d=(()=>{
     // Durante el arrastre no hace falta reordenar todos los hermanos
     // por diferencias de profundidad imperceptibles. Al soltar, restaurar
     // la profundidad exacta incluso si se reutiliza la proyección final.
+    // El cambio de lado no puede esperar al siguiente cuadro de detalle.
+    const front=q.z>0;
+    if(details||front!==paint.front){
+     const order=1420+(front?1:-1)*Math.max(1,Math.round(Math.abs(q.z)*820));
+     if(order!==paint.order&&(!quick||front!==paint.front||Math.abs(order-paint.order)>=80)){
+      paint.order=order;paint.front=front;el.style.zIndex=String(order);
+     }
+    }
     if(!details)continue;
     if(!settled||!quick){
-     const order=1420+Math.round(q.z*820);
-     if(order!==paint.order&&(!quick||paint.order==null||Math.abs(order-paint.order)>=80)){paint.order=order;el.style.zIndex=String(order)}
      // El frente se mantiene opaco y el fondo pierde intensidad por tramos.
      const back=limit(-q.z,0,1),air=(100-Math.round(54*back*back*(3-2*back)))/100;
      if(air!==paint.air&&(!quick||paint.air==null||Math.abs(air-paint.air)>=.08)){paint.air=air;el.style.setProperty('--air',air)}
@@ -476,6 +499,12 @@ const explorer3d=(()=>{
     if(!quick){
      rows.push({p,q});
      q.defocus=depthOfField(q.z);
+     // Recuperar nitidez al cruzar la portada central sin medir el DOM.
+     if(q.z>0&&sunRadius>0){
+      const extent=sunRadius+p.s*q.size/2;
+      const distance=Math.hypot(q.x-camera.center.x,q.y-camera.center.y);
+      q.defocus*=.18+.82*limit((distance/extent-.75)*2,0,1);
+     }
      focusCover(el,paint,q.defocus);
     }
     const inverse=automatic?Math.round(200/q.size)/200:1/q.size;
@@ -554,12 +583,12 @@ const explorer3d=(()=>{
    const central=(x,y)=>Math.abs(x-camera.center.x)<r&&Math.abs(y-camera.center.y)<r;
    for(const row of rows){
     const {q,p}=row,a=p.s*q.size/2;
-    const under=central(q.x,q.y);
+    const under=q.z<=0&&central(q.x,q.y);
     row.behind=under||
      covers.some(b=>b.z>q.z&&Math.abs(b.x-q.x)<b.a-2&&Math.abs(b.y-q.y)<b.b-2);
     // La estrella está en la esquina superior derecha de la portada.
     if(p===graph.records[graph.leader]&&typeof watchLeader==='function')
-     watchLeader.covered(under||central(q.x+a,q.y-a));
+     watchLeader.covered(under||(q.z<=0&&central(q.x+a,q.y-a)));
     p.el.classList.toggle('behind3d',row.behind);
     covers.push({x:q.x,y:q.y,a:a+2,b:a+2,z:q.z});
    }
