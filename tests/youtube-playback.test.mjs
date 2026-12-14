@@ -1261,3 +1261,23 @@ test('Cambiar video amplía dos resultados sin crear otro visor, elimina repetid
  assert.equal(options[0].id,ids[0]);assert.equal(players.length,1);
  assert.equal(requests.length,2);api.stop();
 });
+
+test('Verano tiene cinco opciones, con el capítulo del álbum limitado a la primera pista',async()=>{
+ const v={artist:'Caramelos de Cianuro',title:'Verano',t:'Verano',a:{}};
+ const {api,callbacks,requests,players,events}=setup();
+ await api.play(v,callbacks);
+ assert.equal(api.url,watch('lvOqPo8T-Uo'));
+ const rows=await api.candidates(v,{},false,true);
+ assert.equal(new Set(rows.map(m=>m.id)).size,5);
+ assert.equal(requests.length,0);
+ assert(api.choose(v,'zxsw8j3hHFA'));
+ await api.play(v,callbacks);
+ const p=players.at(-1);
+ assert.equal(new URL(p.frame.src).searchParams.get('end'),'184');
+ p.ready();p.state(1);
+ assert.deepEqual(events.at(-1),['progress',60/184,184]);
+ api.seek(.5);assert.deepEqual(p.calls.at(-1),[92,true]);
+ p.getCurrentTime=()=>185;p.state(1);p.state(0);
+ assert.equal(events.filter(e=>e[0]==='ended').length,1);
+ api.stop();
+});

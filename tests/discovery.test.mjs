@@ -61,3 +61,17 @@ test('Los informes distinguen éxitos de Caramelos y Thornhill sin desviar una b
  assert.equal(searchLocal('El ultimo polvo Caramelos de Cianuro')[0].a.title,'Frisbee');
  assert.equal(searchLocal('Verano de Caramelos de Cianuro')[0].title,'Verano');
 });
+
+test('El rock latino mantiene una órbita diversa y el bucle respeta el subgénero',()=>{
+ const {searchLocal,related,match,weights,nextInLoop}=engine();
+ const seed=searchLocal('El Último Polvo Caramelos de Cianuro')[0],rock=searchLocal('Radiohead 15 Step')[0];
+ const rows=related(seed);
+ assert(new Set(rows.map(m=>m.v.artist)).size>=6);
+ assert(rows.every(m=>m.v.a.profileGenres.includes('rock latino')));
+ assert(rows.some(m=>m.starEligible));
+ assert(!match(seed,rock).linked);
+ const wrong=[{v:rock,score:100,linked:true,starEligible:true,criteria:['style','genre']}];
+ assert(nextInLoop(seed,new Set(),new Set(),wrong).a.profileGenres.includes('rock latino'));
+ weights.genre=20;
+ assert(match(seed,rock).linked);
+});

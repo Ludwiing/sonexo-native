@@ -140,7 +140,8 @@ const youtubePlayback=(()=>{
   ['vf4ZXBzbAio',[
    ['HseSJqCjlR8','Darlene Love · Official Lyric Video'],['4EvZOXEoJ84','Darlene Love · Official Audio'],
    ['ZzUgaMbe_0Q','Cher & Darlene Love · Official Audio'],['Slxnm9wP86k','Cher & Darlene Love · Christmas']]],
-  ['lvOqPo8T-Uo',[['7ahaPxzaIOs','Verano · English lyrics'],['A2ehxJd5Pi8','Verano · En vivo en Isabella Panamá']]]
+  ['lvOqPo8T-Uo',[['7ahaPxzaIOs','Verano · English lyrics'],['A2ehxJd5Pi8','Verano · En vivo en Isabella Panamá'],
+   ['zxsw8j3hHFA','Verano · 0:00–3:04']]]
  ]);
  function options(v,expanded=false){
   const row=cached(v),details=row?.details;
@@ -390,7 +391,7 @@ const youtubePlayback=(()=>{
   else soundOn(run.player);
  }
  function seek(f){
-  const p=current?.player,d=p?.getDuration?.();
+  const p=current?.player,d=current?.end||p?.getDuration?.();
   if(d>0&&Number.isFinite(f))p.seekTo(limit(f,0,1)*d,true);
  }
  async function play(v,cb){
@@ -461,6 +462,10 @@ const youtubePlayback=(()=>{
    attempts++;
    run.recovering=false;
    run.id=id;
+   // Este video contiene todo el disco. Solo la selección de Verano usa
+   // el primer capítulo. Los enlaces pegados para otros temas quedan intactos.
+   run.end=id==='zxsw8j3hHFA'&&catalog(v).includes('lvOqPo8T-Uo')?184:0;
+   const selection=run.end?{videoId:id,startSeconds:0,endSeconds:run.end}:id;
    run.code=undefined;
    run.started=run.blocked=run.ended=run.paused=run.retried=run.deferredBlock=run.resumeOnReturn=false;
    run.ready=!!previous;
@@ -524,7 +529,7 @@ const youtubePlayback=(()=>{
     if(audible)soundOn(run.player);
     if(!run.started)buffering();
     run.monitor();
-    if(restart&&run.player.loadVideoById)run.player.loadVideoById(id);
+    if(restart&&run.player.loadVideoById)run.player.loadVideoById(selection);
     else run.player.playVideo();
     checkGesture();
    };
@@ -543,7 +548,15 @@ const youtubePlayback=(()=>{
    };
    function progress(){
     if(!alive())return;
-    const d=run.player.getDuration(),t=run.player.getCurrentTime();
+    const d=run.end||run.player.getDuration(),t=run.player.getCurrentTime();
+    // El SDK descarta endSeconds tras seekTo. Mantener el límite al buscar.
+    if(run.end&&t>=run.end){
+     if(!run.ended){
+      run.ended=true;clearInterval(run.timer);clearStall(run);
+      run.player.pauseVideo();cb.ended();
+     }
+     return;
+    }
     const muted=silent(run.player);
     if(run.silent!==muted){
      run.silent=muted;soundControl(muted);
@@ -673,7 +686,7 @@ const youtubePlayback=(()=>{
     previous=null;
     try{
      buffering();
-     if(alive())whenVisible(run,()=>{soundOn(run.player);run.monitor();run.player.loadVideoById(id);checkGesture()});
+     if(alive())whenVisible(run,()=>{soundOn(run.player);run.monitor();run.player.loadVideoById(selection);checkGesture()});
      return;
     }catch{
      if(!alive())return;
@@ -684,6 +697,7 @@ const youtubePlayback=(()=>{
    whenVisible(run,()=>{
     try{
      const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',autoplay:'1',origin:location.origin,controls:'1'});
+     if(run.end)opts.set('end',String(run.end));
      const host=standard?'https://www.youtube.com':'https://www.youtube-nocookie.com';
      frame.src=host+'/embed/'+id+'?'+opts;
      run.watchdog=setTimeout(timedOut,14000);

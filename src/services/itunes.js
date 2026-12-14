@@ -3,6 +3,7 @@ const genres=[
  [/bachata/,['bachata','guitarras','tropical','romántico']],
  [/merengue|salsa|tropical|caribe/,['tropical','percusión','merengue','salsa']],
  [/reggaeton|regueton|urbano|latin urban/,['reguetón','urbano','pop latino']],
+ [/rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma/,['rock latino','rock alternativo','guitarras']],
  [/latino|latin|espanol|mexican/,['pop latino','guitarras','tropical']],
  [/metal|deathcore|djent|post hardcore/,['metal','guitarras','distorsión']],
  [/indie|alternative|alternativa/,['rock alternativo','indie rock','indie pop','guitarras']],

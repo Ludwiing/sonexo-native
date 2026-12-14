@@ -15,6 +15,23 @@ function indexRelatedReleases(){
    url:'https://music.apple.com/us/album/'+id,tags:['rock latino','rock alternativo','guitarras'],
    profileGenres:['rock latino','rock alternativo']});
  }
+ // Referencias de rock en español para diversificar la primera órbita
+ // aun cuando el catálogo remoto no haya respondido.
+ const rockEnEspanol=[
+  ["Soda Stereo","Canción Animal","De Música Ligera",1990,"321882757",321882958,302907,"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/60/18/68/601868f7-68ba-9416-af42-b26b2f68035f/mzi.qyqtvoxs.jpg/512x512bb.jpg","rock alternativo"],
+  ["Los Enanitos Verdes","Contrarreloj","La Muralla Verde",1986,"321742450",321742561,132403,"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/cb/e9/b0/cbe9b038-cedc-dc00-2467-e11cbd49c9da/mzi.ypruxoeg.jpg/512x512bb.jpg","pop rock"],
+  ["La Ley","Uno","Aquí",2000,"280674364",280674400,2143112,"https://is1-ssl.mzstatic.com/image/thumb/Music/e3/b6/5e/mzi.jjylcskb.jpg/512x512bb.jpg","rock alternativo"],
+  ["Aterciopelados","El Dorado","Boléro Falaz",1995,"254792925",254793125,296208,"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/4f/37/5a/4f375ac6-03b8-2c7f-fc72-b5ecaa11be12/743212620429.jpg/512x512bb.jpg","rock alternativo"],
+  ["Caifanes","El Nervio del Volcán","Afuera",1994,"205385037",205385055,168944293,"https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/a9/d2/d2/a9d2d2cd-1be4-f8b0-574d-cd994aedd277/dj.yduzfbus.jpg/512x512bb.jpg","rock gótico"],
+  ["Zoé","Memo Rex Commander y el Corazón Atómico de la Vía Láctea","Vía Láctea",2006,"1472299930",1472299942,180563153,"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/c9/c1/90/c9c19091-b959-5ed8-7f1d-090e1baa137b/194491001506.jpg/512x512bb.jpg","rock alternativo"],
+  ["Maná","Sueños Líquidos","Clavado en un Bar",1997,"306124292",306124358,89034,"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a3/39/fd/a339fdf6-e8f6-0a88-8799-b1db02c3aee9/mzi.nvqsivqv.jpg/512x512bb.jpg","pop rock"],
+  ["Babasónicos","Infame","Irresponsables",2003,"403659432",403659455,142116459,"https://is1-ssl.mzstatic.com/image/thumb/Music2/v4/15/ad/ad/15adad7d-6786-dc25-7a18-c79169b3f842/dj.vcmgfipy.jpg/512x512bb.jpg","rock alternativo"]
+ ];
+ for(const [artist,title,t,year,id,track,storeArtist,cover,genre] of rockEnEspanol){
+  addAlbum({id,title,artist,year,storeArtist,cover,origin:'apple',complete:false,
+   tracks:[t],storeIds:{[clean(t)]:track},url:'https://music.apple.com/us/album/'+id,
+   tags:['rock latino',genre,'guitarras'],profileGenres:['rock latino',genre]});
+ }
  const releases=[
   ["Thornhill","The Dark Pool","Where We Go When We Die",2019,"1761395746",1761396058,255330831,"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/72/e2/78/72e278af-8abf-05a7-d6e2-e8d3206c3276/194491178291.png/400x400bb.jpg","metal alternativo",["atmósfera etérea","distorsión","desarrollo progresivo"]],
   ["Loathe","I Let It in and It Took Everything","Two-Way Mirror",2020,"1487438250",1487438771,377883434,"https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/96/00/0d/96000d08-9403-fcfa-a865-178160a13313/cover.jpg/400x400bb.jpg","metal alternativo",["atmósfera etérea","distorsión","shoegaze"]],

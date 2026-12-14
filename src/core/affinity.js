@@ -48,16 +48,20 @@ function qualifies(row){
 // En modo de alta afinidad de género un parentesco tan amplio no basta.
 // Al bajar el control se vuelve a permitir explorar entre géneros.
 const genericInstruments=new Set(['guitarras','guitarra','bajo','piano','percusión','sintetizadores']);
-const metalProfiles=new WeakMap();
-function metalProfile(a){
- if(!metalProfiles.has(a)){
-  const labels=[...musicalGenres(a),...(a.tags||[])];
-  metalProfiles.set(a,labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(clean(t))));
+// Una etiqueta general de rock alternativo no equivale a compartir una
+// escena concreta. Usar también las etiquetas de Apple y MusicBrainz.
+const genreProfiles=new WeakMap();
+function genreProfile(a){
+ if(!genreProfiles.has(a)){
+  const labels=[...musicalGenres(a),...(a.tags||[])].map(clean);
+  const metal=labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(t));
+  const latinRock=labels.some(t=>/\b(?:rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma)\b/.test(t));
+  genreProfiles.set(a,metal?'metal':latinRock?'latin-rock':'');
  }
- return metalProfiles.get(a);
+ return genreProfiles.get(a);
 }
 function genreCompatible(v,w){
- return weights.genre<70||!v?.a||!w?.a||metalProfile(v.a)===metalProfile(w.a);
+ return weights.genre<70||!v?.a||!w?.a||genreProfile(v.a)===genreProfile(w.a);
 }
 function traits(v){
  if(v.features)return v.features;
@@ -212,7 +216,7 @@ function rankNeighbors(v,max){
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
- if(v.t&&(v.a.i==null||metalProfile(v.a))&&r.length<4){
+ if(v.t&&(v.a.i==null||genreProfile(v.a))&&r.length<4){
   const siblings=v.a.tracks.map(t=>item(v.a,t)).filter(u=>keyOf(u)!==keyOf(v)&&allowsSong(v,u)).slice(0,3).map(u=>({...match(v,u),reasons:['mismo álbum']}));
   rest.push(...siblings.filter(m=>m.linked));
  }

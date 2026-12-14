@@ -38,6 +38,15 @@ const songLanguage=(()=>{
   // Las selecciones navideña y de listas solo aportan pistas concretas.
   // No extender esas etiquetas a futuras publicaciones de cada intérprete.
   for(const [artist,tracks,language='en'] of [
+   ["Soda Stereo",["De Música Ligera"],"es"],
+   ["Los Enanitos Verdes",["La Muralla Verde"],"es"],
+   ["La Ley",["Aquí"],"es"],
+   ["Aterciopelados",["Boléro Falaz"],"es"],
+   ["Caifanes",["Afuera"],"es"],
+   ["Zoé",["Vía Láctea"],"es"],
+   ["Maná",["Clavado en un Bar"],"es"],
+   ["Babasónicos",["Irresponsables"],"es"],
+   ["Caramelos de Cianuro",["El Último Polvo","Sanitarios","El Mar","Retrovisor","La Terraza","Verano","Rubia Sol Morena Luna","La Casa","2 Caras 2 Corazones","Adiós Amor","Asunto Sexual","Las Estrellas","Veronica","Secreto","Tu Eres de Esas","El Instante Paso"],"es"],
    ['Thornhill',["Views from the Sun", "Nurture", "The Haze", "Red Summer", "In My Skin", "Lily & the Moon", "Coven", "Human", "Where We Go When We Die"]],['Loathe',['Two-Way Mirror']],
    ['Spiritbox',['Circle With Me']],['ERRA',['Vanish Canvas']],['Invent Animate',['Without a Whisper']],
    ['Wham!',['Last Christmas']],['Mariah Carey',['All I Want for Christmas Is You']],
