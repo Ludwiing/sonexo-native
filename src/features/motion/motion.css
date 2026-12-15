@@ -14,7 +14,7 @@
 }
 /* Ambos modos comparten el polvo de fondo. La cámara solo cambia la
    perspectiva, de modo que al pasar a 3D no cambia la iluminación. */
-.sky, .sky::before, .sky::after, .soundscape svg {
+.sky, .sky::before, .sky::after, .soundscape :is(svg,.starSheet) {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -33,7 +33,8 @@
     radial-gradient(ellipse 33% 23% at 74% 17%, #3e51962b, transparent 100%),
     linear-gradient(158deg, transparent 38%, #999afa09 49%, #afa2ff0e 55%, transparent 65%);
 }
-.soundscape svg {
+.soundscape :is(svg,.starSheet) {
+  object-fit: cover;
   inset: -9%;
   width: 118%;
   height: 118%;
@@ -42,9 +43,18 @@
 }
 /* El movimiento del fondo recorre pocos píxeles por segundo. Reservar
    las tres capas animadas grandes para pantallas con puntero preciso. */
-.drifting .soundscape svg { animation: distantLight 26s steps(260) infinite alternate }
-.drifting .sky::before {
-  animation: skyDrift 42s steps(420) infinite alternate;
+.sky > img, .galacticMist > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sky > img { opacity: .4 }
+.sky.textured::before { content: none }
+.drifting .soundscape :is(svg,.starSheet) { animation: distantLight 26s linear infinite alternate }
+.drifting .sky > img {
+  animation: skyDrift 42s linear infinite alternate;
 }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
@@ -58,7 +68,7 @@
 /* Girar la bruma en vertical conserva su proporción sin recortar una esquina. */
 @media (max-aspect-ratio: 4/5) {
   .soundscape { container-type: size }
-  .sky::before {
+  .sky::before, .sky > img {
     inset: 50% auto auto 50%;
     width: 114cqh;
     height: 114cqw;
@@ -100,8 +110,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .meteorEnabled .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
 }
-main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg),
-main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky::before {
+main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg,.starSheet),
+main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky > img {
   animation-play-state: paused;
 }
 
@@ -160,16 +170,17 @@ main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sk
   background: center / 100% 100% no-repeat url("./nebula-mist.webp");
   opacity: 0;
 }
+.galacticMist.textured { background: none }
 #plane.wide ~ .galacticMist { opacity: .38 }
 #plane.distant ~ .galacticMist { opacity: .55 }
 #plane.deep ~ .galacticMist { opacity: .72 }
 @media (prefers-reduced-motion: no-preference) {
   .drifting .galacticMist { transition: opacity .48s ease }
-  .drifting #plane.wide ~ .galacticMist {
+  .drifting #plane.wide ~ .galacticMist > img {
     animation: mistDrift 24s ease-in-out infinite alternate;
   }
-  .drifting.sleeping #plane.wide ~ .galacticMist,
-  .drifting #stage:is(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist {
+  .drifting.sleeping #plane.wide ~ .galacticMist > img,
+  .drifting #stage:is(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist > img {
     animation-play-state: paused;
   }
 }
@@ -227,14 +238,23 @@ main.backgrounded #plane * {
 
 /* Si el dispositivo pierde cuadros, reservar el dibujo para la galaxia,
    sus conexiones y el reproductor. El cielo conserva la posición actual. */
-main.orbitLite .soundscape :is(.shootingStar,svg),
-main.orbitLite .soundscape .sky::before,
-main.orbitLite #plane.wide ~ .galacticMist {
+main.orbitLite .soundscape :is(.shootingStar,svg,.starSheet),
+main.orbitLite .soundscape .sky > img,
+main.orbitLite #plane.wide ~ .galacticMist > img {
   animation-play-state: paused;
 }
 main.orbitLite #plane.wide .node.coverGlow::before,
 main.orbitLite #plane.wide .node .coverLight { display: none }
-main.orbitLite #stage #plane .band .node .art { filter: none; transition: none }
+main.orbitLite #stage #plane .band .node .art { filter: none !important; transition: none !important }
+
+/* La proyección ya interpola los cambios de escala y brillo.
+   No iniciar otra transición entre cada par de cuadros. */
+main.orbitMoving #plane .wire .route,
+main.orbitMoving #stage #plane .band .node .art { transition: none !important }
+main.orbitMoving + #transportDock {
+  --player-blur: none;
+  --player-glass: #151620ed;
+}
 
 /* En 2D, la malla completa y las conexiones giran en el mismo plano.
    Las portadas y sus rótulos conservan la orientación de lectura. */
@@ -246,3 +266,20 @@ main.orbitLite #stage #plane .band .node .art { filter: none; transition: none }
   transform-origin: 50% calc(var(--s) / 2);
   transform: var(--orbit-inverse);
 }
+
+/* En el giro, una sola textura sustituye las superficies grandes del visor.
+   Al tocar una rama, las reglas de resaltado siguen usando las rutas SVG. */
+.orbitSurfaceLayer {
+  position: absolute;
+  left: 0;
+  z-index: -2;
+  width: 100%;
+  pointer-events: none;
+  transform: translateZ(0);
+}
+main.orbitSurface { background: none }
+main.orbitSurface .soundscape :is(.sky,.starSheet),
+main.orbitSurface .galacticMist,
+main.orbitSurface #wires,
+main.orbitSurface .signalLight { display: none }
+main.orbitSurface .node.center { will-change: transform }

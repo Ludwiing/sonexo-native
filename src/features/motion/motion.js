@@ -83,8 +83,42 @@ const motion=(()=>{
  background.innerHTML=starField(random,compact());
  const sky=document.createElement('div');
  sky.className='sky';
- const stars=background.firstElementChild;
+ // Dibujar el polvo una vez a la resolución de su diseño. Escalar
+ // el mismo mapa de bits, sin rasterizar un SVG Retina en cada giro.
+ const field=background.firstElementChild;
+ let stars=field;
+ if(window.Path2D&&field.querySelectorAll){
+  const sheet=document.createElement('canvas');
+  sheet.width=compact()?1200:1600;
+  sheet.height=sheet.width*.6;
+  const ctx=sheet.getContext('2d');
+  if(ctx){
+   ctx.scale(sheet.width/1600,sheet.height/960);
+   ctx.lineCap='round';
+   for(const path of field.querySelectorAll('path')){
+    const color=path.getAttribute('stroke');
+    ctx.strokeStyle=color==='currentColor'?'#cedaff':color;
+    ctx.lineWidth=+path.getAttribute('stroke-width');
+    ctx.globalAlpha=+path.getAttribute('opacity');
+    ctx.stroke(new Path2D(path.getAttribute('d')));
+   }
+   sheet.className='starSheet';
+   field.replaceWith(sheet);
+   stars=sheet;
+  }
+ }
  background.prepend(sky);
+ // Las dos nubes son texturas pequeñas. El compositor puede conservar
+ // sus píxeles originales en lugar de pintar fondos del tamaño del visor.
+ function cloud(host,src){
+  const image=document.createElement('img');
+  image.alt='';image.draggable=false;
+  image.onload=()=>host.classList.add('textured');
+  image.src='./assets/'+src;
+  host.append(image);
+  return image;
+ }
+ const nebula=cloud(sky,'nebula-soft.webp');
  // Una sola estela detrás de las portadas. Cambia de rumbo en la fase
  // invisible de cada ciclo, sin temporizadores ni animación en JavaScript.
  const meteor=document.createElement('i');
@@ -103,6 +137,8 @@ const motion=(()=>{
  const mist=document.createElement('div');
  mist.className='galacticMist';
  mist.setAttribute('aria-hidden','true');
+ const fog=cloud(mist,'nebula-mist.webp');
+ const surface=typeof orbitSurface==='function'?orbitSurface(stars,nebula,fog):null;
  stage.append(mist);
  // El fondo lejano recorre menos distancia que las portadas. Usar senos
  // evita saltos al completar una vuelta y mantiene los márgenes acotados.
@@ -113,12 +149,17 @@ const motion=(()=>{
    sky.style.transform=stars.style.transform='';
    return;
   }
-  if(app.classList.contains('orbitLite'))return;
+  if(app.classList.contains('orbitLite')||app.classList.contains('orbitSurface'))return;
   const x=Math.sin(yaw),y=Math.sin(pitch),z=1-Math.cos(yaw);
   const depth=limit(Math.log2(Math.max(.05,zoom)),-2,1.5);
   const turn=(angle,dx,dy,k)=>'translate3d('+dx.toFixed(2)+'%,'+dy.toFixed(2)+'%,0) rotate('+angle.toFixed(2)+'deg) scale('+k.toFixed(3)+')';
-  sky.style.transform=turn(6*x+2*y,3.5*x,3*y+1.4*z,1.04+.018*depth);
-  stars.style.transform=turn(10*x+3*y,5*x,4*y+1.8*z,1.13+.03*depth);
+  // La bruma tiene su propia deriva lenta. Solo las estrellas
+  // necesitan seguir el ángulo de la cámara durante la órbita.
+  if(!app.classList.contains('orbitMoving')){
+   sky.style.transform=turn(6*x+2*y,3.5*x,3*y+1.4*z,1.04+.018*depth);
+  }
+  const transform=turn(10*x+3*y,5*x,4*y+1.8*z,1.13+.03*depth);
+  if(stars.style.transform!==transform)stars.style.transform=transform;
  }
  let allowed=!read('stillMap',false);
  const tints=palettes.map(haloTint),lit=new WeakSet();
@@ -156,6 +197,7 @@ const motion=(()=>{
    const period=+light.dataset.period;
    light.elapsed+=delta;
    if(light.elapsed>=period){light.elapsed%=period;redirect(light)}
+   if(surface?.active)continue;
    const f=light.elapsed/period;
    light.style.offsetDistance=(f*100).toFixed(2)+'%';
    light.style.opacity=(.25+.73*Math.min(1,f*10,(1-f)*10)).toFixed(2);
@@ -188,7 +230,7 @@ const motion=(()=>{
   app.classList.toggle('flowing',active());
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
-  paced=animate&&lightweight&&typeof requestAnimationFrame==='function';
+  paced=animate&&typeof requestAnimationFrame==='function';
   app.classList.toggle('pacedLights',paced);
   if(!active())sky.style.transform=stars.style.transform='';
   if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")')){
@@ -224,7 +266,8 @@ const motion=(()=>{
   byRoute.set(i,light);
   light.dataset.routeIndex=i;
   light.className=i===graph.leader?'signalLight goldenLight':'signalLight';
-  light.style.offsetPath='path("'+route.getAttribute('d')+'")';
+  const d=route.getAttribute('d');
+  if(!surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
  }
  function createLight(){
   const light=document.createElement('span');
@@ -328,7 +371,7 @@ const motion=(()=>{
  audio.addEventListener('ended',playing);
  let lastX=0,lastY=0;
  return {
-  orient,advanceLights,
+  orient,advanceLights,surface,
   cover(on){
    if(on===covered)return;
    covered=on;
@@ -338,6 +381,8 @@ const motion=(()=>{
   setOrbit(on){
    if(on===orbiting)return;
    orbiting=on;
+   if(!on)surface?.clear();
+   app.classList.toggle('orbitMoving',on);
    scheduleLights();
   },
   get suspended(){return asleep()},

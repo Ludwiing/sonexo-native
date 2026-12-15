@@ -435,6 +435,7 @@ const explorer3d=(()=>{
   }
  }
  function render(automatic=false){
+  if(!automatic||!enabled)motion.surface?.clear();
   if(!graph)return;
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
@@ -486,14 +487,16 @@ const explorer3d=(()=>{
    placeLabels(pose.rows,camera);
    loopMotion.project();return;
   }
-  loopMotion.release();
+  // Conservar el destino y las ramas mientras no cambie la topología.
+  const capture=automatic&&following&&!pose?.points&&loopMotion.reproject?.();
+  if(!capture)loopMotion.release();
   // Tras soltar un giro ya se trazó el último cuadro. Reutilizarlo para
   // añadir rótulos, enfoque y órbitas sin reproyectar portadas ni curvas.
   const settled=panOnly&&pose.previewLevel==null&&pose.points;
   // Las curvas, los haces y las posiciones siguen cada cuadro. En la
   // órbita lenta espaciamos el cálculo de colisiones, sombras y rótulos.
   const far=plane.classList.contains('far');
-  const compactMotion=automatic&&motion.lightweight;
+  const compactMotion=automatic&&(motion.lightweight||app.classList.contains('orbitLite'));
   const details=!automatic||!pose||pose.first!==first||pose.depth!==visibleDepth||
    pose.far!==far||Math.abs(graph.planetTime-pose.detailTime)>.18||Math.abs(pose.detailLevel-levelNow)>.012||
    !compactMotion&&Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
@@ -520,7 +523,7 @@ const explorer3d=(()=>{
     if(!settled){
      projected.set(i,q);
      const xy=number(q.x-p.x)+'px,'+number(q.y-p.y)+'px';
-     const move=compactMotion&&!depth?'translate3d('+xy+',0)':'translate('+xy+')';
+     const move=automatic?'translate3d('+xy+',0)':'translate('+xy+')';
      el.style.transform='translate(-50%,-50%) '+move+' scale('+q.size.toFixed(4)+')';
     }
     // Durante el arrastre no hace falta reordenar todos los hermanos
@@ -570,7 +573,7 @@ const explorer3d=(()=>{
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick&&!batch&&(details||!motion.lightweight))guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
+   if(!quick&&!batch&&details)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);
@@ -580,14 +583,18 @@ const explorer3d=(()=>{
      const a=projected.get(side?j:records[i].parent)||camera.center;
      const [u,v]=camera.controls(a,b,wire);
      const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
+     let held=false;
      if(batch&&!side&&records[i].parent>=0){
       strokes+=d;
       wire.pending=d;
      }else{
-      path.setAttribute('d',d);
+      // Las curvas de llegada reciben su desplazamiento en project().
+      // Evitar escribir primero la curva sin desplazar.
+      held=capture&&capture(path,d,a,u,v,b);
+      if(!held)path.setAttribute('d',d);
       wire.pending=null;
      }
-     if(!side)b.route=d;
+     if(!side&&!held)b.route=d;
     }else if(wire.pending){
      path.setAttribute('d',wire.pending);
      wire.pending=null;
@@ -605,7 +612,7 @@ const explorer3d=(()=>{
   // actualizar su trayectoria CSS. La animación continúa en el navegador.
   for(const light of motion.lights??nodes.querySelectorAll('.signalLight')){
    const d=projected.get(+light.dataset.routeIndex)?.route;
-   if(d)light.style.offsetPath='path("'+d+'")';
+   if(d&&!motion.surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
   }
   if(quick){
    pose.points=projected;
@@ -617,6 +624,7 @@ const explorer3d=(()=>{
    placeLabels(rows,camera);
   }
   loopMotion.project();
+  if(automatic)motion.surface?.paint(paths,yaw,pitch);
  }
  function placeLabels(rows,camera){
   // Reservar espacio para las portadas y colocar primero los títulos cercanos.

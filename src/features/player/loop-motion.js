@@ -110,7 +110,7 @@ function paintLiquid(center,el,shape){
 // Formatos de routes() y mapCamera(): M…C… y M…Q…. Se corrigen también
 // los extremos de las ramas secundarias y las conexiones del siguiente nivel.
 function loopEdge(d,atStart,atEnd,ratio=1){
- const points=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi).map(Number);
+ const points=Array.isArray(d)?d:d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi).map(Number);
  const n=points.length/2-1;
  return ({x,y})=>{
   const out=points.map((value,i)=>{
@@ -184,7 +184,7 @@ const loopMotion=(()=>{
  function updateEdge(edge,d){
   edge.path.setAttribute('d',d);
   const light=edge.index!=null&&motion.lightFor?.(edge.index);
-  if(light)light.style.offsetPath='path("'+d+'")';
+  if(light&&!motion.surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
  }
  function release(){
   if(!binding)return;
@@ -194,6 +194,7 @@ const loopMotion=(()=>{
   el.style.removeProperty('--arrival-label');
   el.classList.remove('loopIncoming');
   if(binding.outgoing<1)clearMorph();
+  if(liquidPair){liquidPair.layer.remove();liquidPair=null}
   plane.classList.remove('loopFading');
   center.classList.remove('loopOutgoing');
   wire.classList.remove('loopPull');
@@ -220,7 +221,8 @@ const loopMotion=(()=>{
     const end=side?(explorer3d.enabled?a:b):a;
     if(start!==i&&end!==i)continue;
     const d=path.getAttribute('d');
-    edges.push({path,d,index:side?null:a,move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
+    edges.push({path,d,index:side?null:a,start:start===i,end:end===i,
+     move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
    }
   }
   const coords=wire.querySelector('.route').getAttribute('d').match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
@@ -233,7 +235,29 @@ const loopMotion=(()=>{
   el.classList.add('loopIncoming');
   center.classList.add('loopOutgoing');
   wire.classList.add('loopPull');
-  return {el,center,from,to,wire,edges};
+  return {el,center,from,to,wire,edges,projected,bands:graph.mounted.size};
+ }
+ // Durante una órbita la cámara calcula estas cúbicas de todas formas.
+ // Usar sus puntos numéricos directamente, sin buscar ni analizar de nuevo
+ // el SVG ni invalidar las clases que controlan el fundido en cada cuadro.
+ function reproject(){
+  if(!binding?.projected||!canMove()||offscreen()||motion.suspended||
+     binding.center!==graph.centerEl||binding.bands!==graph.mounted.size||
+     binding.el!==graph.records[graph.loopIndex].el)return;
+  const state=binding;
+  state.f=undefined;
+  state.byPath??=new Map(state.edges.map(edge=>[edge.path,edge]));
+  return (path,d,a,u,v,b)=>{
+   const edge=state.byPath.get(path);
+   if(!edge)return false;
+   edge.d=d;
+   edge.move=loopEdge([a.x,a.y,u.x,u.y,v.x,v.y,b.x,b.y],edge.start,edge.end);
+   if(edge.index===graph.loopIndex){
+    state.from={x:b.x,y:b.y,s:graph.records[edge.index].s*b.size};
+    state.to={x:a.x,y:a.y,s:graph.center.s*limit(zoom,.32,1)};
+   }
+   return true;
+  };
  }
  function clearMorph(){
   plane.style.removeProperty('--loop-out');
@@ -269,7 +293,10 @@ const loopMotion=(()=>{
     binding.center.style.setProperty('--loop-base',((1-shape.alpha)*(1-shape.blend)).toFixed(4));
     if(shape.outline.length)paintLiquid(binding.center,el,shape);
     else if(liquidPair)liquidPair.layer.hidden=true;
-   }else if(wasFading)clearMorph();
+   }else if(wasFading){
+    clearMorph();
+    if(liquidPair){liquidPair.layer.remove();liquidPair=null}
+   }
   }
   for(const e of edges)updateEdge(e,e.move(pose));
  }
@@ -385,7 +412,7 @@ const loopMotion=(()=>{
   if(!following)release();
   project(now);
  }
- return {sync,seek,finish,begin,resetTrack,project,release,getVolume,setVolume,visibility,
+ return {sync,seek,finish,begin,resetTrack,project,release,reproject,getVolume,setVolume,visibility,
   get duration(){return duration},
   elapsed:now=>duration*readPosition(now)};
 })();

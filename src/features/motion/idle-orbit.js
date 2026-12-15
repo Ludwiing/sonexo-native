@@ -116,9 +116,17 @@ const idleOrbit=(()=>{
   // Al despertar, el sello de rAF puede ser el del refresco anterior.
   // Leer el reloj actual evita pedir otro fotograma para la misma posición.
   now=performance.now();
-  // Bajar el consumo si se dejó el mapa abierto sin reproducción.
-  const resting=mobile&&now-started>45000&&!playingHere();
-  const minimum=motion.limited?2:resting?1:graph.mounted.size>2?(mobile?1:2):0;
+  // El video y la órbita comparten el presupuesto del compositor.
+  // Mantener el reloj musical y la velocidad aun si hay más anillos.
+  const resting=now-started>15000&&!playingHere();
+  const video=typeof youtubePlayback!=='undefined'&&streaming===youtubePlayback&&streamPlaying;
+  const rings=graph.mounted.size;
+  const large=graph.w*graph.h>1600000;
+  // Un vídeo en una pantalla grande compite con millones de píxeles de
+  // la galaxia. Esta cadencia solo afecta al giro, nunca a los gestos.
+  const minimum=video&&large?3:
+   motion.limited||rings>2||video&&rings>1||resting&&large?2:
+   resting||video||large||rings>1?1:0;
   if(cost>=0){
    const elapsed=now-last-intervals[Math.max(minimum,quality)];
    if(cost>5||elapsed>Math.max(26,intervals[Math.max(minimum,quality)]*.78)){
@@ -130,7 +138,7 @@ const idleOrbit=(()=>{
    }else steady=0;
    cost=-1;
   }
-  simplify(mobile||minimum===2||quality>=2);
+  simplify(mobile||minimum>=2||quality>=2);
   const interval=intervals[Math.max(minimum,quality)];
   if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();

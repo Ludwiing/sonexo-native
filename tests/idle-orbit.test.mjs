@@ -18,7 +18,7 @@ function setup(space=false,sample={id:'song',t:'A'},project=null){
   requestAnimationFrame:fn=>{requests++;frames.set(++next,fn);return next},
   cancelAnimationFrame:id=>frames.delete(id),
   graph:{root:{id:'song'},records:[{}],mounted:new Set(),w:1000,h:700},
-  currentSample:sample,streaming:{},streamPlaying:true,seeking:false,motion:{enabled:true},
+  currentSample:sample,streaming:{},youtubePlayback:{},streamPlaying:true,seeking:false,motion:{enabled:true},
   loopMotion:{duration:0,elapsed:()=>now/1000},
   explorer3d:{enabled:space,render:()=>camera.renders=(camera.renders||0)+1,drift:(a,b,c,paint,seconds)=>{
    camera.time=(camera.time||0)+seconds;
@@ -538,4 +538,35 @@ test('La órbita mantiene la ficha abierta y deja de medir al retirar el cursor'
   env.trace.hidden=true;step(65);
   assert.equal(count,before);
  }
+});
+
+test('El vídeo y el reposo reducen dibujos en Retina sin adelantar la cámara ni el reloj',()=>{
+ function run(width,provider){
+  let draws=0;
+  const {env,orbit,step,camera,pending}=setup(true);
+  env.graph.w=width;env.graph.h=1341;
+  env.motion.advanceLights=()=>draws++;
+  orbit.play(provider==='youtube'?env.youtubePlayback:{},provider!=='idle');
+  step(5000);
+  const advance=ms=>{for(let i=0;i<ms*60/1000;i++)step(1000/60)};
+  advance(18000);
+  const before=camera.ms;
+  draws=0;
+  advance(10000);
+  assert.equal(pending(),1);
+  const elapsed=camera.ms-before;
+  assert(Math.abs(elapsed-10000)<100);
+  env.document.hidden=true;
+  orbit.visibility(true);
+  const stop=draws;
+  advance(1000);
+  assert.equal(draws,stop);
+  assert.equal(pending(),0);
+  return draws;
+ }
+ const desktop=run(2056,'youtube'),idle=run(2056,'idle'),music=run(2056,'music');
+ assert(desktop>=110&&desktop<=121,desktop);
+ assert(idle>=140&&idle<=151,idle);
+ assert(music>=190&&music<=201,music);
+ assert(run(390,'youtube')>desktop);
 });

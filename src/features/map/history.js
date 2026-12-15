@@ -12,6 +12,8 @@ function rememberView(){
  for(const d of graph.mounted.keys()){
   for(const i of graph.bands[d])delete graph.records[i].el;
  }
+ // La función de seguimiento captura el botón y, con él, el mapa anterior.
+ graph.followTrace=null;
  graph.awaiting=false;graph.mounted.clear();delete graph.centerEl;delete graph.measure;
  savedGraphs.delete(views[at]);
  // Una letra puede llegar antes de salir pero después del último dibujo.

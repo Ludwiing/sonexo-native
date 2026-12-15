@@ -335,7 +335,9 @@ function showBranches(continuous=false,automatic=false){
   // ambas portadas comparten escala, no hay que volver a medir la curva.
   const reuseLoop=graph.orbitLens&&!changed&&!explorer3d.enabled&&!graph.applied3d&&
    graph.appliedLevel<levelFor(.32)&&zoom>=.32;
-  if(!reuseLoop)loopMotion.release();
+  // En 3D la proyección actualiza los extremos sin desmontar la llegada.
+  const moving3d=automatic&&!changed&&graph.applied3d&&explorer3d.enabled;
+  if(!reuseLoop&&!moving3d)loopMotion.release();
   graph.appliedLevel=level;
   graph.applied3d=explorer3d.enabled;
   graph.appliedQuick=quickMap;
@@ -483,7 +485,16 @@ function draw(animate=true,depth=-1,stored=null){
  nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);
  graph.centerEl=nodes.querySelector('.center');
  if(loopOn&&cur.id===currentSample?.id)graph.centerEl.classList.add('loopLanded');
- if(landed)graph.centerEl.querySelector('.art').replaceWith(landed);
+ if(landed){
+  graph.centerEl.querySelector('.art').replaceWith(landed);
+  const img=landed.querySelector('img[data-full-cover]');
+  if(img){
+   const full=img.dataset.fullCover,thumb=img.src;
+   delete img.dataset.fullCover;
+   img.onerror=()=>{img.onerror=null;img.src=thumb};
+   img.src=full;
+  }
+ }
  loadArt(nodes);
  if(previous){
   // En un salto manual solo se conserva una imagen durante el fundido.

@@ -76,12 +76,10 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
 }
 
 #plane.spaceView .node:not(.center):not(.on) .art {
-  transform: perspective(480px) rotateY(var(--tilt));
+  /* El centro y la escala ya están proyectados. Aplicar el mismo
+     acortamiento horizontal sin otra superficie 3D por carátula. */
+  transform: scaleX(cos(var(--tilt, 0deg)));
   transition: box-shadow .2s;
-}
-
-#plane.spaceView .node:not(.center) .unit {
-  backface-visibility: hidden;
 }
 
 /* Safari puede iniciar la selección o el arrastre nativo de una portada. */

@@ -93,6 +93,7 @@ const scripts = [
   'features/compare/vocabulary.js',
   'features/compare/composition.js',
   'features/compare/compare.js',
+  'features/motion/orbit-surface.js',
   'features/motion/motion.js',
   'features/explore3d/explore3d.js',
   'features/search/local.js',

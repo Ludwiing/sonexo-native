@@ -365,6 +365,10 @@ main {
 
 #plane {
   transform-origin: 50% 50%;
+  /* El plano ocupa la pantalla completa. Solo los gestos piden una capa temporal. */
+}
+
+#stage.quickMap #plane {
   will-change: transform;
 }
 
@@ -645,6 +649,13 @@ main {
 
 .art img.ready {
   opacity: 1;
+}
+
+/* Los degradados del sustituto dejan de pintarse tras el fundido.
+   Conservar el elemento para miniaturas y cambios de carátula. */
+.art:has(> img.ready:not(.previousCover)) > .substitute {
+  visibility: hidden;
+  transition: visibility 0s .33s;
 }
 
 .art:after {
