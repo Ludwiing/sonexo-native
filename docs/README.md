@@ -15,11 +15,11 @@
 
 ## Recorrido
 
-1. Abre [el ejemplo de Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights). El enlace rellena el buscador. Elige la grabación de The Weeknd. Anota la edición y los pesos si quieres repetir la comparación.
+1. Abre [el ejemplo de Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights). El enlace abre el mapa de la canción de The Weeknd. Anota la edición y los pesos si quieres repetir la comparación.
 2. En **Canciones**, inspecciona la estrella y abre **Mayor afinidad**. La ficha explica qué criterios se cumplieron. Al elegir otra portada cambia el punto de referencia. Una conexión indirecta mide la relación con su padre y puede tener otro porcentaje respecto al centro.
 3. En **Comparar**, fija las dos canciones. Desactiva un criterio y observa el porcentaje y el número de criterios disponibles. Vuelve a los pesos anteriores antes de comparar la posición de las portadas.
 4. En **Álbumes**, haz doble clic o doble toque para ver las pistas. En **Artistas** y **Géneros**, el buscador cambia de entidad. Abre un artista para ver sus ramas y consulta sus canciones. La popularidad ayuda a ordenar los éxitos. La semejanza musical se calcula aparte.
-5. Pulsa **Shuffle Affinity** para cambiar las propuestas conservando el centro. **Restaurar afinidad** recupera la selección inicial. **Affinity Loop** sí avanza de canción. Para conservar el recorrido, crea una lista de escuchas. Para conservar una vista, guarda una galaxia.
+5. Pulsa **Mezclar afinidades** para cambiar las propuestas conservando el centro. **Restaurar afinidad** recupera la selección inicial. **Affinity Loop** sí avanza de canción. Para conservar el recorrido, crea una lista de escuchas. Para conservar una vista, guarda una galaxia.
 
 ## Arranque y búsqueda
 

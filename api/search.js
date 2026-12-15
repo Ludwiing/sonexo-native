@@ -59,8 +59,15 @@ async function fetchRows(url, entity, id, limit) {
   }
   const {results} = JSON.parse(Buffer.concat(chunks).toString());
   if (!Array.isArray(results)) throw Error('Formato de iTunes');
-  // La primera fila del lookup suele ser la ficha del álbum.
-  return results.slice(0, limit + 1).map(row => metadata(row, entity, id)).filter(Boolean).slice(0, limit);
+  const rows = results.slice(0, limit + 1).map(row => metadata(row, entity, id)).filter(Boolean).slice(0, limit);
+  // El lookup móvil devuelve solo pistas. Conservar también la fecha de
+  // la edición solicitada sin confundirla con la de cada grabación.
+  if (id) {
+    const album = results.find(r => r?.wrapperType === 'collection' && String(r.collectionId) === id);
+    const date = metadata(album, 'album', id)?.releaseDate;
+    if (date) for (const row of rows) row.collectionReleaseDate = date;
+  }
+  return rows;
 }
 
 function catalog(input, entity) {

@@ -10,7 +10,7 @@ function comparisonReport(a,b,words=null,loading=false){
   lyrics:words!=null?[tr('Vocabulario de las letras','Lyric vocabulary'),tr('Frecuencia de las palabras','Word frequency')]:
    m.lyricScore!=null?[criterionLabels.lyrics+' · LRCLIB',tr('Palabras, temas, fraseo y repetición de versos','Words, themes, phrasing and repeated lines')]:
    [criterionLabels.lyrics,same(m.themes)],
-  era:[criterionLabels.era,a.a.year+both+b.a.year],
+  era:[criterionLabels.era,releaseYear(a.a,a.t)+both+releaseYear(b.a,b.t)],
   chords:[criterionLabels.chords,notes.chords],
   progression:[criterionLabels.progression,notes.progression],
   structure:[criterionLabels.structure,notes.structure]
@@ -58,8 +58,10 @@ function comparePanel(){
    for(const x of panel.querySelectorAll('.choices'))x.replaceChildren();
    const dead=()=>view!==panelVersion||seq!==id;
    const other=pair[1-i];
-   const nearby=other?related(other,8).map(m=>m.v):[];
-   const choices=term?searchLocal(term):[...nearby,...recent,...SEED.map(a=>songs?item(a,a.tracks[0]):item(a))];
+   // Si ya hay una referencia, mostrar solo afinidades reales. Una lista
+   // corta no se completa con el historial ni con las primeras pistas.
+   const choices=term?searchLocal(term):other?related(other,10).map(m=>m.v):
+    SEED.map(a=>songs?item(a,a.tracks[0]):item(a));
    function display(rows,loading=false){
     if(dead())return;
     const list=chart(rows.filter(v=>v&&!!v.t===songs&&( !other|| (term ? other.id!==v.id : keyOf(other)!==keyOf(v))))).slice(0,10);

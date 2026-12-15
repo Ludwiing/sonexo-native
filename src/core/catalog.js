@@ -10,8 +10,20 @@ function clean(s){
 const unique=arr=>[...new Set(arr)], range=(a,b)=>Math.min(a,Math.max(b,0));
 const albums=[],byId=new Map(),trackTags=new Map();
 const idFor=(a,t='')=>a.id+':'+clean(t);
+function catalogYear(date){
+ return /^\d{4}(?:-|$)/.test(date)?parseInt(date,10):0;
+}
+function releaseYear(a,t){
+ return (t&&a.releaseDates&&catalogYear(a.releaseDates[clean(t)]))||a.year||0;
+}
 function addAlbum(a){
  if(byId.has(a.id))return byId.get(a.id);
+ // Las recopilaciones guardadas antes de separar ambas fechas podían
+ // heredar el año de la primera pista. Renovar la ficha al abrir el disco.
+ if(a.origin==='apple'&&a.year&&!a.collectionReleaseDate&&a.releaseDates){
+  const years=new Set(Object.values(a.releaseDates).map(catalogYear).filter(Boolean));
+  if(years.size>1&&years.has(a.year)){a.year=0;a.complete=false}
+ }
  a.tags=unique(a.tags.map(v=>v.toLowerCase()));a.tracks=a.tracks||[];
  byId.set(a.id,a);albums.push(a);return a;
 }

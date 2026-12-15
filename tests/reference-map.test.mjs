@@ -39,7 +39,7 @@ test('Las relaciones indirectas separan el porcentaje de la rama del porcentaje 
  const {get,match,branchDetails}=session(),root=get('Last Christmas'),a=get('X SI VOLVEMOS'),b=get('Dos Mil 16');
  const tip=branchDetails({root,records:[{v:a},{...match(a,b),parent:0}]},1);
  assert.match(tip.context,/X SI VOLVEMOS/);
- assert.equal(tip.affinity,'81% de afinidad');
+ assert.equal(tip.affinity,'83% de afinidad');
  assert.equal(tip.reference,'5% con «Last Christmas»');
 });
 test('Una estrella del catálogo requiere dos señales musicales fuertes incluso sin ficha de pista',()=>{

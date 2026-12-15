@@ -1,4 +1,4 @@
-// Cada guía tiene su propia URL estable y abre búsquedas disponibles en el catálogo inicial.
+// Cada guía tiene su propia URL estable y enlaza directamente a ejemplos del catálogo inicial.
 export const guides = [
   {
     examples: ['bachata-rosa', 'aventura', 'ojitos-lindos'],
@@ -47,7 +47,7 @@ export const guides = [
         ['Una historia parecida', 'Vuelve a la canción inicial y aplica <b>Letra</b>. «Rival» de Romeo Santos baja a 83 pulsaciones por minuto, pero también habla de celos y de amor no correspondido. Cuando falta la letra completa, Sonexo recurre a los temas registrados en el catálogo.'],
         ['El sonido de los instrumentos o los acordes', 'Si buscas el sonido de las guitarras, prueba <b>Estilo</b>. Si te interesa cómo se suceden los acordes, prueba <b>Armonía</b>. Abre <b>Comparar</b> para consultar los datos disponibles de dos canciones. Los criterios sin información quedan fuera del cálculo.']
       ],
-      note: ['¿Te salen siempre los mismos temas?', 'Pulsa <b>Shuffle Affinity</b> para cambiar las recomendaciones y conservar la canción central y tus ajustes. Para probar con otro género, abre «Blinding Lights» y compara los mapas de Ritmo y Estilo.']
+      note: ['¿Te salen siempre los mismos temas?', 'Pulsa <b>Mezclar afinidades</b> para cambiar las recomendaciones y conservar la canción central y tus ajustes. Para probar con otro género, abre «Blinding Lights» y compara los mapas de Ritmo y Estilo.']
     },
     en: {
       path: '/en/find-similar-songs',

@@ -61,7 +61,8 @@ test('Solo la entrada normal reproduce la portada. Los enlaces y las recargas co
  for(const [url,restored,signIn,expected] of [
   ['/',false,null,[':Demo']],['/?utm_source=post',false,null,[':Demo']],
   ['/',true,null,['resume']],['/g123456789012',false,null,['short']],
-  ['/#g=abc',false,null,['shared']],['/#ejemplo=obsesion',false,null,['search']],
+  ['/#g=abc',false,null,['shared']],['/#ejemplo=obsesion',false,null,['Obsesión']],
+  ['/#ejemplo=obsesion',true,null,['resume']],
   ['/?state=sx-play-123&code=abc',false,null,[]],['/',false,'ok',[]]
  ]){
   const p=page(),location=new URL(url,'https://example.org');
@@ -69,7 +70,8 @@ test('Solo la entrada normal reproduce la portada. Los enlaces y las recargas co
    window:{addEventListener(){}},document:{addEventListener(){}},myOrbit:{ready(){},active:false},
    startChart:restore=>restore(),playbackReload:{restore:()=>restored,resume:()=>p.songs.push('resume')},
    galaxies:{fromUrl:()=>location.hash.startsWith('#g=')&&p.songs.push('shared'),fromShortLink:()=>p.songs.push('short')},
-   openMusicSearch:()=>p.songs.push('search'),restoreService(){location.search=''},resumeTransfer(){}};
+   byId:new Map([['211280098',{tracks:['Obsesión']}]]),item:(a,t)=>({a,t}),go:v=>p.songs.push(v.t),
+   restoreService(){location.search=''},resumeTransfer(){}};
   Function(...Object.keys(env),code+'\n'+main)(...Object.values(env));
   assert.deepEqual(p.songs,expected,url);
  }

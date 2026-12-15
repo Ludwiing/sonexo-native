@@ -6,7 +6,7 @@ const galaxies=(()=>{
   if(a.i!=null)return [a.id,v.t];
   const artwork=a.cover?.match(/^https:\/\/(is\d+[-a-z]*\.mzstatic\.com\/image\/thumb\/[\w./%-]+)$/)?.[1]||'';
   return [a.id.slice(0,120),v.t.slice(0,200),v.artist.slice(0,160),a.title.slice(0,180),
-   a.year||0,artwork,a.storeIds?.[clean(v.t)]||0,musicalGenres(a).slice(0,4)];
+   releaseYear(a,v.t),artwork,a.storeIds?.[clean(v.t)]||0,musicalGenres(a,v.t).slice(0,4)];
  }
  function validTrack(track){
   if(!Array.isArray(track))return false;
@@ -29,11 +29,16 @@ const galaxies=(()=>{
   const id=numeric?source:'shared-'+clean(artist)+'-'+clean(title);
   const known=byId.get(id);
   if(known?.tracks.includes(t))return item(known,t);
-  const a=known||addAlbum({id,title:title||t,artist,year,tags:genres,profileGenres:genres,
+  const a=known||addAlbum({id,title:title||t,artist,tags:genres,profileGenres:genres,
    origin:numeric?'apple':'shared',complete:false,tracks:[],cover:art?'https://'+art:'',
    url:numeric?'https://music.apple.com/us/album/'+id:''});
   if(known?.complete) return item({...a,artist},t);
   a.tracks.push(t);
+  if(year)(a.releaseDates??=Object.create(null))[clean(t)]=String(year);
+  if(genres.length){
+   (a.storeGenres??=Object.create(null))[clean(t)]=genres[0];
+   if(genres.length>1)(a.trackGenres??=Object.create(null))[clean(t)]=genres.slice(1);
+  }
   (a.artists||={})[clean(t)]=artist;
   if(store)(a.storeIds||={})[clean(t)]=store;
   return item(a,t);

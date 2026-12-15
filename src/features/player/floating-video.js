@@ -105,9 +105,16 @@ const floatingVideo=(()=>{
   const styles=getComputedStyle(el);
   const inset=side=>Math.max(4,parseFloat(styles.getPropertyValue('--safe-'+side))||0);
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
-  const x=left+inset('left'),y=top+inset('top');
+  const x=left+inset('left');
+  let y=top+inset('top');
   let bottom=top+(viewport?.height??window.innerHeight)-inset('bottom');
   let right=left+(viewport?.width??window.innerWidth)-inset('right');
+  // El logo y las flechas se mueven entre la cabecera y la barra móvil.
+  // Medir al abrir, redimensionar o empezar un gesto, nunca al arrastrar.
+  if(active&&!inPlayer){
+   const nav=$('home')?.closest?.('header,.bottom')?.getBoundingClientRect();
+   if(nav?.height&&nav.bottom+8+el.offsetHeight<=bottom)y=Math.max(y,nav.bottom+8);
+  }
   if(active&&!temporary&&window.innerHeight<=500&&window.innerWidth>window.innerHeight){
    const reader=$('lyricDock');
    if(reader&&!reader.hidden){
@@ -137,8 +144,7 @@ const floatingVideo=(()=>{
   positions.set(mode(area.el),point);
   place(area,point);
  }
- // La miniatura nace fuera de los controles. Una posición elegida
- // a mano conserva la libertad de movimiento sobre toda la ventana.
+ // La miniatura nace fuera de los controles.
  function defaultMini(area){
   const left=area.x+area.width-8;
   let top=window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;

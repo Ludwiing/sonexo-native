@@ -251,3 +251,19 @@ test('Un panel temporal deja arrastrar el video y lo devuelve a la barra del tel
  api.set(true,true);
  assert.deepEqual(where(),{left:4,top:44});
 });
+
+test('Al abrir un panel la miniatura deja libres el logo y las dos flechas, también después de girar',()=>{
+ const {api,nodes,window,where,paint,handle,point}=setup(true,null,'phone');
+ let bottom=58;
+ nodes.home={closest:()=>({getBoundingClientRect:()=>({height:54,bottom})})};
+ nodes.mediaDock.offsetWidth=0;
+ api.set(true,true);
+ assert.equal(where().top,66);
+ handle.onpointerdown(point(24,75));
+ handle.onpointerup(point(34,0));
+ assert.equal(where().top,66);
+ bottom=93;
+ Object.assign(window,{innerWidth:390,innerHeight:844});
+ api.resize();paint();
+ assert.equal(where().top,101);
+});

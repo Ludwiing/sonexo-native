@@ -827,3 +827,31 @@ test('El relevo conserva la orientación 3D y la navegación normal vuelve al á
   assert.deepEqual(pose,[0,0]);
  }finally{replace(graph);toggle.onclick();ctx.motion.orient=original}
 });
+
+test('El mapa de canciones aprovecha los laterales del portátil sin cortar los títulos junto al video',()=>{
+ for(const [w,h] of [[1280,430],[1366,478],[1440,520]]){
+  const g=geometry(w,h,8),records=g.spots.map(p=>({...p,depth:0}));
+  assert.equal(records.length,6);
+  const camera=mapCamera({w,h,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)]},1,0,0,0);
+  records.forEach((p,i)=>{
+   const q=camera.point(p,i);
+   assert(p.y+p.s/2+50<h);
+   assert(q.y+q.size*p.s/2+50<h);
+  });
+ }
+});
+
+test('Bachata con tres ramas deja libre la columna de Canciones en el encuadre inicial',()=>{
+ for(const [w,h] of [[1280,430],[1024,478],[768,734],[1440,842]]){
+  const records=[[.27,.22],[.73,.22],[.11,.47]].map(([x,y],i)=>({
+   x:w*x,y:h*y,s:Math.round(h*.14),depth:0,score:3-i,reach:1-i*.075
+  }));
+  const net={w,h,center:{x:w/2,y:h*.42},atlas:{kind:'genres'},records,bands:[[0,1,2]]};
+  const camera=mapCamera(net,1,0,0,0);
+  records.forEach((p,i)=>{
+   const q=camera.point(p,i);
+   assert(Math.abs(q.x-w/2)>q.size*p.s/2+72);
+   assert(q.y+q.size*p.s/2+50<h);
+  });
+ }
+});

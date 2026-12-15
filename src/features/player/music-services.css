@@ -152,7 +152,6 @@ button.sample[aria-busy="true"]::after {
   @media (max-width: 1279px) {
     #player, .touchNav #player { width: min(650px, 100vw - 24px) }
     body:has(#player:not([hidden])) .bottom { top: 8px; bottom: auto }
-    .touchNav:has(#player:not([hidden])) .bottom { top: calc(65px + env(safe-area-inset-top)) }
     body:has(#player:not([hidden])):has(#lyricDock:not([hidden])) .bottom {
       top: auto; bottom: calc(142px + env(safe-area-inset-bottom));
       justify-content: flex-start;
@@ -208,7 +207,7 @@ button.sample[aria-busy="true"]::after {
 
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#youtubeDock.floating:not([hidden])) #panel {
-    max-height: calc(100dvh - var(--panel-bottom) - var(--mobile-cover) - 12px - env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--panel-bottom) - var(--mobile-cover) - var(--map-top) - 16px);
   }
 }
 @media (max-width:680px) and (orientation:landscape), (pointer:coarse) and (max-height:500px) {

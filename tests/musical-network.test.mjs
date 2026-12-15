@@ -9,7 +9,7 @@ const source=engineFiles.map(read).join('\n');
 function setup(language='es'){
  const locale={language};
  const api=localizedModule(locale,'SEED','matchMedia',source+
-  '\nreturn {musicNetwork,weights,addAlbum,clean,keyOf,linkedScore,match,item};')(
+  '\nreturn {musicNetwork,weights,addAlbum,clean,keyOf,linkedScore,match,item,musicalGenres,SEED};')(
    JSON.parse(read('data/catalog.json')),()=>({matches:false}));
  return {...api,locale};
 }
@@ -71,6 +71,29 @@ test('Un género de tienda no inventa sus subgéneros ni asigna canciones a rama
  const net=musicNetwork('genres');
  const nodes=net.list.filter(n=>n.tracks.some(t=>t.a.id==='pop-test'));
  assert.deepEqual(nodes.map(n=>n.key),['pop']);
+});
+
+test('Los ritmos de un álbum mixto pertenecen a grabaciones concretas, incluso en otra edición',()=>{
+ const {musicNetwork,addAlbum,musicalGenres,item,SEED}=setup();
+ const net=musicNetwork('genres');
+ const songs=(key,index)=>lookup(net,key).tracks.filter(v=>v.a===SEED[index]).map(v=>v.t);
+ assert.deepEqual(songs('bachata',14),['LA FAMA']);
+ assert.deepEqual(songs('bachata',9),['Como Abeja al Panal','Estrellitas y Duendes','Burbujas de Amor','Bachata Rosa']);
+ assert.deepEqual(songs('merengue',12),['Después de la Playa']);
+ assert.deepEqual(songs('salsa',13),['NUEVAYoL','BAILE INoLVIDABLE','LA MuDANZA']);
+ for(const [i,t,key] of [[14,'BIZCOCHITO','dembow dominicano'],[14,'SAOKO','regueton'],[9,'La Bilirrubina','merengue']]){
+  const song=item(SEED[i],t);
+  assert(!musicalGenres(song.a,t).includes('bachata'));
+  assert(lookup(net,key).tracks.includes(song));
+  assert.equal(musicNetwork('genres',song).focus.key,key);
+ }
+ assert(musicalGenres(SEED[9]).includes('bachata'));
+ const disc=addAlbum({id:'remaster',artist:'Juan Luis Guerra y 4.40',title:'Éxitos',tracks:['La Bilirrubina (Remastered)'],
+  origin:'apple',tags:['bachata'],storeGenre:'Bachata',trackGenres:{'la bilirrubina remastered':['Bachata']}});
+ const selected=item(disc,disc.tracks[0]),other=musicNetwork('genres',selected);
+ assert.equal(other.focus.key,'merengue');
+ assert(!lookup(other,'bachata').tracks.includes(selected));
+ assert(lookup(other,'musica tropical').tracks.includes(selected));
 });
 
 test('Las etiquetas por grabación de MusicBrainz no se aplican a todas las pistas del disco',()=>{

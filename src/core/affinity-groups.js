@@ -48,7 +48,7 @@ function affinityGroups(seed,kind,extra=[]){
  }
  // Ordenar una vez. Una canción puede pertenecer a varios géneros.
  for(const row of [...choices.values()].sort(compareGroupMatches)){
-  const labels=kind==='genres'?musicalGenres(row.v.a):[row.v.artist];
+  const labels=kind==='genres'?musicalGenres(row.v.a,row.v.t):[row.v.artist];
   for(const label of labels){
    const key=clean(label);
    if(!key)continue;

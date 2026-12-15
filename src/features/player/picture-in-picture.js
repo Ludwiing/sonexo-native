@@ -54,6 +54,7 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
   const supported=supportsWindow();
   if(enabled)button.setAttribute?.('aria-haspopup',supported?'false':'dialog');
   if(!supported)return;
+  button.setAttribute('aria-pressed',String(windowActive()));
   try{
    window.navigator?.mediaSession?.setActionHandler('enterpictureinpicture',enabled?event=>{
     if(!windowActive())return openWindow(event?.enterPictureInPictureReason==='contentoccluded'||document.hidden);

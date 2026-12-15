@@ -194,8 +194,9 @@ const storyData=(()=>{
   }
   const linked=items.filter(p=>p.linked),n=linked.length;
   const branches=galaxyBranches(v,parents,active,records),bonds=galaxyBonds(parents,active);
+  const year=releaseYear(v.a,v.t);
   const stats=n?[n+(n===1?tr(' conexión',' connection'):tr(' conexiones',' connections')),artists([center,...linked])]:
-   [v.a.year&&String(v.a.year),v.bpm&&v.bpm+' BPM'].filter(Boolean);
+   [year&&String(year),v.bpm&&v.bpm+' BPM'].filter(Boolean);
   const heading=n&&acoustic?tr('Afinidad acústica','Acoustic affinity'):tr('Afinidad musical','Musical affinity');
   return {kind:'galaxy',expand:expandedBranches(v,parents,active,branches),title:center.title,subtitle:center.artist,center,items,branches,bonds,highlights:linked.slice(0,3),heading,stats};
  }

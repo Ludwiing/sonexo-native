@@ -351,9 +351,24 @@ const syncMapGestures=(()=>{
 })();
 let lastSize='';
 const mapSizeObserver=new ResizeObserver(()=>{
- const w=app.clientWidth,h=app.clientHeight,size=w+'x'+h;
- if(!w||!h)return;
- if(lastSize&&lastSize!==size){
+ const w=app.clientWidth,full=app.clientHeight;
+ if(!w||!full)return;
+ // Medir el espacio del reproductor dentro del mapa. En móvil la cuadrícula
+ // ya lo descuenta y una ventana libre no modifica la cámara.
+ const dock=$('transportDock'),video=$('youtubeDock'),player=$('player');
+ const docked=!video.hidden&&!video.classList.contains('detached')&&!video.classList.contains('floating')&&
+  dock.offsetHeight&&$('youtubeFrame').querySelector('iframe');
+ const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
+ const songBar=!player.hidden&&player.classList.contains('withSong')&&player.offsetHeight;
+ const bar=docked?dock:(embedded||songBar)?player:null;
+ const overlap=bar?limit(Math.ceil(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top),0,full-1):0;
+ const h=full-overlap,size=w+'x'+h;
+ // Reservar el alto real para todo el dibujo, incluidos los títulos y los
+ // extremos de las órbitas. Desplazar solo el centro cortaba ambos bordes.
+ stage.style.bottom=overlap?overlap+'px':'';
+ stage.classList.toggle('compactFocus',overlap>0&&h<380);
+ stage.classList.toggle('tinyFocus',overlap>0&&h<210);
+ if(lastSize?lastSize!==size:overlap&&graph?.h!==h){
   cancelClick();
   if(graph){
    // El reproductor y las barras de Safari pueden cambiar la altura en
@@ -362,23 +377,6 @@ const mapSizeObserver=new ResizeObserver(()=>{
   }else{level=tx=ty=0;draw(false)}
  }
  lastSize=size;
-
- // El video acoplado y los reproductores integrados se superponen al mapa.
- // En móvil la cuadrícula ya reserva su altura. Mantener la misma posición
- // relativa de la estrella en la parte visible sin tocar el zoom ni el giro.
- const dock=$('transportDock'),video=$('youtubeDock');
- // Al separar el visor, WebKit puede conservar la altura de la barra.
- // La posición y el tamaño de una ventana libre no cambian el área del mapa.
- const docked=!video.hidden&&!video.classList.contains('detached')&&!video.classList.contains('floating')&&
-  dock.offsetHeight&&$('youtubeFrame').querySelector('iframe');
- const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
- const bar=docked?dock:embedded?$('player'):null;
- const overlap=bar&&graph?limit(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top,0,h):0;
- stage.classList.toggle('playerOverlap',overlap>0);
- stage.classList.toggle('compactFocus',overlap>0&&h-overlap<380);
- stage.classList.toggle('tinyFocus',overlap>0&&h-overlap<210);
- if(overlap)stage.style.setProperty('--player-shift',-Math.round(overlap*graph.center.y/h)+'px');
- else stage.style.removeProperty('--player-shift');
 });
 mapSizeObserver.observe(app);
 mapSizeObserver.observe($('transportDock'));

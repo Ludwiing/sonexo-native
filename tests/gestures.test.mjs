@@ -327,44 +327,47 @@ test('La altura del reproductor no descarta la cámara en 3D',()=>{
  assert.deepEqual(renders.at(-1),{animate:false,depth:1});
 });
 
-test('Acoplar, redimensionar y separar el video conserva el giro, el zoom y el paneo',()=>{
+test('Al acoplar el video se redibuja la altura libre conservando cámara y profundidad',()=>{
  for(const space of [false,true]){
   const observed=new Set();
   const {resize,stage,$,position,renders,net,app}=setup(space,true,ctx=>{
    ctx.ResizeObserver.prototype.observe=el=>observed.add(el);
    Object.assign(ctx.net,{w:1512,h:924,center:{y:924*.442},planetTime:46,orbitLens:{base:.25,offset:7}});
    ctx.app.getBoundingClientRect=()=>({top:58,bottom:982});
+   ctx.draw=(animate,depth)=>{
+    ctx.net.h=ctx.app.clientHeight-(parseFloat(ctx.$('stage').style.bottom)||0);
+    ctx.renders.push({animate,depth});
+   };
    return {net:ctx.net,app:ctx.app,script:'tx=11;ty=-7;zoom=.83;level=.6;net.camera=()=>[zoom,level];'};
   });
-  const dock=$('transportDock'),shift=()=>stage.style['--player-shift'];
+  const dock=$('transportDock');
   assert.deepEqual(observed,new Set([app,dock,$('player')]));
   $('youtubeDock').hidden=false;
   $('youtubeFrame').querySelector=()=>({});
   dock.getBoundingClientRect=()=>({top:982-14-dock.offsetHeight});
   resize(1512,924);
-  assert.equal(shift(),undefined);
-  for(const height of [218,254,218]){
+  for(const height of [218,254,218,0]){
    dock.offsetHeight=height;
    resize(1512,924);
-   const free=924-height-14;
-   assert(Math.abs(net.center.y+parseFloat(shift())-free*.442)<.51);
+   const free=height?924-height-14:924;
+   assert.equal(stage.style.bottom,height?(height+14)+'px':'');
+   assert.equal(net.h,free);
+   assert(Math.abs(position()[1]+7*free/924)<1e-6);
+   resize(1512,924);
   }
-  dock.offsetHeight=0;
-  resize(1512,924);
-  assert.equal(shift(),undefined);
   assert(!stage.classList.contains('compactFocus'));
-  assert.deepEqual(position(),[11,-7]);
+  assert.equal(position()[0],11);
   assert.deepEqual(net.camera(),[.83,.6]);
   assert.equal(net.planetTime,46);
-  assert.deepEqual(net.orbitLens,{base:.25,offset:7});
-  assert.deepEqual(renders,[]);
+  assert.equal(renders.length,4);
+  assert(renders.every(r=>!r.animate&&r.depth===1));
  }
 });
 
-test('Una altura residual del visor flotante no reserva espacio ni anima el centro',()=>{
+test('Una altura residual del visor flotante no quita espacio al mapa',()=>{
  const {resize,stage,$,renders}=setup(true,true,ctx=>{
   ctx.app.getBoundingClientRect=()=>({bottom:600});
-  ctx.net.center={y:270};
+  Object.assign(ctx.net,{w:1024,h:600,center:{y:270}});
  });
  const video=$('youtubeDock'),dock=$('transportDock');
  video.hidden=false;
@@ -372,17 +375,16 @@ test('Una altura residual del visor flotante no reserva espacio ni anima el cent
  dock.offsetHeight=250;
  dock.getBoundingClientRect=()=>({top:350});
  resize(1024,600);
- assert.equal(stage.style['--player-shift'],'-113px');
+ assert.equal(stage.style.bottom,'250px');
  assert(stage.classList.contains('compactFocus'));
- assert(stage.classList.contains('playerOverlap'));
  dock.getBoundingClientRect=()=>assert.fail('La ventana flotante no participa en el centrado');
  for(const mode of ['detached','floating']){
   video.classList.add(mode);
   for(const height of [27,218,400]){
    dock.offsetHeight=height;
    resize(1024,600);
-   assert.equal(stage.style['--player-shift'],undefined);
-   for(const name of ['compactFocus','tinyFocus','playerOverlap'])assert(!stage.classList.contains(name));
+   assert.equal(stage.style.bottom,'');
+   for(const name of ['compactFocus','tinyFocus'])assert(!stage.classList.contains(name));
   }
   video.classList.remove(mode);
  }
@@ -391,7 +393,7 @@ test('Una altura residual del visor flotante no reserva espacio ni anima el cent
  video.hidden=false;
  $('youtubeFrame').querySelector=()=>null;
  resize(1024,600);
- assert.deepEqual(renders,[]);
+ assert.equal(renders.length,2);
 });
 
 test('La altura libre determina si el título necesita una sola fila junto al video',()=>{
@@ -421,12 +423,22 @@ test('Solo se descuenta la parte de un reproductor integrado que cubre el mapa',
   $(id).offsetHeight=152;
   bar.getBoundingClientRect=()=>({top:498});
   resize(1024,720);
-  assert.equal(stage.style['--player-shift'],'-126px');
+  assert.equal(stage.style.bottom,'280px');
   bar.getBoundingClientRect=()=>({top:778});
   resize(393,720);
-  assert.equal(stage.style['--player-shift'],undefined);
+  assert.equal(stage.style.bottom,'');
   $(id).offsetHeight=0;
  }
+ bar.classList.add('withSong');
+ bar.hidden=false;
+ bar.getBoundingClientRect=()=>({top:674});
+ bar.offsetHeight=90;
+ resize(1024,720);
+ assert.equal(stage.style.bottom,'104px');
+ bar.offsetHeight=0;
+ bar.getBoundingClientRect=()=>({top:0});
+ resize(1024,720);
+ assert.equal(stage.style.bottom,'');
 });
 
 // La misma portada emite pointerup, pointerleave y después un clic de

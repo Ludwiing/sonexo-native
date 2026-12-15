@@ -21,14 +21,21 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='0')fit();
 });
 countVisit();
-let restoredPlayback;
-startChart(()=>restoredPlayback=playbackReload.restore());
 const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
+let restoredPlayback;
+startChart(()=>{
+ restoredPlayback=playbackReload.restore();
+ // Una guía ya tiene destino. Evitar sortear y guardar otra canción de portada.
+ return restoredPlayback||!shortGalaxy&&openGuideExample();
+});
 // Los retornos de autorización pueden limpiar la URL al recuperar la sesión.
 const autoplayHome=!restoredPlayback&&!shortGalaxy&&!location.hash&&!profileSession.signIn&&
  !/[?&](?:code|state|error|access_token)=/.test(location.search);
-if(!restoredPlayback&&!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
-window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
+if(!restoredPlayback&&!shortGalaxy)galaxies.fromUrl();
+window.addEventListener('hashchange',()=>{
+ if(galaxies.fromUrl())followServiceSelection(cur);
+ else openGuideExample();
+});
 restoreService();
 resumeTransfer();
 automaticVideo.start();
@@ -36,23 +43,27 @@ if(restoredPlayback)playbackReload.resume(restoredPlayback);
 else if(shortGalaxy)galaxies.fromShortLink();
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
-// Solo las búsquedas de las guías pueden iniciarse desde un fragmento.
+// Resolver solo los ejemplos publicados, con su edición exacta del catálogo local.
 function openGuideExample(){
  if(location.search||!location.hash)return;
  const example=new Map([
-  ['#ejemplo=obsesion',['Obsesión Aventura']],
-  ['#ejemplo=blinding-lights',['Blinding Lights The Weeknd']],
-  ['#ejemplo=bachata-rosa',['Bachata Rosa Juan Luis Guerra']],
-  ['#ejemplo=ojitos-lindos',['Ojitos Lindos Bad Bunny']],
-  ['#ejemplo=aventura',['Aventura','artists']],
-  ['#ejemplo=the-weeknd',['The Weeknd','artists']],
-  ['#ejemplo=bachata',['Bachata','genres']]
+  ['#ejemplo=obsesion',['211280098','Obsesión']],
+  ['#ejemplo=blinding-lights',['1499385848','Blinding Lights']],
+  ['#ejemplo=bachata-rosa',['19468976','Bachata Rosa']],
+  ['#ejemplo=ojitos-lindos',['1622045624','Ojitos Lindos']],
+  ['#ejemplo=aventura',['artists','aventura']],
+  ['#ejemplo=the-weeknd',['artists','the weeknd']],
+  ['#ejemplo=bachata',['genres','bachata']]
  ]).get(location.hash);
  if(!example)return;
- const [term,kind]=example;
- if(kind)enterNetwork(kind,'');
- query.value=term;
- openMusicSearch();
+ const [target,key]=example;
+ if(target==='artists'||target==='genres')enterNetwork(target,key);
+ else{
+  const album=byId.get(target);
+  if(!album?.tracks.includes(key))return;
+  go(item(album,key),true,null,false,null,true);
+ }
+ return true;
 }
 
 // Medir solo la portada. La URL puede cambiar mientras se cargan los scripts

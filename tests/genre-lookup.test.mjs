@@ -40,6 +40,7 @@ function setup(reply,language='es',directory=()=>[]){
    bindNetworkActions(graph.atlas);
   }
   return {select:key=>draw({kind:'genres',key},1280),resize:()=>draw(graph.atlas.step,390),
+   option:term=>networkOption(networkChoices('genres',graph.atlas.net,term)[0],0),
    close(){panelVersion++;panel.innerHTML=''}};
  `)(...Object.values(env));
  return {...api,graph,panel,$,queries,genres,open:()=>$('openEntityTracks').onclick()};
@@ -149,12 +150,48 @@ test('Amplía un género con catálogo local, conserva el filtro y elimina edici
  assert.deepEqual(genres,['rock']);
  assert.equal(queries.length,1);
  assert.equal(graph.root.artist,(local+2)+' canciones');
- assert.equal($('networkCount').textContent,'1 canción');
+ assert.equal($('networkCount').textContent,'1 de '+graph.root.artist);
  assert.match($('networkTracks').innerHTML,/Norte/);
  assert.doesNotMatch($('networkTracks').innerHTML,/Las luces/);
  assert.match($('genreSources').textContent,/ListenBrainz/);
  field.value='';field.oninput();
  assert.equal($('networkCount').textContent,graph.root.artist);
+});
+
+test('Bachata mantiene un único recuento en mapa, búsqueda abierta y panel al llegar cada catálogo',async()=>{
+ let send;
+ const wait=new Promise(resolve=>{send=resolve});
+ const wrong={...recording('SAOKO','bachata'),'artist-credit':[{name:'ROSALÍA'}],
+  releases:[{title:'MOTOMAMI',id:'12345678-1234-1234-1234-123456789abe'}]};
+ const {select,option,open,graph,resize,$}=setup(()=>({recordings:[wrong,recording('Nueva','bachata')]}),'es',()=>wait);
+ select('');
+ assert.match(option('bachata'),/canciones en la sesión/);
+ select('bachata');
+ const local=graph.atlas.node.tracks.length,done=open();
+ const check=n=>{
+  const label=n+' canciones';
+  assert.equal(graph.root.artist,label);
+  assert.equal($('networkCount').textContent,label);
+  assert.equal($('genreCount-bachata').textContent,label);
+  assert(option('bachata').includes('<small id="genreCount-bachata">'+label+'</small>'));
+ };
+ check(local);
+ await graph.atlas.step.genre.first;
+ check(local+1);
+ resize();
+ send([{...remote[0],artistName:'Rosalía',trackName:'BIZCOCHITO',primaryGenreName:'Bachata'},
+  {...remote[1],artist:'Juan Luis Guerra',title:'La Bilirrubina'},
+  {...remote[0],collectionId:151,artistName:'Otra voz',trackName:'BIZCOCHITO',primaryGenreName:'Bachata'}]);
+ await done;
+ check(local+2);
+ const tracks=graph.atlas.node.tracks;
+ assert.deepEqual(tracks.filter(v=>v.t==='BIZCOCHITO').map(v=>v.artist),['Otra voz']);
+ assert(!tracks.some(v=>v.t==='SAOKO'||v.t==='La Bilirrubina'));
+ select('');
+ assert(option('bachata').includes((local+2)+' canciones en la sesión'));
+ select('bachata');
+ await graph.atlas.step.genreLookup;
+ check(local+2);
 });
 
 test('Las listas externas se pueden abrir aunque MusicBrainz siga pendiente y después falle',async()=>{

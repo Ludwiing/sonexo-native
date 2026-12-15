@@ -50,6 +50,9 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
   z-index: 1420;
 }
 
+/* Las ramas que cruzan el centro al girar dejan accesible «Canciones». */
+#plane.spaceView .node.entity.center { z-index: 2500 }
+
 #plane.spaceView .node.on,
 #plane.spaceView .node:focus-within {
   opacity: 1;

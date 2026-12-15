@@ -51,7 +51,7 @@ function phoneGeometry(w,h,n){
  if(count===6)pair(cy,side,width);
  return {cx,cy,size,label,spots,orbit:spots.length?{count,high,low}:null};
 }
-// En escritorio las barras se superponen al mapa.
+// En escritorio el alto ya descuenta el espacio ocupado por el reproductor.
 function geometry(w,h,n){
  if(phoneMap(w,h))return phoneGeometry(w,h,n);
  const short=h<430,tablet=w<900;
@@ -67,7 +67,8 @@ function geometry(w,h,n){
   spec.size=Math.round(Math.min(w*.172,h*.218,151));spec.cy=h*.421;spec.label=w*.29;
   const high=Math.max(79+s*.55,h*.214),low=h-(innerHeight<=620?108:126)-s*.52;
   pts=[[w*.275,high,1],[w*.725,high-3,1.04],[w*.112,h*.466,.93],[w*.888,h*.473,.97],[w*.262,low,1.01],[w*.738,low-3,1.02]];
-  if(h<553)pts.splice(2,2);
+  // En un portátil aún caben las dos portadas laterales al acoplar el video.
+  if(h<553&&w<1100)pts.splice(2,2);
  }else{
   s=Math.floor(Math.min(h*.126,w*.091,128));width=Math.min(w*.175,228);
   const upper=Math.max(h*.182,(tablet?65:77)+s*.56),lower=Math.min(.761*h,h-121-s*.52);

@@ -1,6 +1,8 @@
 function trackline(a,t,i,v){
  const bpm=a.tempos?.[i],duration=a.durations?.[i]||'';
- return '<button class="trackrow '+(v.t===t?'sel':'')+'" data-track="'+i+'"><span>'+String(i+1).padStart(2,'0')+'</span><b>'+esc(t)+'</b>'+(bpm?'<em>'+bpm+' BPM</em>':duration?'<em>'+esc(duration)+'</em>':'')+ic('map')+'</button>'
+ const year=releaseYear(a,t);
+ const details=[year&&year!==a.year?year:'',bpm?bpm+' BPM':duration].filter(Boolean).join(' · ');
+ return '<button class="trackrow '+(v.t===t?'sel':'')+'" data-track="'+i+'"><span>'+String(i+1).padStart(2,'0')+'</span><b>'+esc(t)+'</b>'+(details?'<em>'+esc(details)+'</em>':'')+ic('map')+'</button>'
 }
 function openRecord(v,stage='open'){
  const a=v.a,fetching=!a.complete&&stage!=='failed',onMap=!cur.t&&cur.a.id===a.id;

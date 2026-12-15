@@ -67,6 +67,19 @@ test('El lookup solo devuelve canciones de la edición solicitada con su posici�
   assert.equal(endpoint.searchParams.get('limit'), '200');
 });
 
+test('El lookup móvil conserva la fecha de la recopilación aparte de cada canción', async t => {
+  const release = {wrapperType: 'collection', collectionName: 'The Platinum Collection',
+    collectionId: 6781080933, artistName: 'Queen', releaseDate: '2000-01-01T00:00:00Z'};
+  const track = {kind: 'song', trackName: 'Another One Bites The Dust', trackId: 6781080935,
+    artistName: 'Queen', collectionName: release.collectionName, collectionId: release.collectionId,
+    releaseDate: '1980-06-30T12:00:00Z'};
+  t.mock.method(globalThis, 'fetch', async () => rows(
+    {...release, collectionId: 100, releaseDate: '1977'}, track, release
+  ));
+  const res = await request('id=' + release.collectionId);
+  assert.deepEqual(res.data.results, [{...track, collectionReleaseDate: release.releaseDate}]);
+});
+
 test('Descarta errores, resultados vacíos y respuestas excesivas sin guardarlos', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => rows());
   assert.deepEqual((await request('term=Drake')).data, {results: []});

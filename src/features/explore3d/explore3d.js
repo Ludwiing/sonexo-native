@@ -70,7 +70,9 @@ function orbitLayer(net,depth){
  // tercera o quinta rama no pasa por el título ni por los controles.
  const phone=!depth&&net.g?.orbit;
  const shortDisc=album&&net.g?.shortDisc;
- const count=phone?.count||entries.length,step=Math.PI*2/Math.max(1,count);
+ // Repartir tres ramas entre las diagonales evita que la tercera quede
+ // sobre el botón «Canciones» o encima del título de la referencia.
+ const count=phone?.count||(!depth&&!album&&entries.length===3?4:entries.length),step=Math.PI*2/Math.max(1,count);
  const mobile=w<=680,short=h<460;
  // Conservar la franja de búsqueda y los controles del reproductor.
  let rx=Math.max(w*.28,w/2-Math.max(w*(depth?.052:.087),maxCover*.51+(mobile?8:30)));

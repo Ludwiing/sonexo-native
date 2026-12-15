@@ -82,7 +82,7 @@ async function refreshAffinity(){
    group?.animate?.([{opacity:.15},{opacity:1}],{duration:320,easing:'ease-out'});
   }
   const message=count===1?tr('1 canción nueva','1 new song'):count+tr(' canciones nuevas',' new songs');
-  $('live').textContent='Shuffle Affinity. '+message+tr(' para ',' for ')+seed.title+'.';
+  $('live').textContent=tr('Mezclar afinidades. ','Shuffle Affinity. ')+message+tr(' para ',' for ')+seed.title+'.';
   notify(message+tr(' para «',' for “')+seed.title+tr('»','”'),2200);
  }finally{
   if(pendingShuffle===id){

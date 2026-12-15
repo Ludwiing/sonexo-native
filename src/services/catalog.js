@@ -152,6 +152,8 @@ async function fetchTracks(a){
   const list=await apple('lookup',{id:a.id,entity:'song',limit:200});
   const arr=list.filter(x=>x.kind==='song'&&x.trackName&&String(x.collectionId)===a.id).sort((l,r)=>l.discNumber-r.discNumber||l.trackNumber-r.trackNumber);
   if(!arr.length)throw Error('missing');
+  const collection=list.find(x=>x.wrapperType==='collection'&&String(x.collectionId)===a.id);
+  if(collection)fromStore(collection);
   for(const t of arr){
     if(t.trackId===1775741899) t.trackName='Last Christmas';
     fromStore(t);

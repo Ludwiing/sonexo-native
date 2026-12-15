@@ -13,6 +13,7 @@ const englishMusicTerms={
  'bachata romántica':'romantic bachata','bachata urbana':'urban bachata',
  'baile':'dance','bajo':'bass','bajo melódico':'melodic bass','balada':'ballad',
  'campanas':'bells','coros':'backing vocals','desarrollo progresivo':'gradual build',
+ 'dembow dominicano':'Dominican dembow',
  'electrónica':'electronic','guitarra rítmica':'rhythm guitar','guitarras':'guitars',
  'melancolía':'melancholy','música latina':'Latin music','música navideña':'Christmas music',
  'música tropical':'tropical music','música urbana':'urban music','otros':'other',

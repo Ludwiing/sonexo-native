@@ -50,8 +50,10 @@ test('El selector actualiza la interfaz y vuelve a modo automático conservando 
 test('Todos los textos y etiquetas del HTML inicial tienen traducción o son nombres propios',()=>{
  const {interfaceText}=setup('es',{});
  const html=read('index.html').split('<body>')[1];
+ assert.match(html,/id="shuffleAffinity"\s+aria-label="Mezclar afinidades"/);
+ assert.equal(interfaceText['Mezclar afinidades'],'Shuffle Affinity');
  const texts=[...html.matchAll(/>([^<>]+)</g)].map(x=>x[1].trim());
  const labels=[...html.matchAll(/(?:aria-label|title|placeholder)="([^"]+)"/g)].map(x=>x[1]);
- const brands=['sonexo','Everything sounds connected.','Español','English','ES','3D','Shuffle Affinity','YouTube ↗','Apple Music','Spotify','YouTube','SoundCloud'];
+ const brands=['sonexo','Everything sounds connected.','Español','English','ES','3D','YouTube ↗','Apple Music','Spotify','YouTube','SoundCloud'];
  for(const label of [...texts,...labels])if(/[A-Za-z]/.test(label)&&!brands.includes(label))assert.ok(interfaceText[label],label);
 });

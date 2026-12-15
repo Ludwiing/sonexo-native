@@ -20,7 +20,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  if(push)trail[at].suggested=false;
  cur=v;const id=++renderId;mode=disc?'tracks':'style';suggestionCache=null;
  recent=[v,...recent.filter(x=>x.id!==v.id)].slice(0,50);save('recent',recent.map(pack));
- const view=!push&&views[at],sameSize=view&&view.w===app.clientWidth&&view.h===app.clientHeight;
+ const view=!push&&views[at],sameSize=view&&view.w===app.clientWidth&&view.h===($('stage').clientHeight||app.clientHeight);
  const refreshLyrics=view&&view.weights===weights&&v.t&&!disc&&!trail[at]?.atlas&&
   typeof lyricRevision==='function'&&(weights.lyrics||affinityLanguage!=='any')&&view.lyricsRevision!==lyricRevision();
  const stored=sameSize&&view.weights===weights&&!refreshLyrics&&view.net;

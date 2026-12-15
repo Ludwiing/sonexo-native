@@ -1609,3 +1609,113 @@ test('Recargar distingue la pausa del oyente de la pausa automática al ocultars
  p.state(2);document.hidden=true;listeners.visibilitychange();assert(!api.reloadPlaying);
  api.stop();assert(!api.reloadPlaying);
 });
+
+function pipFixture(){
+ const f=setup(),{window,document}=f;
+ let calls=0;
+ const win={YT:window.YT,addEventListener(){},setTimeout(){},close(){this.closed=true},
+  document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
+ window.documentPictureInPicture={requestWindow:async()=>{calls++;return win}};
+ return {...f,win,requests:()=>calls};
+}
+
+test('Al cambiar de aplicación se pide PiP incluso si el navegador no emite la acción multimedia',async()=>{
+ const {api,callbacks,players,win,document,listeners,requests,$,timers}=pipFixture();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ document.hidden=true;listeners.visibilitychange();await flush();
+ assert.equal(requests(),1);
+ assert.equal($('youtubePip')['aria-pressed'],'true');
+ assert.equal(p.calls.at(-1),'pause');
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();
+ assert.deepEqual(mini.calls,['play']);
+ mini.state(1);mini.getCurrentTime=()=>93;
+ document.hidden=false;listeners.visibilitychange();
+ assert(win.closed);
+ assert.equal($('youtubePip')['aria-pressed'],'false');
+ assert.deepEqual(p.calls.slice(-2),[[93,true],'play']);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('PiP manual mantiene progreso, pausa, controles y enlaces en la ventana activa',async()=>{
+ const {api,callbacks,players,events,win,document,listeners,requests,$,timers}=pipFixture();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ await $('youtubePip').onclick();
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();mini.getCurrentTime=()=>81;mini.state(1);
+ p.state(2); // Llega tarde la pausa del visor de la página.
+ assert.deepEqual(events.at(-1),['progress',81/240,240]);
+ document.hidden=true;listeners.visibilitychange();
+ assert.equal(api.lastVideo().time,81);
+ document.hidden=false;listeners.visibilitychange();
+ assert.equal(requests(),1);assert(!win.closed);
+ api.pause();mini.state(2);
+ assert.equal(events.at(-1)[0],'pause');
+ api.resumeAudio();mini.state(1);
+ assert.deepEqual(mini.calls,['play','pause','play']);
+ assert(!win.closed);
+ mini.getCurrentTime=()=>103;
+ $('youtubeOpen').onclick();
+ assert.equal($('youtubeOpen').href,watch(video)+'&t=103s');
+ assert.equal(mini.calls.at(-1),'pause');
+ await $('youtubePip').onclick();
+ assert(win.closed);
+ assert.deepEqual(p.calls.slice(-2),['pause',[103,true]]);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Activar el sonido en PiP no reinicia el video de la pestaña',async()=>{
+ const {api,callbacks,players,win,$}=pipFixture();
+ await api.play(track,callbacks);
+ const [p]=players;p.ready();p.state(1);
+ await $('youtubePip').onclick();
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();
+ let muted=true;
+ mini.isMuted=()=>muted;
+ mini.unMute=()=>{muted=false};
+ mini.state(1);
+ assert.equal($('youtubeSound').hidden,false);
+ $('youtubeSound').onclick();
+ assert(!muted);
+ assert.equal(p.calls.at(-1),'pause');
+ api.stop();
+});
+
+test('Una pausa o el regreso a la pestaña invalidan la apertura automática pendiente',async()=>{
+ for(const action of ['pause','return','stop','alreadyPaused']){
+  const {api,callbacks,players,document,listeners,window,win}=pipFixture();
+  let resolve;
+  window.documentPictureInPicture.requestWindow=()=>new Promise(r=>resolve=r);
+  await api.play(track,callbacks);
+  const [p]=players;p.ready();p.state(1);
+  if(action==='alreadyPaused')api.pause();
+  document.hidden=true;listeners.visibilitychange();
+  if(action==='alreadyPaused')assert.equal(resolve,undefined);
+  if(action==='pause')api.pause();
+  if(action==='stop')api.stop();
+  if(action==='return'){document.hidden=false;listeners.visibilitychange()}
+  if(resolve){resolve(win);await flush();assert(win.closed)}
+  assert.equal(win.onYouTubeIframeAPIReady,undefined);
+  if(document.hidden){document.hidden=false;listeners.visibilitychange()}
+  assert.equal(p.calls.at(-1),action==='return'?'play':action==='stop'?'destroy':'pause');
+  api.stop();
+ }
+});
+
+test('Si el permiso automático falla se conserva el punto y se respeta una pausa explícita',async()=>{
+ for(const paused of [true,false]){
+  const {api,callbacks,players,document,listeners,window,$}=pipFixture();
+  window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
+  await api.play(track,callbacks);
+  const [p]=players;p.ready();p.state(1);
+  document.hidden=true;listeners.visibilitychange();await flush();
+  assert.equal(api.lastVideo().time,60);assert(!$('pipGuide').open);
+  if(paused)api.pause();
+  document.hidden=false;listeners.visibilitychange();
+  assert.equal(p.calls.at(-1),paused?'pause':'play');
+  api.stop();
+ }
+});

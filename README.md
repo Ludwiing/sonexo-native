@@ -41,7 +41,7 @@ Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6
 | [Buscar canciones similares](https://www.sonexo.app/canciones-similares) | [Find similar songs](https://www.sonexo.app/en/find-similar-songs) |
 | [Explorar artistas similares](https://www.sonexo.app/artistas-similares) | [Explore similar artists](https://www.sonexo.app/en/similar-artists) |
 
-Las guías se pueden leer sin JavaScript. Los ejemplos abren una búsqueda en la app. La compilación genera el HTML y el [sitemap](https://www.sonexo.app/sitemap.xml) a partir de [las mismas rutas](guides/content.mjs).
+Las guías se pueden leer sin JavaScript. Los ejemplos abren directamente el mapa de la canción, el artista o el género en la app. La compilación genera el HTML y el [sitemap](https://www.sonexo.app/sitemap.xml) a partir de [las mismas rutas](guides/content.mjs).
 
 ## Idioma y navegación
 
@@ -158,7 +158,7 @@ Para añadir Google a una cuenta existente, inicia sesión con tu método habitu
 4. Las conexiones directas más afines ocupan los lugares más próximos al centro en la vista frontal. Cuanto mayor es la afinidad, más grueso y visible es el enlace. Al alejar el mapa se afina para reducir los cruces visuales. Al pasar el cursor, usar Tab o tocar una canción indirecta puedes consultar la afinidad con el centro y con la canción de su rama. La estrella y la línea dorada identifican la mejor conexión directa. Si ninguna canción cumple todos los requisitos de la estrella llena, la mejor opción disponible se marca con una estrella de contorno. Pulsa **Mayor afinidad** para ver los motivos y hasta cinco alternativas con sus porcentajes.
 5. En **Comparar**, elige dos canciones o dos álbumes. Puedes cambiar ambos títulos. Los resultados se separan por criterio y muestran cuántos intervienen. Ajusta su importancia con el botón de controles del mapa.
 6. Pulsa ▶ para escuchar. En un álbum sigue el orden del disco. **Playlist similar** prepara hasta 15 pistas con su porcentaje respecto al título de partida, evita duplicados, permite quitar canciones y cambiar el nombre. La última selección queda en **Guardados**.
-7. Con una canción en el centro, pulsa **Shuffle Affinity** para renovar las recomendaciones sin interrumpir la reproducción. También está en el menú del celular. La mezcla favorece las canciones afines que todavía no has visto y la variedad de artistas. Conserva la canción central, el origen y los pesos elegidos. Cambia la selección mediante un sorteo ponderado, sin reentrenar un modelo ni alterar las puntuaciones. **Restaurar afinidad** recupera las conexiones originales incluso después de varias mezclas. **Mapa anterior** retrocede una mezcla. En el celular también puedes restaurar desde **Más opciones**.
+7. Con una canción en el centro, pulsa **Mezclar afinidades** para renovar las recomendaciones sin interrumpir la reproducción. También está en el menú del celular. La mezcla favorece las canciones afines que todavía no has visto y la variedad de artistas. Conserva la canción central, el origen y los pesos elegidos. Cambia la selección mediante un sorteo ponderado, sin reentrenar un modelo ni alterar las puntuaciones. **Restaurar afinidad** recupera las conexiones originales incluso después de varias mezclas. **Mapa anterior** retrocede una mezcla. En el celular también puedes restaurar desde **Más opciones**.
 8. Activa **∞ Affinity Loop** para que cada pista sea el punto de partida del salto siguiente. Sonexo prioriza las conexiones directas con varios criterios en común. Si solo quedan coincidencias de un criterio, la estrella de contorno indica la siguiente canción. Se excluyen el origen, las pistas ya programadas en esa sesión y sus otras versiones. Cuando se agotan las ramas visibles se amplía la búsqueda. El recorrido termina si no hay más candidatas o tras diez fallos seguidos. Puedes pausar, avanzar, retroceder entre las últimas 80 canciones o desactivar el recorrido. Las exclusiones duran toda la sesión.
 9. Para elegir el próximo salto, pasa el cursor por otra portada del mapa o tócala una vez y pulsa **Siguiente en cola**. Con el teclado, enfoca la portada y pulsa **Mayús + Intro**. La canción actual sigue sonando. Cuando termine, se reproducirá la elegida y Affinity Loop buscará la siguiente a partir de ella. Puedes sustituir la elección o pulsar **×** en la fila dorada del reproductor para volver al modo automático. Si escuchas una pista suelta, **Siguiente en Affinity Loop** activa el recorrido. En un álbum o playlist de varias pistas, activa **∞** primero para salir del orden de la lista.
 
@@ -272,7 +272,7 @@ Para comparar etiquetas se usa el coeficiente de Sørensen-Dice. Se duplica el n
 
 El componente de estilo combina un 53 % de las etiquetas del disco y un 47 % del perfil de la pista cuando ambos son comparables. Si solo hay perfiles comparables, usa esos perfiles. Si solo se pueden comparar etiquetas, usa su valor completo cuando ambas pistas carecen de perfil y el 65 % si solo una lo tiene. La similitud final de estilo es el 90 % de esa base más 0,10 si coincide el artista. El artista por sí solo no aporta un valor cuando falta la base.
 
-Los pesos son relativos. Duplicarlos todos sin superar el límite deja intacto el porcentaje. En [Ajustar afinidad](src/features/settings/affinity.js), elige un perfil o mueve un control para pasar a **Manual**. Un peso de cero desactiva el criterio. Debe quedar al menos uno activo. Los cambios de pesos se guardan al pulsar **Aplicar al mapa**. **Restablecer** recupera el perfil **Original** en el panel. **Restaurar afinidad** recupera la selección anterior a Shuffle Affinity.
+Los pesos son relativos. Duplicarlos todos sin superar el límite deja intacto el porcentaje. En [Ajustar afinidad](src/features/settings/affinity.js), elige un perfil o mueve un control para pasar a **Manual**. Un peso de cero desactiva el criterio. Debe quedar al menos uno activo. Los cambios de pesos se guardan al pulsar **Aplicar al mapa**. **Restablecer** recupera el perfil **Original** en el panel. **Restaurar afinidad** recupera la selección anterior a Mezclar afinidades.
 
 | Perfil | Estilo | Género | Tempo | Letra | Época | Acordes | Progresión | Estructura |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -410,7 +410,7 @@ Para comparar dos artistas, Sonexo toma hasta seis canciones de cada uno, altern
 
 La explicación muestra rasgos compartidos de la mejor pareja. En **Artistas**, la estrella requiere una media mínima de 50 % y al menos dos criterios musicales en esa pareja, sin contar la época. El detalle da acceso al artista y hasta cinco alternativas. El resultado puede cambiar al incorporar más pistas.
 
-### Shuffle Affinity y restauración
+### Mezclar afinidades y restauración
 
 [El selector aleatorio](src/core/shuffle-affinity.js) descarta la canción inicial, su álbum, el origen y las entradas sin relación musical. Recorre el catálogo incluido y una parte acotada del catálogo consultado en la sesión. Si necesita alternativas, [el controlador](src/features/map/shuffle.js) puede consultar ListenBrainz y recalcular las candidaturas con los mismos criterios.
 
@@ -536,11 +536,11 @@ Si hay resultados, se inicia el primer video disponible, incluso si el título o
 
 En escritorio, YouTube ocupa el lado izquierdo del reproductor en lugar de la portada. **Separar video** abre una ventana flotante que puedes mover con el asa. **Acoplar al reproductor** devuelve el video a la barra. Ambos modos conservan el mismo visor, su posición de reproducción y los [200 × 200 píxeles mínimos](https://developers.google.com/youtube/iframe_api_reference#Requirements).
 
-En móvil, el video sustituye a la portada al iniciar la reproducción. Pulsa **Ampliar** debajo del video para verlo en grande y acceder a las demás opciones. Pulsa **Minimizar video** para devolverlo a la barra. Cambiar de tamaño conserva el avance y el volumen. Al cerrar un panel temporal, el visor recupera su posición.
+En móvil, el video sustituye a la portada al iniciar la reproducción. Debajo del video, pulsa **Ampliar video** para verlo en grande o **Imagen en imagen** para seguir viéndolo al cambiar de aplicación si tu dispositivo lo permite. Pulsa **Minimizar video** para devolverlo a la barra. Cambiar de tamaño conserva el avance y el volumen. Al cerrar un panel temporal, el visor recupera su posición.
 
 En escritorio, **Letra** abre una ventana que puedes arrastrar por el título. Cuando separas el video, la letra se une a él y ambos se mueven juntos. Se cierra con la X, con Escape o al volver a pulsar el botón.
 
-Al cambiar de aplicación, Sonexo pausa el video según las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) e intenta reanudarlo al volver. Para continuar en YouTube, amplía el video y pulsa **Segundo plano ↗** o el enlace junto al reloj.
+Para cambiar de pestaña o aplicación, pulsa **Imagen en imagen** antes de salir. Si el navegador permite abrir la ventana automáticamente, Sonexo también la solicita al ocultar la pestaña. Si el video queda oculto, las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) obligan a pausarlo. Al volver se reanuda solo si estaba sonando. Para continuar en la app de YouTube, pulsa **Segundo plano ↗** o el enlace junto al reloj.
 
 Antes de bloquear el teléfono o salir, toca el enlace **YouTube ↗** junto al reloj. El enlace lleva el identificador del video y el tiempo transcurrido en segundos. Una web que ya está suspendida no puede lanzar otra aplicación de forma fiable. Si el navegador avisó antes de ocultarse, **Tu música** ofrece el último punto guardado.
 
@@ -691,7 +691,7 @@ La licencia del código no concede derechos sobre grabaciones, letras, portadas,
 
 ### Picture-in-Picture de YouTube
 
-Mientras suena un video, los navegadores con Document Picture-in-Picture muestran un botón de ventana flotante. Sonexo atiende la acción automática de Media Session cuando el navegador la autoriza al cambiar de pestaña. La ventana carga el reproductor oficial desde la posición actual y puede haber una breve interrupción. Al volver desde el modo automático se recupera la posición y se respeta la pausa.
+Mientras suena un video, los navegadores con Document Picture-in-Picture muestran un botón de ventana flotante. Sonexo atiende la acción de Media Session y también solicita la ventana al ocultarse la página. [La activación automática en Chrome](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) requiere que el medio se reproduzca en el documento principal. Como YouTube usa un iframe, puede ser necesario pulsar el botón antes de cambiar de pestaña. La ventana carga el reproductor oficial desde la posición actual y puede haber una breve interrupción. Al volver desde el modo automático se recupera la posición y se respeta la pausa.
 
 En iPhone y iPad pulsa **Imagen en imagen → Abrir a pantalla completa**. El [módulo de presentación](src/features/player/picture-in-picture.js) solicita al visor de YouTube [reproducción a pantalla completa](https://developers.google.com/youtube/player_parameters#playsinline) solo para esta pista. El video se recarga desde el segundo actual y puede requerir otro toque en ▶. Si iOS ofrece el botón de imagen en imagen, púlsalo mientras se reproduce. Activa **Iniciar PiP automáticamente** en Ajustes → General → Imagen dentro de otra. La disponibilidad y el inicio al salir dependen de iOS y de YouTube. Sonexo no puede activar directamente el PiP de un video de otro dominio.
 

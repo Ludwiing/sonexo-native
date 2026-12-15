@@ -7,6 +7,9 @@
   --cover-radius: calc(var(--mobile-radius,22px) - var(--cover-inset));
 }
 
+#youtubePip span { display: none }
+#youtubePip[aria-pressed=true] { color: var(--accent); background: #ffffff14 }
+
 /* Antes de reproducir y con el video separado, la portada abarca las dos filas. */
 #player.servicesOnly.withSong:not(.minimized),
 #mediaDock:has(> #youtubeDock[hidden]) + #player.withSong:not(.servicesOnly):has(#playYouTube[aria-current=true]),
@@ -71,6 +74,18 @@
     & #youtubeSound { flex: 0 1 auto; padding-inline: 14px }
     & #youtubeReplace { padding: 0 12px; font-size: 12px; font-weight: 600 }
     & :is(#youtubePip,#youtubeSize) { width: 36px; color: #c6c6cf }
+    @container transport (min-width: 645px) {
+      & #youtubePip {
+        display: flex;
+        width: auto;
+        padding-inline: 10px;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        & span { display: inline }
+      }
+    }
+    & #youtubePip[aria-pressed=true] { color: var(--accent) }
     & :is(#youtubeOpen,#youtubeReplace,#youtubePip,#youtubeSize) {
       height: 36px; border-radius: 18px;
       &:is(:hover,:focus-visible) { background: #ffffff14 }
@@ -94,6 +109,10 @@
   @media (min-width:1280px) {
     width: min(784px, 100vw - 658px);
   }
+}
+/* Dejar visibles el video y sus controles cuando se muestra un aviso. */
+body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.detached)) #toast {
+  bottom: max(242px, calc(230px + env(safe-area-inset-bottom)));
 }
 /* Con un panel abierto en tableta, dejar espacio para las cinco acciones. */
 @container transport (max-width: 400px) {
@@ -171,12 +190,19 @@
     & #youtubeMaximize .ic { width: 17px; height: 17px }
     & #youtubeDrag { padding: 0; justify-content: center }
     &:is(.inPlayer,:has(#youtubeSound:not([hidden]))) #youtubeDrag { display: none }
-    &.inPlayer #youtubeSound[hidden] ~ #youtubeMaximize::after {
+    &.inPlayer #youtubeSound[hidden] ~ #youtubePip:not([hidden]) {
+      display: grid;
+      height: 100%;
+      min-height: 0;
+      flex: 1;
+      min-width: 0;
+    }
+    &.inPlayer #youtubeSound[hidden] ~ #youtubePip[hidden] ~ #youtubeMaximize::after {
       content: 'Ampliar';
       font-size: 12px;
       font-weight: 600;
     }
-    &.inPlayer #youtubeSound[hidden] ~ #youtubeMaximize:lang(en)::after { content: 'Expand' }
+    &.inPlayer #youtubeSound[hidden] ~ #youtubePip[hidden] ~ #youtubeMaximize:lang(en)::after { content: 'Expand' }
   }
 }
 

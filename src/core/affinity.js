@@ -51,30 +51,44 @@ const genericInstruments=new Set(['guitarras','guitarra','bajo','piano','percusi
 // Una etiqueta general de rock alternativo no equivale a compartir una
 // escena concreta. Usar también las etiquetas de Apple y MusicBrainz.
 const genreProfiles=new WeakMap();
-function genreProfile(a){
- if(!genreProfiles.has(a)){
-  const labels=[...musicalGenres(a),...(a.tags||[])].map(clean);
+function genreProfile(v){
+ const a=v.a,recording=v.t&&(a.storeGenres||a.trackGenres)&&traits(v);
+ const source=recording||a;
+ if(!genreProfiles.has(source)){
+  const labels=recording?[...recording.genre,...recording.tags.map(clean)]:[...musicalGenres(a),...(a.tags||[])].map(clean);
   const metal=labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(t));
   const latinRock=labels.some(t=>/\b(?:rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma)\b/.test(t));
-  genreProfiles.set(a,metal?'metal':latinRock?'latin-rock':'');
+  genreProfiles.set(source,metal?'metal':latinRock?'latin-rock':'');
  }
- return genreProfiles.get(a);
+ return genreProfiles.get(source);
 }
 function genreCompatible(v,w){
- return weights.genre<70||!v?.a||!w?.a||genreProfile(v.a)===genreProfile(w.a);
+ return weights.genre<70||!v?.a||!w?.a||genreProfile(v)===genreProfile(w);
 }
 // El catálogo de Apple y el árbol de géneros usan nombres distintos
 // para la misma familia. Conservar la etiqueta original en la ficha.
 function affinityGenre(label){
  const key=clean(label);
+ if(key==='tropical music'||/^salsa (?:(?:and|y) )?tropical$/.test(key))return 'musica tropical';
+ if(key==='latin pop'||key==='pop in spanish'||key==='pop en espanol')return 'pop latino';
+ if(key==='latin'||key==='latino'||key==='latin music')return 'musica latina';
  return key==='urbano latino'||key==='latin urban'?'musica urbana':key;
 }
 function traits(v){
- if(v.features)return v.features;
- const genre=unique(musicalGenres(v.a).map(affinityGenre));
- const themes=lyricalThemes(v.a,v.t);
- const tags=v.a.tags.filter(t=>t&&t!=='otros'&&!genre.includes(affinityGenre(t)));
- return v.features={genre,themes,tags,who:clean(v.artist)};
+ const a=v.a,title=v.t&&(a.storeGenres||a.trackGenres)?clean(v.t):'';
+ const store=a.storeGenres?.[title],recording=a.trackGenres?.[title];
+ if(v.features&&v.features.store===store&&v.features.recording===recording)return v.features;
+ const labels=musicalGenres(a,v.t),genre=unique(labels.map(affinityGenre));
+ const themes=lyricalThemes(a,v.t);
+ // Las copias del historial pueden incluir etiquetas inferidas con reglas
+ // antiguas. Recalcularlas desde la categoría publicada para esta pista.
+ const inferred=a.origin==='apple'&&!a.profileGenres&&!!a.storeGenre;
+ const styles=inferred?(typeof storeStyles==='function'?storeStyles(labels[0]):[]):a.tags;
+ // En un disco mixto, los géneros de otras pistas tampoco cuentan como estilo.
+ const excluded=v.t?[...genre,...musicalGenres(a).map(affinityGenre)]:genre;
+ const tags=styles.filter(t=>t&&t!=='otros'&&!excluded.includes(affinityGenre(t)));
+ const regional=genre.length===1&&genre[0]==='musica latina';
+ return v.features={genre,themes,tags,regional,inferred,store,recording,who:clean(v.artist)};
 }
 function dice(a,b,common){
  if(!a.length||!b.length)return null;
@@ -111,7 +125,8 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  const measured=words==null&&v.t&&w.t&&(details||weights.lyrics)&&typeof compareLyrics==='function'
   ?compareLyrics(v,w):null;
  words??=measured;
- const years=v.a.year&&w.a.year?Math.abs(v.a.year-w.a.year):null;
+ const yearV=releaseYear(v.a,v.t),yearW=releaseYear(w.a,w.t);
+ const years=yearV&&yearW?Math.abs(yearV-yearW):null;
  const dt=v.bpm&&w.bpm?Math.abs(v.bpm-w.bpm):null;
  const musical=harmony.compare(v,w);
  const values={
@@ -122,10 +137,12 @@ function evaluateMatch(v,w,details,words,scoreOnly){
   lyrics:words??themeSimilarity,
   chords:musical.chords,progression:musical.progression,structure:musical.structure
  };
- // Entre géneros distintos un instrumento genérico compartido aporta
- // poca evidencia de estilo. Conservarlo como último recurso en discos largos.
- if(weights.genre>=70&&values.genre===0&&styles>0&&!(instrument>0)&&!same&&
-    !a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)))values.style*=.25;
+ // Una etiqueta genérica inferida de la tienda no basta por sí sola para
+ // conectar géneros diferentes. El comparador conserva su aporte reducido.
+ const inferred=a.inferred||b.inferred;
+ const genericStyle=weights.genre>=70&&values.genre===0&&styles>0&&!(instrument>0)&&!same&&
+    !a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)&&!(inferred&&t==='tropical'));
+ if(genericStyle)values.style*=.25;
  let sum=0,mass=0;
  for(const k in values){
   if(values[k]==null||!weights[k])continue;
@@ -135,15 +152,17 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  const chordMatch=weights.chords&&values.chords>=.5;
  const progressionMatch=weights.progression&&values.progression>=.5;
  const formMatch=weights.structure&&values.structure>=.6;
- const styleMatch=weights.style&&(styles>0||instrument>0);
+ const styleMatch=weights.style&&(styles>0||instrument>0)&&!(inferred&&genericStyle);
  const genreMatch=weights.genre&&values.genre>0;
  const lyricsMatch=weights.lyrics&&(words==null?themeSimilarity>0:words>=.4);
  const tempoMatch=weights.tempo&&dt!==null&&dt<=10;
  const eraMatch=weights.era&&years!==null&&years<=5;
- const aligned=genreCompatible(v,w)&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch||lyricsMatch||tempoMatch
+ // Con el filtro de género alto, «Latin» por sí solo no vincula artistas.
+ const regionalOnly=weights.genre>=70&&!same&&(a.regional||b.regional);
+ const aligned=genreCompatible(v,w)&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch&&!regionalOnly||lyricsMatch||tempoMatch
   ||weights.style&&same&&style!=null||eraMatch&&!(weights.style||weights.lyrics||weights.genre));
  if(scoreOnly)return score>0&&aligned?score:0;
- const displayGenre=()=>musicalGenres(v.a).filter(tag=>genre.includes(affinityGenre(tag)));
+ const displayGenre=()=>musicalGenres(v.a,v.t).filter(tag=>genre.includes(affinityGenre(tag)));
  // Contar una sola vez cada control activo. Ni el artista ni los nombres
  // de proveedores son pruebas adicionales de similitud musical.
  const criteria=[];
@@ -227,21 +246,21 @@ function rankNeighbors(v,max){
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
- const result=r.concat(rest);
+ const extra=[];
  function append(row){
   const key=affinityKey(row.v);
   if(seenTitles.has(key))return false;
-  seenTitles.add(key);result.push(row);return true;
+  seenTitles.add(key);extra.push(row);return true;
  }
- // Si hay pocos discos distintos, completar la primera órbita por rondas
- // con otras pistas que ya pasaron los mismos filtros y la misma puntuación.
+ // Tras diversificar artistas, comparar las alternativas de otros discos
+ // con las de los mismos artistas antes de llenar el mapa con vínculos débiles.
  const target=Math.min(8,max);
- for(let i=1;result.length<target&&reserve.length;i++){
+ for(let i=1;r.length+extra.length<target&&reserve.length;i++){
   const round=reserve.map(tracks=>tracks[i]).filter(Boolean);
   if(!round.length)break;
-  for(const m of round.sort(bestFirst))if(append(m)&&result.length>=target)break;
+  for(const m of round.sort(bestFirst))if(append(m)&&r.length+extra.length>=target)break;
  }
- if(v.t&&(v.a.i==null||genreProfile(v.a))&&r.length<4&&result.length<target){
+ if(v.t&&(v.a.i==null||genreProfile(v))&&r.length<4&&r.length+rest.length+extra.length<target){
   let count=0;
   for(const t of v.a.tracks){
    const u=item(v.a,t);
@@ -250,5 +269,5 @@ function rankNeighbors(v,max){
    if(m.linked&&append({...m,reasons:['mismo álbum']})&&++count===3)break;
   }
  }
- return result.slice(0,max);
+ return r.concat(rest.concat(extra).sort(bestFirst)).slice(0,max);
 }

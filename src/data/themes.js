@@ -1,7 +1,7 @@
 // Etiquetas editoriales del catálogo inicial, en el orden de cada edición.
 // Cada cadena representa una pista. La cadena vacía indica que no se asignó
 // un tema, por ejemplo en piezas instrumentales. No se almacenan letras.
-const {lyricalThemes,musicalGenres}=(()=>{
+const {lyricalThemes,musicalGenres,editorialGenres}=(()=>{
  const rows=[
   // Tame Impala · Currents
   ['pop|pop psicodélico|synth pop|indie pop',[
@@ -83,7 +83,7 @@ const {lyricalThemes,musicalGenres}=(()=>{
    'amor|apariencia','amor|declaración de amor','deseo|atracción',''
   ]],
   // Bad Bunny · Un Verano Sin Ti
-  ['música urbana|reguetón|pop latino|música latina',[
+  ['música urbana|reguetón|pop latino|música latina|merengue',[
    'deseo|atracción','fiesta|baile|deseo','atracción|coqueteo',
    'compromiso|soltería|independencia','compromiso|distancia','celos|desamor',
    'atracción|admiración','amor no correspondido|soltería|verano','fiesta|atracción',
@@ -103,7 +103,7 @@ const {lyricalThemes,musicalGenres}=(()=>{
    'nostalgia|familia|paso del tiempo','raíces|familia|identidad'
   ]],
   // Rosalía · MOTOMAMI
-  ['pop latino|reguetón|flamenco|música latina',[
+  ['pop latino|reguetón|flamenco|música latina|bachata|electrónica',[
    'cambio|identidad','nostalgia|desamor','fama|ambición','raíces|identidad|orgullo',
    'lujo|dinero','deseo|amor','confianza|fama','familia|distancia|nostalgia',
    'confianza|identidad','cambio|fama','desamor|orgullo','',
@@ -221,19 +221,61 @@ const {lyricalThemes,musicalGenres}=(()=>{
   const frequent=[...count].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([tag])=>tag);
   return {genres:genres.split('|'),themes,frequent};
  });
+ // En discos que mezclan varios ritmos, cada grabación conserva su propia
+ // familia. Usar el crédito y el título también en recopilaciones y reediciones.
+ const recordings=new Map(),mixedAlbums=new Map([
+  ['rosalia|motomami',['pop latino','música latina']],
+  ['bad bunny|un verano sin ti',['música urbana','reguetón','pop latino','música latina']],
+  ['bad bunny|debi tirar mas fotos',['música urbana','reguetón','música latina']]
+ ]);
+ function classify(artist,genres,...titles){
+  if(!recordings.has(artist))recordings.set(artist,new Map());
+  for(const title of titles)recordings.get(artist).set(title,genres);
+ }
+ classify('juan luis guerra',['merengue','música tropical','música latina'],
+  'rosalia','a pedir su mano','la bilirrubina','acompaneme civil');
+ classify('juan luis guerra',['bachata','bachata romántica','música tropical','música latina'],
+  'como abeja al panal','estrellitas y duendes','burbujas de amor','bachata rosa');
+ classify('juan luis guerra',['salsa','música tropical','música latina'],'carta de amor');
+ classify('juan luis guerra',['música tropical','música latina'],'reforestame');
+ classify('rosalia',['reguetón','música urbana','música latina'],
+  'saoko','candy','chicken teriyaki','la combi versace');
+ classify('rosalia',['dembow dominicano','música urbana','electrónica','música latina'],'bizcochito');
+ classify('rosalia',['bachata','bachata romántica','música tropical','pop latino','música latina'],'la fama');
+ classify('rosalia',['flamenco','música latina'],'bulerias','sakura');
+ classify('bad bunny',['merengue','música tropical','música latina'],'despues de la playa');
+ classify('bad bunny',['salsa','música tropical','música latina'],'baile inolvidable','la mudanza');
+ classify('bad bunny',['dembow dominicano','música urbana','salsa','música tropical','música latina'],'nuevayol');
+ function editorialGenres(a,t){
+  if(typeof t!=='string'||!t||!a)return;
+  const title=clean(t),artist=a.artists?.[title]||a.artist;
+  const credit=clean(artist).replace(/^juan luis guerra (?:y )?4 ?40$/,'juan luis guerra');
+  const tracks=recordings.get(credit);
+  if(!tracks)return;
+  return tracks.get(title)||tracks.get(affinityKey({a,t,artist}))||mixedAlbums.get(credit+'|'+clean(a.title));
+ }
  const externalGenres=new WeakMap();
  function lyricalThemes(a,t=''){
   const data=catalogTopics[a?.i];
   if(!data)return a?.topicTrack && t===a.topicTrack ? a.topics : [];
   return t?data.themes[a.tracks.indexOf(t)]||[]:data.frequent;
  }
- function musicalGenres(a){
+ function musicalGenres(a,t=''){
+  const curated=editorialGenres(a,t);
+  if(curated)return curated;
   const data=catalogTopics[a?.i];
   if(data)return data.genres;
+  if(typeof t==='string'&&t&&a){
+   const title=clean(t),store=a.storeGenres?.[title],tags=a.trackGenres?.[title];
+   if(store||Array.isArray(tags)&&tags.length){
+    const labels=[store,...(Array.isArray(tags)?tags:[])].filter(tag=>typeof tag==='string'&&tag.trim());
+    if(labels.length)return unique(labels.map(tag=>tag.toLowerCase().trim()));
+   }
+  }
   if(a?.profileGenres)return a.profileGenres;
   if(!a?.storeGenre)return [];
   if(!externalGenres.has(a))externalGenres.set(a,[a.storeGenre.toLowerCase().trim()].filter(Boolean));
   return externalGenres.get(a);
  }
- return {lyricalThemes,musicalGenres};
+ return {lyricalThemes,musicalGenres,editorialGenres};
 })();

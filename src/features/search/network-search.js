@@ -17,12 +17,17 @@ function networkChoices(kind,net,term){
  }
  return rows.slice(0,kind==='artists'?60:rows.length).map(node=>({id:kind+'|'+node.key,networkKind:kind,node}));
 }
+const genreCountId=key=>'genreCount-'+encodeURIComponent(key);
 function networkOption({networkKind,node,featured},i){
  const artist=networkKind==='artists';
  const art=artist&&node.tracks.length?picture(node.tracks[0].a):'<span class="networkGlyph">'+ic(networkKind)+'</span>';
- const note=featured?tr('Artista · Ver canciones','Artist · View songs'):node.tracks.length?networkTrackCount(node.tracks.length):tr('Explorar conexiones','Explore connections');
+ // Antes de consultar un género solo conocemos la selección de esta sesión.
+ const count=node.tracks.length?networkTrackCount(node.tracks.length)+(artist?'':tr(' en la sesión',' in this session')):
+  tr('Explorar conexiones','Explore connections');
+ const note=featured?tr('Artista · Ver canciones','Artist · View songs'):node.lookupLabel||count;
+ const id=artist?'':' id="'+genreCountId(node.key)+'"';
  return '<button role="option" id="opt'+i+'" aria-selected="false" class="result networkOption" data-num="'+i+'">'+
-  art+'<span class="desc"><b>'+esc(node.name)+'</b><small>'+note+'</small></span>'+ic('next')+'</button>';
+  art+'<span class="desc"><b>'+esc(node.name)+'</b><small'+id+'>'+esc(note)+'</small></span>'+ic('next')+'</button>';
 }
 
 const artistSearchIndex=new WeakMap();
@@ -83,13 +88,16 @@ async function loadGenreTracks(node,dead,refresh=false){
  for(const result of data.recordings.slice(0,100)){
   if(!result.tags?.some(t=>clean(t.name)===key&&!(t.count<=0)))continue;
   const v=trackFromMB(result);
-  if(v?.t)songs.push(tagGenreTrack(v,tag));
+  if(v?.t&&node.accepts?.(v)!==false)songs.push(tagGenreTrack(v,tag));
  }
  return songs;
 }
 function tagGenreTrack(v,tag){
  const genres=v.a.trackGenres??=Object.create(null),title=clean(v.t);
- genres[title]=unique([...(genres[title]||[]),tag]);
+ if(!genres[title]?.includes(tag)){
+  genres[title]=[...(genres[title]||[]),tag];
+  if(typeof neighborsCache!=='undefined')neighborsCache.clear();
+ }
  return v;
 }
 async function directoryTracks(node,dead,refresh){
@@ -115,7 +123,9 @@ async function directoryTracks(node,dead,refresh){
    if(!a.complete&&!a.tracks.includes(title))a.tracks.push(title);
    (a.ids??={})[clean(title)]=row.id;
   }
-  if(a&&title)songs.push(tagGenreTrack(item(a,title),tag));
+  if(!a||!title)continue;
+  const v=item(a,title);
+  if(node.accepts?.(v)!==false)songs.push(tagGenreTrack(v,tag));
  }
  return songs;
 }
@@ -124,6 +134,10 @@ async function directoryTracks(node,dead,refresh){
 // del mapa. Actualizar la etiqueta sin mover la cámara ni abrir el panel.
 function genreLabel(label){
  graph.root.artist=label;
+ graph.atlas.node.lookupLabel=label;
+ // Si ya estaba desplegada la búsqueda, conservar la selección y el scroll.
+ const result=$(genreCountId(graph.atlas.node.key));
+ if(result)result.textContent=label;
  const button=graph.centerEl.querySelector('.coverlink');
  button.querySelector('.label span').textContent=label;
  button.setAttribute('aria-label',graph.root.title+' · '+label);
@@ -136,6 +150,7 @@ function lookupGenre(atlas,retry=false){
   genreLabel(tracks.length?networkTrackCount(tracks.length):
    state.pending?tr('Buscando canciones…','Finding songs…'):
    state.failed?tr('Consulta fallida','Lookup failed'):tr('Sin coincidencias','No matches'));
+  state.updatePanel?.();
  }
  if(!retry&&step.genre){
   sync(step.genre);
@@ -163,12 +178,14 @@ function lookupGenre(atlas,retry=false){
   directoryTracks(node,dead,retry).then(songs=>merge(songs))
  ]).then(replies=>{
   if(dead()){
+   delete state.updatePanel;
    if(step.genre===state)delete step.genre;
    ready('cancelled');return;
   }
   state.pending=false;
   state.failed=replies.some(r=>r.status==='rejected');
   sync(state);
+  delete state.updatePanel;
   ready(tracks.size?'ready':state.failed?'error':'empty');
  });
  return state.first;
@@ -318,7 +335,9 @@ function openNetworkTracks(){
  let visible,limit=24,ranked=false;
  function render(){
   const page=visible.slice(0,limit);
-  $('networkCount').textContent=visible.length?networkTrackCount(visible.length):tr('Sin resultados','No results');
+  $('networkCount').textContent=genre&&visible!==catalog?
+   visible.length+tr(' de ',' of ')+networkTrackCount(catalog.length):
+   visible.length?networkTrackCount(visible.length):tr('Sin resultados','No results');
   list.innerHTML=page.map(({v,info},i)=>{
    const unlisted=ranked&&!info&&(!i||page[i-1].info);
    const divider=unlisted?'<div class="sectionTitle">'+tr('Sin recuento disponible','Stream counts unavailable')+'</div>':'';
@@ -378,16 +397,19 @@ function openNetworkTracks(){
     [...genre.sources].join(' · ')||(genre.failed?tr('Catálogos externos no disponibles','External catalogs unavailable'):'');
   }
   describe();
-  if(genre.pending)expanded=atlas.step.genreLookup.then(()=>{
-   if(!current()||genre!==atlas.step.genre)return;
-   describe();
-   if(catalog.length===genre.tracks.size)return;
-   // Se conserva el filtro, la página visible y la elección del usuario.
-   const existing=new Set(catalog.map(row=>keyOf(row.v)));
-   for(const [key,v] of genre.tracks)if(!existing.has(key))catalog.push(catalogRow(v));
-   const report=streamReport?.expires>Date.now()?streamReport:null;
-   if(report||streamArchive)rank(report);else filter();
-  });
+  if(genre.pending){
+   expanded=atlas.step.genreLookup;
+   // Actualizar al llegar cada fuente sin esperar al catálogo más lento.
+   genre.updatePanel=()=>{
+    if(!current()||genre!==atlas.step.genre)return;
+    describe();
+    if(catalog.length===genre.tracks.size)return;
+    const existing=new Set(catalog.map(row=>keyOf(row.v)));
+    for(const [key,v] of genre.tracks)if(!existing.has(key))catalog.push(catalogRow(v));
+    const report=streamReport?.expires>Date.now()?streamReport:null;
+    if(report||streamArchive)rank(report);else filter();
+   };
+  }
  }
  const totals=genreStreamReport().then(async report=>{
   if(!current())return;

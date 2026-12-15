@@ -237,7 +237,7 @@ const youtubePlayback=(()=>{
   run.panelObserver=run.observer=run.pending=null;
  }
  function clearWatch(run){
-  clearInterval(run.timer);clearStall(run);clearTimeout(run.watchdog);clearTimeout(run.kick);clearTimeout(run.hideTimer);
+  clearInterval(run.timer);clearStall(run);clearTimeout(run.watchdog);clearTimeout(run.kick);
   clearPending(run);
  }
  function removePlayer(run,replacing=false){
@@ -329,6 +329,8 @@ const youtubePlayback=(()=>{
   if(pip){
    pip.playing=false;
    pip.player?.pauseVideo();
+   if(!pip.started)current.cb.pause();
+   return;
   }
   current.resumeOnReturn=false;
   clearTimeout(current.kick);clearStall(current);
@@ -341,7 +343,8 @@ const youtubePlayback=(()=>{
   const url=new URL(watch(run.id));
   let time=run.lastTime;
   try{
-   time=run.player?.getCurrentTime?.()??time;
+   const player=pip?.started&&pip.run===run?pip.player:run.player;
+   time=player?.getCurrentTime?.()??time;
   }catch{}
   if(Number.isFinite(time)&&time>=1)url.searchParams.set('t',Math.floor(time)+'s');
   return url;
@@ -413,7 +416,11 @@ const youtubePlayback=(()=>{
   }
  }
  function resumeAudio(){
-  if(pip){pip.playing=true;return closePip(true)}
+  if(pip){
+   pip.playing=true;
+   if(pip.ready)pip.player.playVideo();
+   return;
+  }
   if(!visible())return;
   if(current.pending)return tryStart(current);
   if(!current.player?.playVideo)return;
@@ -422,6 +429,12 @@ const youtubePlayback=(()=>{
  function enableSound(){
   const run=current;
   if(!visible(run)||!run.ready||$('youtubeSound').hidden)return;
+  if(pip){
+   if(!pip.ready)return;
+   soundOn(pip.player);
+   if(!pip.playing)resumeAudio();
+   return;
+  }
   if(!run.started||run.blocked||playerState(run.player)!==1)run.resume(true);
   else soundOn(run.player);
  }
@@ -439,7 +452,7 @@ const youtubePlayback=(()=>{
   const reuse=handoff;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
-  const run=current={key:k,standard,title:v.title};
+  const run=current={key:k,standard,title:v.title,cb};
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
@@ -623,12 +636,13 @@ const youtubePlayback=(()=>{
    };
    function progress(){
     if(!alive())return;
-    const d=run.end||run.player.getDuration(),t=run.player.getCurrentTime();
+    const player=pip?.started?pip.player:run.player;
+    const d=run.end||player.getDuration(),t=player.getCurrentTime();
     // El SDK descarta endSeconds tras seekTo. Mantener el límite al buscar.
     if(run.end&&t>=run.end){
      if(!run.ended){
       run.ended=true;clearInterval(run.timer);clearStall(run);
-      run.player.pauseVideo();cb.ended();
+      player.pauseVideo();closePip();cb.ended();
      }
      return;
     }
@@ -638,7 +652,7 @@ const youtubePlayback=(()=>{
       if(level!==run.level){run.level=level;cb.volume(level)}
      }catch{}
     }
-    const muted=silent(run.player);
+    const muted=silent(player);
     if(run.silent!==muted){
      if(!muted)run.intentionalMute=false;
      run.silent=muted;soundControl(muted&&!run.intentionalMute);
@@ -648,7 +662,7 @@ const youtubePlayback=(()=>{
     if(run.lastTime!==null){
      if(Number.isFinite(t)&&t>run.lastTime+.01){
       run.advanced=true;clearStall(run);
-     }else run.monitor();
+     }else if(!pip)run.monitor();
     }
     run.lastTime=Number.isFinite(t)?t:0;
     const second=Math.floor(run.lastTime);
@@ -663,6 +677,7 @@ const youtubePlayback=(()=>{
     }
     if(d>0&&Number.isFinite(t))cb.progress(limit(t/d,0,1),d);
    }
+   run.progress=progress;
    const timedOut=()=>{
     if(!alive()||run.blocked||run.started||rollback())return;
     fail(tr('YouTube no respondió. Puedes abrir el video o seleccionar otro enlace.','YouTube did not respond. You can open the video or select another link.'),'timeout');
@@ -701,6 +716,12 @@ const youtubePlayback=(()=>{
     onAutoplayBlocked:blocked,
     onStateChange(e){
      if(!alive())return;
+     // Al transferir el video, la pausa tardía del visor original no
+     // representa una orden del usuario en la ventana que está sonando.
+     if(pip){
+      if(e.data===1)run.player.pauseVideo();
+      return;
+     }
      // No habilitar Play durante la carga del iframe. El SDK todavía
      // no puede aprovechar un toque hasta que llegue onReady.
      if(!run.ready&&!run.started&&(e.data===2||e.data===3))return;
@@ -818,7 +839,7 @@ const youtubePlayback=(()=>{
   openWindow:openPip,windowActive:()=>!!pip
  });
  const {bind:bindPip,guide:showPipGuide}=presentation;
- let pip,opening;
+ let pip,opening,pipHintShown=false;
  function nativePresentation(run){
   return document.hidden&&run.started&&
    (run.fullscreen||!!window.HTMLVideoElement?.prototype?.webkitSetPresentationMode);
@@ -840,38 +861,46 @@ const youtubePlayback=(()=>{
   if(!state)return;
   pip=null;
   const {win,run,player}=state;
+  clearInterval(state.timer);
+  $('youtubePip').setAttribute('aria-pressed','false');
   let seconds=state.start,playing=state.playing;
   if(restore&&state.ready&&run===current)transferVolume(player,run.player);
   try{
    const time=player?.getCurrentTime?.();
    if(state.started&&Number.isFinite(time))seconds=time;
-   if(playerState(player)===2)playing=false;
+   if(state.started&&playerState(player)===2)playing=false;
    player?.destroy();
   }catch{}
   if(!win.closed)win.close();
   if(!restore||current!==run||run.id!==state.id)return;
   try{run.player.seekTo(seconds,true)}catch{}
   if(playing&&visible(run))run.resume();
-  else run.resumeOnReturn=playing&&document.hidden;
+  else{
+   run.resumeOnReturn=playing&&document.hidden;
+   run.cb.pause();
+  }
  }
  async function openPip(automatic=false){
   const run=current;
-  if(pip)return closePip(true);
-  if(!run?.started||run.ended||run.blocked||run.recovering||opening||nativePip(run))return;
+  if(pip)return automatic?undefined:closePip(true);
+  if(!run?.started||run.ended||run.blocked||run.recovering||opening?.run===run||nativePip(run))return;
   if(automatic&&run.paused&&!run.resumeOnReturn)return;
   const id=run.id;
-  opening=run;
+  const request=opening={run,automatic};
   let win;
   try{
    win=await window.documentPictureInPicture.requestWindow({width:400,height:225});
-   if(run!==current||run.id!==id||run.ended||run.recovering||
-      (automatic&&((run.paused&&!run.resumeOnReturn)||!document.hidden&&run.returnedDuringPip))){
+   if(opening!==request||run!==current||run.id!==id||run.ended||run.recovering||nativePip(run)||
+      (automatic&&run.paused&&!run.resumeOnReturn)){
     win.close();return;
    }
    const start=Number(run.player.getCurrentTime())||0;
    const playing=!run.paused||run.resumeOnReturn;
-   pause();
+   clearInterval(run.timer);
+   if(!run.paused)pause();
+   run.resumeOnReturn=false;
    const state=pip={win,run,id,start,playing,automatic};
+   $('youtubePip').setAttribute('aria-pressed','true');
    const doc=win.document;
    doc.title=run.title;
    doc.body.style.cssText='margin:0;background:#000;color:white;font:14px system-ui;display:grid;place-items:center;height:100dvh';
@@ -907,12 +936,27 @@ const youtubePlayback=(()=>{
       },
       onStateChange({data}){
        if(pip!==state)return;
-       if(data===1)state.started=state.playing=true;
-       if(data===2&&state.started)state.playing=false;
+       if(data===1){
+        clearInterval(state.timer);
+        state.started=state.playing=true;
+        run.cb.playing();
+        if(pip!==state)return;
+        state.timer=setInterval(run.progress,500);
+        run.progress();
+       }
+       if(data===2&&state.started){
+        clearInterval(state.timer);
+        state.playing=false;run.cb.pause();
+       }
        if(data===0&&state.started){
         closePip();
         run.slot?.events?.onStateChange({data:0,target:run.player});
        }
+      },
+      onAutoplayBlocked(){
+       if(pip!==state)return;
+       state.playing=false;
+       run.cb.pause();
       },
       onError:fail
      }});
@@ -924,15 +968,14 @@ const youtubePlayback=(()=>{
    if(pip&&pip.win===win)closePip(true);
    else win?.close();
    if(!automatic&&run===current)showPipGuide(run,true);
-  }finally{opening=null;run.returnedDuringPip=false}
+  }finally{if(opening===request)opening=null}
  }
  window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
   const run=current;
   if(document.hidden)rememberPosition(run);
   if(!run)return;
-  clearTimeout(run.hideTimer);
-  if(!document.hidden&&opening)opening.returnedDuringPip=true;
+  if(!document.hidden&&opening?.automatic)opening=null;
   if(pip){
    if(!document.hidden&&pip.automatic)closePip(true);
    return;
@@ -941,22 +984,24 @@ const youtubePlayback=(()=>{
    if(nativePip(run))return;
    // En Safari el sistema gestiona PiP desde el reproductor nativo.
    if(nativePresentation(run))return;
-   // Un visor oculto no puede seguir reproduciendo YouTube. Conservar
-   // la intención de reproducción si se vuelve a esta misma pantalla.
-   const suspend=()=>{
-    if(current!==run||!document.hidden||pip||nativePip(run)||!run.player||run.paused)return;
-    const resume=run.started&&!run.blocked&&!run.ended;
-    pause();
-    run.resumeOnReturn=resume;
-   };
-   // La acción de Media Session puede llegar después de visibilitychange.
-   if(run.started&&presentation.supportsWindow())run.hideTimer=setTimeout(suspend,600);
-   else suspend();
+   if(!run.player||run.paused)return;
+   const resume=run.started&&!run.blocked&&!run.ended;
+   pause();
+   run.resumeOnReturn=resume;
+   // Algunos navegadores no envían la acción de Media Session para un
+   // iframe. Solicitar la ventana si el navegador lo permite. Si exige
+   // un gesto, queda disponible el botón antes de salir de la pestaña.
+   if(resume&&presentation.supportsWindow())openPip(true);
    return;
   }
   if(run.resumeOnReturn&&visible(run)){
    run.resumeOnReturn=false;
    run.resume();
+   if(!pipHintShown&&typeof notify==='function'){
+    pipHintShown=true;
+    notify(tr('Para seguir viendo el video al cambiar de app, pulsa «Imagen en imagen» antes de salir.',
+              'To keep watching when switching apps, choose Picture-in-Picture before leaving.'),5000);
+   }
   }else tryStart(run);
  });
  $('youtubeOpen').onclick=()=>openExternal($('youtubeOpen'));

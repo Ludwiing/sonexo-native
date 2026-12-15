@@ -487,7 +487,7 @@ function showBranches(continuous=false,automatic=false){
 }
 function draw(animate=true,depth=-1,stored=null){
  if(motion.backgrounded)animate=false;
- const w=app.clientWidth,h=app.clientHeight,disc=mode==='tracks';
+ const w=app.clientWidth,h=stage.clientHeight||app.clientHeight,disc=mode==='tracks';
  let g;
  const atlas=trail[at]?.atlas;
  const transition=!!(animate&&motion.enabled&&!stored&&!disc&&!atlas&&cur.t&&

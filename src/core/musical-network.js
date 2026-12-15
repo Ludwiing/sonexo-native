@@ -118,6 +118,12 @@ function genreNetwork(tracks,recordingGenres,reference){
  function register(parent,es,en=es,...other){
   const labels=unique([es,en,...other].map(clean));
   const node={key:labels[0],name:tr(es,en),tag:en,search:labels.join(' '),tracks:[]};
+  // Un catálogo externo puede etiquetar por artista o por disco. Tampoco
+  // debe contradecir una clasificación editorial al ampliar la lista.
+  node.accepts=track=>{
+   const genres=editorialGenres(track.a,track.t);
+   return !genres||genres.some(tag=>aliases.get(clean(tag))===node);
+  };
   list.push(node);links.set(node,new Map());
   for(const key of labels)aliases.set(key,node);
   if(!parent)roots.push(node);
@@ -233,28 +239,29 @@ function genreNetwork(tracks,recordingGenres,reference){
   if(album.origin==='apple'&&clean(category)&&!aliases.has(clean(category)))register(null,category);
  }
  const memberships=new Map();
+ function include(groups,tags){
+  for(const tag of tags){
+   for(let node=aliases.get(clean(tag));node;node=parents.get(node))groups.add(node);
+  }
+  return groups;
+ }
  let focus;
  for(const track of tracks){
   const album=track.a;
-  if(!memberships.has(album)){
-   const groups=new Set();
-   const tags=album.i!=null?album.tags:[];
-   for(const tag of [...musicalGenres(album),...tags]){
-    for(let node=aliases.get(clean(tag));node;node=parents.get(node))groups.add(node);
-   }
-   memberships.set(album,groups);
-  }
+  const curated=editorialGenres(album,track.t);
   const override=album.storeGenres?.[clean(track.t)];
-  const groups=override?new Set():new Set(memberships.get(album));
+  if(!curated&&!override&&!memberships.has(album)){
+   const tags=album.i!=null?album.tags:[];
+   memberships.set(album,include(new Set(),[...musicalGenres(album),...tags]));
+  }
+  const groups=curated||override?new Set():new Set(memberships.get(album));
   const labels=recordingGenres.get(keyOf(track))||[];
-  const specific=override?[override,...labels]:labels;
+  const specific=curated||(override?[override,...labels]:labels);
   if(track===reference){
    focus=preferred(specific)||preferred(track.profile)||preferred(musicalGenres(album))||
     (album.i!=null?preferred(album.tags):undefined);
   }
-  for(const tag of [...track.profile,...specific]){
-   for(let node=aliases.get(clean(tag));node;node=parents.get(node))groups.add(node);
-  }
+  include(groups,curated||[...track.profile,...specific]);
   for(const node of groups)node.tracks.push(track);
  }
  function neighbors(origin){
