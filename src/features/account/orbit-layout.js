@@ -16,6 +16,25 @@ function satellitePoint(plane,radius,theta){
  return {x:x*plane.cos-y*plane.sin,y:x*plane.sin+y*plane.cos,z:t*plane.depth};
 }
 
+// Reservar el borde para la luna más grande y el pie para los datos de
+// la selección. En horizontal, el texto cabe al lado de la elipse.
+function orbitSystemFrame(w,h,scale=1){
+ const side=h<300&&w>=500;
+ const compact=!side&&h<320;
+ const room=side?h/2:Math.max(h*.22,h/2-(compact?52:84));
+ const radius=Math.min(260,w*(side?.21:.385),room/1.07)*scale;
+ return {radius,size:radius*.70,moon:radius*.32,side,compact};
+}
+
+// Recorrer la misma curva en los dos sentidos, incluso al volver antes
+// de que la cámara haya terminado de acercarse.
+function orbitSystemProgress(system,now,animate){
+ const direction=system.back?-1:1;
+ const t=animate?system.startPosition+direction*(now-system.start)/780:(system.back?0:1);
+ system.position=Math.max(0,Math.min(1,t));
+ return system.position**2*(3-2*system.position);
+}
+
 // Dar más espacio a los sistemas interiores sin arrastrar los de los
 // bordes fuera de la pantalla.
 function orbitLane(radius,spread){

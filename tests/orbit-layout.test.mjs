@@ -3,8 +3,39 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/account/orbit-layout.js',import.meta.url),'utf8');
-const {orbitSounding,satellitePlane,satellitePoint,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}=
- new Function(source+'\nreturn {orbitSounding,satellitePlane,satellitePoint,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}')();
+const {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}=
+ new Function(source+'\nreturn {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}')();
+
+test('El encuadre mantiene hasta ocho lunas dentro del espacio libre sobre el reproductor',()=>{
+ for(const [w,h] of [[320,305],[393,560],[852,170],[1366,566],[1600,900]]){
+  const {radius,size,moon,side}=orbitSystemFrame(w,h,1.04);
+  assert.equal(side,h<300&&w>=500);
+  for(let j=0;j<12;j++){
+   const plane=satellitePlane(j,j*.3,.4);
+   for(let i=0;i<64;i++){
+    const {x,y,z}=satellitePoint(plane,radius,i*Math.PI/32);
+    const edge=moon*1.15*(1+.21*z)/2;
+    assert(Math.abs(x)+edge<w/2);
+    assert(Math.abs(y)+edge<h/2);
+    assert(Math.hypot(x,y)>size/2+edge);
+   }
+  }
+ }
+});
+
+test('El acercamiento se puede invertir sin saltos y admite movimiento reducido',()=>{
+ const system={start:100,startPosition:0};
+ assert.equal(orbitSystemProgress(system,100,true),0);
+ const halfway=orbitSystemProgress(system,490,true);
+ assert.equal(halfway,.5);
+ Object.assign(system,{back:true,start:490,startPosition:system.position});
+ assert.equal(orbitSystemProgress(system,490,true),halfway);
+ assert(orbitSystemProgress(system,600,true)<halfway);
+ assert.equal(orbitSystemProgress(system,880,true),0);
+ assert.equal(orbitSystemProgress(system,490,false),0);
+ system.back=false;
+ assert.equal(orbitSystemProgress(system,490,false),1);
+});
 
 test('Cada luna recorre una elipse inclinada, alternando el frente y el fondo de la canción',()=>{
  for(let parent=0;parent<12;parent++){

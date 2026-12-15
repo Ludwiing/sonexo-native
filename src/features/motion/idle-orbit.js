@@ -278,7 +278,9 @@ const idleOrbit=(()=>{
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
  window.addEventListener('blur',release);
  for(const type of ['keydown','wheel','input'])window.addEventListener(type,input,capture);
- window.addEventListener('pointermove',e=>{if(e.movementX||e.movementY)input()},capture);
+ // En Mi Órbita, pasar por una portada destaca sus lazos sin reiniciar
+ // la espera ni interrumpir el movimiento de su sistema.
+ window.addEventListener('pointermove',e=>{if(!personal&&(e.movementX||e.movementY))input()},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
