@@ -167,7 +167,7 @@ test('La limpieza de #signin al iniciar la sesión no convierte el retorno en un
  const init=Function('location','history','window','document','localStorage','sessionStorage','fetch',
   'return (async()=>{'+read('features/account/session.js')+';return profileSession})()');
  const events={addEventListener(){}},storage={getItem(){},setItem(){},removeItem(){}};
- for(const outcome of ['ok','deleted','error','linked','conflict']){
+ for(const outcome of ['ok','deleted','error','linked','conflict','unavailable']){
   const location=new URL('https://www.sonexo.app/#signin='+outcome);
   const history={replaceState(state,title,path){location.href=new URL(path,location).href}};
   const session=await init(location,history,events,events,storage,storage,async()=>Response.json({}));
