@@ -2,7 +2,8 @@ import {identityService} from './identity.js';
 import {applyOrbit} from '../src/core/orbit.js';
 import {randomBytes, createHash, scrypt, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
-import {get, put, del, BlobPreconditionFailedError} from '@vercel/blob';
+import {get, put, del, BlobPreconditionFailedError, BlobError, BlobAccessError,
+  BlobStoreSuspendedError, BlobServiceRateLimited} from '@vercel/blob';
 
 const derive=promisify(scrypt);
 const secret=()=>randomBytes(32).toString('hex');
@@ -75,7 +76,39 @@ function readSession(req,local){
   return {id,session:hash(token)};
 }
 const validSession=(row,session)=>row?.sessions?.find(s=>s.id===session&&s.expires>Date.now());
-const conflict=e=>e instanceof BlobPreconditionFailedError||/already exists/i.test(e.message);
+const conflict=e=>e instanceof BlobPreconditionFailedError||/already exists/i.test(e?.message);
+
+// No registrar la excepción del SDK. Puede contener la ruta privada del perfil.
+class ProfileStoreError extends Error {}
+function storeFailure(e){
+  if(e instanceof BlobAccessError)return 'access';
+  if(e instanceof BlobStoreSuspendedError)return 'suspended';
+  if(e instanceof BlobServiceRateLimited)return 'rate-limit';
+  if(e instanceof BlobError){
+    const status=e.message.match(/Failed to fetch blob: ([45]\d\d)\b/)?.[1];
+    if(status)return 'http-'+status;
+    if(/No blob credentials|Invalid token/.test(e.message))return 'configuration';
+    return 'blob';
+  }
+  if(e instanceof SyntaxError)return 'json';
+  if(e instanceof TypeError)return 'transport';
+  return 'unknown';
+}
+function profileStore(store){
+  const call=op=>async(...args)=>{
+    try{return await store[op](...args)}
+    catch(e){
+      if(conflict(e))throw e;
+      throw new ProfileStoreError(op+' '+storeFailure(e));
+    }
+  };
+  return {load:call('load'),write:call('write'),remove:call('remove')};
+}
+function unavailable(e){
+  if(!(e instanceof ProfileStoreError))return false;
+  console.error('profile-store '+e.message);
+  return true;
+}
 async function startSession(store,id,row,etag){
   const token=secret();
   row.sessions=row.sessions.filter(s=>s.expires>Date.now()).slice(-4);
@@ -138,6 +171,7 @@ async function removeProfile(store,id,existing){
 }
 
 export function identityCallback(store=privateStore,local=false,identity=identityService()){
+  store=profileStore(store);
   return async (req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -172,11 +206,14 @@ export function identityCallback(store=privateStore,local=false,identity=identit
         cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag)));
         result='ok';
       }
-    }catch{} // Nunca reenviar códigos, tokens ni errores del proveedor.
+    }catch(e){
+      // Los fallos del almacén son independientes de la verificación de identidad.
+      if(unavailable(e))result='unavailable';
+    }
     res.setHeader('Set-Cookie',cookies);
     if(popup){
       res.setHeader('Content-Type','application/json; charset=utf-8');
-      res.statusCode=result==='error'?401:result==='conflict'?409:200;
+      res.statusCode=result==='error'?401:result==='conflict'?409:result==='unavailable'?503:200;
       return res.end(JSON.stringify({result}));
     }
     res.setHeader('Location','/#signin='+result);
@@ -185,6 +222,7 @@ export function identityCallback(store=privateStore,local=false,identity=identit
 }
 
 export function profileHandler(store=privateStore,local=false,identity=identityService()){
+  store=profileStore(store);
   return async (req,res)=>{
     const send=(status,data={})=>{res.statusCode=status;res.end(JSON.stringify(data))};
     res.setHeader('Cache-Control','private, no-store');
@@ -281,6 +319,7 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       return send(200,{revision:row.revision});
     }catch(e){
       if(conflict(e))return send(409);
+      unavailable(e);
       return send(503);
     }
   };
