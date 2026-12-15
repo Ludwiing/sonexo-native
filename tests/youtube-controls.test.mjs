@@ -6,13 +6,14 @@ function page({service='',autoplay='on',restoring=false}={}){
  const saved={youtubeAutoplay:autoplay,playService:service},elements={},songs=[];
  const $=k=>elements[k]??={};
  const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
+  myOrbit:{active:false},navigator:{onLine:true},
   query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},syncPlayer(){elements.selected=api.auto.enabled()},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
   playbackChoice:()=>service,playSample:v=>songs.push(service+':'+v.t),followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
  const api=Function(...Object.keys(env),code+';return {auto:automaticVideo,restore(){return pendingService=Promise.resolve().then(()=>{pendingService=null})},change(){renderId++}}')(...Object.values(env));
  if(restoring)api.restore();
  return {...api,$,saved,songs,env};
 }
-test('El inicio muestra la selección y reserva la fuente para Play, sin iniciar audio',()=>{
+test('Activar los controles por sí solo no inicia audio en un enlace o una sesión restaurada',()=>{
  for(const [service,autoplay,expected] of [['','on',true],['','off',false],['apple','on',false],['spotify','on',false]]){
   const p=page({service,autoplay});
   p.auto.start();
@@ -21,12 +22,57 @@ test('El inicio muestra la selección y reserva la fuente para Play, sin iniciar
   assert.deepEqual(p.songs,[]);
  }
 });
-test('Restaurar una cuenta no inicia el video ni sustituye la selección',async()=>{
+test('La portada inicia la canción central sin pulsar Play, respetando preferencias y cuentas',async()=>{
+ for(const [service,autoplay,expected] of [['','on',[':Demo']],['youtube','on',['youtube:Demo']],['','off',[]],['youtube','off',[]],['apple','on',[]],['spotify','on',[]]]){
+  const p=page({service,autoplay,restoring:!!service});
+  p.auto.start();
+  const started=p.auto.playHome();
+  if(service)assert.deepEqual(p.songs,[]);
+  await started;
+  assert.deepEqual(p.songs,expected);
+ }
+});
+test('La portada oculta espera a ser visible y descarta un arranque si ya se cambió de mapa',async()=>{
+ for(const change of [false,true]){
+  const p=page();
+  let show;
+  p.env.document.hidden=true;
+  p.env.document.addEventListener=(type,fn,options)=>{
+   assert.equal(type,'visibilitychange');assert.equal(options.once,true);show=fn;
+  };
+  p.auto.start();await p.auto.playHome();
+  assert.deepEqual(p.songs,[]);
+  if(change)p.change();
+  p.env.document.hidden=false;show();
+  assert.deepEqual(p.songs,change?[]:[':Demo']);
+ }
+});
+test('Recuperar una cuenta no sustituye una selección hecha durante la espera',async()=>{
  const p=page(),restoring=p.restore();
  p.auto.start();assert.equal(p.auto.enabled(),false);
- await restoring;
+ const started=p.auto.playHome();
+ p.change();
+ await restoring;await started;
  assert.equal(p.auto.enabled(),true);
  assert.deepEqual(p.songs,[]);
+});
+test('Solo la entrada normal reproduce la portada. Los enlaces y las recargas conservan su destino',()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ for(const [url,restored,signIn,expected] of [
+  ['/',false,null,[':Demo']],['/?utm_source=post',false,null,[':Demo']],
+  ['/',true,null,['resume']],['/g123456789012',false,null,['short']],
+  ['/#g=abc',false,null,['shared']],['/#ejemplo=obsesion',false,null,['search']],
+  ['/?state=sx-play-123&code=abc',false,null,[]],['/',false,'ok',[]]
+ ]){
+  const p=page(),location=new URL(url,'https://example.org');
+  const env={...p.env,location,profileSession:{signIn},indexRelatedReleases(){},help(){},settings(){},
+   window:{addEventListener(){}},document:{addEventListener(){}},myOrbit:{ready(){},active:false},
+   startChart:restore=>restore(),playbackReload:{restore:()=>restored,resume:()=>p.songs.push('resume')},
+   galaxies:{fromUrl:()=>location.hash.startsWith('#g=')&&p.songs.push('shared'),fromShortLink:()=>p.songs.push('short')},
+   openMusicSearch:()=>p.songs.push('search'),restoreService(){location.search=''},resumeTransfer(){}};
+  Function(...Object.keys(env),code+'\n'+main)(...Object.values(env));
+  assert.deepEqual(p.songs,expected,url);
+ }
 });
 test('La barra del mismo video incluye arrastre, separar y acoplar',()=>{
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');

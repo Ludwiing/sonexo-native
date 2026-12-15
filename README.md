@@ -498,7 +498,7 @@ En móvil, la barra inferior ocupa el ancho útil con 8 px de margen a cada lado
 
 ### Videos de YouTube
 
-En reposo, la barra muestra la portada, el título y el artista de la canción central. Pulsa ▶ para escucharla. **Tu música → YouTube automático** permite usar YouTube al iniciar la reproducción y seguir las nuevas selecciones del mapa. Si eliges Apple Music o Spotify, esa cuenta conserva la prioridad.
+Con **Tu música → YouTube automático** activado, Sonexo intenta reproducir con sonido la canción del Top 20 al abrir la página principal. Si el navegador pide un gesto, toca ▶ una vez en el mapa o en la barra. El video ya está preparado. Puedes desactivar esta opción para iniciar la música manualmente. Apple Music y Spotify conservan la prioridad si elegiste uno de esos servicios.
 
 El [visor](src/services/youtube-playback.js) abre el primer video disponible con sonido. Si el navegador bloquea el inicio, pulsa **Reproducir con sonido**. Este botón también aparece si el visor queda preparado o pausado al inicio sin notificar un bloqueo. Sonexo respeta los cambios de volumen durante la canción. El selector bajo el video reúne las [opciones](src/features/player/youtube-controls.js) disponibles y permite cambiar de versión sin perder la cola. Los títulos y los canales se aprovechan cuando ya están disponibles en los resultados.
 

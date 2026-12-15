@@ -321,6 +321,9 @@ const youtubePlayback=(()=>{
  function playerState(player){
   try{return player.getPlayerState?.()}catch{}
  }
+ function loadedId(player){
+  try{return youtubeId(player?.getVideoUrl?.())}catch{return ''}
+ }
  function pause(){
   if(!current)return;
   if(pip){
@@ -441,6 +444,10 @@ const youtubePlayback=(()=>{
   soundControl(false);
   const failed=failedIds(v);
   const pending=!selected&&needsSearch(v)?find(v,run,failed.slice(0,5)):null;
+  // Cargar la API en paralelo con la búsqueda. El visor espera al primer ID
+  // válido. Si la pista cambia antes, el rechazo del SDK ya está atendido.
+  const loading=pending&&!window.YT?.Player?load():null;
+  loading?.catch(()=>{});
   cancelPreparation();
   const lookupIssue=pending&&await pending;
   if(current!==run)return;
@@ -456,7 +463,7 @@ const youtubePlayback=(()=>{
   }
   let yt=window.YT;
   if(!yt?.Player){
-   try{yt=await load()}catch(e){
+   try{yt=await (loading||load())}catch(e){
     if(current!==run)return;
     lastIssue={key:k,reason:'sdk',id:first,standard};
     stop();throw e;
@@ -587,7 +594,8 @@ const youtubePlayback=(()=>{
     clearTimeout(run.kick);clearStall(run);
     const state=playerState(run.player);
     // Un video ya cargado puede usar el toque directamente para playVideo.
-    const restart=!run.started&&(state===-1||state==null&&(run.blocked||run.paused));
+    const restart=!run.started&&(state===-1||state==null&&(run.blocked||run.paused))&&
+     loadedId(run.player)!==id;
     const audible=unmute||!run.started||run.blocked;
     run.blocked=run.paused=false;
     if(audible&&(!run.intentionalMute||unmute))soundOn(run.player);
@@ -691,6 +699,9 @@ const youtubePlayback=(()=>{
     onAutoplayBlocked:blocked,
     onStateChange(e){
      if(!alive())return;
+     // No habilitar Play durante la carga del iframe. El SDK todavía
+     // no puede aprovechar un toque hasta que llegue onReady.
+     if(!run.ready&&!run.started&&(e.data===2||e.data===3))return;
      if(run.blocked&&e.data!==1){
       // Tras un toque dentro del iframe, el primer evento puede ser
       // buffering. No confundirlo con eventos tardíos del intento fallido.
@@ -699,7 +710,7 @@ const youtubePlayback=(()=>{
      }
      if(e.data===0&&(!run.started||run.ended))return;
      if(e.data===1&&!run.started){
-      const actual=youtubeId(e.target?.getVideoUrl?.());
+      const actual=loadedId(e.target);
       if(actual&&actual!==id)return;
      }
      clearInterval(run.timer);
@@ -742,7 +753,7 @@ const youtubePlayback=(()=>{
      if(!alive())return;
      if(rollback())return;
      // loadVideoById puede entregar un último error de la pista anterior.
-     const actual=youtubeId(e.target?.getVideoUrl?.());
+     const actual=loadedId(e.target);
      if(reuse&&actual&&actual!==id)return;
      run.code=[2,5,100,101,150,153].includes(e.data)?e.data:undefined;
      if(e.data===153){

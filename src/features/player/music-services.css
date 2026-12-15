@@ -1,3 +1,19 @@
+/* El mapa y la barra ofrecen Play cuando el visor ya puede recibir el toque. */
+button.sample[aria-busy="true"] { cursor: progress; opacity: .8 }
+button.sample[aria-busy="true"] > .ic { display: none }
+button.sample[aria-busy="true"]::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button.sample[aria-busy="true"]::after { animation: loadingTrack .8s linear infinite }
+}
+@keyframes loadingTrack { to { transform: rotate(1turn) } }
+
 /* Una indicación de origen junto a la canción. La selección vive en el reproductor. */
 #activeSource, #musicServices, #musicServices :is(a,button) {
   display: flex;

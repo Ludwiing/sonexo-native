@@ -10,10 +10,24 @@ const automaticVideo=(()=>{
   syncServiceLabels();
   if(!currentSample)syncPlayer();
  }
+ async function playHome(){
+  if(!active||currentSample||!cur?.t)return;
+  const initial=renderId,request=sampleRequest;
+  // También YouTube puede tener una sesión pendiente al abrir la app.
+  if(pendingService)await pendingService;
+  function play(){
+   if(!enabled()||request!==sampleRequest||initial!==renderId||currentSample||
+      document.hidden||navigator.onLine===false||!overlay.hidden||!results.hidden||
+      query.value||myOrbit.active)return;
+   playSample(cur);
+  }
+  if(document.hidden)document.addEventListener('visibilitychange',play,{once:true});
+  else play();
+ }
  function markup(){
   if(!eligible())return '';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
-   '</b><small>'+tr('Usar YouTube al pulsar ▶ y seguir los cambios de canción','Use YouTube on play and follow song changes')+
+   '</b><small>'+tr('Reproducir al abrir Sonexo y al cambiar de canción','Play when Sonexo opens and when you change songs')+
    '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>';
  }
  function bind(v){
@@ -32,7 +46,7 @@ const automaticVideo=(()=>{
    if(v?.t){dismiss();if(currentSample?.id===v.id&&queue[position]&&isRunning())playAt(position)}
   };
  }
- return {start,enabled,set,markup,bind};
+ return {start,playHome,enabled,set,markup,bind};
 })();
 
 async function showVideoOptions(v,version,offer,refresh=false){

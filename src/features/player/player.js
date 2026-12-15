@@ -115,7 +115,13 @@ function syncPlayer(){
  }
  $('seek').setAttribute('aria-label',streaming?tr('Posición de la canción','Song position'):tr('Posición del fragmento','Preview position'));
  for(const b of document.querySelectorAll('[data-sample]')){
-  const playing=running&&(b.dataset.sample===currentSample?.id||b.dataset.sample===queueId);
+  const selected=b.dataset.sample===currentSample?.id||b.dataset.sample===queueId;
+  const playing=running&&selected;
+  const busy=loadingSample&&selected;
+  if(b.disabled!==busy){
+   b.disabled=busy;
+   b.setAttribute('aria-busy',String(busy));
+  }
   if(b.getAttribute('aria-pressed')!==String(playing)){
    b.innerHTML=ic(playing?'pause':'play');
    if(!playing)b.title=b.getAttribute('aria-label');
@@ -133,7 +139,8 @@ function syncPlayer(){
   mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):mix.dataset.personal?tr('Reproducir playlist','Play playlist'):tr('Reproducir similares','Play similar songs'));
  }
  $('toggleAudio').innerHTML=ic(running?'pause':'play');
- $('toggleAudio').setAttribute('aria-label',awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));
+ $('toggleAudio').setAttribute('aria-label',loadingSample?tr('Cargando…','Loading…'):awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));
+ $('toggleAudio').setAttribute('aria-busy',String(loadingSample));
  $('toggleAudio').disabled=loadingSample;
  $('prevAudio').disabled=position<=0;
  $('nextAudio').disabled=position>=queue.length-1;

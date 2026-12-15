@@ -24,6 +24,9 @@ countVisit();
 let restoredPlayback;
 startChart(()=>restoredPlayback=playbackReload.restore());
 const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
+// Los retornos de autorización pueden limpiar la URL al recuperar la sesión.
+const autoplayHome=!restoredPlayback&&!shortGalaxy&&!location.hash&&!profileSession.signIn&&
+ !/[?&](?:code|state|error|access_token)=/.test(location.search);
 if(!restoredPlayback&&!shortGalaxy&&!galaxies.fromUrl())openGuideExample();
 window.addEventListener('hashchange',()=>{if(galaxies.fromUrl())followServiceSelection(cur)});
 restoreService();
@@ -85,3 +88,4 @@ function countVisit() {
 }
 
 if(typeof myOrbit!=='undefined')myOrbit.ready();
+if(autoplayHome)automaticVideo.playHome();

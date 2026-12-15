@@ -183,7 +183,28 @@ test('Una búsqueda vacía inicia la muestra de la pista elegida y mantiene el �
  assert.equal($('seek').disabled,false);
 });
 
-test('YouTube automático espera a Play, sigue la selección y descarta errores de videos anteriores',async()=>{
+test('Al preparar YouTube, el mapa y la barra vuelven a ofrecer Play juntos y un toque basta',async()=>{
+ const {tracks,playSample,youtubePlayback,$,isRunning}=setup({connected:false,auto:true});
+ const button=$('album');
+ button.dataset.sample=tracks[0].id;
+ let callbacks,requests=0;
+ youtubePlayback.play=(v,cb)=>{callbacks=cb;requests++};
+ youtubePlayback.resumeAudio=()=>callbacks.playing();
+ await playSample(tracks[0]);
+ for(const control of [button,$('toggleAudio')]){
+  assert.equal(control.disabled,true);
+  assert.equal(control.getAttribute('aria-busy'),'true');
+ }
+ callbacks.blocked();
+ for(const control of [button,$('toggleAudio')]){
+  assert.equal(control.disabled,false);
+  assert.equal(control.getAttribute('aria-busy'),'false');
+ }
+ $('toggleAudio').onclick();
+ assert(isRunning());assert.equal(requests,1);
+});
+
+test('YouTube automático sigue la selección con la sesión iniciada y descarta errores de videos anteriores',async()=>{
  const {tracks,playSample,followServiceSelection,videos,calls,audio,current,$,offers}=setup({connected:false,auto:true});
  await followServiceSelection(tracks[0]);
  assert.equal(videos.length,0);

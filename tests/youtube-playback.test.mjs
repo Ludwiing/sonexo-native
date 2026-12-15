@@ -173,6 +173,32 @@ test('Una búsqueda fallida o un identificador malformado no cargan el reproduct
  }
 });
 
+test('La búsqueda y la API empiezan juntas y Play usa el video inicial sin otra carga',async()=>{
+ let finish;
+ const {api,callbacks,window,requests,players,scriptsAdded,timers,events}=setup({
+  youtubeSearch:true,fetch:()=>new Promise(resolve=>finish=resolve)
+ });
+ const sdk=window.YT;delete window.YT;
+ const starting=api.play(track,callbacks);
+ assert.equal(requests.length,1);assert.equal(scriptsAdded.length,1);
+ window.YT=sdk;window.onYouTubeIframeAPIReady();
+ assert.equal(players.length,0);
+ finish(response(custom));await starting;
+ const [p]=players;
+ assert.equal(new URL(p.frame.src).searchParams.get('autoplay'),'1');
+ p.getVideoUrl=()=>watch(custom);
+ p.getPlayerState=()=>-1;
+ p.unMute=()=>p.calls.push('sound');
+ p.loadVideoById=()=>p.calls.push('load');
+ p.state(3);p.state(2);p.events.onAutoplayBlocked();
+ assert.deepEqual(events,[]);
+ p.ready();
+ api.resumeAudio();
+ assert.deepEqual(p.calls,['sound','play']);
+ assert.equal(requests.length,1);assert.equal(players.length,1);
+ p.state(1);api.stop();assert.equal(timers.size,0);
+});
+
 test('El SDK se puede reintentar tras un error y cerrar durante la carga no abre un video tardío',async()=>{
  const {api,callbacks,window,scriptsAdded,players,timers}=setup();
  const sdk=window.YT;delete window.YT;
