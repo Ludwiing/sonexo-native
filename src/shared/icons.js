@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.6" r="1.15" fill="currentColor" stroke="none"/>',
  heart:'<path d="M12 21 3.6 12.5C-1.2 7.3 6.1-.1 12 6.1 17.9-.1 25.2 7.3 20.4 12.5Z"/>',
  myOrbit:'<circle cx="11.5" cy="7.3" r="3.4"/><path d="M5.7 16.8c.3-2.6 2.7-4.3 5.8-4.3 2.2 0 3.9.7 5 2.2"/><path d="M5.2 11.1c-2.9 2.8-4.2 5.8-3 7.8 1.7 2.8 7.3 2.2 13-1.2S23.4 10 22 7.6c-.7-1.1-2.4-1.5-4.1-1.4" stroke-width="1.5"/><circle cx="20.4" cy="13.4" r="1.95" stroke="none" fill="currentColor"/>',
  detach:'<rect x="2" y="7" width="15" height="14" rx="2"/><path d="M13 3h8v8M21 3 10 14"/>',

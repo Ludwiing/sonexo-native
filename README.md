@@ -95,6 +95,14 @@ Cada enlace público usa una ruta corta como `sonexo.app/g…`. [El servidor](se
 
 En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta de Sonexo con usuario y contraseña. Guarda la contraseña en un gestor, ya que no hay recuperación por correo. Desde la biblioteca puedes abrir o quitar mapas y playlists y eliminar tu cuenta. Elige 5, 10, 20 o 50 canciones para crear una playlist con las últimas escuchas distintas, en orden de reproducción.
 
+### Historias de Instagram
+
+En **Compartir → Historia de Instagram**, la canción central aparece rodeada de hasta ocho portadas. La imagen destaca hasta tres conexiones con sus porcentajes de afinidad cuando hay datos. En **Mi Órbita**, el botón de compartir junto a la lista usa la pestaña activa. Muestra el sol, los totales de la colección y una selección de canciones, álbumes, artistas o géneros. Omite el nombre de cuenta y los contadores individuales de escuchas y búsquedas.
+
+Elige **Coral**, **Aurora** o **Solar**. Sonexo prepara un JPG de 1080 × 1920 en el dispositivo. Si una portada impide la exportación, aparece un planeta con iniciales. Con **Compartir** elige Instagram en el menú del sistema. Si no aparece, usa **Descargar** y selecciona la imagen al crear la historia. La publicación se confirma en Instagram.
+
+Para que otras personas puedan abrir la galaxia, pulsa **Enlace** y pega la URL en el sticker de enlace de Instagram. Solo esta acción crea un enlace público desde la vista previa. Mi Órbita se comparte únicamente como imagen.
+
 ### Mi Órbita
 
 Para abrir **Mi Órbita**, pulsa el icono dorado de una persona rodeada por una órbita. En el ordenador está a la derecha del cubo **3D**. En el teléfono está a la izquierda de los tres puntos. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato.
@@ -106,6 +114,8 @@ También puedes marcar canciones desde el buscador. Al pasar el puntero sobre un
 El sol te representa. Cada canción sigue una órbita propia. Cuanto mayor sea tu puntuación personal para esa canción, más cerca girará del sol. Si varias empatan, se distribuyen en el orden de la lista. Los lazos azules conectan canciones que guardaste o marcaste con Me gusta y que comparten rasgos musicales. La vista general muestra hasta dos lazos por canción. Para ver todas sus conexiones, pasa el puntero por la portada, mantenla pulsada o enfócala con el teclado.
 
 **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. La cola incluye solo tus canciones.
+
+**Affinity Loop (∞)** inicia un recorrido desde la barra de Mi Órbita o desde el reproductor. Si la canción actual pertenece a tu órbita, se conserva el progreso. En otro caso, comienza por la primera de tu lista. Se abre **Canciones** y un contorno dorado señala la siguiente pista. Sonexo elige entre los lazos y las lunas más afines, vuelve por conexiones ya recorridas sin repetir canciones y deja las ramas exteriores para el final. Al agotarse el recorrido se detiene. Pulsa ∞ otra vez para desactivarlo y seguir escuchando la canción actual.
 
 En **Canciones**, las lunas giran en elipses alrededor de cada canción desde la vista inicial. Cada grupo muestra cinco sugerencias cuando hay suficientes coincidencias. Gana una luna al llegar a cinco escuchas, otra al llegar a 21 y una más si la mejor afinidad alcanza el 80 %. Sonexo descarta las canciones personales y las versiones repetidas. Si faltan opciones, busca más música de los artistas relacionados cuando hay conexión y el ahorro de datos está desactivado.
 

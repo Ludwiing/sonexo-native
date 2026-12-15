@@ -18,13 +18,14 @@ function rememberRecording(v){
 }
 // Una elección manual tiene prioridad sobre el plan del mapa. No pertenece
 // al historial ni cuenta como escuchada hasta que se solicita el salto.
-let loopPlan=null,queuedNext=null;
+let loopPlan=null,queuedNext=null,personalLoop=null;
 function resetLoop(){
- loopOn=false;loopSeed=null;consecutiveMisses=0;loopPlan=queuedNext=null;
+ loopOn=false;loopSeed=null;consecutiveMisses=0;loopPlan=queuedNext=personalLoop=null;
  loopVisited.clear();loopUnavailable.clear();
 }
 function confirmLoopPlayback(v){
  if(!loopOn||!v?.t)return;
+ if(personalLoop&&myOrbit.active)personalLoop=myOrbit.songRoute()||personalLoop;
  loopSeed=v;consecutiveMisses=0;loopVisited.add(keyOf(v));
 }
 function loopDirect(seed){
@@ -36,22 +37,25 @@ function loopCandidate(){
  if(!loopOn||!loopSeed)return;
  if(consecutiveMisses>=10)return;
  if(queuedNext)return queuedNext;
- const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size;
+ const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size,source=personalLoop||graph;
  // El indicador del mapa, la animación y el reproductor comparten el destino.
  // Al cambiar de mapa o al omitir un fallo hay que volver a elegir.
- if(loopPlan&&loopPlan.seed===seed&&loopPlan.graph===graph&&loopPlan.position===position&&
+ if(loopPlan&&loopPlan.seed===seed&&loopPlan.source===source&&loopPlan.position===position&&
     loopPlan.seen===seen&&loopPlan.missing===missing&&(loopPlan.next||loopPlan.albumCount===albums.length))
   return loopPlan.next;
- const next=nextInLoop(seed,loopVisited,loopUnavailable,loopDirect(seed));
- loopPlan={seed,graph,position,seen,missing,albumCount:albums.length,next};
+ const next=personalLoop?personalLoop.next(seed,loopVisited,loopUnavailable):
+  nextInLoop(seed,loopVisited,loopUnavailable,loopDirect(seed));
+ loopPlan={seed,source,position,seen,missing,albumCount:albums.length,next};
  return next;
 }
 
-function startLoop(v,center=false){
- resetLoop();loopOn=true;loopSeed=v;
- for(const key of recentRecordings())loopVisited.add(key);
+function startLoop(v,center=false,route=null){
+ resetLoop();loopOn=true;loopSeed=v;personalLoop=route;
+ // Una guardada puede ser favorita precisamente porque ya se escuchó.
+ for(const key of recentRecordings())if(!route?.centers.has(key))loopVisited.add(key);
  loopVisited.add(keyOf(v));
- queue=[v];position=0;queueId='loop';
+ queue=[v];position=0;queueId=route?'orbit:loop':'loop';
+ if(route)return;
  if(center&&cur.id!==v.id)go(v);
  for(const row of loopDirect(v))if(row.origin)loopVisited.add(keyOf(row.v));
 }
@@ -75,7 +79,8 @@ function toggleQueuedNext(v){
 }
 function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
-  const on=loopOn&&(b.id==='playerLoop'||cur.id===currentSample?.id);
+  const inOrbit=typeof myOrbit!=='undefined'&&myOrbit.active;
+  const on=loopOn&&(b.id==='playerLoop'?(!inOrbit||!!personalLoop):!personalLoop&&cur.id===currentSample?.id);
   b.setAttribute('aria-pressed',String(on));
   b.title=(on?tr('Desactivar','Disable'):tr('Activar','Enable'))+' Affinity Loop';
   if(b.id==='playerLoop')b.setAttribute('aria-label',b.title);
@@ -92,21 +97,30 @@ function syncLoop(){
  }
 }
 function toggleLoop(v){
- if(!v?.t)return;
- if(loopOn&&currentSample?.id===v.id){
+ const inOrbit=typeof myOrbit!=='undefined'&&myOrbit.active;
+ if(loopOn&&v?.t&&currentSample?.id===v.id&&(!inOrbit||personalLoop)){
   resetLoop();queue=[v];queueId=v.id;position=0;
   credit(v);syncPlayer();
   notify(tr('Affinity Loop desactivado','Affinity Loop is off'));return;
  }
+ const route=inOrbit?myOrbit.songRoute(true):null;
+ if(inOrbit){
+  v=route?.start(currentSample);
+  if(!v)return notify(tr('Guarda una canción o dale Me gusta para iniciar el recorrido.',
+   'Save or like a song to start your orbit loop.'));
+ }
+ if(!v?.t)return;
  const keep=currentSample?.id===v.id;
  if(!keep)stopSample();
- startLoop(v,true);
+ else if(route){cancelPreviewPlan();cancelVideoPlan()}
+ startLoop(v,true,route);
  if(!keep)playAt(0);
  else{
   credit(v);syncPlayer();
   if(!isRunning())toggleAudio();
  }
- notify(tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
+ notify(route?tr('Affinity Loop · Siguiendo los lazos de Mi Órbita.','Affinity Loop · Following the connections in My Orbit.'):
+  tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
 }
 function advanceAudio(manual=false){
  if(!loopOn){playAt(position+1);return}
@@ -114,7 +128,9 @@ function advanceAudio(manual=false){
  if(manual&&!queuedNext&&position<queue.length-1){playAt(position+1);return}
  const next=loopCandidate();
  if(!next){
-  stopSample();notify(tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.'));return;
+  const message=personalLoop?tr('Terminó el recorrido de Mi Órbita.','My Orbit playback has finished.'):
+   tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.');
+  stopSample();notify(message);return;
  }
  queuedNext=null;
  queue.length=position+1;

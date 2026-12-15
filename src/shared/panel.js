@@ -1,5 +1,9 @@
-let panelVersion=0,oldFocus,restoreVideo=null;
+let panelVersion=0,oldFocus,restoreVideo=null,panelCleanup=null;
 const overlay=$('backdrop'),panel=$('panel');
+function releasePanel(){
+ panelCleanup?.();
+ panelCleanup=null;
+}
 function dismiss(){
  cancelClick();
  ++panelVersion;
@@ -8,6 +12,7 @@ function dismiss(){
   if(youtubePlayback.floating)floatingVideo.set(restoreVideo);
   restoreVideo=null;
  }
+ releasePanel();
  panel.replaceChildren();
  app.inert=false;document.querySelector('header').inert=false;
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
@@ -22,6 +27,7 @@ function syncPanelVideo(){
  panel.setAttribute('aria-modal',String(!youtubePlayback.floating));
 }
 function showPanel(title,icon,body,preserve=false){
+ releasePanel();
  syncPanelVideo();
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;

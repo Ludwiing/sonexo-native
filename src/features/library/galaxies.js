@@ -39,10 +39,11 @@ const galaxies=(()=>{
   return item(a,t);
  }
  const onMap=v=>v.id===cur.id&&!graph.atlas&&!graph.disc;
- function snapshot(v=cur){
+ // El oyente puede estar explorando otro mapa sin cambiar de canción.
+ const connections=v=>onMap(v)?graph.records.filter(p=>p.depth===0&&p.v.t).slice(0,8):related(v,8);
+ function snapshot(v=cur,edges){
   if(!v.t)return;
-  // El oyente puede estar explorando otro mapa sin cambiar de canción.
-  const edges=onMap(v)?graph.records.filter(p=>p.depth===0&&p.v.t).slice(0,8):related(v,8);
+  edges??=connections(v);
   return [encodeTrack(v),edges.map(p=>[encodeTrack(p.v),Math.round(limit(p.score||0,0,24)*1000),
    !!p.origin,!!p.starEligible,(p.criteria||[]).filter(k=>Object.hasOwn(defaultWeights,k)),p.linked!==false])];
  }
@@ -106,7 +107,8 @@ const galaxies=(()=>{
   panelView(visibleRoot(song),song);
  }
  function draft(v){
-  const data=snapshot(v);
+  if(!v.t)return;
+  const edges=connections(v),data=snapshot(v,edges);
   if(!valid(data))return;
   const layout=onMap(v)?galaxyCards.capture():undefined;
   const list=galaxyCards.records(),key=JSON.stringify(data);
@@ -117,10 +119,9 @@ const galaxies=(()=>{
    const maps=galaxyCards.records().filter(row=>!same(row));
    return save('galaxies',[{title,data,layout},...maps])&&await profileSession.flush();
   }
-  return {data,layout,existing,suggested,store};
+  return {data,edges,layout,existing,suggested,store};
  }
- function panelView(v=cur,song=null){
-  const map=draft(v);
+ function panelView(v=cur,song=null,map=draft(v)){
   if(!map)return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
   const {data,layout,existing,suggested}=map;
   const title=v.title+' · '+v.artist;
@@ -131,7 +132,9 @@ const galaxies=(()=>{
    '<small>'+esc(song.title+' · '+song.artist)+'</small></span>'+ic('bookmark')+'</button>':'';
   const preview=galaxyCards.preview({data,layout});
   const shareTools=song?'':'<div class="galaxySong">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div>'+
-   preview+'<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
+   preview+'<button id="galaxyStory" class="chip" aria-haspopup="dialog">'+ic('instagram')+
+   tr('Historia de Instagram','Instagram Story')+ic('next')+'</button>'+
+   '<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
    share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
    '<button class="chip" id="shareYouTubeQueue">'+ic('youtube')+'YouTube Queue · '+tr('20 canciones afines','20 similar songs')+'</button>'+
@@ -159,18 +162,34 @@ const galaxies=(()=>{
    if(!field||status!==$('galaxyStatus'))return;
    field.value=href;field.hidden=false;field.focus();field.select();
   }
-  if(song)$('saveOnlySong').onclick=()=>{
-   dismiss();toggleSave(song);
-  };
-  if(!song)$('shareYouTubeQueue').onclick=()=>shareAffinityQueue(v,onMap(v)?graph.records.filter(p=>!p.depth):[]);
-  if(!song)$('copyGalaxy').onclick=async()=>{
+  // El enlace público solo se crea si se pide expresamente, incluso
+  // cuando se quiere pegar en el sticker de una historia.
+  async function copyLink(){
    const ready=url();
    try{
     if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
      await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(href=>new Blob([href],{type:'text/plain'}))})]);
     }else await navigator.clipboard.writeText(await ready);
-    status.textContent=tr('Enlace copiado','Link copied');
-   }catch{ready.then(reveal).catch(()=>{})}
+   }catch{return ready}
+  }
+  if(song)$('saveOnlySong').onclick=()=>{
+   dismiss();toggleSave(song);
+  };
+  if(!song)$('galaxyStory').onclick=()=>{
+   const name=$('galaxyName').value;
+   storyShare.open(storyData.galaxy(v,map.edges,layout),()=>{
+    panelView(v,null,map);
+    $('galaxyName').value=name;
+    $('galaxyStory').focus();
+   },copyLink);
+  };
+  if(!song)$('shareYouTubeQueue').onclick=()=>shareAffinityQueue(v,onMap(v)?graph.records.filter(p=>!p.depth):[]);
+  if(!song)$('copyGalaxy').onclick=async()=>{
+   try{
+    const manual=await copyLink();
+    if(manual)reveal(manual);
+    else status.textContent=tr('Enlace copiado','Link copied');
+   }catch{} // url() ya muestra el error en el panel.
   };
   if($('nativeShare'))$('nativeShare').onclick=async()=>{
    let href;

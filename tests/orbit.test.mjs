@@ -12,7 +12,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -363,4 +363,45 @@ test('Mi Órbita tiene su acceso junto a 3D y deja Guardados en Más',()=>{
  const tools=html.match(/<div class="barEnd">\s*<div class="side-tools">([^]*?)<\/div>/)[1];
  assert.match(tools,/id="explore3d"[^>]*><i data-ic="cube"><\/i><\/button>\s*<button [^>]*id="saved"[^>]*data-ic="myOrbit"/);
  assert.match(read('shared/icons.js'),/myOrbit:\s*'<circle[^']*<path[^']*<circle/);
+});
+
+test('Affinity Loop prioriza lazos y lunas, regresa por el planeta sin repetirlo y reserva el exterior',()=>{
+ const [a,b,c,moon,far,missing,other]=songs;
+ const groups=[a,b,c].map(v=>({v}));
+ const bonds=[{i:0,j:1,score:14}];
+ const systems=new Map([[0,{
+  near:[{v:missing,score:23},{v:moon,score:18}],
+  outer:[{v:far,score:21}]
+ }]]);
+ const route=env.orbitLoopRoute(groups,bonds,systems);
+ assert.equal(route.start(other),a);
+ assert.equal(route.start(moon),moon);
+ assert.equal(route.start(b),b);
+ const seen=new Set(),failed=new Set([keyOf(missing)]);
+ let current=a;
+ for(const target of [moon,b,c,far,undefined]){
+  seen.add(keyOf(current));
+  current=route.next(current,seen,failed);
+  assert.equal(current,target);
+ }
+ assert.equal(env.orbitLoopRoute([],[],new Map()).start(a),undefined);
+});
+
+test('Affinity Loop recorre solo canciones de la órbita y de los sistemas dibujados',()=>{
+ const groups=songs.slice(0,5).map(v=>({v,key:keyOf(v),liked:true,plays:0}));
+ const bonds=env.orbitBonds(groups),systems=env.orbitSongSystems(groups);
+ const route=env.orbitLoopRoute(groups,bonds,systems);
+ const pending=new Set(groups.map(g=>g.key)),seen=new Set();
+ for(const {near,outer} of systems.values()){
+  for(const row of near.concat(outer))pending.add(row.key);
+ }
+ assert.ok(pending.size>groups.length);
+ let current=route.start();
+ while(current){
+  const key=keyOf(current);
+  assert.ok(pending.delete(key),'pista nueva del mapa');
+  seen.add(key);
+  current=route.next(current,seen,new Set());
+ }
+ assert.equal(pending.size,0);
 });

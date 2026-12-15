@@ -19,7 +19,7 @@ const playbackReload=(()=>{
     streaming===soundcloudPlayback?'soundcloud':Object.keys(providers).find(k=>providers[k]===streaming);
    if(!source)return;
    const state={path:path(),profile:profile(),data,song,source,fraction:playbackFraction,
-    loop:loopOn&&root.id===currentSample.id,
+    loop:loopOn&&queueId!=='orbit:loop'&&root.id===currentSample.id,
     chart:topSong&&(root.id===topSong.id||currentSample.id===topSong.id)?chartKey(topChart):undefined};
    if(state.loop){
     state.visited=[...loopVisited];

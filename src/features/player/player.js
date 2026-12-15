@@ -446,6 +446,10 @@ function followServiceSelection(v){
  if(!autoplay&&singleVideo&&typeof automaticVideo!=='undefined')return;
  const video=autoplay||singleVideo;
  if(!video&&streaming!==currentService())return;
+ if(personalLoop&&!myOrbit.active){
+  resetLoop();queue=[v];queueId=v.id;
+  return playAt(0,1,false,video);
+ }
  const index=queue.findIndex(song=>song.id===v.id);
  if(index>=0&&!loopOn)return playAt(index,1,false,video);
  if(loopOn){
@@ -490,14 +494,15 @@ function followPlayback(restored,listenId){
  const from=loopSeed;
  loopMotion.begin();
  confirmLoopPlayback(currentSample);
- if(cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample,true,null,false,from?.id===currentSample.id?null:from);
+ if(personalLoop)myOrbit.sync();
+ else if(cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample,true,null,false,from?.id===currentSample.id?null:from);
  loopMotion.sync();
 };
 $('playerLoop').onclick=()=>toggleLoop(currentSample||cur);
 $('queuedNext').onclick=()=>toggleQueuedNext(queuedNext);
 function playbackEnded(){
  loopMotion.finish();
- if(typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
+ if(!personalLoop&&typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
  advanceAudio();
 }
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el

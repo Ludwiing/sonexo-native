@@ -331,6 +331,78 @@ test('Affinity Loop continúa por la rama de mayor afinidad y mueve el mapa una 
  assert.equal(current(),null);assert.equal(calls.length,2);
 });
 
+function orbitPlayer(){
+ const myOrbit={active:true,sync(){},played(){},songRoute:()=>route};
+ const player=setup({myOrbit});
+ const [one,two,three]=player.tracks;
+ const route={
+  centers:new Set([two.id,one.id]),
+  start:v=>player.tracks.includes(v)?v:two,
+  next(seed,visited,missing){
+   const links=seed===two?[three,one]:[two,one,three];
+   return links.find(v=>!visited.has(v.id)&&!missing.has(v.id));
+  }
+ };
+ const outside={...one,id:'disc:cuatro',title:'Cuatro',t:'Cuatro'};
+ player.graph.records=[{v:outside,depth:0,parent:-1,score:9}];
+ return {...player,myOrbit,outside};
+}
+
+test('Affinity Loop de Mi Órbita sigue los trazos, conserva el historial y termina sin mover el mapa',async()=>{
+ const {tracks,playSample,$,calls,current,loopCandidate,moves,finished,messages,isRunning}=orbitPlayer();
+ const [one,two,three]=tracks;
+ // Una favorita ya escuchada sigue disponible para este recorrido.
+ await playSample(one);$('closeAudio').onclick();
+ $('playerLoop').onclick();await flush();
+ assert.equal(current(),two);assert(isRunning());
+ assert.equal(loopCandidate(),three);
+ calls.at(-1).cb.ended();await flush();
+ assert.equal(current(),three);
+ $('prevAudio').onclick();await flush();
+ assert.equal(current(),two);
+ $('nextAudio').onclick();await flush();
+ assert.equal(current(),three);
+ $('nextAudio').onclick();await flush();
+ assert.equal(current(),one);
+ calls.at(-1).cb.ended();await flush();
+ assert.deepEqual(calls.map(c=>c.v),[one,two,three,two,three,one]);
+ assert.equal(current(),null);assert(!isRunning());
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+ assert.match(messages.at(-1),/Terminó el recorrido de Mi Órbita/);
+ assert.deepEqual(moves,[]);assert.deepEqual(finished,[]);
+});
+
+test('Al entrar en Mi Órbita se puede cambiar de loop sin reiniciar la canción ni perder el progreso',async()=>{
+ const {tracks,myOrbit,outside,$,calls,loopCandidate,current,isRunning,moves}=orbitPlayer();
+ myOrbit.active=false;
+ $('playerLoop').onclick();await flush();
+ assert.equal(loopCandidate(),outside);
+ calls[0].cb.progress(.4,180);
+ myOrbit.active=true;
+ $('playerLoop').onclick();await flush();
+ assert.equal(current(),tracks[0]);assert.equal(calls.length,1);
+ assert.equal($('seek').value,40);assert.equal(loopCandidate(),tracks[1]);
+ calls[0].cb.ended();await flush();
+ assert.equal(current(),tracks[1]);assert.deepEqual(moves,[]);
+ $('playerLoop').onclick();
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+ assert(isRunning());assert.equal(calls.length,2);
+});
+
+test('Seleccionar una canción del mapa tras salir de Mi Órbita permite volver al loop normal',async()=>{
+ const {tracks,outside,myOrbit,$,followServiceSelection,calls,current,loopCandidate,moves}=orbitPlayer();
+ $('playerLoop').onclick();await flush();
+ assert.equal(current(),tracks[1]);
+ myOrbit.active=false;
+ await followServiceSelection(tracks[0]);
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+ $('playerLoop').onclick();await flush();
+ assert.equal(loopCandidate(),outside);
+ calls.at(-1).cb.ended();await flush();
+ assert.equal(current(),outside);
+ assert.deepEqual(moves,[[outside.id,tracks[0].id]]);
+});
+
 test('Encolar desde una pista en pausa conserva el progreso y permite cambiar o quitar la elección',async()=>{
  const {playSample,tracks,graph,calls,current,$,isRunning,toggleQueuedNext,loopCandidate}=setup();
  const [one,two,three]=tracks;

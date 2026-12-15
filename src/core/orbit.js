@@ -102,6 +102,62 @@ function orbitBonds(rows,focus=-1){
  });
 }
 
+// Usar los mismos enlaces que dibuja la vista. Las posiciones del ranking
+// pueden cambiar al registrar una escucha, las claves musicales no.
+function orbitLoopRoute(groups,bonds,systems){
+ const centers=groups.map(g=>keyOf(g.v)),songs=new Map(),neighbors=new Map(),outerKeys=new Set();
+ function add(v){
+  const key=keyOf(v);
+  if(!songs.has(key)){songs.set(key,v);neighbors.set(key,[])}
+  return key;
+ }
+ function connect(a,b,score){
+  neighbors.get(a).push({key:b,score});
+  neighbors.get(b).push({key:a,score});
+ }
+ for(const group of groups)add(group.v);
+ for(const {i,j,score} of bonds)connect(centers[i],centers[j],score);
+ for(const [i,{near,outer}] of systems){
+  for(const row of near.concat(outer))connect(centers[i],add(row.v),row.score);
+  for(const row of outer)outerKeys.add(keyOf(row.v));
+ }
+ for(const links of neighbors.values())links.sort((a,b)=>b.score-a.score);
+ function start(current){
+  return current?.t&&songs.has(keyOf(current))?current:groups[0]?.v;
+ }
+ function next(seed,visited,missing){
+  const origin=keyOf(seed),pending=[origin],seen=new Set(pending);
+  const playable=key=>!visited.has(key)&&!missing.has(key);
+  let outer;
+  // Desde una luna se puede regresar por su planeta y salir por otro
+  // trazo sin tener que volver a reproducir el planeta intermedio.
+  for(const key of pending){
+   for(const edge of neighbors.get(key)||[]){
+    if(seen.has(edge.key))continue;
+    seen.add(edge.key);
+    // Las ramas lejanas solo aparecen al alejar la cámara. Agotar primero
+    // los lazos y las lunas que se ven a la escala inicial.
+    if(outerKeys.has(edge.key)){
+     if(playable(edge.key))outer??=songs.get(edge.key);
+     continue;
+    }
+    if(playable(edge.key))return songs.get(edge.key);
+    pending.push(edge.key);
+   }
+  }
+  // El sol conecta también grupos sin lazos azules entre sí.
+  const other=centers.find(playable);
+  if(other)return songs.get(other);
+  for(const key of centers)for(const edge of neighbors.get(key)){
+   if(!playable(edge.key))continue;
+   if(!outerKeys.has(edge.key))return songs.get(edge.key);
+   outer??=songs.get(edge.key);
+  }
+  return outer;
+ }
+ return {start,next,centers:new Set(centers)};
+}
+
 // Cada salto sortea entre las tres mejores conexiones que quedan.
 // Sin evidencia musical se vuelve a las preferencias del oyente.
 function orbitPath(ranked,random=Math.random){

@@ -1,0 +1,55 @@
+/* En tabletas y móviles horizontales el reproductor puede ocupar el
+   extremo derecho. Mantener los controles de envío por delante. */
+#backdrop:has(.storyComposer,#galaxyStory) { z-index: 23 }
+#backdrop #panel #details:has(.storyComposer,#galaxyStory) { padding-bottom: max(18px,env(safe-area-inset-bottom)) }
+.libraryPanel #galaxyStory {
+  background: linear-gradient(110deg,#ff965d21,#e0337226,#845aff21);
+  border-color: #ff779a57; font-weight: 600;
+}
+#galaxyStory:hover { border-color: #ff93af }
+#galaxyStory .ic:first-child { color: #ff9cb0; width: 21px; height: 21px }
+#galaxyStory .ic:last-child { width: 14px; color: #ffb2c0 }
+#orbit #orbitStory { color: var(--gold) }
+
+.storyComposer { display: grid; gap: 10px; justify-items: center; text-align: center }
+.storyActions { min-height: 46px }
+.storyFrame {
+  aspect-ratio: 9/16; width: min(100%,338px, max(155px, 51.75dvh - 142px));
+  border-radius: 18px; box-shadow: 0 0 0 1px #ffffff18, 0 8px 28px #05030a57;
+  background: radial-gradient(ellipse at 55% 45%, #3f3359,#100e1f 55%,#080714); overflow: hidden;
+}
+#storyPreview { width: 100%; height: 100%; display: block; -webkit-touch-callout: default; user-select: auto }
+.storyToolbar,.storyActions { width: min(100%,356px); display: flex; align-items: center; gap: 8px }
+.storyToolbar { position: relative; justify-content: center; font-size: 13px; color: #c0becd }
+.storyToolbar > span { position: absolute; right: 4px; font-variant-numeric: tabular-nums }
+#storyBack,#storyLink { position: absolute; gap: 3px; min-width: 44px; height: 44px }
+#storyBack { left: 0 }
+#storyLink { right: 0 }
+#storyBack .ic,#storyLink .ic { width: 15px }
+#storyUrl { width: 100%; border-radius: 12px; padding: 10px; border: 1px solid var(--line); background: var(--bg) }
+#storyStyles { display: flex }
+#storyStyles button { width: 44px; height: 44px; position: relative }
+#storyStyles button::before {
+  content: ''; position: absolute; width: 27px; height: 27px; border-radius: 50%;
+  background: linear-gradient(130deg,#ff8272,#e82362,#4d238d);
+}
+#storyStyles [data-style="1"]::before { background: linear-gradient(135deg,#3ee4e1,#326bda,#942ecc) }
+#storyStyles [data-style="2"]::before { background: linear-gradient(145deg,#ffde83,#d35f2b,#73234e) }
+#storyStyles [aria-pressed=true]::before { box-shadow: 0 0 0 2px #11121c,0 0 0 4px #fff }
+#storyStyles .ic { position: relative; stroke-width: 2.5; width: 16px; visibility: hidden }
+#storyStyles [aria-pressed=true] .ic { visibility: visible; color: white }
+.storyActions :is(button,a) { height: 46px; flex: 1; padding-inline: 8px; font-size: 14px; font-weight: 600 }
+#storyStatus { color: #c3c2cf; min-height: 2.8em; max-width: 336px; font-size: 13px; line-height: 1.4; text-wrap: balance }
+@media (min-width: 681px) {
+  .storyFrame { width: min(100%, 352px, max(170px,56.25dvh - 168px)) }
+}
+@media (max-height: 500px) and (min-width: 385px) {
+  .storyComposer { grid-template-columns: 40% minmax(0,1fr); align-items: center; gap: 9px }
+  .storyFrame { grid-row: 1/5; width: min(100%, max(110px, 50dvh - 65px)) }
+  .storyToolbar > span { display:none }
+  .storyToolbar { flex-wrap: wrap; gap: 0; justify-content: space-evenly }
+  #storyStyles { flex-basis: 100%; justify-content: center; order: -1 }
+  #storyBack,#storyLink { position: static }
+  .storyActions { flex-wrap: wrap }
+  .storyActions :is(button,a) { flex-basis: 126px }
+}

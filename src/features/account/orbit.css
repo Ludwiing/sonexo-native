@@ -61,6 +61,11 @@
 #orbit .orbitModes button,#orbit .orbitEmpty button { padding: 0 15px; background: #ffffff0d }
 #orbit #orbitPlay,#orbit .orbitEmpty button { background: var(--gold); color: #271905 }
 #orbit #orbitShuffle[aria-pressed=true] { background: #ffd47c20; color: var(--gold) }
+#orbit #orbitLoop { padding: 0; color: var(--gold) }
+#orbit #orbitLoop .ic { width: 22px; height: 22px }
+#orbit #orbitLoop[aria-pressed=true] { background: var(--gold); color: #271905 }
+#orbit #orbitPlanets button.orbitNext { outline: 2px solid var(--gold); outline-offset: 3px }
+#orbit #orbitWires .orbitPlayingLink { opacity: 1; stroke: var(--gold); stroke-width: 3 }
 #orbit #orbitClose { color: #c3c4ce; background: #ffffff0a }
 #orbit :is(.orbitBar,.orbitEmpty) button:hover { filter: brightness(1.13); background-color: #ffffff18 }
 #orbit #orbitPlay:hover { background-color: #ffe3a3 }
@@ -220,7 +225,7 @@ main.orbitMoving #orbitPlanets .art { transition: none }
     #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
   }
 }
-@container (max-width: 602px) {
+@container (max-width: 680px) {
   .orbitBar { padding: 3px 5px 3px 14px; gap: 3px; max-width: calc(100% - 10px) }
   .orbitTitle { margin-inline-end: 7px }
   .orbitTitle h2 { font-size: 14px }
@@ -228,7 +233,7 @@ main.orbitMoving #orbitPlanets .art { transition: none }
   #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
   #orbit #orbitPlay .ic { width: 20px; height: 20px }
 }
-@container (max-width: 353px) {
+@container (max-width: 413px) {
   .orbitBar { padding-inline: 10px 3px; gap: 1px }
   .orbitBar,.orbitModes { --tap: 40px }
   .orbitModes::after { display: none }
@@ -236,7 +241,7 @@ main.orbitMoving #orbitPlanets .art { transition: none }
   .orbitTitle h2 { font-size: 13px }
   .orbitTitle small { font-size: 10px }
 }
-@container (max-width: 300px) {
+@container (max-width: 360px) {
   .orbitTitle { display: none }
   .orbitBar { padding: 2px }
 }

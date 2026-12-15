@@ -384,8 +384,9 @@ const loopMotion=(()=>{
   }
   if(!graph?.mounted){project(now);return}
   if(offscreen()){deferred=true;project(now);return}
-  const following=!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
-  const next=following?loopCandidate():queuedNext;
+  const personal=typeof personalLoop!=='undefined'&&personalLoop;
+  const following=!personal&&!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
+  const next=following||personal?loopCandidate():queuedNext;
   // Una elección manual identifica la edición exacta, incluso en una rama
   // exterior. Solo las conexiones directas pueden viajar por el enlace al centro.
   const manual=!!(following&&queuedNext);

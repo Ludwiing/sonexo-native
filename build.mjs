@@ -109,6 +109,9 @@ const scripts = [
   'features/account/orbit-layout.js',
   'features/account/orbit.js',
   'features/account/sun.js',
+  'features/share/story-data.js',
+  'features/share/story-poster.js',
+  'features/share/story-share.js',
   'features/player/player-tools.js',
   'features/player/reload.js',
   'main.js',
@@ -144,6 +147,7 @@ const styles = [
   'features/player/lyric-dock.css',
   'features/player/transport-dock.css',
   'features/account/orbit.css',
+  'features/share/story.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
