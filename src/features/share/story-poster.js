@@ -313,15 +313,21 @@ const storyPoster=(()=>{
   const band=15/Math.max(1,model.highlights.length);
   function draw(ctx,t=0,animate=true){
    ctx.save();
+   // Acercamiento suave durante los 15 s, con el centro fijo y sin
+   // ampliar la tipografía, la lista ni las estrellas de fondo.
+   const progress=animate?clamp(t/15):0;
+   const zoom=1+.06*progress*progress*(3-2*progress);
    // En Canvas el eje Y crece hacia abajo. La fase negativa gira el polvo
    // y las portadas en sentido antihorario antes de proyectar el disco.
    const phase=-t*(turn(510)-turn(275))/15;
    ctx.fillStyle='#050511';ctx.fillRect(0,0,1080,1920);
    ctx.save();
-   ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,flatten);ctx.rotate(phase);
+   ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(zoom,zoom*flatten);ctx.rotate(phase);
    ctx.drawImage(disc,-discRadius,-discRadius);
    ctx.restore();
    ctx.drawImage(bg,0,0);
+   ctx.save();
+   ctx.translate(cx,cy);ctx.scale(zoom,zoom);ctx.translate(-cx,-cy);
    const index=Math.floor(t/band)%Math.max(1,model.highlights.length);
    const selected=animate&&model.highlights[index];
    const pulse=.5+.5*Math.sin(t*3.2);
@@ -341,7 +347,7 @@ const storyPoster=(()=>{
      const offset=width*(column*(layer?.32:.345)+.018*Math.sin(j*1.77+i+layer));
      const a=lane+turn(d)+offset;
      const point=project(a,d);
-     const fade=clamp((421-Math.abs(point.y-cy))/61)*clamp((571-Math.abs(point.x-cx))/66);
+     const fade=clamp((421-zoom*Math.abs(point.y-cy))/61)*clamp((571-zoom*Math.abs(point.x-cx))/66);
      if(!fade)continue;
      const depth=point.z/490,outer=clamp((d-380)/250);
      const focus=child.lead?.26*Math.abs(depth):Math.min(2,.86*outer+1.48*depth*depth);
@@ -416,6 +422,7 @@ const storyPoster=(()=>{
     circle(ctx,cx,cy,r+4+4*pulse);
     ctx.strokeStyle=theme.light+'85';ctx.lineWidth=2.5;ctx.stroke();
    }
+   ctx.restore();
    if(selected){
     const top=1320+(3-model.highlights.length)*45;
     const y=top+80+index*98;

@@ -175,7 +175,7 @@ for(const kind of ['galaxy','orbit'])test(`${kind}: el disco, las canciones y la
  for(const t of [0,1,4,7.5,12,14.99]){
   const f=frame(scene,t,t!==0);
   const [tilt,phase]=f.rotations;
-  const flatten=f.scale[0][1];
+  const [zoom,vertical]=f.scale[0],flatten=vertical/zoom;
   assert(tilt<-.3&&tilt>-.8&&flatten>.5&&flatten<.8);
   function polar(p,size){
    const tile=f.tiles.get(spriteUrl(p,size));
@@ -197,8 +197,33 @@ for(const kind of ['galaxy','orbit'])test(`${kind}: el disco, las canciones y la
   last={parent,child,phase};
   const visible=[...f.tiles.values()].filter(tile=>tile.opacity>.12&&tile.x>=0&&tile.x<=1080);
   assert(visible.length>=84);
-  for(const tile of visible)assert(tile.y-tile.r>411&&tile.y+tile.r<1300);
+  for(const tile of visible){
+   const y=854+(tile.y-854)*zoom;
+   assert(y-tile.r*zoom>411&&y+tile.r*zoom<1300);
+  }
  }
+ scene.dispose();
+});
+
+for(const kind of ['galaxy','orbit'])test(`${kind}: la cámara se acerca un 6 % y el JPG conserva su encuadre`,async()=>{
+ const {api,frame}=setup();
+ const model={...fullMap(),kind};
+ if(kind==='orbit')model.center=null;
+ const scene=(await api.prepare(model)).scene(2);
+ function zoom(t,animate=true){
+  const {scale}=frame(scene,t,animate);
+  const factor=scale[0][0];
+  assert.deepEqual(scale[1],[factor,factor]);
+  return factor;
+ }
+ const samples=[0,1,6.5,7.5,8.5,14,15].map(t=>zoom(t));
+ assert.equal(samples[0],1);
+ assert.equal(samples[3],1.03);
+ assert.equal(samples[6],1.06);
+ assert(samples.slice(1).every((v,i)=>v>samples[i]));
+ assert(samples[1]-1<samples[3]-samples[2]);
+ assert(1.06-samples[5]<samples[4]-samples[3]);
+ assert.equal(zoom(15,false),1);
  scene.dispose();
 });
 
