@@ -58,8 +58,9 @@ function directApple(path,params){
   el.onerror=()=>finish(true);el.referrerPolicy='no-referrer';el.src=url+'&callback='+name;document.head.append(el);
  }));
 }
-async function mb(endpoint,params={},aborted=()=>false){
+async function mb(endpoint,params={},aborted=()=>false,refresh=false){
  const url='https://musicbrainz.org/ws/2/'+endpoint+'?'+new URLSearchParams({fmt:'json',...params});
+ if(refresh)memory.delete(url);
  return cached(url,async()=>{
   if(navigator.onLine===false)throw Error('offline');
   const now=Date.now(),at=Math.max(waitlist.get('mb')||0,now);

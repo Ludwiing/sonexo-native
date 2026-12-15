@@ -122,7 +122,8 @@ function weekLabel(step){
 // claves propias para que no lleguen al reproductor ni se guarden como pistas.
 function networkValue(kind,node){
  const v=node.tracks[0],id=kind+'|'+node.key;
- return {id,key:id,node,title:node.name,t:'',artist:networkTrackCount(node.tracks.length),
+ const artist=kind==='genres'&&!node.tracks.length?tr('Explorar género','Explore genre'):networkTrackCount(node.tracks.length);
+ return {id,key:id,node,title:node.name,t:'',artist,
   a:v?.a||{id,title:node.name,artist:'',tags:[],tracks:[]}};
 }
 function networkLink(kind,link){
@@ -216,6 +217,8 @@ function bindNetworkActions(atlas){
  if(kind==='artists'){
   $('showArtistTree').onclick=()=>enterNetwork(kind,node.key,0,!graph.artistTree,step.reference);
   if(step.expand)loadArtistTree(atlas);
+ }else if(node.key&&!node.tracks.length){
+  lookupGenre(atlas);
  }
  $('openEntityTracks').onclick=openNetworkTracks;
  if(step.week)$('nextChartArtist').onclick=()=>enterNetwork('artists','',(step.rank+1)%3);

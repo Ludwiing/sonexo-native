@@ -65,12 +65,22 @@ function searchNetwork(atlas,term,current){
 
 // Una búsqueda por etiqueta puede incluir coincidencias parciales. Exigir
 // la etiqueta completa de la grabación antes de asociarla con un género.
-async function loadGenreTracks(node,dead){
+async function loadGenreTracks(node,dead,refresh=false){
  const tag=node.tag||node.name;
- const data=await mb('recording',{query:'tag:"'+tag+'"',limit:30},dead);
+ const params={query:'tag:"'+tag+'"',limit:30};
+ let data;
+ try{data=await mb('recording',params,dead,refresh)}
+ catch(error){
+  // Un único reintento por fallo de red o de servidor. mb conserva el
+  // intervalo entre solicitudes y no se reintenta un límite de cuota.
+  const temporary=error instanceof TypeError||error.name==='AbortError'||/^HTTP 50[234]$/.test(error.message);
+  if(dead()||!temporary)throw error;
+  data=await mb('recording',params,dead,true);
+ }
  if(dead())return [];
+ if(!Array.isArray(data?.recordings))throw Error('MusicBrainz');
  const key=clean(tag);
- for(const result of data.recordings||[]){
+ for(const result of data.recordings){
   if(!result.tags?.some(t=>clean(t.name)===key&&!(t.count<=0)))continue;
   const v=trackFromMB(result);
   if(!v?.t)continue;
@@ -78,6 +88,33 @@ async function loadGenreTracks(node,dead){
   genres[title]=unique([...(genres[title]||[]),tag]);
  }
  return musicNetwork('genres').list.find(g=>g.key===node.key)?.tracks||[];
+}
+
+// El centro y el panel comparten la consulta incluso si cambia el tamaño
+// del mapa. Actualizar la etiqueta sin mover la cámara ni abrir el panel.
+function genreLabel(label){
+ graph.root.artist=label;
+ const button=graph.centerEl.querySelector('.coverlink');
+ button.querySelector('.label span').textContent=label;
+ button.setAttribute('aria-label',graph.root.title+' · '+label);
+}
+async function lookupGenre(atlas,retry=false){
+ const {step,node}=atlas;
+ const dead=()=>!sameNetwork(atlas);
+ if(retry||!step.genreLookup){
+  step.genreLookup=loadGenreTracks(node,dead,retry).catch(()=>null);
+ }
+ genreLabel(tr('Buscando canciones…','Finding songs…'));
+ const hits=await step.genreLookup;
+ if(dead()){delete step.genreLookup;return}
+ if(hits?.length){
+  graph.atlas.node.tracks=hits;
+  genreLabel(networkTrackCount(hits.length));
+  delete step.genreLookup;
+  return 'ready';
+ }
+ genreLabel(hits?tr('Sin coincidencias','No matches'):tr('Consulta fallida','Lookup failed'));
+ return hits?'empty':'error';
 }
 
 const genreStreamsSource='https://kworb.net/spotify/songs.html';
@@ -175,37 +212,34 @@ function openNetworkTracks(){
  if(!tracks.length){
   const related=net.neighbors(node).filter(r=>r.node.tracks.length).map(r=>r.node);
   const alternatives=related.length?related:net.roots.filter(r=>r.tracks.length);
-  const note=tr('Todavía no hay canciones de este género en el catálogo.','The catalog has no tracks for this genre yet.');
+  const lookup=kind==='genres'&&node.key;
+  const searching=tr('Buscando canciones en MusicBrainz…','Finding songs on MusicBrainz…');
+  const note=lookup?searching:tr('No hay canciones disponibles.','No songs available.');
   const label=related.length?tr('Géneros relacionados','Related genres'):tr('Otros géneros con canciones','Other genres with songs');
   const rows=alternatives.map((n,i)=>'<button class="result" data-network-key="'+i+'">'+ic(kind)+
    '<span class="desc"><b>'+esc(n.name)+'</b><small>'+networkTrackCount(n.tracks.length)+'</small></span>'+ic('next')+'</button>').join('');
-  const lookup=kind==='genres'&&node.key?'<button class="smallLink" id="genreLookup">'+tr('Buscar canciones en MusicBrainz','Find songs on MusicBrainz')+'</button>':'';
-  const version=showPanel(node.name,kind,'<p class="networkNote" role="status">'+note+'</p>'+lookup+
-   (rows?'<div class="sectionTitle">'+label+'</div>'+rows:''));
-  if(lookup)$('genreLookup').onclick=async ev=>{
-   const button=ev.currentTarget,status=panel.querySelector('.networkNote');
-   const dead=()=>panelVersion!==version||!sameNetwork(atlas);
-   button.disabled=true;
-   status.textContent=tr('Buscando canciones de ','Looking up songs tagged ')+node.name+'…';
-   try{
-    const hits=await loadGenreTracks(node,dead);
-    if(dead())return;
-    if(hits.length){
-     graph.atlas.node.tracks=hits;
-     openNetworkTracks();
-     return;
-    }
-    status.textContent=tr('No encontramos grabaciones con esta etiqueta.','No recordings matched this tag.');
-   }catch{
-    if(dead())return;
-    status.textContent=tr('MusicBrainz no está disponible ahora.','MusicBrainz is unavailable right now.');
-   }
-   button.disabled=false;
-  };
+  const retry=lookup?'<button class="smallLink" id="genreLookup" hidden>'+tr('Volver a buscar en MusicBrainz','Retry MusicBrainz search')+'</button>':'';
+  const version=showPanel(node.name,kind,'<p class="networkNote" role="status">'+note+'</p>'+retry+
+   (rows?'<div id="genreAlternatives"'+(lookup?' hidden':'')+'><div class="sectionTitle">'+label+'</div>'+rows+'</div>':''));
   panel.querySelectorAll('[data-network-key]').forEach((b,i)=>b.onclick=()=>{
    dismiss();enterNetwork(kind,alternatives[i].key);
   });
-  return;
+  if(!lookup)return;
+  const button=$('genreLookup'),status=panel.querySelector('.networkNote');
+  async function searchGenre(refresh){
+   button.hidden=true;
+   if(rows)$('genreAlternatives').hidden=true;
+   status.textContent=searching;
+   const result=await lookupGenre(atlas,refresh);
+   if(panelVersion!==version||!sameNetwork(atlas))return;
+   if(result==='ready')return openNetworkTracks();
+   status.textContent=result==='empty'?tr('No encontramos grabaciones con esta etiqueta.','No recordings matched this tag.'):
+    tr('MusicBrainz no está disponible ahora.','MusicBrainz is unavailable right now.');
+   button.hidden=false;
+   if(rows)$('genreAlternatives').hidden=false;
+  }
+  button.onclick=()=>searchGenre(true);
+  return searchGenre(false);
  }
  const hint=tr('Buscar canción, artista o álbum','Search for a song, artist or album');
  const status='<div id="networkStreams" role="status">'+
