@@ -553,6 +553,12 @@ const myOrbit=(()=>{
   const far=zoom<=.8;
   const songs=kind==='songs'&&groups.length>0;
   const unfold=songs?orbitReveal(zoom,.91,.74):0;
+  // Reducir solo las lunas cercanas. Al desplegar la galaxia cada
+  // recomendación recupera su tamaño de lectura sin mover su órbita.
+  if(songs&&planets.unfold!==unfold){
+   planets.unfold=unfold;
+   planets.style.setProperty('--moon-scale',.65+.35*unfold);
+  }
   if(songs)orbitAtmosphere(sky,planets,zoom,motion);
   if(songs&&!links)loadSystems(groups.slice(0,orbitWindowSize).map((_,i)=>i));
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);

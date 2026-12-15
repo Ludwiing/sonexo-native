@@ -125,7 +125,7 @@
 }
 #orbitWires .bestLink { stroke: #ffcf74d9; stroke-width: 1.3 }
 #orbitPlanets.galactic > .orbitSong { box-shadow: 0 0 0 1.75px #ff8997,0 0 9px #ff687b55 }
-#orbitPlanets.galactic .orbitMoon { box-shadow: 0 0 0 1px #a9d6ff74,0 0 6px #7fbfff40 }
+#orbitPlanets.galactic .orbitMoon > .art { box-shadow: 0 0 0 1px #a9d6ff74,0 0 6px #7fbfff40 }
 /* Desenfocar solo la imagen de las sugerencias lejanas, nunca el rótulo,
    la selección ni los controles. El filtro no se anima durante el giro. */
 #orbitPlanets[data-distance="1"] { --outer-blur: .55px }
@@ -134,11 +134,12 @@
   filter: blur(var(--outer-blur));
 }
 main.orbitMoving #orbitPlanets .art { transition: none }
-#orbitPlanets .orbitMoon.best { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
-#orbitPlanets .orbitMoon:is(:hover,:active,:focus-visible,.sounding) { box-shadow: 0 0 0 2px #e3fbff,0 0 11px #82eaff }
+#orbitPlanets .orbitMoon.best > .art { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
+#orbitPlanets .orbitMoon:is(:hover,:active,:focus-visible,.sounding) > .art { box-shadow: 0 0 0 2px #e3fbff,0 0 11px #82eaff }
 #orbitPlanets .orbitMoon .winner {
-  width: clamp(12px,64%,22px);
-  top: -31%; right: -31%; border-width: 1px; pointer-events: none;
+  width: calc(clamp(12px,64%,22px) * var(--moon-scale));
+  top: calc(50% - 81% * var(--moon-scale)); right: calc(50% - 81% * var(--moon-scale));
+  border-width: 1px; pointer-events: none;
 }
 #orbitPlanets .orbitMoon .winner .ic { width: 78%; height: 78% }
 #orbitPlanets .outerSong { box-shadow: 0 0 0 1px #a7deff99,0 0 15px #5b98ff70 }
@@ -150,8 +151,13 @@ main.orbitMoving #orbitPlanets .art { transition: none }
 .moonSlot {
   position: absolute; left: 0; top: 0; aspect-ratio: 1;
 }
-#orbitPlanets .orbitMoon {
-  left: 50%; top: 50%; width: 100%; box-shadow: 0 0 0 1px #ace0ffb5,0 0 9px #659ffb70;
+/* Reducir la portada y su borde sin alterar el botón ni su zona táctil. */
+#orbitPlanets button.orbitMoon {
+  left: 50%; top: 50%; width: 100%; background: transparent; box-shadow: none;
+}
+#orbitPlanets .orbitMoon > .art {
+  width: auto; height: auto; inset: calc(50% - 50% * var(--moon-scale)); pointer-events: none;
+  box-shadow: 0 0 0 1px #ace0ffb5,0 0 9px #659ffb70;
 }
 #orbitPlanets .orbitMoon::after {
   content: ""; position: absolute; width: max(100%,min(28px,135%)); aspect-ratio: 1; border-radius: 50%;
