@@ -133,7 +133,7 @@
 }
 
 /* Acceso común a las dos colecciones personales. */
-header:not(.finding) #saved {
+header #saved {
   display: flex; width: 40px; height: 40px; padding: 0; flex: none;
   margin-inline-end: 10px; border-radius: 50%; color: #ffd47c;
   border: 1px solid #f6c97950; background: #322518bb;
@@ -154,7 +154,7 @@ header #saved[aria-expanded=true], header #saved:hover { color: #2d1903; backgro
 #orbitPlanets img { -webkit-user-drag: none }
 @media (max-width:680px), (pointer: coarse) and (max-height:500px) {
   header:not(.finding) { gap: 8px }
-  header:not(.finding) #saved {
+  header #saved {
     margin: 0; width: var(--control); height: var(--control);
     border-width: var(--nav-stroke); border-radius: var(--nav-radius);
     box-shadow: inset 0 1px #ffffff08, 0 4px 16px #0004;

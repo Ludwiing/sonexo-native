@@ -49,7 +49,7 @@ $('searchZone').addEventListener('keydown',ev=>{
 const phoneTabs=window.matchMedia?.('(max-width: 680px), (pointer: coarse) and (max-height: 500px)');
 if(phoneTabs){
  const touch=window.matchMedia('(any-pointer: coarse), (pointer: coarse)');
- const home=$('home'),cube=$('explore3d'),more=$('mobileMore');
+ const home=$('home'),pager=$('pager'),cube=$('explore3d'),more=$('mobileMore');
  const start=home.parentElement,tools=cube.parentElement,nav=more.parentElement;
  const row=document.querySelector('.bottom'),mapNav=document.querySelector('.mapNav');
  function arrangeToolbar(){
@@ -57,11 +57,11 @@ if(phoneTabs){
   const tactile=phone||touch.matches||navigator.maxTouchPoints>1;
   document.documentElement.classList.toggle('touchNav',tactile);
   if(phone){
-   row.prepend(home);
+   row.prepend(home,pager);
    mapNav.append(cube);
    row.append(more);
   }else{
-   start.prepend(home);
+   start.prepend(home,pager);
    tools.prepend(cube);
    nav.append(more);
   }
@@ -179,12 +179,13 @@ $('mobileMore').onclick=()=>{
  const offscreen=id=>!$(id).getClientRects().length;
  const group=(name,items)=>items.filter(([id])=>offscreen(id)).map(([id,glyph,label])=>[id,glyph,label,name]);
  const orbit=typeof myOrbit!=='undefined'&&myOrbit.active;
+ const phone=phoneTabs?.matches;
  const items=[
   ...group(tr('Tu música','Your music'),[
-   ['saved','sun'],['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
+   ...(!phone?[['saved','sun']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
   ...group(tr('Explorar','Explore'),[
-   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),['history','history'],
+   ...(phone||$('pager').hidden?[]:[['prev','prev'],['next','next']]),['history','history'],
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
   ]),
   ...group(tr('Vista','View'),[

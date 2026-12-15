@@ -23,12 +23,25 @@
     header .segmented::before,
     header .segmented button,
     header .segmented button:active::after,
-    header.finding :is(.search,#cancelFind) {
+    header.finding :is(.search,#cancelFind,#saved) {
       corner-shape: superellipse(1.34);
     }
   }
   header.finding { --control: 44px }
   header.finding :is(.search,#cancelFind) { border-radius: var(--nav-radius) }
+  /* Conservar Mi Órbita junto al campo y el ancho completo de los resultados. */
+  header.finding #saved {
+    display: flex;
+    grid-area: 1 / 1;
+    justify-self: start;
+    position: relative;
+    top: min(var(--keyboard, 0px), var(--nav-bottom));
+    z-index: 1;
+  }
+  header.finding #searchZone {
+    grid-row: 1;
+    padding-inline-start: calc(var(--control) + 8px);
+  }
   header:not(.finding) {
     display: flex;
     gap: 8px;
@@ -128,6 +141,24 @@
   }
   .bottom #mobileMore span { display: flex }
   .bottom #mobileMore .ic { width: 21px; height: 21px }
+  .bottom #pager {
+    display: flex;
+    flex: none;
+    gap: 0;
+    background: #181920f5;
+    border: 1px solid #ffffff20;
+    border-radius: 23px;
+    corner-shape: superellipse(1.34);
+  }
+  .bottom #pager button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--ink);
+  }
+  .bottom #pager button:enabled:active { background: #ffffff1c }
+  .bottom #pager .ic { width: 22px; height: 22px }
   .bottom .map-key:has(#bestMatch[hidden],#full[hidden]) { margin-left: auto }
   .bottom .map-key:has(#bestMatch[hidden]) + #mobileMore { margin-left: auto }
 }
@@ -269,4 +300,33 @@
 
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   #player { margin-bottom: 3px }
+}
+
+/* En horizontal, el visor puede compartir la pantalla con el mapa. Ajustar
+   la fila a su columna y conservar ambas flechas de 44 px. */
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  @container (max-width: 480px) {
+    .bottom:has(> #pager:not([hidden])) {
+      --tool-width: min(40px, (100cqw - 120px) / 6);
+      gap: 2px;
+      left: 6px;
+      right: 6px;
+      padding-inline: 0;
+    }
+    .bottom:has(> #pager:not([hidden])) :is(#home,#fit,#rotateMap,#explore3d,#mobileMore) {
+      width: var(--tool-width);
+    }
+    .bottom:has(> #pager:not([hidden])) .mapNav { gap: 1px }
+    .bottom:has(> #pager:not([hidden])) #full { display: none }
+  }
+  @container (max-width: 429px) or ((orientation: landscape) and (max-width: 510px)) {
+    .bottom:has(> #pager:not([hidden])) #bestMatch {
+      width: var(--tool-width, 38px);
+      height: 40px;
+      padding: 0;
+      gap: 0;
+      font-size: 0;
+    }
+    .bottom:has(> #pager:not([hidden])) #bestMatch::after { display: none }
+  }
 }

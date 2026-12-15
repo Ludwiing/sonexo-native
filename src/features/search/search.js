@@ -146,5 +146,12 @@ query.onkeydown=ev=>{
   if(first&&(!term||first.networkKind||score))choose(first);
  }
 };
-document.addEventListener('pointerdown',ev=>{if(!results.hidden&&!$('searchZone').contains(ev.target))closeSearch()});
-document.addEventListener('focusin',ev=>{if(!results.hidden&&!$('searchZone').contains(ev.target))closeSearch()});
+function closeOutsideSearch(ev){
+ if(!results.hidden&&!$('searchZone').contains(ev.target)&&!$('saved').contains(ev.target))closeSearch();
+}
+document.addEventListener('pointerdown',closeOutsideSearch);
+document.addEventListener('focusin',closeOutsideSearch);
+// Con el teclado abierto, mantener Mi Órbita en su sitio hasta completar el toque.
+$('saved').addEventListener('click',()=>{
+ if(!results.hidden){closeSearch(true);query.blur()}
+});

@@ -21,7 +21,7 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
 });
 
-function menu(visualViewport){
+function menu(visualViewport,phone=false){
  const calls=[],elements={},view={};
  const $=id=>elements[id]??={
   id,attrs:{},textContent:id,style:{},visible:false,click:()=>calls.push(id),
@@ -54,6 +54,19 @@ function menu(visualViewport){
   window:Object.assign($('window'),{innerWidth:320,innerHeight:568,visualViewport}),
   results:{hidden:true},search:()=>calls.push('search'),closeSearch:()=>calls.push('clear')
  };
+ if(phone){
+  const media={matches:true,addEventListener(type,fn){this[type]=fn}};
+  env.window.matchMedia=query=>query.includes('max-width')?media:{matches:true,addEventListener(){}};
+  env.document.documentElement={classList:{toggle(){}}};
+  env.document.querySelector=selector=>selector==='header'?bar:$(selector);
+  for(const id of ['.bottom','.mapNav','.barStart','.side-tools','.nav']){
+   const parent=$(id);
+   parent.prepend=parent.append=(...children)=>{for(const child of children)child.parentElement=parent};
+  }
+  $('.barStart').prepend($('home'),$('pager'));
+  $('.side-tools').append($('explore3d'));$('.nav').append($('mobileMore'));
+  view.resize=on=>{media.matches=on;media.change()};
+ }
  Function(...Object.keys(env),read('features/mobile/menu.js'))(...Object.values(env));
  return {$,calls,view,actions:()=>view.buttons.map(b=>b.dataset.action)};
 }
@@ -87,6 +100,23 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
  assert.deepEqual(actions(),['history','in','out','help']);
+});
+
+test('En móvil las flechas siguen al logo y Más conserva el historial sin duplicar las flechas ni Mi Órbita',()=>{
+ const {$,view,actions}=menu(undefined,true),pager=$('pager');
+ const shortcuts=()=>actions().filter(id=>['prev','next','saved','history'].includes(id));
+ pager.hidden=false;
+ assert.equal(pager.parentElement,$('.bottom'));
+ assert.equal(pager.parentElement,$('home').parentElement);
+ $('mobileMore').onclick();
+ assert.deepEqual(shortcuts(),['history']);
+ view.resize(false);
+ assert.equal(pager.parentElement,$('.barStart'));
+ $('mobileMore').onclick();
+ assert.deepEqual(shortcuts(),['saved','prev','next','history']);
+ view.resize(true);
+ assert.equal(pager.parentElement,$('.bottom'));
+ assert.match(read('features/mobile/compact.css'),/header\.finding #saved \{[^}]*display: flex/);
 });
 
 test('El selector de idioma oculto sigue disponible sin duplicar su identificador',()=>{

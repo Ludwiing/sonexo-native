@@ -26,7 +26,7 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
   enterNetwork:(kind,key)=>selected.push([kind,key]),
   $,SEED:JSON.parse(seed),graph:{},recent:[],rememberSample:noop,neighborsCache:new Map(),
   loadArt:noop,picture:()=>'',ic:()=>'',cancelClick:noop,go:v=>selected.push(v),
-  document:{addEventListener:noop,querySelector:()=>({classList:{remove:noop}}),createTextNode:s=>s,
+  document:{addEventListener(name,fn){this[name]=fn},querySelector:()=>({classList:{remove:noop}}),createTextNode:s=>s,
    createElement(tag){scripts.push(tag);throw Error('No se esperaba JSONP')}},
   navigator:{...device,onLine:true},location:{hostname:'www.sonexo.app'},
   // El reloj avanza más que la separación entre las peticiones de MusicBrainz.
@@ -48,8 +48,25 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
   timers.delete(fn);
   return fn();
  }
- return {$,api,find,enter,run,requests,scripts,selected};
+ return {$,api,find,enter,run,requests,scripts,selected,document:env.document};
 }
+
+test('El teclado no desplaza Mi Órbita durante el toque y el buscador se cierra al pulsarla',()=>{
+ const {$,document,find}=setup();
+ const icon={};
+ $('searchZone').contains=()=>false;
+ $('saved').contains=el=>el===icon;
+ find('Adele');
+ document.pointerdown({target:icon});
+ document.focusin({target:icon});
+ assert.equal($('results').hidden,false);
+ $('saved').click();
+ assert.equal($('results').hidden,true);
+ assert.equal($('query').value,'');
+ find('Adele');
+ document.pointerdown({target:{}});
+ assert.equal($('results').hidden,true);
+});
 
 test('ICEMAN de Drake y Arkangel de Thornhill se pueden abrir sin esperar a la red',()=>{
  const {find,enter,api,selected,requests}=setup();
