@@ -11,6 +11,7 @@
     <meta name="referrer" content="strict-origin">
     <meta name="google-site-verification" content="ERiTMdoPmQEcQ3Q-RzRW6oO9Ag6Ty03ahUluUFFP8BA">
     <title>Sonexo — Mapa musical para descubrir canciones similares</title>
+    <link rel="privacy-policy" href="/privacidad">
     <link rel="canonical" href="https://www.sonexo.app/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Sonexo">
@@ -84,6 +85,7 @@
           aria-label="Guardados"
           title="Guardados"
         ><span data-ic="bookmark"></span><span id="savedText">Guardados</span></button>
+        <button class="icon" id="orbitHome" aria-label="Mi Órbita" title="Mi Órbita" data-ic="sun"></button>
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
       </div>
       <div class="segmented" role="group" aria-label="Tipo de mapa">
@@ -195,6 +197,7 @@
           <div id="nodes"></div>
         </div>
       </div>
+      <section id="orbit" aria-label="Mi Órbita" hidden></section>
       <div id="trace" aria-hidden="true" hidden></div>
 
       <div id="noMatch" hidden>Por ahora faltan datos para vincular esta selección con otros títulos.</div>
@@ -258,6 +261,7 @@
         <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
         <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
         <div class="playing">
+          <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
           <b id="now"></b>
           <small id="by"></small>
           <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">

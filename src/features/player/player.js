@@ -125,6 +125,7 @@ function syncPlayer(){
  }
  syncMusicServices();
  if(typeof playerTools!=='undefined')playerTools.sync();
+ if(typeof myOrbit!=='undefined')myOrbit.sync();
  if(typeof syncLyricButtons==='function')syncLyricButtons();
  const mix=$('playMix');
  if(mix){
@@ -210,7 +211,8 @@ function planNextPreview(remaining){
 }
 function skipMissing(token,dir){
  if(token!==sampleRequest)return;
- if(previewIssue&&currentSample&&!(loopOn&&dir===1&&navigator.onLine!==false)){
+ if(previewIssue&&currentSample&&!(loopOn&&dir===1&&navigator.onLine!==false)&&
+    !(queueId?.startsWith('orbit:')&&queue[position+dir]&&navigator.onLine!==false)){
   const issue=previewIssue;
   resetAudio();loadingSample=false;awaitingVideo=true;
   credit(currentSample);syncPlayer();
@@ -463,9 +465,10 @@ bindPreview();
 function followPlayback(restored=false){
  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
   openLyricReader(currentSample,true);
+ if(typeof myOrbit!=='undefined')myOrbit.played(currentSample,sampleRequest,restored===true);
  rememberRecording(currentSample);
  if(typeof rememberListen==='function')rememberListen(currentSample);
- if(!loopOn&&streaming?.service==='soundcloud'&&!restored&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
+ if(!loopOn&&!queueId?.startsWith('orbit:')&&streaming?.service==='soundcloud'&&!restored&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
  loopMotion.begin();

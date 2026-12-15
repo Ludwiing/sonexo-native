@@ -49,7 +49,7 @@ const idleOrbit=(()=>{
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
+  return (typeof myOrbit==='undefined'||!myOrbit.active)&&graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
    overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }

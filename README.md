@@ -95,6 +95,19 @@ Cada enlace público usa una ruta corta como `sonexo.app/g…`. [El servidor](se
 
 En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta de Sonexo con usuario y contraseña. Guarda la contraseña en un gestor, ya que no hay recuperación por correo. Desde la biblioteca puedes abrir o quitar mapas y playlists y eliminar tu cuenta. Elige 5, 10, 20 o 50 canciones para crear una playlist con las últimas escuchas distintas, en orden de reproducción.
 
+### Mi Órbita
+
+Abre el sol de la barra o **Más → Mi Órbita**. El corazón junto al título marca la canción del reproductor. Cada Me gusta la incorpora de inmediato. También entra cuando sumas tres escuchas o selecciones de esa canción en el buscador. Al pausar y reanudar se conserva la misma escucha.
+
+El sol amarillo te representa. Las canciones con mayor puntuación ocupan las primeras órbitas. **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. Al alejarte, explora los temas sugeridos, sus artistas y géneros. La cola incluye solo tus canciones.
+
+La [puntuación personal](src/core/orbit.js) suma 6 puntos por Me gusta, dos veces el logaritmo en base 2 de uno más el número de escuchas y el logaritmo en base 2 de uno más el número de búsquedas. En **Mi perfil → Actividad de Mi Órbita** puedes borrar los recuentos sin perder tus Me gusta.
+
+#### Configurar los proveedores de identidad
+
+El [servidor](server/identity.js) habilita el botón oficial de Google con `SONEXO_GOOGLE_CLIENT_ID` y los orígenes web autorizados. Si defines también `SONEXO_GOOGLE_CLIENT_SECRET`, usa el flujo de código con PKCE. Apple necesita `SONEXO_APPLE_SERVICE_ID`, `SONEXO_APPLE_TEAM_ID`, `SONEXO_APPLE_KEY_ID` y `SONEXO_APPLE_PRIVATE_KEY` de Sign in with Apple. Registra el retorno HTTPS en `/api/auth` en cada dominio utilizado para el flujo de código. Mantén las claves privadas exclusivamente en el servidor. El acceso a Sonexo y los permisos de reproducción son independientes. Cada proveedor identifica una cuenta distinta. El servidor de desarrollo conserva cuentas en memoria durante el proceso.
+
+
 1. Al abrir Sonexo o pulsar el logo aparece una canción aleatoria del **Top 20 mundial de Spotify**. Pulsa la insignia para ver la clasificación completa.
 2. Busca una canción, artista o álbum. En la red, un clic centra la portada. Con el dedo, el primer toque sobre una canción afín muestra su ficha y el siguiente sobre la misma portada la lleva al centro. La reproducción continúa. Un doble clic o doble toque en un álbum despliega las pistas numeradas, cada una con una recomendación cuando hay datos suficientes.
 3. Arrastra para moverte y aléjate para descubrir nuevas ramas. En un álbum, cada pista y su recomendación comparten la misma dirección. Las vistas [Artistas y Géneros](#explorar-por-género-y-artista) abren sus propios mapas. Pulsa un artista para desplegar su árbol o el botón **Canciones** para consultar la lista.
@@ -164,9 +177,9 @@ Si cambia la lista, la interfaz busca en iTunes al intérprete que falte. Para c
 
 ### Almacenamiento y privacidad
 
-Al explorar como invitado, los guardados permanecen en el navegador. Una cuenta de Sonexo guarda sus propios favoritos, galaxias, playlists, enlaces de video elegidos y ajustes de personalización en un almacén privado. El historial reciente de la cuenta queda en la pestaña. Las escuchas solo se envían al servidor si guardas una playlist con ellas. El último enlace para retomar un video se muestra durante 24 horas mientras siga disponible en el dispositivo.
+Al explorar como invitado, los guardados permanecen en el navegador. Una cuenta de Sonexo guarda sus propios favoritos, galaxias, playlists, enlaces de video elegidos y ajustes de personalización en un almacén privado. El historial reciente de la cuenta queda en la pestaña. Mi Órbita sincroniza tus Me gusta y los contadores por grabación de escuchas y resultados seleccionados. Lee el [aviso de privacidad](https://www.sonexo.app/privacidad). El último enlace para retomar un video se muestra durante 24 horas mientras siga disponible en el dispositivo.
 
-El servidor usa scrypt con sal aleatoria y una cookie de sesión HttpOnly de 30 días. Borrar la cuenta requiere la contraseña. Las credenciales de servicios de música se administran por separado.
+El servidor usa scrypt con sal aleatoria y una cookie de sesión HttpOnly de 30 días. Borrar la cuenta requiere la contraseña o confirmar la identidad con el proveedor de acceso. Las credenciales de servicios de música se administran por separado.
 
 El navegador utiliza las siguientes claves cuando el almacenamiento está disponible. Las claves de [`localStorage`](src/core/storage.js) llevan el prefijo `sonexo.v1.`. Las de `sessionStorage` figuran completas y corresponden a la sesión de la pestaña.
 

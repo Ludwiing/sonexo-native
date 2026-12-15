@@ -8,7 +8,7 @@ import search from './api/search.js';
 import musicKit from './api/musickit.js';
 import youtube from './api/youtube.js';
 import {galaxyHandler} from './server/galaxy-links.js';
-import {profileHandler} from './server/profiles.js';
+import {profileHandler,identityCallback} from './server/profiles.js';
 import {compile} from './build.mjs';
 
 const port = Number(process.env.PORT || 3000);
@@ -33,18 +33,21 @@ const galaxy=galaxyHandler({
  async create(id,json){links.set(id,json)}
 });
 const users=new Map();
-const profile=profileHandler({
+const accountStore={
   async load(id){return structuredClone(users.get(id))},
   async write(id,data,etag){
     if(users.get(id)?.etag!==etag)throw Error('already exists');
     users.set(id,{data,etag:(etag||0)+1});
   },
   async remove(id){users.delete(id)}
-},true);
+};
+const profile=profileHandler(accountStore,true);
+const callback=identityCallback(accountStore,true);
 
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0];
   if (path === '/api/galaxy') return galaxy(req,res);
+  if (path === '/api/auth') return callback(req,res);
   if (path === '/api/profile') return profile(req, res);
   if (path === '/api/chart') return chart(req, res);
   if (path === '/api/lyrics') return lyrics(req, res);

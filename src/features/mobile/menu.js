@@ -175,7 +175,7 @@ $('mobileMore').onclick=()=>{
  const offscreen=id=>!$(id).getClientRects().length;
  const items=[
   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
-  ['musicAccount','music'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
+  ['orbitHome','sun'],['musicAccount','music'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
   ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
   ['saved','bookmark'],['history','history'],['in','plus'],['out','minus'],
   ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[]),

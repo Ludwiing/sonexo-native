@@ -12,6 +12,7 @@ function closeSearch(clear=false){
 }
 function choose(v){
  if(!v)return;
+ if(v.t&&query.value.trim()&&typeof myOrbit!=='undefined')myOrbit.record(v,'search');
  closeSearch(true);
  if(v.networkKind){
   query.blur();

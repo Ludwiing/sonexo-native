@@ -1,0 +1,116 @@
+#orbitHome, .orbitEntry .ic { color: #ffce70 }
+#orbitHome[aria-pressed=true] { background: #ffbd421e; color: #ffda81 }
+@container toolbar (max-width: 989px) { header #orbitHome { display: none } }
+#signInOptions:empty { display: none }
+#signInOptions { display: grid; gap: 8px }
+.providerSignIn { background: #fff; color: #15161b; font-weight: 600; border-radius: 30px }
+.providerSignIn.apple { background: #08080a; border: 1px solid var(--line); color: #fff }
+.heart[aria-pressed=true] { color: #ff557a }
+.heart[aria-pressed=true] .ic { fill: currentColor }
+#player.withSong #playerMain .playing:has(#playerHeart:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 34px;
+  align-items: center;
+}
+#player #playerMain .playing #playerHeart {
+  grid-area: 1 / 2 / 3;
+  width: 34px; height: 34px;
+  display: grid; place-items: center; padding: 0;
+}
+#playerHeart .ic { width: 20px; height: 20px }
+#player .playing #seek { grid-column: 1 / -1 }
+#player #playerHeart[aria-pressed=true] { color: #ff557a }
+.orbitMode :is(#stage,#trace,#noMatch,.bottom .mapNav,.bottom .map-key,.bottom .hint) { visibility: hidden; pointer-events: none }
+#orbit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  isolation: isolate;
+  --gold: #ffd883;
+  --glass: #131521e6;
+  --border: 1px solid #ffffff21;
+  --tap: 40px;
+  padding: 7px 0 10px;
+}
+#orbit :is(button,h2,small) { line-height: 1.2 }
+#orbit button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 }
+#orbit button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+#orbit .ic { width: 18px; height: 18px; flex: none }
+.orbitBar,.orbitFooter,.orbitModes,.orbitZoom { display: flex; align-items: center; justify-content: center; gap: 6px }
+.orbitBar,.orbitFooter { position: relative; z-index: 2; justify-self: center; max-width: 100% }
+.orbitBar { padding: 4px 5px 4px 20px; border: var(--border); background: var(--glass); border-radius: 40px; gap: 10px }
+.orbitBar h2 { margin: 0; font-size: 16px; letter-spacing: -.04em }
+.orbitBar small { font-size: 11px; color: #bebfcc; display: block }
+.orbitBar button,.orbitFooter button,.orbitEmpty button {
+  font-size: 13px; min-width: var(--tap); height: var(--tap); font-weight: 600; border-radius: 30px;
+}
+#orbit .orbitModes button,#orbit .orbitEmpty button,#orbit #orbitDiscover { padding: 0 16px; background: #ffffff0d }
+#orbit #orbitPlay,#orbit .orbitEmpty button { background: var(--gold); color: #271905 }
+#orbit .orbitModes [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--gold) }
+#orbit :is(.orbitBar,.orbitFooter,.orbitEmpty) button:hover { filter: brightness(1.13); background-color: #ffffff18 }
+#orbit .orbitZoom,#orbit #orbitDiscover { background: var(--glass); border: var(--border); border-radius: 40px }
+#orbit .orbitZoom { gap: 0 }
+#orbit #orbitFit { font-variant-numeric: tabular-nums; min-width: 48px }
+.orbitEmpty { justify-self: center; text-align: center; width: min(340px, 90%); margin-bottom: 14px; position: relative }
+.orbitEmpty p { font-size: 15px; color: #e4dfd8; line-height: 1.5; text-wrap: balance; margin: 0 0 12px }
+#orbitSky { position: relative; touch-action: none; cursor: grab; overflow: clip }
+#orbitSky:active { cursor: grabbing }
+#orbitWorld { position: absolute; top: 50%; left: 50%; width: 0; height: 0 }
+#orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }
+#orbitWires ellipse { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4 }
+#orbitWires path { stroke: #ffba4e80; stroke-width: 1.25 }
+#orbitWires .outerLink { stroke: #94bdff85 }
+#orbitWires .entityLink { stroke: #ac9cff88; stroke-dasharray: 3 4 }
+#orbitSun,#orbitPlanets button {
+  position: absolute; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%,-50%);
+}
+#orbitSun { background: radial-gradient(circle,#fffcbe 10%,#ffab16 60%,transparent 70%); z-index: 1 }
+#orbitSun::before {
+  content: ""; inset: -135%; position: absolute; pointer-events: none;
+  background: radial-gradient(circle, #ff9513 0%,#ffb41bbe 18%,#f6771677 24%,#fa72252e 38%,transparent 68%);
+}
+#orbitSun span { position: absolute; inset: -37.67%; pointer-events: none }
+#orbitSun canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+#orbitSun b { position: absolute; top: calc(100% + 12px); font-size: 14px; color: #fff5cd; text-shadow: 0 1px 5px #100600 }
+@media (prefers-reduced-motion:no-preference) {
+  #orbitSun canvas:first-child { animation: flare 5.5s ease-in-out infinite alternate }
+  #orbitSun canvas:last-child { animation: photosphere 88s linear infinite }
+  @keyframes flare { from { opacity: .86; transform: scale(.99) rotate(-2deg) } to { opacity: 1; transform: scale(1.06) rotate(4deg) } }
+  @keyframes photosphere { to { transform: rotate(360deg) } }
+}
+#orbitPlanets button { box-shadow: 0 0 0 1px #ffe6be99,0 0 14px #ffa35448,0 2px 10px #0009; background: #121924 }
+#orbitPlanets button:is(:hover,:focus-visible),#orbitPlanets button.sounding {
+  z-index: 3; box-shadow: 0 0 0 3px var(--gold),0 0 23px #ff923f9a;
+}
+#orbitPlanets button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
+#orbitPlanets .art { position: absolute; width: 100%; height: 100%; border-radius: 50%; inset: 0; box-shadow: none }
+#orbitPlanets .outerSong { box-shadow: 0 0 0 1px #a7deff99,0 0 15px #5b98ff70 }
+#orbitPlanets .orbitEntity { color: #adccff; box-shadow: 0 0 0 1px #a6beff80 }
+#orbitPlanets .genres { color: #e6aeff; box-shadow: 0 0 0 1px #cb89ff99 }
+.orbitLabel {
+  font-size: 12px; font-weight: 600; position: absolute; top: calc(100% + 7px);
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden; pointer-events: none;
+  max-width: min(132px,25vw); text-shadow: 0 1px 3px #000,0 0 6px #000;
+}
+.above .orbitLabel { top: auto; bottom: calc(100% + 7px) }
+.quietLabel:not(:hover,:focus-visible,.sounding) .orbitLabel { display: none }
+.orbitList .art { flex: none; width: 44px; border-radius: 50% }
+.orbitList .libraryRow button:first-child { text-align: left }
+.orbitList .libraryRow span:not(.art) { flex: 1; min-width: 0 }
+.galaxySong small { display: block }
+@media (max-width:600px), (max-height:500px) {
+  #orbit { --tap: 36px; padding-block: 2px 6px }
+  .orbitBar { border-radius: 20px; padding: 4px 5px 4px 12px; gap: 3px; max-width: calc(100vw - 10px) }
+  .orbitBar h2 { font-size: 13px; white-space: nowrap }
+  .orbitBar small { font-size: 10px }
+  .orbitBar button,#orbit #orbitDiscover { font-size: 11px }
+  #orbit .orbitModes button,#orbit #orbitDiscover { padding-inline: 10px; gap: 4px }
+  #orbit .orbitBar .ic { width: 15px; height: 15px }
+  .orbitModes { gap: 3px }
+  .orbitLabel { font-size: 11px }
+}
+@media (max-width:385px) {
+  #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
+}
+.googleSignIn { min-height: 40px; display: grid; justify-content: center; color: var(--muted); font-size: 14px }

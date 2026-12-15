@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {engineFiles} from '../build.mjs';
+import {spanishModule} from './localized-module.mjs';
+import {applyOrbit} from '../src/core/orbit.js';
+
+const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
+const env=spanishModule('SEED','matchMedia',[
+ ...engineFiles.map(read),read('features/library/galaxies.js'),
+ read('core/orbit.js').replace('export function','function'),
+ 'return {orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
+const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
+const event=(i,kind='like',liked=true)=>({
+ id:randomUUID(),key:keyOf(songs[i]),track:galaxies.encodeTrack(songs[i]),kind,liked
+});
+
+test('Un corazón basta. Los resultados elegidos y las escuchas se suman y los reintentos no se duplican',()=>{
+ const profile={};
+ const search=event(0,'search');
+ for(const e of [search,search,event(0,'play'),event(1),event(2)])assert.ok(applyOrbit(profile,e));
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[2],songs[1]]);
+ for(const e of [event(0,'search'),event(1,'play'),event(2,'search')])applyOrbit(profile,e);
+ const rows=orbitRanking(profile.orbit);
+ assert.deepEqual(rows.map(r=>r.v),[songs[1],songs[2],songs[0]]);
+ assert.equal(rows[2].searches,2);
+ assert.equal(rows[2].plays,1);
+ applyOrbit(profile,event(1,'like',false));
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[2],songs[0]]);
+ applyOrbit(profile,{id:randomUUID(),kind:'clear'});
+ assert.deepEqual(profile.orbit,[{key:keyOf(songs[2]),track:galaxies.encodeTrack(songs[2]),plays:0,searches:0,liked:true}]);
+});
+test('Una ruta solo recorre canciones personales, sin repetir y entre las tres mejores conexiones',()=>{
+ const profile={};
+ songs.forEach((_,i)=>applyOrbit(profile,event(i)));
+ const ranking=orbitRanking(profile.orbit);
+ const path=orbitPath(ranking,()=>.74),rest=new Set(songs);
+ assert.notDeepEqual(path,orbitPath(ranking,()=>0));
+ for(const [i,song] of path.entries()){
+  if(i){
+   const score=v=>env.linkedScore(path[i-1],v);
+   const best=[...rest].map(score).filter(n=>n>0).sort((a,b)=>b-a).slice(0,3);
+   if(best.length)assert.ok(best.includes(score(song)));
+  }
+  assert.ok(rest.delete(song));
+ }
+ assert.equal(rest.size,0);
+ assert.deepEqual(orbitPath([]),[]);
+});
+test('El catálogo puede extender una pista personal a una canción, artista y género navegables',()=>{
+ const next=env.related(songs[0]).find(r=>r.linked).v;
+ assert.notEqual(keyOf(next),keyOf(songs[0]));
+ for(const type of ['artists','genres'])assert.ok(env.musicNetwork(type,next).focus?.key);
+});
+test('El límite de actividad ocasional conserva todos los likes y canciones frecuentes',()=>{
+ const profile={};
+ applyOrbit(profile,event(0));
+ for(let i=0;i<3;i++)applyOrbit(profile,event(1,'play'));
+ for(let i=0;i<300;i++)applyOrbit(profile,{...event(2,'search'),key:'other'+i});
+ assert.equal(profile.orbit.length,162);
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),songs.slice(0,2));
+});

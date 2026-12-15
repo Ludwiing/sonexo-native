@@ -9,6 +9,7 @@ function pushMapStep(v,disc,origin){
 }
 function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=null){
  if(!v)return;
+ if(push&&typeof myOrbit!=='undefined'&&myOrbit.active&&!via)myOrbit.close();
  const origin=disc||shared?null:push?(via||previousNode(graph,v)):trail[at]?.origin;
  if(opening){opening=null;$('toast').hidden=true}
  cancelClick();dismiss();closeSearch(true);$('query').blur();

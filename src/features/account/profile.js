@@ -5,7 +5,40 @@ function accountEntry(){
   '</small></span>'+ic('next')+'</button>';
 }
 
-function profilePanel(register=false){
+async function signInOptions(like){
+ const host=$('signInOptions');
+ try{
+  const providers=await profileSession.providers();
+  if(!host.isConnected)return;
+  for(const provider of providers){
+   if(provider==='google'){
+    const slot=document.createElement('div');
+    slot.className='googleSignIn';host.append(slot);
+    profileSession.authorize(provider,false,slot,()=>myOrbit.beforeLogin(like)).catch(()=>{
+     slot.textContent=tr('Google no está disponible en este navegador.','Google is unavailable in this browser.');
+    });
+    continue;
+   }
+   const button=document.createElement('button');
+   button.className='providerSignIn '+provider;
+   button.textContent=tr('Continuar con ','Continue with ')+(provider==='apple'?'Apple':'Google');
+   button.onclick=()=>{myOrbit.beforeLogin(like);authorizeProfile(provider,button)};
+   host.append(button);
+  }
+ }catch{} // El formulario local sigue disponible.
+}
+async function authorizeProfile(provider,button,remove=false){
+ button.disabled=true;
+ try{
+  const host=button.parentElement;
+  await profileSession.authorize(provider,remove,host);
+ }
+ catch{
+  button.disabled=false;
+  $('authMsg').textContent=tr('No se pudo iniciar la conexión. Vuelve a intentarlo.','Could not connect. Try again.');
+ }
+}
+function profilePanel(register=false,like=null){
  const user=profileSession.name;
  if(user)return libraryPanel();
  const heading=register?tr('Crear cuenta','Create account'):tr('Iniciar sesión','Sign in');
@@ -13,6 +46,11 @@ function profilePanel(register=false){
  showPanel(tr('Mi perfil','My profile'),'account','<div class="libraryPanel">'+
   '<h3>'+heading+'</h3><p>'+tr('Guarda tus galaxias, playlists, favoritos y ajustes de Sonexo para abrirlos en otro dispositivo.',
    'Save your galaxies, playlists, favorites and Sonexo settings across devices.')+'</p>'+
+  '<p>'+tr('Mi Órbita usa tus Me gusta y el número de veces que eliges o escuchas cada canción. Puedes borrar los recuentos desde tu perfil.',
+    'My Orbit uses likes and counts how often you select search results or play songs. You can clear counts in your profile.')+'</p>'+
+  (like?'<b>'+ic('heart')+' '+esc(like.title)+' · '+esc(like.artist)+'</b>':'')+
+  '<a href="/privacidad" class="smallLink" target="_blank" rel="noopener">'+tr('Privacidad de Sonexo','Sonexo privacy')+'</a>'+
+  '<div id="signInOptions"></div>'+
   '<form id="authForm"><label>'+tr('Usuario','Username')+
   '<input required name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9_\\-]{3,32}" minlength="3" maxlength="32"></label>'+
   '<label>'+tr('Contraseña','Password')+'<input required type="password" name="password" autocomplete="'+(register?'new':'current')+'-password" minlength="12" maxlength="128"></label>'+
@@ -22,12 +60,14 @@ function profilePanel(register=false){
   '<button class="chip" id="switchAuth">'+(register?tr('Ya tengo cuenta','I have an account'):tr('Crear cuenta','Create account'))+'</button>'+
   '<button class="smallLink" id="localLibrary">'+tr('Mis guardados en este dispositivo','Saved on this device')+'</button>'+
   (!register&&(saved.length||galaxyCards.records().length)?galaxyCards.overview():'')+'</div>');
- galaxyCards.bind(()=>profilePanel(register));
- $('switchAuth').onclick=()=>profilePanel(!register);
+ signInOptions(like);
+ galaxyCards.bind(()=>profilePanel(register,like));
+ $('switchAuth').onclick=()=>profilePanel(!register,like);
  $('localLibrary').onclick=()=>libraryPanel();
  $('authForm').onsubmit=e=>{
   e.preventDefault();
   const form=e.currentTarget;
+  myOrbit.beforeLogin(like);
   submitProfile(action,{name:form.elements.username.value,password:form.elements.password.value},form.querySelector('button'));
  };
 }
@@ -46,7 +86,7 @@ async function submitProfile(action,params,button){
 }
 
 // El historial de escuchas se alimenta de PLAYING, nunca de la navegación.
-// Solo la playlist que se guarda expresamente se sincroniza con la cuenta.
+// La lista cronológica permanece en la pestaña. Mi Órbita usa contadores separados.
 function rememberListen(v){
  if(!v?.t)return;
  const history=read('heard');
@@ -67,10 +107,17 @@ function libraryPanel(){
  const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div>':accountEntry();
  const details=user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
   '<details><summary>'+tr('Eliminar cuenta','Delete account')+'</summary>'+
+  (profileSession.provider?'<form id="removeProfile"><p>'+tr('Confirma tu identidad para eliminar definitivamente la cuenta y sus datos.','Confirm your identity to permanently delete your account and data.')+'</p>':
   '<form id="removeProfile"><label>'+tr('Para borrar tus datos de forma permanente, confirma tu contraseña.','Confirm your password to permanently delete your data.')+
-  '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>'+
+  '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
   '<button class="chip" type="submit">'+tr('Eliminar mi cuenta y mis datos','Delete my account and data')+'</button></form></details><small id="authMsg" role="status"></small>':'';
  showPanel(tr('Mi biblioteca','My library'),'bookmark','<div class="libraryPanel">'+account+
+  (user?'<button class="profileEntry orbitEntry" id="openOrbit">'+ic('sun')+'<span><b>'+tr('Mi Órbita','My Orbit')+'</b><small>'+
+   tr('Tus Me gusta y tus canciones frecuentes','Likes and frequently played or searched songs')+'</small></span>'+ic('next')+'</button>'+
+   '<details><summary>'+tr('Actividad de Mi Órbita','My Orbit activity')+'</summary><p>'+
+   tr('Cada canción entra con un Me gusta o al sumar tres búsquedas y reproducciones. Borrar los recuentos conserva los Me gusta.',
+   'Songs join after a like or three combined searches and plays. Clearing counts preserves likes.')+'</p>'+
+   '<button class="chip" id="clearOrbit">'+tr('Borrar recuentos','Clear counts')+'</button></details>':'')+
   galaxyCards.songs()+galaxyCards.maps(false,true)+
   '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+entries+
   '<form id="makeHistory"><label>'+tr('Crear con mis últimas escuchas','Create from recently played')+
@@ -81,11 +128,18 @@ function libraryPanel(){
   '<button type="submit" class="primary" '+(!heard.length?'disabled':'')+'>'+ic('mix')+tr('Crear playlist','Create playlist')+'</button></form>'+
   '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>');
  if(user){
+  $('openOrbit').onclick=myOrbit.open;
+  $('clearOrbit').onclick=()=>{
+   if(confirm(tr('¿Borrar todos los recuentos de búsquedas y reproducciones de Mi Órbita?','Clear all My Orbit search and play counts?'))){
+    profileSession.record({kind:'clear'});myOrbit.refresh();libraryPanel();
+   }
+  };
   profileSession.status();
   $('syncNow').onclick=async()=>{await profileSession.flush();profileSession.status()};
   $('logout').onclick=e=>submitProfile('logout',{},e.currentTarget);
   $('removeProfile').onsubmit=e=>{
    e.preventDefault();
+   if(profileSession.provider)return authorizeProfile(profileSession.provider,e.currentTarget.querySelector('button'),true);
    submitProfile('delete',{password:e.currentTarget.elements.password.value},e.currentTarget.querySelector('button'));
   };
  }else $('openProfile').onclick=()=>profilePanel();

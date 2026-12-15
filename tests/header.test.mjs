@@ -75,10 +75,10 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['prev','musicAccount','compare','explore3d','restoreAffinity','lucky','tune','saved','history','in','out','help']);
+ assert.deepEqual(actions(),['prev','orbitHome','musicAccount','compare','explore3d','restoreAffinity','lucky','tune','saved','history','in','out','help']);
  view.buttons[0].onclick();
  assert.deepEqual(calls,['close','prev']);
- $('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
+ $('orbitHome').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();

@@ -2,6 +2,8 @@
 // consulta de sesión en cada visita de un invitado.
 const profileSession=(()=>{
  const marker='sonexo.session',pending=new Map();
+ const events=[];
+ const signIn=location.hash.match(/^#signin=(ok|deleted|error)$/)?.[1];
  const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,issue=0;
@@ -18,24 +20,42 @@ const profileSession=(()=>{
  }
  async function init(){
   try{
-   if(!localStorage.getItem(marker))return;
+   if(signIn){
+    history.replaceState(null,'','/');
+    if(signIn!=='error')mark(signIn==='ok');
+   }
+   if(signIn!=='ok'&&!localStorage.getItem(marker))return;
    current=await request('read');
   }catch(e){if(e.status===401)mark(false);else issue=503}
  }
  function status(){
   const el=document.getElementById('syncNote');
   if(el)el.textContent=issue?tr('Sin sincronizar. Reintenta antes de salir.','Not synced. Try again before leaving.'):
-   pending.size||write?tr('Guardando…','Saving…'):tr('Sincronizado','Synced');
+   pending.size||events.length||write?tr('Guardando…','Saving…'):tr('Sincronizado','Synced');
  }
  async function flush(){
   clearTimeout(timer);
   while(write)await write;
   if(!current)return true;
-  if(!pending.size)return !issue;
+  if(!pending.size&&!events.length)return !issue;
   const changes=Object.fromEntries(pending);
   const send=()=>request('update',{name:current.name,revision:current.revision,changes});
   write=(async()=>{
    try{
+    while(events.length){
+     const event=events[0];
+     let response;
+     for(let i=0;i<3;i++){
+      try{response=await request('orbit',{event,name:current.name});break}
+      catch(err){if(err.status!==409||i===2)throw err}
+     }
+     events.shift();
+     current.orbit=response.orbit;
+     current.orbitIds=[];
+     for(const pendingEvent of events)applyOrbit(current,pendingEvent);
+    }
+    issue=0;
+    if(!Object.keys(changes).length)return;
     let result;
     try{result=await send()}
     catch(err){
@@ -45,7 +65,7 @@ const profileSession=(()=>{
      const latest=await request('read');
      if(latest.name!==current.name||Object.keys(changes).some(k=>
         JSON.stringify(latest.preferences[k])!==JSON.stringify(current.preferences[k])))throw err;
-     current=latest;
+     current={...latest,orbit:current.orbit};
      result=await send();
     }
     current.revision=result.revision;
@@ -62,8 +82,40 @@ const profileSession=(()=>{
    }finally{write=null;status()}
   })();
   await write;
-  if(!issue&&pending.size)return flush();
+  if(!issue&&(pending.size||events.length))return flush();
   return !issue;
+ }
+ function record(data){
+  if(!current)return false;
+  const event={...data,id:crypto.randomUUID()};
+  if(!applyOrbit(current,event))return false;
+  events.push(event);
+  flush();
+  return true;
+ }
+ async function authorize(provider,remove=false,host,onConfirm){
+  if(current&&!await flush())throw Error();
+  const {url,clientId,nonce}=await request('authorize',{provider,remove});
+  if(url)return location.assign(url);
+  if(!clientId||!nonce||!host||!await youtubeExport.prepare()||!window.google?.accounts?.id)throw Error();
+  if(!host.isConnected)return;
+  const google=window.google.accounts.id;
+  google.initialize({client_id:clientId,nonce,auto_select:false,callback:async({credential})=>{
+   if(!host.isConnected)return;
+   try{
+    onConfirm?.();
+    const res=await fetch('/api/auth',{method:'POST',redirect:'error',credentials:'same-origin',
+     headers:{'Content-Type':'application/json'},body:JSON.stringify({credential}),signal:AbortSignal.timeout(12000)});
+    if(!res.ok)throw Error();
+    const {result}=await res.json();
+    mark(result==='ok');location.reload();
+   }catch{
+    const msg=$('authMsg');
+    if(msg)msg.textContent=tr('Vuelve a abrir el perfil e intenta de nuevo.','Reopen your profile and try again.');
+   }
+  }});
+  host.replaceChildren();
+  google.renderButton(host,{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with'});
  }
  function set(key,data){
   pending.set(key,structuredClone(data));
@@ -81,9 +133,11 @@ const profileSession=(()=>{
   location.reload();
  }
  function prefix(){return 'sonexo.user.'+current.name+'.'}
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending.size)flush()});
- window.addEventListener('online',()=>{if(pending.size)flush()});
- return {init,change,flush,set,status,prefix,
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(pending.size||events.length))flush()});
+ window.addEventListener('online',()=>{if(pending.size||events.length)flush()});
+ return {init,change,flush,set,status,prefix,record,authorize,signIn,
+  providers:async()=>(await request('providers')).providers,
+  get provider(){return current?.provider},get orbit(){return current?.orbit||[]},
   get name(){return current?.name},get issue(){return issue},
   sync:key=>synced.has(key),value:key=>pending.has(key)?pending.get(key):current.preferences[key]};
 })();

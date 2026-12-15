@@ -21,6 +21,7 @@ const interfaceText={
  'Sonexo — Mapa musical para descubrir canciones similares':'Sonexo — Discover similar songs on an interactive music map',
  'Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.':'Sonexo is a music discovery app with an interactive 3D map. Find similar songs and artists, explore albums and compare rhythm, harmony and lyrics.',
  'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
+ 'Mi Órbita':'My Orbit','Me gusta':'Like',
  'Letra':'Lyrics','Volumen':'Volume','Silenciar':'Mute','Ver álbum':'View album',
  'Acciones de la canción':'Song actions','Guardar canción':'Save song','Guardar canción o galaxia':'Save song or galaxy',
  'Compartir o guardar galaxia':'Share or save galaxy',
@@ -100,6 +101,7 @@ function setLanguage(mode){
  if(graph)draw(false,visibleDepth,graph);
  syncServiceLabels();
  refreshPlayerLanguage();
+ if(typeof myOrbit!=='undefined')myOrbit.translate();
 }
 $('language').onchange=e=>setLanguage(e.target.value);
 window.addEventListener('languagechange',()=>{

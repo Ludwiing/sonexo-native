@@ -104,6 +104,8 @@ const scripts = [
   'features/library/galaxies.js',
   'features/library/galaxy-cards.js',
   'features/account/profile.js',
+  'features/account/orbit.js',
+  'features/account/sun.js',
   'features/player/player-tools.js',
   'features/player/reload.js',
   'main.js',
@@ -138,6 +140,7 @@ const styles = [
   'features/player/floating-video.css',
   'features/player/lyric-dock.css',
   'features/player/transport-dock.css',
+  'features/account/orbit.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
@@ -178,6 +181,7 @@ export function compile() {
   }).join('\n');
   const js = [
     "(async () => {\n'use strict';",
+    bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
     bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
@@ -200,6 +204,7 @@ export function compile() {
   const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
   const files = {
     'robots.txt': source('robots.txt'),
+    'privacidad.html': source('privacidad.html'),
     ...guideFiles(),
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
     'assets/sonexo-squircle.svg': logo,

@@ -67,3 +67,23 @@ test('El perfil rechaza peticiones externas, cambios de credenciales y cargas ex
  assert.equal((await post({...update,changes:{saved:'x'.repeat(524288)}},cookie)).status,400);
  assert.deepEqual((await post({action:'read'},cookie)).body.preferences,{});
 });
+
+test('Mi Órbita se sincroniza entre sesiones sin reemplazar preferencias ni mezclar cuentas',async()=>{
+ const {post}=setup();
+ const args={name:'orbituser',password:'example passphrase'};
+ const one=await post({action:'register',...args});
+ const two=await post({action:'login',...args});
+ const event={id:crypto.randomUUID(),kind:'play',key:'artista|tema',track:['1','Tema']};
+ const write={action:'orbit',name:args.name,event};
+ assert.equal((await post(write)).status,401);
+ assert.equal((await post({...write,name:'someone'},one.cookie)).status,409);
+ assert.equal((await post({...write,event:{...event,kind:'fake'}},one.cookie)).status,400);
+ assert.equal((await post(write,one.cookie)).status,200);
+ assert.equal((await post(write,two.cookie)).body.orbit[0].plays,1);
+ assert.equal((await post({...write,event:{...event,id:crypto.randomUUID(),kind:'like',liked:true}},two.cookie)).status,200);
+ const update={action:'update',name:args.name,revision:0,changes:{language:'es'}};
+ assert.equal((await post(update,one.cookie)).status,200);
+ const {body}=await post({action:'read'},two.cookie);
+ assert.equal(body.preferences.language,'es');
+ assert.deepEqual(body.orbit,[{track:event.track,key:event.key,plays:1,searches:0,liked:true}]);
+});

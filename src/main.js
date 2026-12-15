@@ -66,3 +66,5 @@ function countVisit() {
  tag.referrerPolicy='no-referrer';
  document.head.append(tag);
 }
+
+if(typeof myOrbit!=='undefined')myOrbit.ready();
