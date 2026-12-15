@@ -350,11 +350,27 @@ test('Acoplar, redimensionar y separar el video conserva el giro, el zoom y el p
   dock.offsetHeight=0;
   resize(1512,924);
   assert.equal(shift(),undefined);
+  assert(!stage.classList.contains('compactFocus'));
   assert.deepEqual(position(),[11,-7]);
   assert.deepEqual(net.camera(),[.83,.6]);
   assert.equal(net.planetTime,46);
   assert.deepEqual(net.orbitLens,{base:.25,offset:7});
   assert.deepEqual(renders,[]);
+ }
+});
+
+test('La altura libre determina si el título necesita una sola fila junto al video',()=>{
+ const {resize,stage,$}=setup(true,true,ctx=>{
+  ctx.app.getBoundingClientRect=()=>({top:58,bottom:550});
+  ctx.net.center={y:492*.421};
+ });
+ const dock=$('transportDock');
+ dock.getBoundingClientRect=()=>({top:550-14-dock.offsetHeight});
+ for(const [height,compact,tiny] of [[218,true,false],[280,true,true],[0,false,false]]){
+  dock.offsetHeight=height;
+  resize(1280,492);
+  assert.equal(stage.classList.contains('compactFocus'),compact);
+  assert.equal(stage.classList.contains('tinyFocus'),tiny);
  }
 });
 

@@ -367,6 +367,8 @@ const mapSizeObserver=new ResizeObserver(()=>{
  const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
  const bar=dock.offsetHeight?dock:embedded?$('player'):null;
  const overlap=bar&&graph?limit(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top,0,h):0;
+ stage.classList.toggle('compactFocus',overlap>0&&h-overlap<380);
+ stage.classList.toggle('tinyFocus',overlap>0&&h-overlap<210);
  if(overlap)stage.style.setProperty('--player-shift',-Math.round(overlap*graph.center.y/h)+'px');
  else stage.style.removeProperty('--player-shift');
 });
