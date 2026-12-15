@@ -10,7 +10,7 @@
     >
     <meta name="referrer" content="strict-origin">
     <meta name="google-site-verification" content="ERiTMdoPmQEcQ3Q-RzRW6oO9Ag6Ty03ahUluUFFP8BA">
-    <title>Sonexo — Mapa musical para descubrir canciones similares</title>
+    <title>sonexo — Mapa musical para descubrir canciones similares</title>
     <link rel="privacy-policy" href="/privacidad">
     <link rel="canonical" href="https://www.sonexo.app/">
     <meta property="og:type" content="website">
@@ -79,15 +79,10 @@
           aria-label="Comparar"
           title="Comparar canciones o álbumes"
         ><i data-ic="compare"></i></button>
-        <button
-          class="menuBtn"
-          id="saved"
-          aria-label="Guardados"
-          title="Guardados"
-        ><span data-ic="bookmark"></span><span id="savedText">Guardados</span></button>
-        <button class="icon" id="orbitHome" aria-label="Mi Órbita" title="Mi Órbita" data-ic="sun"></button>
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
       </div>
+      <button class="icon" id="saved" aria-label="Mi Órbita y Guardados" title="Mi Órbita y Guardados"
+        aria-controls="orbit backdrop" aria-expanded="false" data-ic="sun"></button>
       <div class="segmented" role="group" aria-label="Tipo de mapa">
         <button id="albums" aria-label="Álbumes" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
         <button id="songs" aria-label="Canciones" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
@@ -186,7 +181,7 @@
     <div id="headerHint" aria-hidden="true" hidden></div>
 
     <main aria-label="Mapa musical interactivo">
-      <h1 class="sr">Sonexo — Mapa musical para descubrir canciones similares</h1>
+      <h1 class="sr">sonexo — Mapa musical para descubrir canciones similares</h1>
       <noscript>
         <p>Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.</p>
         <a href="/apps-para-descubrir-musica">Apps para descubrir música</a>
@@ -255,7 +250,7 @@
       <div hidden id="spotifyFrame"></div>
       <div hidden id="soundcloudFrame"></div>
       <div id="playerMain">
-        <div id="playerArt" aria-hidden="true"></div>
+        <div id="playerArt"></div>
         <button class="icon sample" id="playerStart" aria-label="Reproducir" title="Reproducir" data-ic="play" hidden></button>
         <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
         <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>

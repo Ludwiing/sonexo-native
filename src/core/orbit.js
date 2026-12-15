@@ -37,13 +37,25 @@ export function applyOrbit(row,event){
 
 // Los recuentos crecen de forma logarítmica. Un «Me gusta» tiene peso
 // inmediato y una escucha cuenta más que elegir un resultado.
-function orbitRanking(entries){
+function orbitRanking(entries,bookmarks=[]){
+ // Los marcadores de canciones participan sin modificar los Me gusta
+ // ni crear entradas de actividad. Los álbumes quedan en Guardados.
+ const library=new Map(entries.map(r=>[r.key,r]));
+ for(const v of bookmarks){
+  if(!v?.t)continue;
+  const track=galaxies.encodeTrack(v);
+  const key=orbitEntry(entries,keyOf(v),track)?.key||keyOf(v);
+  if(library.get(key)?.bookmark)continue;
+  const row=library.get(key)||{key,track,liked:false,plays:0,searches:0};
+  library.set(key,{...row,bookmark:v});
+ }
  const ranked=[];
- for(const record of entries){
-  const {track,liked,plays,searches}=record;
-  if(!liked&&plays+searches<3||!galaxies.validTrack(track))continue;
-  const score=(liked?6:0)+2*Math.log2(1+plays)+Math.log2(1+searches);
-  ranked.push({...record,v:galaxies.decodeTrack(track),score});
+ for(const record of library.values()){
+  const {track,liked,plays,searches,bookmark}=record;
+  if(!liked&&!bookmark&&plays+searches<3)continue;
+  if(!bookmark&&!galaxies.validTrack(track))continue;
+  const score=(liked?6:bookmark?3:0)+2*Math.log2(1+plays)+Math.log2(1+searches);
+  ranked.push({...record,v:bookmark||galaxies.decodeTrack(track),score});
  }
  return ranked.sort((a,b)=>b.score-a.score);
 }
@@ -62,4 +74,73 @@ function orbitPath(ranked,random=Math.random){
   order.push(rest.splice(pick.i,1)[0].v);
  }
  return order;
+}
+
+// El tipo del mapa cambia la agrupación visual, nunca la cola de audio.
+function orbitGroups(kind,ranked,bookmarks=[]){
+ if(kind==='songs')return ranked.map(row=>({...row,kind,name:row.v.title}));
+ const groups=new Map();
+ function add(key,name,row,v,entity){
+  if(!key)return;
+  let group=groups.get(key);
+  if(!group){
+   group={kind,key,name,entity,v,members:[],score:0};
+   groups.set(key,group);
+  }
+  if(row){
+   group.members.push(row);
+   group.score+=row.score;
+  }else group.score=Math.max(group.score,3);
+ }
+ if(kind==='albums'){
+  for(const row of ranked){
+   const album=item(row.v.a);
+   add(keyOf(album),album.title,row,album);
+  }
+  for(const v of bookmarks)if(v&&!v.t)add(keyOf(v),v.title,null,v);
+ }else{
+  const songs=ranked.map(r=>r.v),bySong=new Map(ranked.map(r=>[r.v,r]));
+  const tags=new Map(songs.map(v=>[keyOf(v),v.a.trackGenres?.[clean(v.t)]||[]]));
+  const net=kind==='artists'?artistNetwork(songs):genreNetwork(songs,tags);
+  const covered=new Set();
+  for(const node of net.list)for(const v of node.tracks){
+   covered.add(v);
+   add(node.key,node.name,bySong.get(v),v,node);
+  }
+  for(const v of songs)if(!covered.has(v)){
+   const name=kind==='artists'?v.artist:v.a.storeGenres?.[clean(v.t)]||musicalGenres(v.a)[0];
+   if(name)add(clean(name),name,bySong.get(v),v,{key:clean(name),name});
+  }
+ }
+ return [...groups.values()].sort((a,b)=>b.score-a.score);
+}
+
+function orbitDiscover(kind,groups,cap=8){
+ const seen=new Set(groups.map(r=>r.key)),extra=[];
+ const entities=kind==='genres'||kind==='artists';
+ const net=entities&&musicNetwork(kind);
+ for(const [parent,g] of groups.slice(0,8).entries()){
+  const choices=entities?net.neighbors(g.entity):related(g.v,14);
+  let count=0;
+  for(const choice of choices){
+   const {node,v}=choice;
+   if(!node&&(!choice.linked||!!v.t!==(kind==='songs')))continue;
+   const key=node?node.key:keyOf(v);
+   if(seen.has(key)||kind==='songs'&&groups.some(r=>keyOf(r.v)===key))continue;
+   seen.add(key);
+   extra.push({key,kind,entity:node,v:node?node.tracks[0]:v,name:node?node.name:v.title,from:g,parent});
+   if(extra.length>=cap)return extra;
+   if(++count>=Math.ceil(cap/Math.min(groups.length,8)))break;
+  }
+ }
+ return extra;
+}
+
+// Proyectar los centros, no las imágenes. Las portadas siempre miran a la
+// cámara y cada línea termina en el centro ya proyectado de su portada.
+function orbitProject(angle,radius,rx,ry,yaw,pitch){
+ const a=angle+yaw,x=Math.cos(a),y=Math.sin(a),z=.12*Math.sin(2*angle+.52);
+ const depth=y*Math.sin(pitch)+z*Math.cos(pitch);
+ const gain=1/(1-.14*depth);
+ return {angle:a,x:x*rx*radius*gain,y:(y*Math.cos(pitch)-z*Math.sin(pitch))*ry*radius*gain,depth,gain};
 }

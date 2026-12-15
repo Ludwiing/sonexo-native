@@ -22,7 +22,7 @@ test('La portada, los datos estructurados y el sitemap identifican el mismo domi
   assert.deepEqual(canonical.map(m => m[1]), [home]);
   assert.doesNotMatch(html, /noindex/i);
   const title = html.match(/<title>([^<]+)<\/title>/)[1];
-  assert.match(title, /Sonexo.*canciones similares/);
+  assert.match(title, /^sonexo.*canciones similares/);
   assert.equal(html.match(/<h1[^>]*>([^<]+)<\/h1>/)[1], title);
   const site = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
   assert.equal(site['@type'], 'WebSite');
@@ -61,7 +61,7 @@ test('Las guías enlazan las dos versiones, sus ejemplos y las páginas canónic
       assert.equal(page.url, origin+path);
       assert.equal(page.isPartOf['@id'], origin+'/#website');
       assert.ok(html.includes('<h1>'+page.name+'</h1>'));
-      assert.ok(html.includes('<title>'+page.name+' | Sonexo</title>'));
+      assert.ok(html.includes('<title>'+page.name+' | sonexo</title>'));
       assert.ok(html.includes('name="description" content="'+page.description+'"'));
       titles.add(page.name);
       descriptions.add(page.description);

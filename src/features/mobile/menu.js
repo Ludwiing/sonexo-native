@@ -144,14 +144,18 @@ setupHeaderHints();
 // por el estado del mapa no aparecen en el menú al reducir la pantalla.
 function toolbarMenu(title,icon,items,withLanguage=false){
  const rows=items.filter(([id])=>!$(id).hidden&&!$(id).disabled);
- const buttons=rows.map(([id,glyph,label])=>{
+ let section;
+ const buttons=rows.map(([id,glyph,label,group])=>{
+  const heading=group&&section!==group?'<h3 class="menuSection">'+esc(group)+'</h3>':'';
+  section=group;
   const button=$(id),active=button.getAttribute('aria-pressed')==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
   const pressed=button.getAttribute('aria-pressed')!=null?' aria-pressed="'+active+'"':'';
-  return '<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
+  return heading+'<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
  const language=$('language');
  if(withLanguage){
+  if(section!==tr('Ajustes','Settings'))buttons.push('<h3 class="menuSection">'+tr('Ajustes','Settings')+'</h3>');
   const options=Array.from(language.options,o=>'<option value="'+esc(o.value)+'">'+esc(o.textContent)+'</option>');
   buttons.push('<label class="mobileLanguage">'+ic('earth')+'<span>'+esc(language.getAttribute('aria-label'))+
    '</span><select>'+options.join('')+'</select></label>');
@@ -173,13 +177,21 @@ $('mobileMap').onclick=()=>toolbarMenu($('mobileMap').getAttribute('aria-label')
 ]);
 $('mobileMore').onclick=()=>{
  const offscreen=id=>!$(id).getClientRects().length;
+ const group=(name,items)=>items.filter(([id])=>offscreen(id)).map(([id,glyph,label])=>[id,glyph,label,name]);
+ const orbit=typeof myOrbit!=='undefined'&&myOrbit.active;
  const items=[
-  ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),
-  ['orbitHome','sun'],['musicAccount','music'],['compare','compare'],['explore3d','cube'],['mix','mix',tr('Playlist similar','Similar playlist')],
-  ['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles'],['tune','tune'],
-  ['saved','bookmark'],['history','history'],['in','plus'],['out','minus'],
-  ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[]),
-  ['help','help',$('help').title]
+  ...group(tr('Tu música','Your music'),[
+   ['saved','sun'],['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
+  ]),
+  ...group(tr('Explorar','Explore'),[
+   ...($('pager').hidden?[]:[['prev','prev'],['next','next']]),['history','history'],
+   ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
+  ]),
+  ...group(tr('Vista','View'),[
+   ['explore3d','cube'],...(!orbit?[['tune','tune'],['in','plus'],['out','minus']]:[]),
+   ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
+  ]),
+  ...group(tr('Ajustes','Settings'),[['help','help',$('help').title]])
  ];
- toolbarMenu(tr('Más opciones','More options'),'more',items.filter(([id])=>offscreen(id)),offscreen('language'));
+ toolbarMenu(tr('Más opciones','More options'),'more',items,offscreen('language'));
 };

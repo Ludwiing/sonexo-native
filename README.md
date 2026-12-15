@@ -97,11 +97,13 @@ En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta
 
 ### Mi Órbita
 
-Abre el sol de la barra o **Más → Mi Órbita**. El corazón junto al título marca la canción del reproductor. Cada Me gusta la incorpora de inmediato. También entra cuando sumas tres escuchas o selecciones de esa canción en el buscador. Al pausar y reanudar se conserva la misma escucha.
+Abre el sol dorado junto a las pestañas para entrar en **Mi Órbita** o acceder a **Guardados**. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato. También entra cuando sumas tres escuchas o selecciones de esa canción en el buscador. Al pausar y reanudar se conserva la misma escucha.
 
-El sol amarillo te representa. Las canciones con mayor puntuación ocupan las primeras órbitas. **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. Al alejarte, explora los temas sugeridos, sus artistas y géneros. La cola incluye solo tus canciones.
+El sol amarillo te representa. Las canciones con mayor puntuación ocupan las primeras órbitas. **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. La cola incluye solo tus canciones.
 
-La [puntuación personal](src/core/orbit.js) suma 6 puntos por Me gusta, dos veces el logaritmo en base 2 de uno más el número de escuchas y el logaritmo en base 2 de uno más el número de búsquedas. En **Mi perfil → Actividad de Mi Órbita** puedes borrar los recuentos sin perder tus Me gusta.
+Usa las pestañas para ver solo álbumes, canciones, géneros o artistas. Al alejarte aparecen sugerencias del mismo tipo. Puedes desplazar, girar e inclinar la vista, cambiar el zoom o tocar el sol para centrarlo. Cambiar de pestaña conserva la cola. Un álbum guardado aparece en Álbumes sin incorporar automáticamente todas sus canciones.
+
+La [puntuación personal](src/core/orbit.js) suma 6 puntos por Me gusta o 3 si solo guardaste la canción, dos veces el logaritmo en base 2 de uno más el número de escuchas y el logaritmo en base 2 de uno más el número de búsquedas. En **Mi perfil → Actividad de Mi Órbita** puedes borrar los recuentos sin perder tus Me gusta.
 
 #### Configurar los proveedores de identidad
 

@@ -1,6 +1,6 @@
 indexRelatedReleases();
 // Eventos globales y arranque de Sonexo.
-$('saved').onclick=()=>collection('saved');$('history').onclick=()=>collection('history');
+$('history').onclick=()=>collection('history');
 $('help').onclick=help;$('tune').onclick=settings;
 
 document.addEventListener('keydown',ev=>{

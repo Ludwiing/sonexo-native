@@ -45,7 +45,7 @@ function render(guide, lang, css) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090a10">
-  <title>${page.title} | Sonexo</title>
+  <title>${page.title} | sonexo</title>
   <meta name="description" content="${page.description}">
   <link rel="canonical" href="${url}">
   <link rel="alternate" hreflang="es" href="${origin}${guide.es.path}">

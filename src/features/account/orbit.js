@@ -1,6 +1,6 @@
 const myOrbit=(()=>{
- const root=$('orbit'),home=$('orbitHome'),heart=$('playerHeart');
- let ranked=[],links=[],zoom=1,panX=0,panY=0,frame=0,lastPlay,previousFocus;
+ const root=$('orbit'),home=$('saved'),heart=$('playerHeart');
+ let kind,ranked=[],groups=[],links=null,yaw=0,pitch=0,zoom=1,panX=0,panY=0,frame=0,lastPlay,previousFocus;
  const active=()=>!root.hidden;
  const playingTrack=()=>currentSample||(!graph?.atlas&&cur);
  const title=()=>tr('Mi Órbita','My Orbit');
@@ -34,7 +34,7 @@ const myOrbit=(()=>{
  }
  function beforeLogin(song){
   try{
-   if(song?.t)sessionStorage.setItem(pendingKey,JSON.stringify({track:galaxies.encodeTrack(song),time:Date.now()}));
+   if(song?.t||active())sessionStorage.setItem(pendingKey,JSON.stringify({track:song?.t?galaxies.encodeTrack(song):null,time:Date.now(),kind:active()?kind:null}));
    else sessionStorage.removeItem(pendingKey);
   }catch{}
  }
@@ -44,15 +44,64 @@ const myOrbit=(()=>{
   try{
    const intent=JSON.parse(sessionStorage.getItem(pendingKey));
    sessionStorage.removeItem(pendingKey);
-   if(profileSession.name&&intent&&Date.now()-intent.time<600000&&galaxies.validTrack(intent.track)){
-    const v=galaxies.decodeTrack(intent.track);
-    if(!liked(v))toggle(v);
-    open();
+   if(profileSession.name&&intent&&Date.now()-intent.time<600000){
+    if(intent.track&&galaxies.validTrack(intent.track)){
+     const v=galaxies.decodeTrack(intent.track);
+     if(!liked(v))toggle(v);
+    }
+    open(intent.kind);
    }
   }catch{}
  }
+ const tabs=['albums','songs','genres','artists'];
+ const tabName=()=>kind==='albums'?tr('Álbumes','Albums'):kind==='songs'?tr('Canciones','Songs'):groupTitle(kind);
+ function showTab(){
+  for(const id of tabs){
+   $(id).setAttribute('aria-pressed',String(id===kind));
+   if(groupKinds.includes(id)){
+    $(id).title=groupTitle(id);$(id).setAttribute('aria-label',$(id).title);
+   }
+  }
+  $('mobileMapLabel').textContent=tabName();
+ }
+ function selectTab(id){
+  kind=id;links=null;panX=panY=0;zoom=1;
+  showTab();refresh();activity();
+ }
+ // El mapa y el reproductor pueden mostrar grabaciones diferentes.
+ let revealed,hideTimer;
+ function hideHeart(){
+  clearTimeout(hideTimer);
+  revealed?.classList.remove('showHeart');revealed=null;
+ }
+ function coverHeart(host,v,id){
+  if(!host)return;
+  let el=host.querySelector('.coverHeart');
+  if(!v?.t){el?.remove();return}
+  if(!el){
+   el=document.createElement('button');el.className='icon heart coverHeart';el.id=id;
+   el.innerHTML=ic('heart');
+   el.onpointerdown=e=>e.stopPropagation();
+   el.onclick=e=>{e.stopPropagation();cancelClick();toggle(el.song);hideHeart()};
+   host.append(el);
+  }
+  el.song=v;
+  el.setAttribute('aria-pressed',String(liked(v)));
+  el.setAttribute('aria-label',label(v)+' · '+v.title);
+ }
+ document.addEventListener('click',e=>{
+  const host=e.target.closest('#playerArt,.node.center .coverlink')?.closest('#playerArt,.unit');
+  if(e.target.closest('.coverHeart'))return;
+  if(!host||!host.querySelector('.coverHeart')||e.target.closest('.label')||!e.detail)return hideHeart();
+  if(host===revealed)return hideHeart();
+  hideHeart();revealed=host;host.classList.add('showHeart');
+  hideTimer=setTimeout(hideHeart,4200);
+  if(!host.matches('#playerArt')){cancelClick();e.stopPropagation()}
+ },true);
  function sync(){
   const v=playingTrack();
+  coverHeart($('playerArt'),v,'artHeart');
+  coverHeart(graph?.centerEl?.querySelector('.unit'),graph?.atlas?null:cur,'mapHeart');
   heart.hidden=!v?.t;
   if(v?.t){
    heart.setAttribute('aria-pressed',String(liked(v)));
@@ -60,8 +109,12 @@ const myOrbit=(()=>{
    heart.setAttribute('aria-label',heart.title);
   }
   if(!active())return;
+  showTab();
   const now=currentSample?.t&&(entry(currentSample)?.key||keyOf(currentSample));
-  for(const node of root.querySelectorAll('.orbitSong'))node.classList.toggle('sounding',node.songKey===now);
+  for(const node of root.querySelectorAll('[data-point]')){
+   const row=node.orbitItem;
+   node.classList.toggle('sounding',!!now&&(row.key===now||row.members?.some(r=>r.key===now)));
+  }
   for(const [id,mode] of [['orbitPlay','rank'],['orbitShuffle','path']]){
    const el=$(id);
    if(!el)continue;
@@ -73,25 +126,26 @@ const myOrbit=(()=>{
  }
  heart.onclick=()=>toggle(playingTrack());
  home.onclick=()=>active()?close():open();
- function open(){
-  if(!profileSession.name)return profilePanel();
+ function open(preferred){
+  if(active())return dismiss();
+  kind=tabs.includes(preferred)?preferred:tabs.find(id=>$(id).getAttribute('aria-pressed')==='true')||'songs';
   dismiss();closeSearch(true);query.blur();
   previousFocus=document.activeElement;
   root.hidden=false;app.classList.add('orbitMode');
-  home.setAttribute('aria-pressed','true');
+  home.setAttribute('aria-expanded','true');
   $('stage').inert=true;
   idleOrbit.sync();
-  zoom=1;panX=panY=0;
-  refresh();
+  zoom=1;panX=panY=yaw=pitch=0;
+  refresh();activity();
   $('orbitClose').focus({preventScroll:true});
   for(const el of [app,$('player'),$('transportDock'),$('youtubeDock')])observer.observe(el);
  }
  function close(){
   if(!active())return;
-  observer.disconnect();cancelAnimationFrame(frame);frame=0;pointers.clear();
+  clearTimeout(idleTimer);observer.disconnect();cancelAnimationFrame(frame);frame=0;pointers.clear();
   root.hidden=true;root.replaceChildren();app.classList.remove('orbitMode');
-  home.setAttribute('aria-pressed','false');$('stage').inert=false;
-  ranked=[];links=[];idleOrbit.sync();
+  home.setAttribute('aria-expanded','false');$('stage').inert=false;
+  ranked=[];groups=[];links=null;syncMapTabs(graph?.disc);idleOrbit.sync();
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
  }
  function play(path){
@@ -102,41 +156,69 @@ const myOrbit=(()=>{
  }
  function refresh(){
   if(!active())return sync();
-  const old=ranked.map(r=>r.key);
-  ranked=orbitRanking(profileSession.orbit);
-  if(old.length!==ranked.length||old.some((key,i)=>key!==ranked[i]?.key))links=[];
-  const total=ranked.length;
-  root.innerHTML='<div class="orbitBar"><div><h2>'+title()+'</h2><small>'+mixCount(total)+'</small></div>'+
-   (total?'<div class="orbitModes">'+button('orbitPlay','play',tr('Reproducir por afinidad','Play in affinity order'),tr('Por afinidad','By affinity'))+
-   button('orbitShuffle','shuffle',tr('Reproducir una ruta aleatoria entre canciones afines','Shuffle through similar songs'),tr('Ruta afín','Affinity path'))+'</div>'+
-   button('orbitList','list',tr('Ver todas las canciones','View all songs')):'')+
+  ranked=orbitRanking(profileSession.orbit,saved);
+  groups=orbitGroups(kind,ranked,saved);
+  links=null;
+  const total=groups.length;
+  const bookmarks=button('orbitSaved','bookmark',tr('Guardados','Saved'),tr('Guardados','Saved'));
+  const login=button('orbitLogin','account',tr('Iniciar sesión','Sign in'),tr('Iniciar sesión','Sign in'));
+  const empty=kind==='songs'?tr('Guarda una canción o dale un corazón para verla alrededor de tu sol.','Save or like a song to see it orbit your sun.'):
+   tr('Guarda música para empezar a explorar esta vista.','Save music to start exploring this view.');
+  root.innerHTML='<div class="orbitBar"><div><h2>'+title()+'</h2><small>'+tabName()+' · '+total+'</small></div>'+
+   (ranked.length?'<div class="orbitModes">'+button('orbitPlay','play',tr('Reproducir por afinidad','Play in affinity order'),tr('Por afinidad','By affinity'))+
+   button('orbitShuffle','shuffle',tr('Reproducir una ruta aleatoria entre canciones afines','Shuffle through similar songs'),tr('Ruta afín','Affinity path'))+'</div>':'')+
+   (total?button('orbitList','list',tabName()):'')+
    button('orbitClose','x',tr('Volver al mapa','Back to map'))+'</div>'+
    '<div id="orbitSky"><div id="orbitWorld"><svg id="orbitWires" aria-hidden="true"></svg>'+
    '<button id="orbitSun" aria-label="'+tr('Tu sol · Centrar','Your sun · Center')+'"><span></span><b>'+tr('Tú','You')+'</b></button>'+
    '<div id="orbitPlanets"></div></div></div>'+
-   (total?'<div class="orbitFooter"><div class="orbitZoom">'+button('orbitOut','minus',tr('Alejar','Zoom out'))+
+   (total?'<div class="orbitFooter">'+bookmarks+'<div class="orbitZoom">'+button('orbitRotate','rotate',tr('Girar al arrastrar','Drag to rotate'))+
+    button('orbitOut','minus',tr('Alejar','Zoom out'))+
     '<button id="orbitFit" aria-label="'+tr('Centrar','Center')+'">100%</button>'+button('orbitIn','plus',tr('Acercar','Zoom in'))+'</div>'+
     '<button id="orbitDiscover"></button></div>':
-    '<div class="orbitEmpty"><p>'+tr('Dale un corazón a una canción o búscala y escúchala tres veces en total.','Like a song or reach three searches and plays combined to start your orbit.')+'</p>'+
-    button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music'))+'</div>');
+    '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta, búsquedas y escuchas.','Sign in to build your orbit from likes, searches and plays.'))+
+    '</p><div>'+bookmarks+(profileSession.name?button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music')):login)+'</div></div>');
   $('orbitClose').onclick=close;
   $('orbitSun').onclick=reset;
+  $('orbitSaved').onclick=()=>collection('saved');
   paintSun($('orbitSun').firstChild);
-  if(total){
+  if(ranked.length){
    $('orbitPlay').onclick=()=>play(false);
    $('orbitShuffle').onclick=()=>play(true);
-   $('orbitList').onclick=list;
+  }
+  if(total){
+   $('orbitList').onclick=()=>kind==='songs'?list():groupList();
    $('orbitFit').onclick=reset;
+   $('orbitRotate').onclick=()=>$('rotateMap').click();
    $('orbitOut').onclick=()=>scale(zoom*.76);
    $('orbitIn').onclick=()=>scale(zoom/.76);
-   $('orbitDiscover').onclick=()=>{if(zoom<=.8)reset();else{panX=panY=0;scale(Math.min(.50,1.38/(2.74+.36*Math.max(0,Math.sqrt(ranked.length)-Math.sqrt(8)))))}};
-  }else $('orbitSearch').onclick=()=>{close();openMusicSearch()};
+   $('orbitDiscover').onclick=()=>{
+    panX=panY=0;
+    scale(zoom<=.8?1:Math.min(.6,1.48/outerRadius()));
+   };
+  }else if(profileSession.name)$('orbitSearch').onclick=()=>{close();openMusicSearch()};
+  else $('orbitLogin').onclick=()=>profilePanel();
   gestures($('orbitSky'));measure();sync();
  }
+ function groupList(){
+  const rows=groups.map((g,i)=>'<div class="libraryRow"><button data-group="'+i+'">'+
+    (g.entity?ic(kind):picture(g.v.a))+'<span><b>'+esc(g.name)+'</b><small>'+
+    (kind==='albums'?esc(g.v.artist):mixCount(g.members.length))+'</small></span>'+ic('next')+'</button></div>').join('');
+  showPanel(title()+' · '+tabName(),'sun','<div class="libraryPanel orbitList">'+rows+'</div>');
+  const snapshot=groups;
+  for(const el of panel.querySelectorAll('[data-group]'))el.onclick=()=>explore(snapshot[+el.dataset.group]);
+ }
+ function explore(row){
+  if(kind==='songs')return detail(row);
+  const current=kind;
+  dismiss();close();
+  if(current==='albums')return go(row.v);
+  enterNetwork(current,row.entity.key,0,current==='artists',row.v);
+ }
  function list(){
-  const rows=ranked.map(({v,plays,searches,liked},i)=>
+  const rows=ranked.map(({v,plays,searches,liked,bookmark},i)=>
    '<div class="libraryRow"><button data-orbit-play="'+i+'">'+picture(v.a)+'<span><b>'+(i+1)+'. '+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small>'+
-   counts(plays,searches)+'</small></span>'+ic('play')+'</button>'+
+   (bookmark?tr('Guardada · ','Saved · '):'')+counts(plays,searches)+'</small></span>'+ic('play')+'</button>'+
    '<button class="icon heart" data-orbit-like="'+i+'" aria-label="'+esc(label(v)+' · '+v.title)+'" aria-pressed="'+liked+'">'+ic('heart')+'</button></div>').join('');
   showPanel(title(),'sun','<div class="libraryPanel orbitList">'+rows+'</div>');
   const snapshot=ranked;
@@ -154,7 +236,7 @@ const myOrbit=(()=>{
   const {v,plays,searches}=row;
   showPanel(title(),'sun','<div class="libraryPanel"><div class="galaxySong">'+picture(v.a)+
    '<span><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div><p>'+
-   (row.from?tr('Afín a ','Similar to ')+esc(row.from.title):counts(plays,searches))+'</p>'+
+   (row.from?tr('Afín a ','Similar to ')+esc(row.from.name):counts(plays,searches))+'</p>'+
    button('orbitSingle','play',tr('Reproducir','Play'),tr('Reproducir','Play'))+
    button('orbitLike','heart',label(v),label(v))+button('orbitMap','map',tr('Explorar canción','Explore song'),tr('Explorar canción','Explore song'))+'</div>');
   for(const el of panel.querySelectorAll('.libraryPanel button'))el.className='chip';
@@ -164,31 +246,6 @@ const myOrbit=(()=>{
   $('orbitLike').setAttribute('aria-pressed',String(liked(v)));
   $('orbitLike').onclick=()=>{dismiss();toggle(v)};
   $('orbitMap').onclick=()=>{dismiss();close();go(v)};
- }
- // Las sugerencias se calculan al alejarse. Cada trío sale de la misma
- // recomendación musical, sin añadir sus elementos a la cola personal.
- function discover(){
-  const seen=new Set(ranked.map(r=>r.key)),found=[];
-  for(const [i,{v}] of ranked.slice(0,8).entries()){
-   const choices=related(v,14);
-   for(const choice of choices){
-    const song=choice.v,key=keyOf(song);
-    if(!song.t||!choice.linked||seen.has(key)||seen.has(entry(song)?.key))continue;
-    seen.add(key);
-    found.push({v:song,key,from:v,parent:i});
-    if(found.length>=Math.min(8,(i+1)*Math.max(1,Math.ceil(4/ranked.length))))break;
-   }
-  }
-  for(const row of found.slice(0,8)){
-   links.push(row);
-   for(const kind of ['artists','genres']){
-    const entity=musicNetwork(kind,row.v).focus;
-    const key=kind+'|'+entity?.key;
-    if(!entity||seen.has(key))continue;
-    seen.add(key);
-    links.push({kind,key,entity,parent:ranked.length+links.indexOf(row),v:row.v});
-   }
-  }
  }
  function measure(){
   if(!active())return;
@@ -210,124 +267,210 @@ const myOrbit=(()=>{
   const w=sky.clientWidth,h=sky.clientHeight,small=w<600;
   const compact=h<270,unit=limit(Math.min(w,h)*.185,compact?40:50,142);
   const far=zoom<=.8;
-  if(far&&ranked.length&&!links.length)discover();
-  // Con el visor grande en un teléfono quedan unos 180 px de altura.
-  // Reservar los lados para dos ramas completas y el centro para la música.
-  let branches=far?links:[];
-  if(compact&&far){
-   const end=links.indexOf(links.filter(r=>!r.kind)[2]);
-   if(end>0)branches=links.slice(0,end);
-  }
-  const rows=far?[...ranked,...branches]:ranked;
-  const sun=$('orbitSun');
-  sun.style.width=unit*zoom+'px';
+  if(far&&groups.length&&!links)links=orbitDiscover(kind,groups);
+  const extra=far&&links?links.slice(0,compact?4:8):[];
+  const rows=groups.concat(extra),space=explorer3d.enabled;
   const span=limit(Math.min(w,h)*.29,55,260);
-  const maxX=compact?Math.min(w*.33,240):Math.max(1,Math.min(1.75,w/Math.max(1,h)))*span;
-  const maxY=compact?h*.30:Math.max(1,Math.min(1.55,h/Math.max(1,w)))*span;
-  const first=Math.min(ranked.length,8);
-  const phase=-Math.PI/2+.23;
-  const slots=ranked.map((row,i)=>{
-   const angle=phase+(i<first?i*2*Math.PI/first:i*2.399963);
-   const radius=i<first ? .85+.35*i/Math.max(1,first-1) : 1.58+.36*(Math.sqrt(i)-Math.sqrt(8));
-   return {x:maxX*radius*Math.cos(angle),y:maxY*radius*Math.sin(angle)};
-  });
-  const more=branches.filter(r=>!r.kind);
-  const outer=Math.max(1.89,ranked.length>8?1.97+.36*(Math.sqrt(ranked.length)-Math.sqrt(8)):0);
-  const spread=compact ? .81 : .18;
-  let index=0;
-  for(const row of branches){
-   const parent=slots[row.parent];
-   const angle=row.kind?parent.angle+(row.kind==='artists'?-spread:spread):(compact?0:phase)+2*Math.PI*index++/more.length;
-   const radius=row.kind?outer+.77:outer;
-   slots.push({x:maxX*radius*Math.cos(angle),y:maxY*radius*Math.sin(angle),angle});
-  }
-  const origin={x:0,y:0};
+  const rx=compact?Math.min(w*.33,240):Math.max(1,Math.min(1.75,w/Math.max(1,h)))*span;
+  const ry=compact?h*.30:Math.max(1,Math.min(1.55,h/Math.max(1,w)))*span;
+  const count=Math.min(8,groups.length),phase=-Math.PI/2+.23;
+  const outer=outerRadius(),turn=space?yaw:0,tilt=space?pitch:0;
+  $('orbitSun').style.width=unit*zoom+'px';
   world.style.transform='translate('+panX+'px,'+panY+'px)';
-  const wire=(s,t,cls)=>'<path class="'+cls+'" d="M'+s.x*zoom+' '+s.y*zoom+' Q'+
-   ((s.x+t.x)*.5-(t.y-s.y)*.14)*zoom+' '+((s.y+t.y)*.5+(t.x-s.x)*.14)*zoom+' '+t.x*zoom+' '+t.y*zoom+'"/>';
-  let lines='';
-  const desired=new Set();
+  const slots=[],desired=new Set(),mounted=new Map([...planets.children].map(el=>[+el.dataset.point,el]));
+  const origin={x:0,y:0},wires=$('orbitWires');
+  let added=false;
+  if(!wires.children.length){
+   wires.innerHTML=[.4,.35,.24,.14].map(alpha=>'<ellipse opacity="'+alpha+'"/>').join('');
+  }
+  for(const [i,r] of [.86,1.2,1.59,outer].entries()){
+   const guide=wires.children[i];
+   guide.setAttribute('rx',r*rx*zoom);
+   guide.setAttribute('ry',Math.abs(r*ry*zoom*Math.cos(tilt)));
+  }
   rows.forEach((row,i)=>{
-   const {x,y}=slots[i],px=x*zoom,py=y*zoom;
-   if(Math.abs(px+panX)>w/2+110||Math.abs(py+panY)>h/2+90)return;
+   const remote=i>=groups.length;
+   const angle=phase+(remote?((i-groups.length+.38)*2*Math.PI/extra.length):i<count?i*2*Math.PI/count:i*2.399963);
+   const radius=remote?outer:i<count ? .85+.35*i/Math.max(1,count-1):1.58+.36*(Math.sqrt(i)-Math.sqrt(8));
+   const point=space?orbitProject(angle,radius,rx,ry,turn,tilt):
+    {x:rx*radius*Math.cos(angle),y:ry*radius*Math.sin(angle),gain:1,depth:0};
+   slots.push(point);
+   const px=point.x*zoom,py=point.y*zoom;
+   if(Math.abs(px+panX)>w/2+100||Math.abs(py+panY)>h/2+80)return;
    desired.add(i);
-   const parent=slots[row.parent]||origin;
-   lines+=wire(parent,slots[i],row.kind?'entityLink':row.from?'outerLink':'sunLink');
-   let el=planets.querySelector('[data-point="'+i+'"]');
+   let el=mounted.get(i);
    if(!el){
     el=document.createElement('button');el.dataset.point=i;
-    const name=row.kind?row.entity.name:row.v.title;
-    const sub=row.kind?groupTitle(row.kind):row.v.artist;
-    el.title=name+' · '+sub;
+    const sub=row.entity?tabName():row.v.artist;
+    el.title=row.name+' · '+sub;
     el.setAttribute('aria-label',el.title);
-    el.className=row.kind?'orbitEntity '+row.kind:'orbitSong'+(row.from?' outerSong':'');
-    el.innerHTML=(row.kind?ic(row.kind):picture(row.v.a))+'<span class="orbitLabel">'+esc(name)+'</span>';
-    el.songKey=row.key;
-    el.onclick=()=>{
-     if(row.kind){close();enterNetwork(row.kind,row.entity.key,0,row.kind==='artists',row.v)}
-     else detail(row);
-    };
-    planets.append(el);
+    el.className=(row.entity?'orbitEntity '+kind:'orbitSong')+(remote?' outerSong':'');
+    el.innerHTML=(row.entity?ic(kind):picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+'</span>';
+    el.orbitItem=row;
+    el.onclick=()=>explore(row);
+    el.wire=document.createElementNS('http://www.w3.org/2000/svg','path');
+    el.wire.setAttribute('class',remote?'outerLink':'sunLink');
+    wires.append(el.wire);
+    planets.append(el);added=true;
    }
-   const size=limit(unit*(row.kind ? .46 : row.from ? .56 : .65-.15*Math.min(1,i/8))*zoom,compact&&far?21:small?27:32,136);
-   el.style.width=size+'px';
-   el.style.left=px+'px';el.style.top=py+'px';
-   if(row.kind){
-    // Separar los rótulos que nacen juntos en los extremos de la elipse.
-    const side=Math.abs(Math.sin(slots[i].angle))>.8?(row.kind==='artists'?-1:1)*-Math.sign(y):0;
-    const room=w/2-Math.min(66,w/8)-6;
-    el.style.setProperty('--label-shift',limit(limit(side*26,-room-px-panX,room-px-panX),-26,26)+'px');
-   }
-   el.classList.toggle('quietLabel',!row.kind&&(size<34||i>=8&&zoom<1.1));
-   el.classList.toggle('above',y<0&&(compact||Math.abs(x)<maxX*.65));
+   const p=slots[row.parent]||origin,ax=p.x*zoom,ay=p.y*zoom;
+   el.wire.setAttribute('d','M'+ax+' '+ay+' Q'+((ax+px)*.5-(py-ay)*.14)+' '+((ay+py)*.5+(px-ax)*.14)+' '+px+' '+py);
+   const size=limit(unit*(remote ? .57:.65-.15*Math.min(1,i/8))*zoom*point.gain,compact&&far?22:small?29:32,136);
+   el.style.width=size.toFixed(1)+'px';
+   el.style.transform='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px) translate(-50%,-50%)';
+   el.style.zIndex=String(Math.round(40+30*point.depth));
+   el.style.opacity=String(1+.38*Math.min(0,point.depth));
+   const room=w/2-Math.min(66,w/8)-6;
+   el.style.setProperty('--label-shift',limit(limit(0,-room-px-panX,room-px-panX),-26,26)+'px');
+   el.classList.toggle('quietLabel',far?!remote:!row.entity&&(size<34||i>=8&&zoom<1.1));
+   el.classList.toggle('above',py<0&&(compact||Math.abs(px)<rx*zoom*.75));
   });
-  for(const el of [...planets.children])if(!desired.has(+el.dataset.point))el.remove();
-  $('orbitWires').innerHTML=[.86,1.2,1.59,outer].map((r,i)=>
-   '<ellipse rx="'+(r*maxX*zoom)+'" ry="'+(r*maxY*zoom)+'" opacity="'+[.4,.35,.24,.14][i]+'"/>').join('')+lines;
-  if(ranked.length){
+  for(const [i,el] of mounted)if(!desired.has(i)){el.wire.remove();el.remove()}
+  if(groups.length){
    $('orbitFit').textContent=Math.round(zoom*100)+'%';
-   $('orbitDiscover').textContent=far?tr('Volver a mis canciones','Back to my songs'):tr('Alejar para descubrir','Zoom out to discover');
-   $('orbitIn').disabled=zoom>=2.6;$('orbitOut').disabled=zoom<=minimum();
+   $('orbitDiscover').textContent=far?tr('Volver','Return'):tr('Descubrir','Discover');
+   $('orbitIn').disabled=zoom>=4;$('orbitOut').disabled=zoom<=minimum();
+   $('orbitRotate').hidden=!space;
+   $('orbitRotate').setAttribute('aria-pressed',String(rotating()));
   }
-  loadArt(planets);sync();
+  if(added){loadArt(planets);sync()}
  }
- function schedule(){if(!frame)frame=requestAnimationFrame(layout)}
- function minimum(){return Math.min(.33,2/Math.sqrt(ranked.length||1))}
- function scale(next){
-  next=limit(next,minimum(),2.6);
-  panX*=next/zoom;panY*=next/zoom;zoom=next;schedule();
+ function outerRadius(){return 2.26+.36*Math.max(0,Math.sqrt(groups.length)-Math.sqrt(8))}
+ function rotating(){return explorer3d.enabled&&$('rotateMap').getAttribute('aria-pressed')==='true'}
+ function schedule(){if(!frame&&active())frame=requestAnimationFrame(layout)}
+ function minimum(){return Math.min(.33,2/Math.sqrt(groups.length||1))}
+ function scale(next,x=0,y=0){
+  next=limit(next,minimum(),4);
+  panX=x+(panX-x)*next/zoom;panY=y+(panY-y)*next/zoom;zoom=next;schedule();
  }
- function reset(){panX=panY=0;scale(1)}
+ function reset(){panX=panY=yaw=pitch=0;scale(1)}
  const pointers=new Map();
+ let idleTimer,lastTick=0;
+ function activity(){
+  clearTimeout(idleTimer);lastTick=0;
+  if(active()&&groups.length&&!document.hidden&&motion.enabled&&explorer3d.enabled){
+   idleTimer=setTimeout(drift,5000);
+  }
+ }
+ function drift(){
+  if(!active()||!groups.length||document.hidden||!motion.enabled||!explorer3d.enabled)return;
+  if(pointers.size||!overlay.hidden||!results.hidden||root.querySelector('#orbitPlanets button:hover'))return activity();
+  const now=performance.now(),dt=lastTick?Math.min(140,now-lastTick):0;
+  lastTick=now;
+  yaw=(yaw+dt*.000074)%(2*Math.PI);
+  schedule();
+  idleTimer=setTimeout(drift,groups.length>80?95:50);
+ }
  function gestures(sky){
-  let moved=false,dist=0;
+  let moved=false,twist=0,gesture,lastScroll=-Infinity;
   pointers.clear();
-  const distance=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
-  sky.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-limit(e.deltaY,-160,160)*.0025))};
+  const pair=()=>{
+   const [a,b]=pointers.values(),x=b.x-a.x,y=b.y-a.y;
+   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(x,y),angle:Math.atan2(y,x)};
+  };
+  function turn(dx,dy){
+   const factor=Math.PI/Math.max(300,Math.min(sky.clientWidth,sky.clientHeight));
+   yaw=(yaw+dx*factor)%(Math.PI*2);pitch=(pitch-dy*factor)%(Math.PI*2);schedule();
+  }
+  function rotateBy(angle){
+   if(!explorer3d.enabled)return;
+   const diff=Math.atan2(Math.sin(angle),Math.cos(angle));
+   if(twist!==null){
+    twist+=diff;if(Math.abs(twist)<.12)return;
+    yaw+=twist-Math.sign(twist)*.12;twist=null;
+   }else yaw+=diff;
+   schedule();
+  }
+  function zoomAt(factor,x,y){
+   const r=sky.getBoundingClientRect();
+   scale(zoom*factor,x-r.left-r.width/2,y-r.top-r.height/2);
+  }
+  sky.onwheel=e=>{
+   e.preventDefault();activity();
+   if(gesture||pointers.size>1)return;
+   const x=e.deltaX,y=e.deltaY,now=performance.now(),pixels=e.deltaMode===0;
+   const pinch=e.ctrlKey||e.metaKey,unit=e.deltaMode===1?16:pixels?1:sky.clientHeight;
+   const notch=Math.abs(y)>=40&&(e.wheelDeltaY?e.wheelDeltaY%120===0:Number.isInteger(y));
+   const scroll=x||pixels&&(!notch||now-lastScroll<150);
+   if(!pinch&&explorer3d.enabled&&(e.altKey||rotating()&&scroll&&!e.shiftKey)){
+    lastScroll=now;return turn(-x*unit,-y*unit);
+   }
+   if(!pinch&&(e.shiftKey||scroll)){
+    lastScroll=now;
+    if(e.shiftKey&&!x)panX-=y*unit;
+    else{panX-=x*unit;panY-=y*unit}
+    return schedule();
+   }
+   zoomAt(Math.exp(-limit(y*unit,-140,140)*(pinch&&pixels ? .01:.0029)),e.clientX,e.clientY);
+  };
+  sky.oncontextmenu=sky.ondragstart=e=>e.preventDefault();
   sky.onpointerdown=e=>{
-   if(e.button!==0)return;
+   const right=e.button===2||e.pointerType==='mouse'&&e.ctrlKey;
+   if(e.button!==0&&!right&&e.button!==1)return;
+   if(right||e.button===1)e.preventDefault();
    if(!pointers.size)moved=false;
-   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-   if(pointers.size===2){moved=true;dist=distance()}
+   const spin=explorer3d.enabled&&(right||e.button===0&&(e.shiftKey?!rotating():rotating()));
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,spin});
+   if(gesture)gesture.pointer=true;
+   if(pointers.size>1){
+    moved=true;twist=0;
+    for(const id of pointers.keys())sky.setPointerCapture(id);
+   }
+   activity();
   };
   sky.onpointermove=e=>{
    const p=pointers.get(e.pointerId);if(!p)return;
    const dx=e.clientX-p.x,dy=e.clientY-p.y;
-   if(!moved&&Math.hypot(dx,dy)<5)return;
-   moved=true;sky.setPointerCapture(e.pointerId);
+   if(!moved&&Math.hypot(dx,dy)<6)return;
+   if(!moved)sky.setPointerCapture(e.pointerId);
+   moved=true;
+   const before=pointers.size===2&&pair();
    p.x=e.clientX;p.y=e.clientY;
-   if(pointers.size===2){
-    const next=distance();
-    if(dist&&next)scale(zoom*next/dist);
-    dist=next;
-   }else{panX+=dx;panY+=dy;schedule()}
+   if(before){
+    const after=pair();
+    panX+=after.x-before.x;panY+=after.y-before.y;
+    if(before.d>24&&after.d>24)rotateBy(after.angle-before.angle);
+    if(before.d>8&&after.d>8)zoomAt(after.d/before.d,after.x,after.y);
+    else schedule();
+   }else if(p.spin)turn(dx,dy);
+   else{panX+=dx;panY+=dy;schedule()}
   };
-  sky.onpointerup=sky.onpointercancel=sky.onpointerleave=e=>pointers.delete(e.pointerId);
+  function release(e){
+   if(!pointers.delete(e.pointerId))return;
+   if(!pointers.size)activity();
+  }
+  sky.onpointerup=sky.onpointercancel=sky.onpointerleave=release;
+  sky.onlostpointercapture=e=>{if(e.target===sky)release(e)};
+  // Safari puede enviar el pellizco y el giro como un solo GestureEvent.
+  for(const type of ['gesturestart','gesturechange','gestureend'])sky.addEventListener(type,e=>{
+   e.preventDefault();activity();
+   if(type==='gesturestart'){twist=0;moved=true;gesture={scale:1,angle:0,pointer:!!pointers.size}}
+   if(type==='gestureend'){gesture=null;return}
+   if(!gesture||gesture.pointer||pointers.size)return;
+   const angle=e.rotation||0;
+   rotateBy((angle-gesture.angle)*Math.PI/180);
+   if(e.scale>0)zoomAt(e.scale/gesture.scale,e.clientX,e.clientY);
+   gesture.angle=angle;gesture.scale=e.scale||1;
+  },{passive:false});
   sky.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();e.preventDefault()}},true);
  }
+ document.addEventListener('visibilitychange',()=>{pointers.clear();activity()});
+ window.addEventListener('blur',()=>pointers.clear());
  document.addEventListener('click',e=>{
-  if(active()&&e.target.closest('#albums,#songs,#artists,#genres,#home,#prev,#next,#lucky,#shuffleAffinity,#restoreAffinity,#explore3d'))close();
+  if(!active())return;
+  if(e.target.closest('#fit')){
+   e.preventDefault();e.stopPropagation();reset();activity();return;
+  }
+  const tab=e.target.closest('header .segmented button');
+  if(tab&&tabs.includes(tab.id)){
+   e.preventDefault();e.stopPropagation();selectTab(tab.id);return;
+  }
+  if(e.target.closest('#home,#prev,#next,#lucky,#shuffleAffinity,#restoreAffinity'))return close();
+  activity();
  },true);
+ for(const id of ['explore3d','rotateMap'])$(id).addEventListener('click',()=>{
+  if(active()){schedule();activity()}
+ });
  document.addEventListener('keydown',e=>{
   if(!active()||!overlay.hidden||!results.hidden||e.target.matches('input,textarea,select'))return;
   if(e.key==='Escape')close();
@@ -335,7 +478,7 @@ const myOrbit=(()=>{
   else if(e.key==='+'||e.key==='=')scale(zoom/.76);
   else if(e.key==='-')scale(zoom*.76);
   else return;
-  e.preventDefault();e.stopImmediatePropagation();
+  activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,close,played,record,refresh,sync,ready,beforeLogin,translate:()=>{links=[];refresh()},get active(){return active()}};
+ return {open,close,showTab,played,record,refresh,sync,ready,beforeLogin,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

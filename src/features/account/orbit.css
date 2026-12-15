@@ -1,6 +1,4 @@
-#orbitHome, .orbitEntry .ic { color: #ffce70 }
-#orbitHome[aria-pressed=true] { background: #ffbd421e; color: #ffda81 }
-@container toolbar (max-width: 989px) { header #orbitHome { display: none } }
+.orbitEntry .ic { color: #ffce70 }
 #signInOptions:empty { display: none }
 #signInOptions { display: grid; gap: 8px }
 .providerSignIn { background: #fff; color: #15161b; font-weight: 600; border-radius: 30px }
@@ -20,7 +18,8 @@
 #playerHeart .ic { width: 20px; height: 20px }
 #player .playing #seek { grid-column: 1 / -1 }
 #player #playerHeart[aria-pressed=true] { color: #ff557a }
-.orbitMode :is(#stage,#trace,#noMatch,.bottom .mapNav,.bottom .map-key,.bottom .hint) { visibility: hidden; pointer-events: none }
+.orbitMode .bottom .mapNav,
+.orbitMode :is(#stage,#trace,#noMatch,.bottom .map-key,.bottom .hint) { visibility: hidden; pointer-events: none }
 #orbit {
   position: absolute;
   inset: 0;
@@ -65,7 +64,7 @@
 #orbitSun,#orbitPlanets button {
   position: absolute; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%,-50%);
 }
-#orbitSun { background: radial-gradient(circle,#fffcbe 10%,#ffab16 60%,transparent 70%); z-index: 1 }
+#orbitSun { background: radial-gradient(circle,#fffcbe 10%,#ffab16 60%,transparent 70%); z-index: 40 }
 #orbitSun::before {
   content: ""; inset: -135%; position: absolute; pointer-events: none;
   background: radial-gradient(circle, #ff9513 0%,#ffb41bbe 18%,#f6771677 24%,#fa72252e 38%,transparent 68%);
@@ -74,14 +73,14 @@
 #orbitSun canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 #orbitSun b { position: absolute; top: calc(100% + 12px); font-size: 14px; color: #fff5cd; text-shadow: 0 1px 5px #100600 }
 @media (prefers-reduced-motion:no-preference) {
-  #orbitSun canvas:first-child { animation: flare 5.5s ease-in-out infinite alternate }
-  #orbitSun canvas:last-child { animation: photosphere 88s linear infinite }
+  .flowing #orbitSun canvas:first-child { animation: flare 5.5s ease-in-out infinite alternate }
+  .flowing #orbitSun canvas:last-child { animation: photosphere 88s linear infinite }
   @keyframes flare { from { opacity: .86; transform: scale(.99) rotate(-2deg) } to { opacity: 1; transform: scale(1.06) rotate(4deg) } }
   @keyframes photosphere { to { transform: rotate(360deg) } }
 }
-#orbitPlanets button { box-shadow: 0 0 0 1px #ffe6be99,0 0 14px #ffa35448,0 2px 10px #0009; background: #121924 }
+#orbitPlanets button { left: 0; top: 0; box-shadow: 0 0 0 1px #ffe6be99,0 0 14px #ffa35448,0 2px 10px #0009; background: #121924 }
 #orbitPlanets button:is(:hover,:focus-visible),#orbitPlanets button.sounding {
-  z-index: 3; box-shadow: 0 0 0 3px var(--gold),0 0 23px #ff923f9a;
+  z-index: 80 !important; opacity: 1 !important; box-shadow: 0 0 0 3px var(--gold),0 0 23px #ff923f9a;
 }
 #orbitPlanets button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
 #orbitPlanets .art { position: absolute; width: 100%; height: 100%; border-radius: 50%; inset: 0; box-shadow: none }
@@ -119,3 +118,88 @@
   #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
 }
 .googleSignIn { min-height: 40px; display: grid; justify-content: center; color: var(--muted); font-size: 14px }
+
+/* Acceso común a las dos colecciones personales. */
+header:not(.finding) #saved {
+  display: flex; width: 40px; height: 40px; padding: 0; flex: none;
+  margin-inline-end: 10px; border-radius: 50%; color: #ffd47c;
+  border: 1px solid #f6c97950; background: #322518bb;
+}
+header #saved .ic { width: 21px; height: 21px }
+header #saved[aria-expanded=true], header #saved:hover { color: #2d1903; background: #ffd47c }
+#orbit #orbitSaved {
+  background: var(--glass); border: var(--border); color: var(--gold); border-radius: 40px;
+  padding-inline: 14px;
+}
+#orbit .orbitEmpty > div { display: flex; gap: 8px; justify-content: center }
+#orbit .orbitEmpty #orbitLogin { background: var(--gold); color: #271905 }
+#orbitRotate[aria-pressed=true] { color: var(--gold); background: #ffd47c1a }
+#orbitSky { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+#orbitPlanets .orbitEntity .ic { width: 52%; height: 52% }
+#orbitPlanets .orbitLabel { transform: translateX(var(--label-shift,0)) }
+#orbitPlanets button.sounding { z-index: 76 !important }
+#orbitPlanets img { -webkit-user-drag: none }
+@media (max-width:680px), (pointer: coarse) and (max-height:500px) {
+  header:not(.finding) { gap: 8px }
+  header:not(.finding) #saved {
+    margin: 0; width: var(--control); height: var(--control); box-shadow: inset 0 1px #ffffff08, 0 4px 16px #0004;
+  }
+  header:not(.finding) .segmented { flex: 1 1 0; min-width: 0 }
+  header #saved .ic { width: 24px; height: 24px }
+  .orbitMode .bottom .mapNav { visibility: visible; pointer-events: auto }
+  #orbit #orbitRotate { display: none }
+  #orbit #orbitSaved { padding-inline: 10px; font-size: 11px; gap: 4px }
+  #orbit .orbitFooter { gap: 4px }
+}
+@media (max-width: 355px) {
+  header:not(.finding) { gap: 4px; --control: 44px }
+  #orbit #orbitSaved { font-size: 0; padding: 0; gap: 0 }
+}
+
+/* La foto permanece libre hasta recibir el puntero, el foco o un toque. */
+#playerArt { position: relative; cursor: pointer; pointer-events: auto }
+#playerArt .art { pointer-events: none }
+#plane #mapHeart, #player #artHeart {
+  position: absolute; margin: 0; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; z-index: 16; background: #101119df;
+  border: 1px solid #ffffff44; box-shadow: 0 3px 14px #0007;
+  color: #fff; pointer-events: none; opacity: 0; scale: .8;
+  transition: opacity .18s ease-out, scale .2s ease-out;
+}
+#plane #mapHeart {
+  width: clamp(34px, calc(var(--s) * .3), 48px); aspect-ratio: 1; height: auto;
+  top: calc(var(--s) * .69); left: 72%; transform: translate(-50%,-50%);
+}
+#player #artHeart { width: min(40px,96%); height: auto; aspect-ratio: 1; inset: 50% auto auto 50%; transform: translate(-50%,-50%) }
+#plane #mapHeart .ic,#player #artHeart .ic { width: 55%; height: 55% }
+#plane #mapHeart[aria-pressed=true], #player #artHeart[aria-pressed=true] { color: #ff597d }
+#plane .showHeart #mapHeart,#player .showHeart #artHeart,
+#plane #mapHeart:focus-visible,#player #artHeart:focus-visible {
+  opacity: 1; pointer-events: auto; scale: 1;
+}
+@media (any-hover:hover) {
+  #plane .unit:has(.coverlink:hover) #mapHeart,#plane #mapHeart:hover,#player #playerArt:hover #artHeart {
+    opacity: 1; pointer-events: auto; scale: 1;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  #plane #mapHeart,#player #artHeart { transition: none }
+}
+
+#orbitSun canvas.solarWave {
+  inset: 50% auto auto 50%; width: 36%; height: 41.14%;
+  margin-left: -18%; margin-top: -20.57%;
+  opacity: 0; rotate: var(--angle);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .flowing #orbitSun canvas.solarWave { animation: ejectPlasma var(--period) var(--start) linear infinite }
+  @keyframes ejectPlasma {
+    0% { transform: translateX(66%) scale(.46,.35); opacity: 0 }
+    15% { transform: translateX(79%) scale(.68,.56); opacity: .95 }
+    32% { transform: translateX(98%) scale(.74,.76); opacity: .88 }
+    47% { transform: translateX(134%) scale(.71,1.01); opacity: .65 }
+    70% { transform: translateX(187%) scale(.55,1.28); opacity: .22 }
+    88%,100% { transform: translateX(227%) scale(.42,1.48); opacity: 0 }
+  }
+}
+main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused !important }

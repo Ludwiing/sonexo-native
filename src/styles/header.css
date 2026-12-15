@@ -423,3 +423,40 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
 @media (display-mode: standalone) and (max-width: 680px) and (orientation: portrait) {
   header { --nav-bottom: min(12px, env(safe-area-inset-bottom, 0px)) }
 }
+
+/* Navegación anterior, colección y búsqueda en torno al selector.
+   Las herramientas visibles se agrupan por función, el resto pasa a Más. */
+header:not(.finding) {
+  grid-template-columns: minmax(max-content,1fr) auto auto auto minmax(max-content,1fr);
+}
+header .barStart :is(#compare,#history),header .barEnd :is(#mix,#lucky,#musicAccount,#help,.languagePicker) { display: none }
+header .barEnd #mobileMore { display: inline-flex }
+header .barEnd .nav { margin: 0 }
+header .barEnd,header .barStart { gap: 10px }
+header .barEnd .side-tools, header .barStart .pager {
+  gap: 0; background: #181922cd; padding: 2px;
+  border: 1px solid #ffffff20; border-radius: 24px;
+}
+header :is(.barStart .pager,.barEnd .side-tools) button:not(.logo) {
+  width: 35px; height: 35px; flex-basis: 35px;
+  background: transparent; border: 0;
+}
+header .barEnd .side-tools button[aria-pressed=true] { background: var(--fill); color: white }
+header .barEnd .side-tools button:not(.logo):not(:disabled):hover,
+header .barStart .pager button:not(.logo):not(:disabled):hover { background: #ffffff1c }
+header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
+header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
+body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity,#tune) { display:none }
+@container toolbar (max-width: 749px) {
+  header .wordmark { display: none }
+  header .barEnd { gap: 5px }
+  header .barEnd #tune { display:none }
+}
+@container toolbar (max-width: 894px) {
+  header .barStart .pager { display:none }
+}
+.mobileMenu h3.menuSection {
+  margin: 10px 4px 4px; border-top: 1px solid #ffffff19; padding: 14px 8px 0;
+  color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em;
+}
+.mobileMenu .menuSection + button { border-top: 0 }

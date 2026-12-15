@@ -52,7 +52,40 @@ function paintSun(host){
    }
    flame.restore();
   }
-  solarLayers=[plasma,sphere];
+  // Filamentos que nacen en las mismas prominencias de la corona. Cada
+  // arco se pinta una vez y luego se expande y se desprende por separado.
+  const waves=[[-.7,13,-5],[.16,17,-13],[2.8,15,-4],[4.2,19,-11]].map(([angle,period,delay])=>{
+   const wave=document.createElement('canvas');
+   wave.width=224;wave.height=256;wave.className='solarWave';
+   wave.style.setProperty('--angle',angle+'rad');
+   wave.style.setProperty('--period',period+'s');
+   wave.style.setProperty('--start',delay+'s');
+   const pen=wave.getContext('2d');
+   pen.globalCompositeOperation='lighter';
+   const ramp=pen.createLinearGradient(12,0,206,0);
+   ramp.addColorStop(0,'#ff560000');ramp.addColorStop(.65,'#ff5c1a');
+   ramp.addColorStop(.84,'#ffb82e');ramp.addColorStop(1,'#fff2ac');
+   pen.strokeStyle=ramp;
+   const lean=22*(random()-.5);
+   for(let i=0;i<105;i++){
+    const spread=52+random()*32,tip=157+random()*44;
+    pen.globalAlpha=i<18 ? .017:.042;
+    pen.lineWidth=i<18?15:random()*2+.65;
+    pen.beginPath();
+    pen.moveTo(14+random()*20,128-spread*.55);
+    pen.bezierCurveTo(86,128-spread*1.47,tip-3,128-spread,tip,128+lean);
+    pen.bezierCurveTo(tip+3,128+spread,80,128+spread*1.34,16,128+spread*.42);
+    pen.stroke();
+   }
+   pen.fillStyle='#ffc865';
+   for(let i=0;i<80;i++){
+    const y=(random()-.5)*181;
+    pen.globalAlpha=.12+random()*.6;
+    pen.beginPath();pen.arc(201-y*y*.011+random()*19,128+y,.5+random()*1.8,0,Math.PI*2);pen.fill();
+   }
+   return wave;
+  });
+  solarLayers=[plasma,...waves,sphere];
  }
  host.replaceChildren(...solarLayers);
 }

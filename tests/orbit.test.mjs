@@ -10,7 +10,7 @@ const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const env=spanishModule('SEED','matchMedia',[
  ...engineFiles.map(read),read('features/library/galaxies.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitGroups,orbitProject,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -116,4 +116,51 @@ test('El artista del álbum y los créditos de una colaboración identifican el 
  assert.ok(applyOrbit(profile,{id:randomUUID(),key,track:restored,kind:'like',liked:false}));
  assert.equal(profile.orbit[0].liked,false);
  assert.equal(profile.orbit[0].plays,1);
+});
+
+test('La colección combina canciones guardadas y Me gusta sin duplicar su peso',()=>{
+ const profile={};
+ applyOrbit(profile,event(0));
+ const ranked=orbitRanking(profile.orbit,[songs[0],songs[4],songs[4]]);
+ assert.deepEqual(ranked.map(r=>[r.v,r.score,r.liked]),[[songs[0],6,true],[songs[4],3,false]]);
+ assert.equal(profile.orbit.length,1);
+ const album=env.orbitGroups('albums',ranked)[0].v;
+ assert.equal(orbitRanking([],[album]).length,0);
+ assert.equal(env.orbitGroups('albums',ranked,[album]).length,2);
+ assert.equal(env.orbitGroups('albums',[],[album]).length,1);
+});
+
+test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afinidades',()=>{
+ const profile={};
+ for(const i of [0,1,2,9,12])applyOrbit(profile,event(i));
+ const ranked=orbitRanking(profile.orbit,[songs[0],songs[4]]);
+ for(const kind of ['songs','albums','genres','artists']){
+  const groups=env.orbitGroups(kind,ranked);
+  const extra=env.orbitDiscover(kind,groups);
+  assert.ok(groups.length>0,kind);
+  assert.ok(extra.length>0,kind);
+  const rows=[...groups,...extra];
+  assert.equal(new Set(rows.map(r=>r.key)).size,rows.length,kind);
+  for(const row of rows){
+   assert.equal(row.kind,kind);
+   assert.ok(row.name);
+   if(kind==='artists'||kind==='genres')assert.equal(row.entity.name,row.name);
+   else assert.equal(!!row.v.t,kind==='songs');
+  }
+  assert.ok(extra.every(row=>groups[row.parent]===row.from));
+ }
+});
+test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
+ const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,yaw,pitch);
+ const front=project(0,.8),back=project(Math.PI,.8);
+ assert.ok(front.depth>0&&back.depth<0&&front.gain>back.gain);
+ assert.ok(project(0,-.8).depth<0);
+ assert.ok(project(-Math.PI/2,0).x>130);
+});
+test('Un solo sol reúne Mi Órbita y Guardados al lado de las pestañas',()=>{
+ const html=read('index.html');
+ assert.match(html,/<title>sonexo — /);
+ assert.equal(html.match(/id="saved"/g).length,1);
+ assert.doesNotMatch(html,/id="orbitHome"/);
+ assert.match(html,/id="saved"[^>]*data-ic="sun"><\/button>\s*<div class="segmented"/);
 });
