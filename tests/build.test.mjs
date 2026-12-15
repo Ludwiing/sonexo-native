@@ -97,6 +97,15 @@ test('La página carga su CSS, JS y logo por separado', () => {
   }
 });
 
+test('El módulo de exportación de video se carga a demanda con su propia versión', () => {
+  const files = compile();
+  const url = files['assets/sonexo.js'].match(/import\("(\/assets\/mediabunny\.js\?v=[a-f0-9]+)"\)/)?.[1];
+  assert.ok(url);
+  assert.equal(checkedPath(url, files), 'assets/mediabunny.js');
+  assert.doesNotMatch(files['index.html'], /mediabunny/);
+  assert.match(files['assets/mediabunny.js'].toString('utf8', 0, 500), /mozilla\.org\/MPL/);
+});
+
 test('Los iconos de inicio tienen la resolución anunciada, fondo opaco y onda blanca', () => {
   const files = compile();
   const manifest = JSON.parse(files['manifest.webmanifest']);

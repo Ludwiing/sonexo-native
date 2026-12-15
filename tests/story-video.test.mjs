@@ -5,7 +5,7 @@ import {setImmediate as flush} from 'node:timers/promises';
 import {localizedModule} from './localized-module.mjs';
 
 const script=readFileSync(new URL('../src/features/share/story-video.js',import.meta.url),'utf8');
-function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=false,empty=false,
+function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=false,empty=false,loadStoryMedia,
  channels=[Float32Array.from({length:25000},(_,i)=>i%2?-.25:.25)],missing=false,omit=false,stall=false}={}){
  const window=new EventTarget(),document=new EventTarget();
  const frames=[],progress=[],scheduled=new Map(),timers=new Map(),formats=[],tracks=[],gains=[],starts=[],audioLinks=[];
@@ -15,7 +15,9 @@ function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=fal
   const track={type,enabled:true,readyState:'live',stop(){this.stopped=true}};
   tracks.push(track);
   const items=[track];
-  return {addTrack:t=>items.push(t),getTracks:()=>items,getAudioTracks:()=>missing?[]:items.filter(t=>t.type==='audio')};
+  if(type==='video')track.requestFrame=()=>resources.captured=(resources.captured||0)+1;
+  return {addTrack:t=>items.push(t),getTracks:()=>items,getVideoTracks:()=>items.filter(t=>t.type==='video'),
+   getAudioTracks:()=>missing?[]:items.filter(t=>t.type==='audio')};
  }
  class Canvas{
   getContext(){return {save(){},scale(x,y){resources.scale=[x,y]},restore(){}}}
@@ -68,9 +70,16 @@ function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=fal
   createMediaStreamDestination(){return resources.output={stream:getStream('audio')}}
   async close(){resources.closed=true}
  };
+ if(loadStoryMedia){
+  window.VideoEncoder=window.VideoFrame=window.AudioEncoder=class {};
+  window.OfflineAudioContext=class extends window.AudioContext{
+   constructor(...args){super();resources.offline=args}
+   async startRendering(){return 'PCM'}
+  };
+ }
  document.createElement=()=>resources.canvas=new Canvas();
  const env={
-  window,document,navigator:{},MediaRecorder:Recorder,HTMLCanvasElement:Canvas,
+  window,document,navigator:{},MediaRecorder:Recorder,HTMLCanvasElement:Canvas,loadStoryMedia,
   performance:{now:()=>time},
   requestAnimationFrame:fn=>{scheduled.set(++id,fn);return id},
   cancelAnimationFrame:i=>scheduled.delete(i),
@@ -102,10 +111,11 @@ test('La historia dura 15 s en tiempo real incluso si el navegador omite fotogra
  advance(30);advance(470);advance(9800);advance(4700);
  const video=await result;
  assert.equal(video.type,'video/mp4');assert.equal(video.size,4);
- assert.deepEqual(resources.video,[1080,1920,24]);
+ assert.deepEqual(resources.video,[1080,1920,30]);
  assert.deepEqual(resources.scale,[1,1]);
  assert.equal(resources.recorder.stream.getTracks().length,1);
  assert.deepEqual(frames,[0,.5,10.3,15]);
+ assert.equal(resources.captured,3);
  assert.equal(progress[0],0);assert.equal(progress.at(-1),1);
  clean();
 });
@@ -115,7 +125,7 @@ test('El MP4 móvil incorpora solo el audio elegido, recortado y con fundidos',a
  const result=start({audioFile,startSeconds:4});
  assert.ok(resources.resumed);
  await flush();
- assert.deepEqual(resources.video,[720,1280,24]);
+ assert.deepEqual(resources.video,[720,1280,30]);
  assert.deepEqual(resources.scale,[2/3,2/3]);
  assert.match(formats[0],/avc1.*mp4a/);
  assert.deepEqual(starts,[[2,4,15]]);
@@ -199,4 +209,118 @@ test('Un archivo inválido o un navegador incompatible ofrecen un error localiza
  const unsupported=setup({enabled:false,language:'en'});
  assert.equal(unsupported.api.supported(),false);
  await assert.rejects(unsupported.start(),/Could not record/);unsupported.clean();
+});
+
+// Un codificador puede aceptar los cuadros con retraso. Registrar los tiempos
+// que recibe el archivo, independientemente del reloj simulado del navegador.
+function encoder({avc=true,wait,drop=false}={}){
+ const log={timestamps:[],cancelled:0};
+ const media={
+  Quality:class {constructor({bitrate}){this.bitrate=bitrate}},
+  canEncodeVideo:async codec=>codec==='avc'?avc:codec==='vp8',
+  canEncodeAudio:async codec=>codec==='opus',
+  Mp4OutputFormat:class {},WebMOutputFormat:class {},BufferTarget:class {},
+  Output:class {
+   constructor({target}){this.target=target}
+   addVideoTrack(source,opts){log.frameRate=opts.frameRate}
+   addAudioTrack(){log.audio=true}
+   async start(){log.started=true}
+   async finalize(){this.target.buffer=Uint8Array.of(1,2,3);log.finalized=true}
+   async cancel(){log.cancelled++}
+  },
+  CanvasSource:class {
+   constructor(canvas,options){
+    log.video=[canvas.width,canvas.height,options.codec,options.quality.bitrate,options.latencyMode];
+    this.packet=options.onEncodedPacket;
+   }
+   async add(t,d){
+    log.timestamps.push([t,d]);
+    if(wait)await wait(t);
+    if(!drop||t!==1)this.packet();
+   }
+   close(){log.closed=true}
+  },
+  AudioBufferSource:class {
+   constructor(options){this.packet=options.onEncodedPacket;log.codec=options.codec}
+   async add(pcm){log.pcm=pcm;this.packet()}
+   close(){log.soundClosed=true}
+  }
+ };
+ return {log,loadStoryMedia:async()=>media};
+}
+
+test('WebCodecs genera 450 cuadros uniformes aunque el teléfono tarde en aceptar un cuadro',async()=>{
+ let resume;
+ const blocked=new Promise(resolve=>{resume=resolve});
+ const {log,loadStoryMedia}=encoder({wait:t=>t===2?blocked:null});
+ const {start,advance,frames,resources,progress,clean}=setup({mobile:true,enabled:false,loadStoryMedia});
+ const result=start();
+ await flush();
+ assert.equal(log.timestamps.length,61);
+ advance(700);resume();await flush();
+ advance(17);
+ const video=await result;
+ assert.equal(video.type,'video/mp4');
+ assert.equal(log.frameRate,30);
+ assert.deepEqual(log.video,[720,1280,'avc',3700000,'quality']);
+ assert.deepEqual(frames,Array.from({length:450},(_,i)=>i/30));
+ assert.deepEqual(log.timestamps,frames.map(t=>[t,1/30]));
+ assert.equal(log.audio,undefined);
+ assert.equal(resources.resumed,undefined);
+ assert.equal(resources.recorder,undefined);
+ assert.equal(log.cancelled,0);
+ assert(log.closed&&log.finalized);
+ assert.equal(progress[0],0);
+ assert.equal(progress.at(-1),1);
+ clean();
+});
+
+test('Un recorte activado conserva los fundidos y pasa a WebM cuando no hay AAC',async()=>{
+ const {log,loadStoryMedia}=encoder();
+ const {start,starts,gains,resources,clean}=setup({loadStoryMedia,enabled:false});
+ const blob=await start({audioFile,startSeconds:3});
+ assert.equal(blob.type,'video/webm');
+ assert.deepEqual(log.video,[1080,1920,'vp8',6000000,'quality']);
+ assert.deepEqual(resources.offline,[1,15000,1000]);
+ assert.deepEqual(starts,[[0,3,15]]);
+ assert.deepEqual(gains,[[0,0],[1,.32],[1,14.35],[0,15]]);
+ assert(log.audio&&log.soundClosed&&log.finalized);
+ assert.equal(log.codec,'opus');
+ assert.equal(log.pcm,'PCM');
+ assert.equal(log.timestamps.length,450);
+ clean();
+});
+
+test('Cancelar, ocultar o bloquear la exportación libera el codificador sin iniciar otra captura',async()=>{
+ for(const cause of ['abort','hidden','stall']){
+  let resume;
+  const blocked=new Promise(resolve=>{resume=resolve});
+  const {log,loadStoryMedia}=encoder({wait:()=>blocked});
+  const {start,document,advance,resources,clean}=setup({loadStoryMedia});
+  const controller=new AbortController();
+  const result=start({signal:controller.signal});
+  await flush();
+  assert(log.started);
+  if(cause==='abort')controller.abort();
+  if(cause==='hidden'){document.hidden=true;document.dispatchEvent(new Event('visibilitychange'))}
+  if(cause==='stall')advance(20001);
+  await assert.rejects(result,cause==='abort'?{name:'AbortError'}:cause==='hidden'?/primer plano/:/No se pudo grabar/);
+  resume();await flush();
+  assert.equal(log.cancelled,1);
+  assert.equal(log.timestamps.length,1);
+  assert(!log.finalized&&!resources.recorder);
+  clean();
+ }
+});
+
+test('Si no se carga el módulo o falta un cuadro, se usa la captura compatible',async()=>{
+ for(const loadStoryMedia of [async()=>{throw Error('offline')},encoder({drop:true}).loadStoryMedia]){
+  const {start,advance,resources,clean}=setup({loadStoryMedia});
+  const result=start();
+  await flush();
+  assert.deepEqual(resources.video,[1080,1920,30]);
+  advance(15000);
+  assert.equal((await result).type,'video/mp4');
+  clean();
+ }
 });

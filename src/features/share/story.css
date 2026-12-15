@@ -57,7 +57,7 @@
 #storyDestinations button:nth-child(2) .ic { background: #169f51 }
 #storyDestinations button:nth-child(4) .ic { background: #2277fa }
 #storyDestinations button:nth-child(5) .ic { filter: drop-shadow(1px 0 #e1365f) drop-shadow(-1px 0 #40dce1) }
-#storySound { display: grid; gap: 4px; margin-bottom: 3px }
+#storySound { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; margin-bottom: 3px }
 .storyAudioRow,#storyTrim { display: flex; align-items: center; gap: 6px }
 .storyAudioRow button,#storyAudition { height: 40px; font-size: 12px; background: #ffffff0e; border-radius: 16px; gap: 5px; padding: 0 10px }
 #storyChoose { flex: 1; min-width: 0; color: var(--gold,#ffd383) }
@@ -75,8 +75,11 @@
 .storyActions:has(#storyEdit:not([hidden])) #storyEdit { flex: none; width: 45px; font-size: 0; gap: 0 }
 #storyVideoMode:disabled { cursor: wait }
 @media (max-width: 680px) and (orientation: portrait) {
-  .storyComposer:has(#storySound:not([hidden]) label:not([hidden])) .storyFrame {
-    width: min(100%,338px,max(140px,51.75dvh - 237px));
+  /* Reservar solo la altura de los controles visibles en el encuadre 9:16. */
+  .storyComposer:has(#storyTrim:not([hidden])) { --storyAudioHeight: 40px }
+  .storyComposer:has(#storyRememberRow:not([hidden])) { --storyAudioHeight: 74px }
+  .storyComposer:has(#storySound:not([hidden])) .storyFrame {
+    width: min(100%,338px,max(124px,51.75dvh - 214px - var(--storyAudioHeight,0px) * 9 / 16));
   }
 }
 @media (max-width: 390px) {

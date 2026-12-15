@@ -170,10 +170,10 @@ function serviceConfig() {
 }
 
 // Cada URL cambia solo cuando cambia el archivo al que apunta.
+const fingerprint = data => createHash('sha256').update(data).digest('hex').slice(0, 12);
 function versionUrls(text, files) {
   return text.replace(/"\.\/(assets\/[^"]+|manifest\.webmanifest|favicon\.ico)"/g, (_, path) => {
-    const hash = createHash('sha256').update(files[path]).digest('hex').slice(0, 12);
-    return '"./' + path + '?v=' + hash + '"';
+    return '"./' + path + '?v=' + fingerprint(files[path]) + '"';
   });
 }
 
@@ -188,8 +188,12 @@ export function compile() {
     // El catálogo de videos se importa también desde la función de Vercel.
     return '/* ' + file + ' */\n' + (file==='data/youtube.js' ? code.replace(/^export \{[^}]+\};$/m,'') : code);
   }).join('\n');
+  // El codificador solo se descarga al crear un video. Conservar el aviso
+  // MPL del paquete y distribuir el módulo separado del código de Sonexo.
+  const media = readFileSync(new URL('./node_modules/mediabunny/dist/bundles/mediabunny.min.mjs', import.meta.url));
   const js = [
     "(async () => {\n'use strict';",
+    `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
     bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
@@ -232,6 +236,7 @@ export function compile() {
     })),
     'assets/sonexo.css': bundle(styles),
     'assets/sonexo.js': js,
+    'assets/mediabunny.js': media,
   };
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
   files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];

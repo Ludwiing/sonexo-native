@@ -20,7 +20,8 @@
   },
   "dependencies": {
     "@vercel/blob": "2.9.0",
-    "jose": "6.3.1"
+    "jose": "6.3.1",
+    "mediabunny": "1.66.7"
   },
   "devDependencies": {
     "undici": "8.14.1"

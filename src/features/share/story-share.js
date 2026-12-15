@@ -52,7 +52,7 @@ const storyShare=(()=>{
       '<output for="storyStart" id="storyTime"></output></div>'+
      '<label id="storyRememberRow" hidden><input type="checkbox" checked id="storyRemember">'+
       tr('Recordar este fragmento en este dispositivo','Remember this clip on this device')+'</label>'+
-     '<label id="storySilentRow" hidden><input type="checkbox" id="storySilent">'+
+     '<label id="storySilentRow"><input type="checkbox" id="storySilent">'+
       tr('Exportar sin audio','Export without audio')+'</label></div>'+
     '<div id="storyDestinations" hidden role="group" aria-label="'+tr('Compartir en','Share to')+'">'+
      networks.map(([network,icon],i)=>'<button data-network="'+i+'">'+ic(icon)+'<span>'+network+'</span></button>').join('')+'</div>'+
@@ -71,9 +71,10 @@ const storyShare=(()=>{
   const create=$('storyCreate'),edit=$('storyEdit'),cancel=$('storyCancel'),progress=$('storyProgress');
   const sound=$('storySound'),file=$('storyAudioFile'),listen=$('storyListen'),start=$('storyStart'),audition=$('storyAudition');
   const remember=$('storyRemember'),rememberRow=$('storyRememberRow'),remove=$('storyRemove');
-  const silent=$('storySilent'),silentRow=$('storySilentRow');
+  const silent=$('storySilent'),trim=$('storyTrim');
+  silent.checked=true;
   const active=()=>preview===$('storyPreview');
-  let audioSource,auto=false,stored=false,lookedUp=false,looking=false;
+  let audioSource,auto=false,stored=false;
   let lookup,credit=null,unavailable=false;
   let render,selected=orbit?1:2,recording,videoMode=false,image,clip,audioURL,data,saveHint;
   // Escuchar el recorte o el resultado debe silenciar la sesión de fondo.
@@ -92,9 +93,12 @@ const storyShare=(()=>{
    if(audioURL)URL.revokeObjectURL(audioURL);
    audioURL=null;
   }
-  panelCleanup=()=>{
+  function cancelLookup(){
    lookup?.abort();
-   looking=false;
+   lookup=null;
+  }
+  panelCleanup=()=>{
+   cancelLookup();
    recording?.abort();
    releaseSound();releaseMovie();
    if(image)URL.revokeObjectURL(image.url);
@@ -149,11 +153,11 @@ const storyShare=(()=>{
   send.onclick=()=>share();
   choices.forEach((button,i)=>button.onclick=()=>share(networks[i]));
   function prompt(){
-   if(looking)return tr('Buscando fragmento de ','Finding a clip of ')+songName+'…';
+   if(silent.checked)return tr('Podrás añadir la canción en la red social.','You can add the song in the social app.');
+   if(lookup)return tr('Buscando fragmento de ','Finding a clip of ')+songName+'…';
    if(auto&&stored)return tr('Audio añadido automáticamente. Pulsa × para olvidarlo.','Audio added automatically. Tap × to forget this clip.');
    if(auto)return tr('Audio añadido automáticamente. Pulsa ▶ para escucharlo.','Audio added automatically. Tap ▶ to listen.');
    if(audioSource)return songName?tr('Audio para ','Audio for ')+songName:tr('Elige el inicio del fragmento.','Choose the clip start.');
-   if(silent.checked)return tr('Podrás añadir la canción en la red social.','You can add the song in the social app.');
    if(unavailable)return tr('No se pudo cargar el audio. Reintenta o añade tu archivo.',
     'Could not load the audio. Retry or add your own file.');
    return songName?tr('Sin audio disponible. Añade un archivo autorizado de ',
@@ -161,8 +165,12 @@ const storyShare=(()=>{
     tr('Añade un archivo propio o autorizado.','Add your own or licensed audio.');
   }
   function soundState(){
-   silentRow.hidden=looking||!!audioSource;
-   create.disabled=looking||(!audioSource&&!silent.checked);
+   const track=silent.checked?null:audioSource;
+   $('storyFileName').textContent=track&&auto?songName:track?.name||choose;
+   remove.hidden=!track;
+   rememberRow.hidden=!track||!songKey||auto;
+   trim.hidden=!track||!Number.isFinite(listen.duration);
+   create.disabled=!silent.checked&&!track;
    create.innerHTML=ic('film')+(silent.checked?tr('Crear video sin audio','Create silent video'):tr('Crear video de 15 s','Create 15s video'));
    if(videoMode&&!clip&&!recording&&image){
     retry.hidden=!unavailable||!!audioSource||silent.checked;
@@ -170,7 +178,14 @@ const storyShare=(()=>{
     status.textContent=prompt();
    }
   }
-  silent.onchange=soundState;
+  // Consultar el dispositivo y el catálogo solo al pedir sonido. Silenciar
+  // conserva el recorte en el editor sin borrarlo ni incluirlo en el video.
+  silent.onchange=()=>{
+   if(silent.checked){
+    cancelLookup();stopListen();file.value='';
+   }else if(songKey&&!audioSource)return loadAudio();
+   soundState();
+  };
   function display(){
    const ready=videoMode?clip:image,editing=videoMode&&!clip&&!recording;
    photo.setAttribute('aria-pressed',String(!videoMode));
@@ -208,12 +223,11 @@ const storyShare=(()=>{
    }
   }
   async function loadAudio(){
-   lookedUp=looking=true;
-   unavailable=false;
-   display();
    const controller=lookup=new AbortController();
+   unavailable=false;
+   soundState();
    const timer=setTimeout(()=>controller.abort(),12000);
-   const current=()=>active()&&looking&&lookup===controller;
+   const current=()=>active()&&lookup===controller;
    try{
     const local=await storyAudio.get(songKey);
     if(!current())return;
@@ -224,8 +238,7 @@ const storyShare=(()=>{
     if(current())unavailable=true;
    }finally{
     clearTimeout(timer);
-    if(current()){looking=false;soundState()}
-    if(lookup===controller)lookup=null;
+    if(current()){lookup=null;soundState()}
    }
   }
   function mode(on){
@@ -237,23 +250,19 @@ const storyShare=(()=>{
    }
    stopListen();movie.pause();
    videoMode=on;
-   if(on&&songKey&&!lookedUp)return loadAudio();
    display();
   }
   photo.onclick=()=>mode(false);
   video.onclick=()=>mode(true);
   edit.onclick=()=>{releaseMovie();display()};
   function audioChanged(track,automatic=false,sourceCredit=null){
-   looking=false;unavailable=false;silent.checked=false;
-   lookup?.abort();
+   cancelLookup();
+   unavailable=false;silent.checked=!track;
+   if(track&&!automatic)stored=false;
    releaseSound();
    audioSource=track;auto=automatic;credit=sourceCredit;
    start.value=start.max='0';
-   $('storyTrim').hidden=true;
-   $('storyFileName').textContent=auto?songName:track?.name||choose;
-   remove.hidden=!track;
    remove.setAttribute('aria-label',auto&&stored?tr('Olvidar este fragmento','Forget this clip'):tr('Quitar audio','Remove audio'));
-   rememberRow.hidden=!track||!songKey||auto;
    soundState();
    if(!track)return;
    audioURL=URL.createObjectURL(track);
@@ -281,7 +290,7 @@ const storyShare=(()=>{
    // La cabecera de un MP3 parcial puede indicar la duración de toda la obra.
    start.max=credit==='incompetech'?'0':String(Math.max(0,listen.duration-15));
    start.disabled=+start.max===0;
-   $('storyTrim').hidden=false;start.oninput();
+   trim.hidden=silent.checked;start.oninput();
   };
   listen.ontimeupdate=()=>{if(listen.currentTime>=+start.value+15)stopListen()};
   listen.onended=stopListen;
@@ -297,18 +306,19 @@ const storyShare=(()=>{
   };
   cancel.onclick=()=>recording?.abort();
   create.onclick=async()=>{
-   if(!image||recording||!videoMode||clip||looking||(!audioSource&&!silent.checked))return;
+   if(!image||recording||!videoMode||clip||lookup||(!audioSource&&!silent.checked))return;
    stopListen();
    recording=new AbortController();
    progress.value=0;cancel.textContent=tr('Cancelar','Cancel');
    display();
    status.textContent=tr('Creando video… Mantén Sonexo abierto.','Creating video… Keep Sonexo open.');
-   const saveAudio=audioSource&&songKey&&!auto&&remember.checked;
+   const audioFile=silent.checked?undefined:audioSource;
+   const saveAudio=audioFile&&songKey&&!auto&&remember.checked;
    let scene,message,fragment;
    try{
-    scene=render.scene(selected,credit);
+    scene=render.scene(selected,audioFile?credit:null);
     const blob=await storyVideo.record({
-     signal:recording.signal,audioFile:audioSource,startSeconds:+start.value,
+     signal:recording.signal,audioFile,startSeconds:audioFile?+start.value:0,
      onDecoded:saveAudio?(buffer,offset)=>{fragment=storyAudio.cut(buffer,offset)}:undefined,
      draw(ctx,t){
       if(!stage.firstChild)stage.append(ctx.canvas);

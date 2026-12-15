@@ -40,10 +40,10 @@ function setup({storyAudio={key:()=>''},device={},language='es',canShare=()=>tru
  function close(){api.close();nodes={}}
  return {open:api.open,close,$,calls,downloads,urls,get created(){return created}};
 }
-function chooseSilent($){
+function setSilent($,checked){
  assert(!$('storySilentRow').hidden);
- $('storySilent').checked=true;
- $('storySilent').onchange();
+ $('storySilent').checked=checked;
+ return $('storySilent').onchange();
 }
 
 test('Compartir envía solo el JPEG previsualizado y conserva el gesto de usuario',async()=>{
@@ -83,7 +83,6 @@ test('La galaxia empieza en Solar y Mi Órbita en Aurora, también al crear el v
   const styles=$('storyStyles').querySelectorAll('button');
   assert.equal(styles[initial]['aria-pressed'],'true');
   $('storyVideoMode').onclick();
-  chooseSilent($);
   await $('storyCreate').onclick();
   await styles[0].onclick();
   await $('storyCreate').onclick();
@@ -126,7 +125,7 @@ test('Guardar en Fotos entrega el JPEG o MP4 exacto y pide confirmar la acción 
   await open(galaxy);
   const send=$('storyShare'),status=$('storyStatus');
   for(const [i,hint,blob] of [[0,photo,jpeg],[1,video,mp4]]){
-   if(i){$('storyVideoMode').onclick();chooseSilent($);await $('storyCreate').onclick()}
+   if(i){$('storyVideoMode').onclick();await $('storyCreate').onclick()}
    assert.equal(send.innerHTML,label);
    assert(status.textContent.includes(hint));
    assert.equal(calls.length,i);
@@ -164,7 +163,6 @@ test('WebM en iOS se puede compartir sin prometer importarlo a Fotos',async()=>{
  const {open,$}=setup({device:{userAgent:'iPhone'},record:async()=>new Blob(['demo'],{type:'video/webm'})});
  await open(galaxy);
  $('storyVideoMode').onclick();
- chooseSilent($);
  await $('storyCreate').onclick();
  assert.equal($('storyShare').innerHTML,'Compartir');
  assert.doesNotMatch($('storyStatus').textContent,/Fotos/);
@@ -287,7 +285,6 @@ test('Cancelar y cerrar interrumpen la grabación sin publicar un video incomple
   })});
   await open(orbit);
   $('storyVideoMode').onclick();
-  chooseSilent($);
   const pending=$('storyCreate').onclick();
   assert(!$('storyCancel').hidden&&$('storyPhotoMode').disabled);
   if(cancel)$('storyCancel').onclick();else close();
@@ -340,6 +337,8 @@ test('El recorte autorizado se asigna a la misma canción, se recupera al editar
  close();
  await open({...orbit,soundtrack:song});
  await $('storyVideoMode').onclick();
+ assert($('storySilent').checked&&!$('storyCreate').disabled);
+ await setSilent($,false);
  assert.match($('storyStatus').textContent,/automáticamente/);
  assert.equal($('storyFileName').textContent,'Helios · Sonexo');
  $('storyListen').duration=14.99999;
@@ -350,7 +349,8 @@ test('El recorte autorizado se asigna a la misma canción, se recupera al editar
  $('storyEdit').onclick();
  await $('storyRemove').onclick();
  assert(!stored.size);
- assert.match($('storyStatus').textContent,/Sin audio/);
+ assert($('storySilent').checked&&!$('storyCreate').disabled);
+ assert.match($('storyCreate').innerHTML,/sin audio/);
  close();
 });
 
@@ -363,7 +363,8 @@ test('La búsqueda local no sustituye un archivo recién elegido ni almacena aud
   return new Blob(['prueba'],{type:'video/mp4'});
  }});
  await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
- const checking=$('storyVideoMode').onclick();
+ $('storyVideoMode').onclick();
+ const checking=setSilent($,false);
  assert($('storyCreate').disabled);
  const chosen=new File(['nuevo'],'nuevo.wav');
  $('storyAudioFile').files=[chosen];
@@ -376,7 +377,35 @@ test('La búsqueda local no sustituye un archivo recién elegido ni almacena aud
  assert.equal(used,chosen);
 });
 
-test('Galaxia y Mi Órbita incorporan el fragmento de su canción desde la primera exportación',async()=>{
+test('Galaxia y Mi Órbita crean videos sin sonido por defecto sin consultar el dispositivo ni el catálogo',async()=>{
+ const song={title:'Helios',artist:'Sonexo'};
+ for(const model of [{...galaxy,center:song},{...orbit,soundtrack:song}]){
+  const requests=[],exports=[],copies=[];
+  const {open,$}=setup({
+   language:model.kind==='orbit'?'en':'es',
+   device:{clipboard:{writeText:text=>copies.push(text)}},
+   storyAudio:{key:t=>t.title,get:async()=>{requests.push('local');return new Blob(['saved'])},
+    preview:async()=>requests.push('catalog')},
+   record:async opts=>{exports.push(opts);return new Blob(['movie'],{type:'video/mp4'})}
+  });
+  await open(model);
+  $('storyVideoMode').onclick();
+  assert($('storySilent').checked&&!$('storySilentRow').hidden);
+  assert(!$('storyCreate').disabled&&!$('storyCreate').hidden&&$('storyRetry').hidden);
+  assert.equal($('storyCreate').innerHTML,model.kind==='orbit'?'Create silent video':'Crear video sin audio');
+  assert.match($('storyStatus').textContent,/red social|social app/);
+  await $('storySong').onclick();
+  assert.deepEqual(copies,['Helios · Sonexo']);
+  await $('storyCreate').onclick();
+  assert.deepEqual(requests,[]);
+  assert.equal(exports.length,1);
+  assert.equal(exports[0].audioFile,undefined);
+  assert.equal(exports[0].onDecoded,undefined);
+  assert(!$('storyDownload').hidden);
+ }
+});
+
+test('Al pedir sonido se carga la canción central y sus créditos solo aparecen en el video con audio',async()=>{
  const song={title:'Carefree',artist:'Kevin MacLeod',album:'Music'};
  for(const model of [{...galaxy,center:song},{...orbit,soundtrack:song}]){
   const audio=new Blob(['preview'],{type:'audio/mpeg'});
@@ -389,28 +418,91 @@ test('Galaxia y Mi Órbita incorporan el fragmento de su canción desde la prime
   await open(model);
   assert.equal(requests.length,0);
   await $('storyVideoMode').onclick();
+  assert.equal(requests.length,0);
+  await setSilent($,false);
   assert.deepEqual(requests,[song]);
   assert.equal($('storyFileName').textContent,'Carefree · Kevin MacLeod');
-  assert($('storySilentRow').hidden&&$('storyRememberRow').hidden&&!$('storyCreate').disabled);
+  assert(!$('storySilentRow').hidden&&$('storyRememberRow').hidden&&!$('storyCreate').disabled);
   await $('storyCreate').onclick();
   assert.deepEqual(credits,['incompetech']);
   assert.equal(exports[0].audioFile,audio);
   assert.equal(exports[0].onDecoded,undefined);
   assert.equal(exports[0].startSeconds,0);
+  $('storyEdit').onclick();
+  setSilent($,true);
+  await $('storyCreate').onclick();
+  assert.deepEqual(credits,['incompetech',null]);
+  assert.equal(exports[1].audioFile,undefined);
+  assert.deepEqual(requests,[song]);
  }
 });
 
-test('Si falta el audio, solo la elección explícita permite crear un video sin sonido',async()=>{
+test('Al silenciar el archivo elegido se conserva el recorte para editar sin grabarlo ni guardarlo',async()=>{
+ const exports=[];
+ const {open,$}=setup({storyAudio:{key:()=>1},record:async opts=>{
+  exports.push(opts);return new Blob(['movie'],{type:'video/mp4'});
+ }});
+ await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
+ $('storyVideoMode').onclick();
+ const file=new File(['music'],'track.wav');
+ $('storyAudioFile').files=[file];
+ $('storyAudioFile').onchange();
+ assert(!$('storySilent').checked);
+ $('storyRemember').checked=true;
+ $('storyListen').duration=25;
+ $('storyListen').onloadedmetadata();
+ $('storyStart').value='4';
+ setSilent($,true);
+ assert($('storyTrim').hidden&&$('storyRememberRow').hidden&&$('storyRemove').hidden);
+ await $('storyCreate').onclick();
+ assert.equal(exports[0].audioFile,undefined);
+ assert.equal(exports[0].onDecoded,undefined);
+ assert.equal(exports[0].startSeconds,0);
+ $('storyEdit').onclick();
+ setSilent($,false);
+ assert(!$('storyTrim').hidden&&!$('storyRememberRow').hidden&&!$('storyRemove').hidden);
+ $('storyRemember').checked=false;
+ await $('storyCreate').onclick();
+ assert.equal(exports[1].audioFile,file);
+ assert.equal(exports[1].startSeconds,4);
+});
+
+test('Volver al silencio cancela la búsqueda y una respuesta tardía no reactiva el sonido',async()=>{
+ let finish,signal,options;
+ const storyAudio={key:()=>1,get:async()=>null,preview:async(song,ctrl)=>{
+  signal=ctrl;
+  return new Promise(resolve=>{finish=resolve});
+ }};
+ const {open,$}=setup({storyAudio,record:async opts=>{
+  options=opts;return new Blob(['movie'],{type:'video/mp4'});
+ }});
+ await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
+ $('storyVideoMode').onclick();
+ const checking=setSilent($,false);
+ await Promise.resolve();
+ assert($('storyCreate').disabled);
+ setSilent($,true);
+ assert(signal.aborted);
+ assert(!$('storyCreate').disabled&&!$('storyCreate').hidden);
+ finish({blob:new Blob(['stale']),credit:'incompetech'});
+ await checking;
+ assert($('storySilent').checked&&$('storyRemove').hidden);
+ await $('storyCreate').onclick();
+ assert.equal(options.audioFile,undefined);
+});
+
+test('Si se pide sonido y no está disponible, se puede volver al silencio sin descargar un video inesperado',async()=>{
  const storyAudio={key:()=>1,get:async()=>null,preview:async()=>null};
  let count=0;
  const {open,$}=setup({storyAudio,record:async()=>{count++;return new Blob(['movie'],{type:'video/mp4'})}});
  await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
  await $('storyVideoMode').onclick();
+ await setSilent($,false);
  assert($('storyCreate').disabled);
  assert.match($('storyStatus').textContent,/Luz · Grupo/);
  await $('storyCreate').onclick();
  assert.equal(count,0);
- chooseSilent($);
+ setSilent($,true);
  assert.match($('storyCreate').innerHTML,/sin audio/);
  await $('storyCreate').onclick();
  assert.equal(count,1);
@@ -426,6 +518,7 @@ test('Un fallo del catálogo permite reintentar y la selección manual cancela l
  const {open,$}=setup({storyAudio});
  await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
  await $('storyVideoMode').onclick();
+ await setSilent($,false);
  assert($('storyCreate').disabled&&!$('storyRetry').hidden);
  const checking=$('storyRetry').onclick();
  await Promise.resolve();
