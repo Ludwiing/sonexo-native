@@ -509,7 +509,9 @@ export default async function handler(req,res) {
       candidates.push(row);
     }
   }
-  if(details||!candidates.length)append(bundled);
+  // En la búsqueda del reproductor el cliente ya agrega el catálogo al
+  // final. Evitar que un respaldo desplace al primer resultado de YouTube.
+  if(!candidates.length||details&&!terms)append(bundled);
   if(more&&details&&publicOnly&&candidates.length<limit&&deadline>Date.now()){
     // Búsqueda ampliada solicitada por el oyente. No retrasar el primer play.
     const extra=await Promise.all([fromAudioDB(song,deadline+800),fromWikipedia({...song,more:true},deadline+800)]);

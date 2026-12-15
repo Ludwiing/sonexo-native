@@ -14,7 +14,33 @@ test('La edición solicitada y las palabras del título se respetan al comparar 
     {title:'Banda - Live Forever (Remix)',channel:'BandaVEVO'},
     {title:'Live Forever (Remix)',channel:'Banda - Topic'}
   ];
-  assert.deepEqual(orderVideoCandidates(song,rows),[rows[4],rows[3],rows[2],rows[1],rows[0]]);
+  assert.deepEqual(orderVideoCandidates(song,rows),[rows[4],rows[2],rows[3],rows[1],rows[0]]);
+});
+
+test('Un título limpio y un video de letras preceden a los títulos promocionales',()=>{
+  const song=videoIdentity('Mi Banda','Señales');
+  const plain={title:'Señales',channel:'Mi Banda - Topic'};
+  const clip={title:'Mi Banda - Señales (Official Music Video)',channel:'Mi Banda'};
+  for(const tag of ['Lyrics','LYRIC VIDEO','letra','Letras']){
+    const lyric={title:'Mi Banda - Señales ('+tag+')',channel:'Canciones'};
+    const remix={title:'Señales (Remix) '+tag,channel:'Mi Banda'};
+    const wrong={title:'Mi Banda - Otro tema (Lyrics)',channel:'Mi Banda'};
+    const rows=[clip,remix,wrong,lyric];
+    assert.equal(orderVideoCandidates(song,rows)[0],lyric);
+    assert.equal(orderVideoCandidates(song,[...rows,plain])[0],plain);
+    assert.equal(rows[0],clip);
+  }
+});
+
+test('Sin letras ni título breve se conserva el orden de la búsqueda',()=>{
+  const song=videoIdentity('Mi Banda','Señales');
+  const rows=[
+    {title:'Mi Banda - Señales en concierto desde Madrid',channel:'Festival'},
+    {title:'Señales (Cover)',channel:'Mi Banda'},
+    {title:'Señales (Remix Lyrics)',channel:'Mi Banda'}
+  ];
+  assert.deepEqual(orderVideoCandidates(song,rows),rows);
+  assert.deepEqual(orderVideoCandidates(song,[...rows].reverse()),[...rows].reverse());
 });
 
 test('Cada canción del catálogo local tiene videos de respaldo válidos y sin duplicados',()=>{

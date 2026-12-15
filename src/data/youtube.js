@@ -749,32 +749,45 @@ function videoIdentity(artist, title) {
   return {artist:name,title:track,guest:[...guests].join(' ')};
 }
 
-// Comparar la canción antes de medir el texto. Un título corto de otro
-// tema no debe ganar, y «Live» puede formar parte del nombre solicitado.
+// Separar la canción y su crédito antes de buscar etiquetas. «Live» o
+// «Lyrics» pueden formar parte del nombre solicitado.
 function orderVideoCandidates(song,rows) {
   if(rows.length<2||!song.artist||!song.title)return rows;
   const artist=song.artist.replaceAll(' ','');
   const track=' '+song.title+' ',credit=' '+song.artist+' ';
   function rank(row){
     const title=' '+videoText(row.title)+' ';
+    const extra=title.replace(track,' ');
+    if(extra===title)return {row,group:5};
     const channel=videoText(row.channel).replaceAll(' ','');
     const owned=channel===artist||channel.replace(/(?:vevo|topic|official|oficial|music)$/,'')===artist;
-    const extra=title.replace(track,' ');
     const credited=extra.includes(credit);
-    // Sin datos que confirmen la canción, conservar el orden de la fuente.
-    if(extra===title||(!owned&&!credited&&!channel))return {row,group:5,length:0};
-    const tags=extra.replace(credit,' ');
-    const version=/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|cover|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|lyrics?|letra|subtitulos|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial)\b/.test(tags);
-    const guest=song.guest&&videoIdentity('',row.title).guest;
-    const otherGuest=guest&&song.guest!==guest;
-    // El canal del artista y el crédito explícito en el título son señales
-    // más fiables que compartir solo el nombre de la canción.
-    let group=owned?0:credited?1:3;
-    if(version)group=owned||credited?2:4;
-    if(otherGuest)group=4;
-    return {row,group,length:row.title.trim().length};
+    const tags=extra.replace(credit,' ').trim();
+    // Las fuentes sin metadatos pueden usar el título solicitado como
+    // texto de relleno. No tratar ese valor como un título verificado.
+    if(!channel&&!credited&&title===track)return {row,group:5};
+    const identity=videoIdentity('',row.title);
+    if(song.guest&&identity.guest&&song.guest!==identity.guest)return {row,group:4};
+    if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|cover|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial)\b/.test(tags))return {row,group:4};
+    const length=row.title.trim().length;
+    if(title===track&&owned)return {row,group:0,length,owned};
+    // Un canal de letras puede acreditar al artista en el propio título.
+    const lyrics=/\b(?:lyrics?|letras?)\b/;
+    if(lyrics.test(tags)&&(owned||credited||/^(?:official )?(?:lyrics?|letras?)(?: video)?$/.test(tags)))
+      return {row,group:1,length,owned};
+    // Títulos simples con el intérprete o una etiqueta estándar de YouTube.
+    const name=' '+identity.title+' ';
+    const rest=name.replace(track,' ').replace(credit,' ').trim();
+    if((owned||credited)&&(!rest||rest==='remastered'))
+      return {row,group:2,length,owned};
+    return {row,group:3};
   }
-  return rows.map(rank).sort((a,b)=>a.group-b.group||a.length-b.length).map(item=>item.row);
+  const ranked=rows.map(rank);
+  // Sin una opción preferida, ni el canal ni la longitud de una versión
+  // alternativa deben desplazar al primer resultado de la búsqueda.
+  if(!ranked.some(item=>item.group<3))return rows;
+  return ranked.sort((a,b)=>a.group-b.group||
+    (a.group<3?a.length-b.length||Number(b.owned)-Number(a.owned):0)).map(item=>item.row);
 }
 
 const catalogVideos=(()=>{

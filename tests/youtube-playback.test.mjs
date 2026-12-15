@@ -1159,6 +1159,27 @@ test('La lista tras una búsqueda vacía o un fallo de red no repite la consulta
  }
 });
 
+test('El primer video y el selector prefieren la letra y respetan la búsqueda sin coincidencias',async()=>{
+ const song={artist:'Drake',title:'Make Them Cry',t:'Make Them Cry',a:{}};
+ for(const tag of ['Lyrics','Letra','Live']){
+  const candidates=[
+   {id:custom,title:'Drake - Make Them Cry en concierto desde Toronto',channel:'Festival'},
+   {id:video,title:'Drake - Make Them Cry ('+tag+')',channel:'Fans'}
+  ];
+  const {api,callbacks,requests}=setup({youtubeSearch:true,fetch:async()=>Response.json({
+   id:custom,alternatives:[video],candidates
+  })});
+  const expected=tag==='Live'?custom:video;
+  await api.play(song,callbacks);
+  assert.equal(api.url,watch(expected));
+  const rows=await api.candidates(song);
+  assert.equal(rows[0].id,expected);
+  assert.equal(rows.at(-1).id,'uxNuuys19XE');
+  assert.equal(requests.length,1);
+  api.stop();
+ }
+});
+
 test('Make Them Cry abre la opción breve de Drake y conserva las otras versiones para elegir',async()=>{
  const song={artist:'Drake',title:'Make Them Cry',t:'Make Them Cry',a:{}};
  const candidates=[
@@ -1289,8 +1310,8 @@ test('El visor distingue las opciones de Garrix por canal desde el inicio sin bu
  await api.play(song,callbacks);
  assert.equal(requests.length,0);
  assert.equal(api.url,watch('nV2_ehKrjHg'));
- assert.deepEqual(rows.map(x=>x.channel),['Martin Garrix - Topic','Colorave Records','WaveMusic']);
- assert.match(rows[2].title,/Lyrics/);
+ assert.deepEqual(rows.map(x=>x.channel),['Martin Garrix - Topic','WaveMusic','Colorave Records']);
+ assert.match(rows[1].title,/Lyrics/);
  api.stop();
 });
 

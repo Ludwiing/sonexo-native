@@ -41,13 +41,15 @@ const youtubePlayback=(()=>{
  // se combinan resultados de búsqueda con referencias del catálogo local.
  function ranked(v){
   const saved=manual.get(key(v)),row=cached(v),song=videoIdentity(v.artist,v.title);
-  const ids=new Set([...(row?.ids||[]),...catalogVideos(song)].filter(valid));
+  const ids=new Set((row?.ids||[]).filter(valid));
   function describe(id){
    const info=row?.details.get(id),fallback=catalogVideoInfo.get(id);
    return {id,title:info?.title||fallback?.title||'',channel:info?.channel||fallback?.channel||''};
   }
   ids.delete(saved);
   const rows=orderVideoCandidates(song,[...ids].map(describe));
+  const fallback=catalogVideos(song).filter(id=>valid(id)&&id!==saved&&!ids.has(id));
+  rows.push(...orderVideoCandidates(song,fallback.map(describe)));
   if(saved)rows.unshift(describe(saved));
   return rows;
  }

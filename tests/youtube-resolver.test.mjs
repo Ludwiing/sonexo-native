@@ -265,7 +265,7 @@ test('Verifica privacidad e inserción por lotes y prioriza el título breve del
     playable(ids[3],{embeddable:false}),playable(ids[4],{privacyStatus:'unlisted'}),
     {...playable(ids[5]),contentDetails:{contentRating:{ytRating:'ytAgeRestricted'}}},playable(ids[6])
   ]}],'dummy-key');
-  assert.deepEqual((await get()).data,{id:ids[1],alternatives:[ids[6],ids[0]]});
+  assert.deepEqual((await get()).data,{id:ids[1],alternatives:[ids[0],ids[6]]});
   assert.equal(calls.length,2);
   assert.equal(calls[1].url.pathname,'/youtube/v3/videos');
   assert.equal(calls[1].url.searchParams.get('id').split(',').length,7);
@@ -330,9 +330,9 @@ test('This Dream of You prefiere la versión del artista incluso si falla la seg
   const query='?artist=Martin+Garrix&title=This+Dream+of+You&details=1';
   const {data}=await get(query);
   assert.equal(data.id,ids[2]);
-  assert.deepEqual(data.alternatives,[ids[1],ids[0]]);
+  assert.deepEqual(data.alternatives,[ids[0],ids[1]]);
   assert.equal(data.candidates[0].channel,'Martin Garrix');
-  assert.equal((await get(query+'&exclude='+ids[2])).data.id,ids[1]);
+  assert.equal((await get(query+'&exclude='+ids[2])).data.id,ids[0]);
   assert.equal(calls.length,2);
 });
 
@@ -526,7 +526,7 @@ test('Una reedición sin video reproduce el original y respeta los descartes',as
 test('Las alternativas de This Dream of You se identifican aun sin clave ni red',async t=>{
   const {get,calls}=await mock(t);
   const {data}=await get('?title=This+Dream+of+You&artist=Martin+Garrix&details=1');
-  assert.deepEqual(data.candidates.map(x=>x.channel),['Martin Garrix - Topic','Colorave Records','WaveMusic']);
+  assert.deepEqual(data.candidates.map(x=>x.channel),['Martin Garrix - Topic','WaveMusic','Colorave Records']);
   assert.equal(data.candidates[0].id,data.id);
   assert.equal(calls.length,0);
 });
@@ -607,7 +607,7 @@ test('Acepta acentos, palabras invertidas y errores tipográficos en un catálog
  assert.deepEqual((await get('?artist=Mi+banda&title=Mi+cancion+secreto')).data,{id:video,alternatives:['also_valid1']});
 });
 
-test('La búsqueda pública prioriza una coincidencia del catálogo y conserva el orden entre empates',async t=>{
+test('Sin título breve ni letras, el catálogo local no desplaza el primer resultado público',async t=>{
   const render=id=>({videoRenderer:{videoId:id,title:{runs:[{text:'Versión '},{text:'en vivo'}]},ownerText:{simpleText:'Otra cuenta'}}});
   const contents=[{adSlotRenderer:{}},render(video),render(video),render('987654321ab')];
   const main={sectionListRenderer:{contents:[{itemSectionRenderer:{contents}}]}};
@@ -616,9 +616,9 @@ test('La búsqueda pública prioriza una coincidencia del catálogo y conserva e
   const params='?artist=Capinera&title=Il+volo&details=1&search=1';
   const {data}=await get(params);
   assert.equal(calls[0].url.searchParams.get('search_query'),'Il volo Capinera');
-  assert.equal(data.id,'CtAsw1pXWBw');
-  assert.equal(data.candidates[1].title,'Versión en vivo');
-  assert.deepEqual(data.alternatives,[video,'987654321ab']);
+  assert.equal(data.id,video);
+  assert.equal(data.candidates[0].title,'Versión en vivo');
+  assert.deepEqual(data.alternatives,['987654321ab']);
   assert.equal((await get(params+'&exclude='+video+',CtAsw1pXWBw')).data.id,'987654321ab');
   assert.equal(calls.length,1);
 });
