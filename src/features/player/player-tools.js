@@ -2,6 +2,23 @@
 const playerTools=(()=>{
  const player=$('player'),start=$('playerStart'),bookmark=$('playerSave');
  const explore=$('playerExplore');
+ // Solo cambia de sitio el botón. En una pantalla baja, al ampliar
+ // el video comparte la fila superior del visor para dejar libre el mapa.
+ const portrait=matchMedia('(max-width:680px) and (orientation:portrait)');
+ const short=matchMedia('(max-width:680px) and (max-height:740px), (max-height:500px)');
+ const video=$('youtubeDock');
+ function placeExplore(){
+  const compact=short.matches&&!video.hidden&&!video.classList.contains('floating');
+  const target=compact?$('youtubeDrag').parentElement:portrait.matches?$('mediaDock'):player;
+  if(explore.parentElement===target)return;
+  if(compact)$('youtubeDrag').after(explore);
+  else if(target===player)$('playerMain').after(explore);
+  else target.append(explore);
+ }
+ portrait.addEventListener('change',placeExplore);
+ short.addEventListener('change',placeExplore);
+ new MutationObserver(placeExplore).observe(video,{attributeFilter:['class','hidden']});
+ placeExplore();
  const track=()=>currentSample||(!graph?.atlas&&cur);
  start.onclick=()=>playSample(track());
  explore.onclick=()=>{

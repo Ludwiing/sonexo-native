@@ -371,6 +371,12 @@ test('La barra opaca de Mi Órbita queda por encima de las portadas incluso al e
  assert.match(bar,/background:\s*#[\da-f]{6}\s*;/i);
  assert.match(css,/main\.orbitMode \+ #transportDock[^{]*\{[^}]*--player-glass:\s*#[\da-f]{6}\s*;/i);
 });
+test('El botón de pausa de Mi Órbita queda sobre la portada activa incluso al enfocarlo',()=>{
+ const css=read('features/account/orbit.css');
+ const play=css.match(/#orbitSystem #systemPlay\s*\{[^}]*z-index:\s*(\d+)\s*!important/);
+ const cover=css.match(/\.systemCover\[data-playing\][^{]*\{[^}]*z-index:\s*(\d+)/);
+ assert.ok(Number(play[1])>Number(cover[1]));
+});
 test('Los lazos opuestos rodean el sol por el mismo lado al oscilar y no saltan al girar',()=>{
  const camera=env.flatOrbitMatrix(800,600,0);
  const a=env.spiralPoint(0,0,1,150,90,camera);

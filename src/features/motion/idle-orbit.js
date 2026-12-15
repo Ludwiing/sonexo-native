@@ -19,6 +19,7 @@ const idleOrbit=(()=>{
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
+ const personalIntervals=[1000/60,1000/30,50,1000/15];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
  let idlePlayback=false;
  function setIdlePlayback(on){
@@ -143,16 +144,23 @@ const idleOrbit=(()=>{
   // Mantener el reloj musical y la velocidad aun si hay más anillos.
   const resting=!playing&&(!!personal||now-started>15000);
   const video=typeof youtubePlayback!=='undefined'&&streaming===youtubePlayback&&streamPlaying;
-  const rings=personal?Math.ceil(personal.count/24):graph.mounted.size;
-  const large=(personal?personal.area:graph.w*graph.h)>1600000;
-  // Un vídeo en una pantalla grande compite con millones de píxeles de
-  // la galaxia. Esta cadencia solo afecta al giro, nunca a los gestos.
-  const minimum=video&&large?3:
-   motion.limited||rings>2||video&&rings>1||resting&&large?2:
-   resting||video||large||rings>1?1:0;
+  const cadence=personal?personalIntervals:intervals;
+  let minimum;
+  if(personal){
+   // Contar las portadas visibles sin tratar cada grupo de lunas como
+   // un anillo del mapa. El coste real de cada cuadro ajusta el límite.
+   minimum=motion.limited?3:personal.count>240?2:
+    resting||video||personal.area>1600000||personal.count>96?1:0;
+  }else{
+   const rings=graph.mounted.size,large=graph.w*graph.h>1600000;
+   minimum=video&&large?3:
+    motion.limited||rings>2||video&&rings>1||resting&&large?2:
+    resting||video||large||rings>1?1:0;
+  }
   if(cost>=0){
-   const elapsed=now-last-intervals[Math.max(minimum,quality)];
-   if(cost>5||elapsed>Math.max(26,intervals[Math.max(minimum,quality)]*.78)){
+   const budget=cadence[Math.max(minimum,quality)];
+   const elapsed=now-last-budget;
+   if(cost>5||elapsed>Math.max(personal?12:26,budget*.78)){
     steady=0;
     if(++pressure>=3){quality=Math.min(3,Math.max(minimum,quality)+1);pressure=0}
    }else if(elapsed<=24&&cost<3){
@@ -161,8 +169,8 @@ const idleOrbit=(()=>{
    }else steady=0;
    cost=-1;
   }
-  simplify(mobile||minimum>=2||quality>=2);
-  const interval=intervals[Math.max(minimum,quality)];
+  simplify(mobile||minimum>=2||quality>=2||personal?.count>48);
+  const interval=cadence[Math.max(minimum,quality)];
   if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();
    // Medir la portada antes de escribir la siguiente proyección.
@@ -205,7 +213,7 @@ const idleOrbit=(()=>{
   // Dormir entre dibujos también en escritorio y pantallas de alta frecuencia.
   // Despertar antes del siguiente refresco. Esperar el intervalo completo
   // y después otro rAF añadía un cuadro de latencia en cada paso de Safari.
-  const wait=interval-credit-(performance.now()-last)-8;
+  const wait=interval-credit-(performance.now()-last)-(personal?13:8);
   if(wait>0){
    frame=0;
    wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);

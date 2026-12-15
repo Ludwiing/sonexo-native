@@ -92,7 +92,13 @@ button.sample[aria-busy="true"]::after {
 }
 #player #storeLink::after { content: '↗'; font-size: 19px }
 #player #listenMore { max-width: 54px; font-size: 11px; line-height: 1.15 }
-#player #playerMain .icon, #player #playerTools .icon { height: 40px; width: 40px }
+/* La selección sigue siendo circular cuando la fila reduce el ancho de los iconos. */
+#player #playerMain .icon, #player #playerTools .icon {
+  width: 40px;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
 #player #playerMain #toggleAudio, #playerMain #playerStart { width: 40px; height: 40px }
 #playerTools #playerLoop:not([aria-pressed=true]) { background: transparent; border-color: transparent; color: #c6c6cf }
 #playerTools :is(.icon,a,#playSoundCloud):is(:hover,:focus-visible), #volumeButton[aria-expanded=true] { background: #ffffff14; color: var(--ink) }
@@ -100,6 +106,7 @@ button.sample[aria-busy="true"]::after {
 #playerTools { justify-content: space-between; gap: 8px }
 
 #songActions { order: 2; justify-content: flex-end; flex: 0 1 auto; gap: 4px }
+#songActions .icon { flex-shrink: 1; min-width: 0 }
 #playerTools #peekNext[aria-expanded=true] { color: var(--accent); background: #ffffff14 }
 #nextSongInfo {
   position: fixed;
@@ -151,7 +158,7 @@ button.sample[aria-busy="true"]::after {
   @container actions (max-width: 500px) {
     #player #playerTools:has(#peekNext:not([hidden])) #musicServices {
       flex: 0 1 154px;
-      & :is(a,button) { flex: 1; padding: 0; gap: 0; font-size: 0 }
+      & :is(a,button) { flex: 1; height: auto; aspect-ratio: 1; padding: 0; gap: 0; font-size: 0 }
     }
   }
   @container actions (min-width: 600px) {
@@ -228,8 +235,6 @@ button.sample[aria-busy="true"]::after {
 @container transport (max-width: 599px) {
   #playerTools { gap: 4px }
   #playerTools #musicServices { flex: 0 1 174px }
-  #playerTools #songActions { flex: 0 1 216px }
-  #playerTools #songActions .icon { flex: 1; min-width: 0; max-width: 43px }
   #playerMain #playerStart { width: 34px; height: 34px }
   #playerTools #musicServices:has(~ #songActions[hidden]) { flex-grow: 1 }
   #playerMain .playing b { font-size: 14px }
@@ -374,9 +379,6 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
     justify-content: center;
     width: 100%;
     max-width: 42px;
-    height: auto;
-    aspect-ratio: 1;
-    border-radius: 50%;
   }
   #playerTools #songActions { display: contents }
   #playerTools #sourcePicker { background: transparent; border: none }

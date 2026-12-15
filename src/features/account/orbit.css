@@ -299,7 +299,8 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
   width: var(--planet); box-shadow: 0 0 0 2px #ffdb98,0 0 28px #ffae5370;
 }
 #orbitSystem #systemPlay {
-  z-index: 81;
+  /* Mantener el control sobre la portada activa incluso al enfocarlo. */
+  z-index: 83 !important;
   top: calc(var(--planet) * .35); left: calc(var(--planet) * .35);
   width: clamp(32px,calc(var(--planet) * .25),46px);
   background: var(--accent); box-shadow: 0 0 0 1px #ffabbc,0 4px 12px #0006;

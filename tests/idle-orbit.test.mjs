@@ -113,8 +113,8 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
     angle:()=>planetMotion(time,1,0,5,cameraTime).turn};`)(env.explorer3d,(v,a,b)=>Math.max(a,Math.min(b,v)));
  orbit.setPersonal(view);step(4500);events.pointermove({movementX:2});step(500);
  const initial=view.pose();
- step(35);assert.ok(view.angle()===0);
- step(15);assert.ok(view.angle()<0);
+ step(20);assert.ok(view.angle()===0);
+ step(14);assert.ok(view.angle()<0);
  assert.deepEqual(view.pose(),initial);
  view.playing=true;orbit.sync();
  for(let i=0;i<60;i++)step(34);
@@ -126,6 +126,23 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
  assert.ok(view.angle()<angle);
  view.playing=true;orbit.sync();step(34);
  assert.notDeepEqual(view.pose(),paused);
+});
+
+test('Mi Órbita adapta la frecuencia sin ralentizar el giro con video o ahorro de datos',()=>{
+ for(const [video,limited,fps] of [[false,false,60],[true,false,30],[false,true,15]]){
+  const {orbit,step,env,pending}=setup();
+  env.motion.limited=limited;
+  if(video)orbit.play(env.youtubePlayback,true);
+  const view={count:72,area:900000,canMove:true,playing:true,time:0,draws:0,
+   advance(seconds){this.time+=seconds},draw(){this.draws++}};
+  orbit.setPersonal(view);step(5000);
+  for(let i=0;i<180;i++)step(1000/60);
+  const {draws,time}=view;
+  for(let i=0;i<120;i++)step(1000/60);
+  assert.equal(view.draws-draws,2*fps);
+  assert.ok(Math.abs(view.time-time-.72)<1e-6);
+  assert.equal(pending(),1);
+ }
 });
 
 test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan las pausas',()=>{
