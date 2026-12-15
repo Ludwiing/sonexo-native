@@ -105,13 +105,8 @@ function setupPlayerTools(){
  const $=id=>nodes[id]??={id,hidden:true,dataset:{},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
   setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},focus(){focus=id},
   contains(el){return this===el||id==='musicServices'&&el===selected},querySelector(){return selected}};
- $('playerExplore').parentElement=$('playerMain').parentElement=$('player');
- $('youtubeDrag').parentElement=$('videoTools');
- for(const id of ['youtubeDrag','playerMain'])$(id).after=button=>button.parentElement=$(id).parentElement;
- $('mediaDock').append=button=>button.parentElement=$('mediaDock');
- const env={$,MutationObserver:class{constructor(fn){events.video=fn}observe(){}},keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn},
-  matchMedia:query=>({get matches(){return query.includes('portrait')?events.portrait:events.short},
-   addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
+ const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn},
+  matchMedia:()=>({addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
   streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,myOrbit:{exploreSong:v=>opened.push(v)},openRecord:v=>opened.push(v),
   names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
@@ -182,17 +177,10 @@ test('Explorar permite volver al encuadre anterior o a Canciones si la pista ya 
  assert.equal(back.hidden,true);
 });
 
-test('Explorar sigue la miniatura y el visor ampliado sin duplicar el botón',()=>{
- const {$,events}=setupPlayerTools(),button=$('playerExplore'),video=$('youtubeDock');
- video.classList.contains=k=>!!video.classList[k];
- events.portrait=true;events.short=true;events.video();
- assert.equal(button.parentElement,$('mediaDock'));
- video.hidden=false;events.video();
- assert.equal(button.parentElement,$('videoTools'));
- video.classList.toggle('floating',true);events.video();
- assert.equal(button.parentElement,$('mediaDock'));
- events.portrait=false;events.video();
- assert.equal(button.parentElement,$('player'));
+test('Explorar es un único icono junto al corazón en la fila de la canción',()=>{
+ const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
+ assert.equal(html.match(/id="playerExplore"/g)?.length,1);
+ assert.match(html,/<div class="playing">\s*<button [^>]*id="playerExplore"[^>]*data-ic="map"[^>]*><\/button>\s*<button [^>]*id="playerHeart"/);
 });
 
 test('Explorar canciones abre la galaxia de la pista activa solo si no está centrada',()=>{

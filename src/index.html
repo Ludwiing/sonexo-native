@@ -260,6 +260,7 @@
         <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
         <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
         <div class="playing">
+          <button class="icon" id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" data-ic="map" hidden></button>
           <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
           <b id="now"></b>
           <small id="by"></small>
@@ -270,7 +271,6 @@
         <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
         <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
       </div>
-      <button id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" hidden><i data-ic="map"></i>Explorar</button>
       <button type="button" id="queuedNext" hidden><i data-ic="skip"></i><span id="queuedTitle"></span><i data-ic="x"></i></button>
       <div id="playerTools">
         <button id="sourcePicker" type="button" class="icon" aria-label="Servicios de música" aria-controls="musicServices" aria-expanded="false"></button>
