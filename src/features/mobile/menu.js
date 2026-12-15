@@ -49,20 +49,19 @@ $('searchZone').addEventListener('keydown',ev=>{
 const phoneTabs=window.matchMedia?.('(max-width: 680px), (pointer: coarse) and (max-height: 500px)');
 if(phoneTabs){
  const touch=window.matchMedia('(any-pointer: coarse), (pointer: coarse)');
- const home=$('home'),pager=$('pager'),cube=$('explore3d'),more=$('mobileMore');
- const start=home.parentElement,tools=cube.parentElement,nav=more.parentElement;
- const row=document.querySelector('.bottom'),mapNav=document.querySelector('.mapNav');
+ const home=$('home'),pager=$('pager'),savedButton=$('saved'),more=$('mobileMore');
+ const start=home.parentElement,nav=more.parentElement;
+ const row=document.querySelector('.bottom');
  function arrangeToolbar(){
   const phone=phoneTabs.matches;
   const tactile=phone||touch.matches||navigator.maxTouchPoints>1;
   document.documentElement.classList.toggle('touchNav',tactile);
   if(phone){
    row.prepend(home,pager);
-   mapNav.append(cube);
-   row.append(more);
+   row.append(savedButton,more);
   }else{
    start.prepend(home,pager);
-   tools.prepend(cube);
+   start.after(savedButton);
    nav.append(more);
   }
  }
@@ -180,6 +179,11 @@ $('mobileMore').onclick=()=>{
  const group=(name,items)=>items.filter(([id])=>offscreen(id)).map(([id,glyph,label])=>[id,glyph,label,name]);
  const orbit=typeof myOrbit!=='undefined'&&myOrbit.active;
  const phone=phoneTabs?.matches;
+ const camera=phone?[
+  ['explore3d','cube',tr('Vista 3D','3D view')],
+  ...($('explore3d').getAttribute('aria-pressed')==='true'?[['rotateMap','rotate',tr('Girar al arrastrar','Drag to rotate')]]:[]),
+  ['fit','focus',tr('Volver al centro','Recenter')]
+ ]:[['explore3d','cube']];
  const items=[
   ...group(tr('Tu música','Your music'),[
    ...(!phone?[['saved','sun']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
@@ -189,7 +193,7 @@ $('mobileMore').onclick=()=>{
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
   ]),
   ...group(tr('Vista','View'),[
-   ['explore3d','cube'],...(!orbit?[['tune','tune'],['in','plus'],['out','minus']]:[]),
+   ...camera,...(!orbit?[['tune','tune'],['in','plus'],['out','minus']]:[]),
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
   ...group(tr('Ajustes','Settings'),[['help','help',$('help').title]])

@@ -15,33 +15,20 @@
     border: 0;
     background: transparent;
   }
-  /* Curva continua en las tres superficies y en la selección interior.
+  /* Curva continua en la barra, la lupa y la selección interior.
      Con arcos circulares se reduce el radio para conservar la silueta. */
   @supports (corner-shape: superellipse(1.34)) {
     header { --nav-radius: calc(var(--control) / 2) }
-    header:not(.finding) :is(.segmented,#saved,#mobileSearch),
+    header:not(.finding) :is(.segmented,#mobileSearch),
     header .segmented::before,
     header .segmented button,
     header .segmented button:active::after,
-    header.finding :is(.search,#cancelFind,#saved) {
+    header.finding :is(.search,#cancelFind) {
       corner-shape: superellipse(1.34);
     }
   }
   header.finding { --control: 44px }
   header.finding :is(.search,#cancelFind) { border-radius: var(--nav-radius) }
-  /* Conservar Mi Órbita junto al campo y el ancho completo de los resultados. */
-  header.finding #saved {
-    display: flex;
-    grid-area: 1 / 1;
-    justify-self: start;
-    position: relative;
-    top: min(var(--keyboard, 0px), var(--nav-bottom));
-    z-index: 1;
-  }
-  header.finding #searchZone {
-    grid-row: 1;
-    padding-inline-start: calc(var(--control) + 8px);
-  }
   header:not(.finding) {
     display: flex;
     gap: 8px;
@@ -130,12 +117,39 @@
   @media (orientation: landscape) {
     header { --height: 52px; --control: 46px }
   }
-  .bottom #mobileMore {
-    width: 42px;
-    height: 42px;
+  /* Los controles del mapa se agrupan en los dos extremos de la fila superior. */
+  main .bottom {
+    top: calc(0px - var(--map-tools-height));
+    height: var(--map-tools-height);
+    left: var(--mobile-edge);
+    right: var(--mobile-edge);
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .bottom :is(.mapNav,.hint,.wordmark) { display: none }
+  .bottom #home { width: 40px; height: 44px; padding: 0; border-radius: 12px }
+  .bottom #home img { width: 32px; height: 32px; margin: 0 }
+  .bottom .map-key { margin-left: auto; gap: 6px }
+  .bottom :is(#bestMatch,#full) {
+    height: 44px;
+    border-radius: 22px;
+    corner-shape: superellipse(1.34);
+    white-space: nowrap;
+  }
+  .bottom #full { order: -1 }
+  .bottom .map-key:has(#bestMatch[hidden]) { display: none }
+  .bottom .map-key:has(#bestMatch[hidden]) + #saved { margin-left: auto }
+  .bottom :is(#saved,#mobileMore) {
+    width: 44px;
+    height: 44px;
     display: flex;
     flex: none;
+    padding: 0;
     border-radius: 50%;
+    corner-shape: superellipse(1.34);
+    touch-action: manipulation;
+  }
+  .bottom #mobileMore {
     border: 1px solid #ffffff22;
     background: #181922ed;
   }
@@ -159,31 +173,23 @@
   }
   .bottom #pager button:enabled:active { background: #ffffff1c }
   .bottom #pager .ic { width: 22px; height: 22px }
-  .bottom .map-key:has(#bestMatch[hidden],#full[hidden]) { margin-left: auto }
-  .bottom .map-key:has(#bestMatch[hidden]) + #mobileMore { margin-left: auto }
+  /* El video en horizontal puede reducir el ancho disponible para el mapa. */
+  @container (max-width: 480px) {
+    .bottom #full { display: none }
+    .bottom #bestMatch {
+      width: auto; padding: 0 10px; gap: 4px; font-size: 0;
+    }
+    .bottom #bestMatch .ic { width: 18px; height: 18px }
+    .bottom #bestMatch::after { content: 'Afinidad'; font-size: 12px }
+    .bottom #bestMatch:lang(en)::after { content: 'Best match' }
+  }
+  @container (max-width: 374px) {
+    .bottom:has(> #pager:not([hidden])) #bestMatch { width: 44px; padding: 0; gap: 0 }
+    .bottom:has(> #pager:not([hidden])) #bestMatch::after { display: none }
+  }
 }
 @media (max-width: 680px) and (orientation: portrait) {
-  /* La cabecera es independiente de la escala y de la cámara 3D. */
-  .bottom { left: 6px; right: 6px; gap: 4px; top: calc(6px - var(--map-tools-height)) }
-  .bottom #home { width: 40px; height: 42px; padding: 0; border-radius: 12px }
-  .bottom #home img { width: 32px; height: 32px; margin: 0 }
-  .bottom .wordmark { display: none }
-  .bottom { padding-inline: clamp(0px, 1vw, 8px) }
-  .bottom .mapNav { gap: 2px }
-  .bottom .mapNav :is(#rotateMap,#explore3d) { width: 42px; height: 42px; padding: 0 }
-  .mapNav #explore3d:not([aria-pressed=true]) { background: #191a20 }
-  #bestMatch { height: 42px; white-space: nowrap; padding: 0 12px }
-  @media (max-width: 475px) {
-    #bestMatch { width: auto; padding: 0 10px; gap: 4px; font-size: 0 }
-    #bestMatch .ic { width: 18px; height: 18px }
-    #bestMatch::after { content: 'Afinidad'; font-size: 12px }
-    #bestMatch:lang(en)::after { content: 'Best match' }
-  }
-  @media (max-width: 346px) {
-    #bestMatch { width: 42px; padding: 0; gap: 0 }
-    #bestMatch::after { display: none }
-  }
-  .map-key:has(#bestMatch[hidden]) { display: none }
+  #bestMatch { padding: 0 12px }
   .mobileMenu { padding-inline: 0 }
   .mobileMenu button { font-size: 15px }
   .mobileMenu button:is([data-action="tune"],[data-action="saved"]) {
@@ -249,28 +255,7 @@
   #youtubeFrame .videoOption { min-height: 52px }
   #youtubeFrame .videoOption b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 }
-/* Con dos dedos se cambia la escala. Centrar sigue a un toque y los pasos
-   de zoom siguen accesibles con el teclado y desde Más. */
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
-  .bottom .mapNav {
-    background: #181920f5;
-    border-radius: 28px;
-    box-shadow: inset 0 0 0 1px #ffffff18;
-    padding: 2px;
-    gap: 1px;
-  }
-  .bottom .mapNav :is(#fit,#rotateMap,#explore3d) {
-    display: inline-flex;
-    width: 42px;
-    height: 42px;
-    touch-action: manipulation;
-    justify-content: center;
-    border-radius: 50%;
-  }
-  .bottom .mapNav :is(#fit,#rotateMap) { border: 0; box-shadow: none; background: transparent }
-  .bottom .mapNav #rotateMap[aria-pressed=true] { background: #ff42601c }
-  .bottom .mapNav .ic { height: 20px; width: 20px }
-  .bottom .mapNav #fit:active { background: #ffffff1c }
   #youtubeDock:not(.floating) .videoTools #youtubeOpen {
     display: inline-flex;
     align-items: center;
@@ -289,44 +274,6 @@
     #youtubeDock .videoTools .icon { width: 34px }
   }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .bottom .mapNav :is(#fit,#rotateMap,#explore3d), .bottom #mobileMore { width: 38px; height: 38px; padding: 0 }
-  .bottom #home { height: 38px; width: 38px; padding: 0 }
-  .bottom #home img { width: 30px; height: 30px; margin: 0 }
-  .bottom #home .wordmark, .bottom #rotateMap span { display: none }
-  .bottom .map-key:has(#bestMatch[hidden]) { display: none }
-  .bottom { gap: 5px; left: 6px; right: 6px }
-}
-
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   #player { margin-bottom: 3px }
-}
-
-/* En horizontal, el visor puede compartir la pantalla con el mapa. Ajustar
-   la fila a su columna y conservar ambas flechas de 44 px. */
-@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
-  @container (max-width: 480px) {
-    .bottom:has(> #pager:not([hidden])) {
-      --tool-width: min(40px, (100cqw - 120px) / 6);
-      gap: 2px;
-      left: 6px;
-      right: 6px;
-      padding-inline: 0;
-    }
-    .bottom:has(> #pager:not([hidden])) :is(#home,#fit,#rotateMap,#explore3d,#mobileMore) {
-      width: var(--tool-width);
-    }
-    .bottom:has(> #pager:not([hidden])) .mapNav { gap: 1px }
-    .bottom:has(> #pager:not([hidden])) #full { display: none }
-  }
-  @container (max-width: 429px) or ((orientation: landscape) and (max-width: 510px)) {
-    .bottom:has(> #pager:not([hidden])) #bestMatch {
-      width: var(--tool-width, 38px);
-      height: 40px;
-      padding: 0;
-      gap: 0;
-      font-size: 0;
-    }
-    .bottom:has(> #pager:not([hidden])) #bestMatch::after { display: none }
-  }
 }

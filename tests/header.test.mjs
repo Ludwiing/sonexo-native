@@ -59,12 +59,16 @@ function menu(visualViewport,phone=false){
   env.window.matchMedia=query=>query.includes('max-width')?media:{matches:true,addEventListener(){}};
   env.document.documentElement={classList:{toggle(){}}};
   env.document.querySelector=selector=>selector==='header'?bar:$(selector);
-  for(const id of ['.bottom','.mapNav','.barStart','.side-tools','.nav']){
+  for(const id of ['.bottom','.barStart','.nav']){
    const parent=$(id);
-   parent.prepend=parent.append=(...children)=>{for(const child of children)child.parentElement=parent};
+   parent.prepend=parent.append=(...children)=>{
+    parent.lastMove=children;
+    for(const child of children)child.parentElement=parent;
+   };
   }
+  $('.barStart').after=child=>{child.parentElement=bar};
   $('.barStart').prepend($('home'),$('pager'));
-  $('.side-tools').append($('explore3d'));$('.nav').append($('mobileMore'));
+  $('.nav').append($('mobileMore'));
   view.resize=on=>{media.matches=on;media.change()};
  }
  Function(...Object.keys(env),read('features/mobile/menu.js'))(...Object.values(env));
@@ -108,15 +112,35 @@ test('En móvil las flechas siguen al logo y Más conserva el historial sin dupl
  pager.hidden=false;
  assert.equal(pager.parentElement,$('.bottom'));
  assert.equal(pager.parentElement,$('home').parentElement);
+ assert.deepEqual($('.bottom').lastMove.map(el=>el.id),['saved','mobileMore']);
  $('mobileMore').onclick();
  assert.deepEqual(shortcuts(),['history']);
  view.resize(false);
  assert.equal(pager.parentElement,$('.barStart'));
+ assert.equal($('saved').parentElement,$('header'));
  $('mobileMore').onclick();
  assert.deepEqual(shortcuts(),['saved','prev','next','history']);
  view.resize(true);
  assert.equal(pager.parentElement,$('.bottom'));
- assert.match(read('features/mobile/compact.css'),/header\.finding #saved \{[^}]*display: flex/);
+ assert.equal($('saved').parentElement,$('.bottom'));
+});
+
+test('Más ofrece los controles del mapa en móvil y reserva el giro para la vista 3D',()=>{
+ const {$,view,actions,calls}=menu(undefined,true);
+ $('explore3d').setAttribute('aria-pressed','true');
+ $('rotateMap').setAttribute('aria-pressed','false');
+ $('mobileMore').onclick();
+ assert.match(view.content,/data-action="explore3d" aria-pressed="true"[^<]*<span>3D view/);
+ assert.match(view.content,/data-action="rotateMap" aria-pressed="false"[^<]*<span>Drag to rotate/);
+ for(const id of ['explore3d','rotateMap','fit']){
+  assert.equal(actions().filter(action=>action===id).length,1);
+  view.buttons[actions().indexOf(id)].onclick();
+ }
+ assert.deepEqual(calls,['close','explore3d','close','rotateMap','close','fit']);
+ $('explore3d').setAttribute('aria-pressed','false');
+ $('mobileMore').onclick();
+ assert(!actions().includes('rotateMap'));
+ assert(actions().includes('explore3d')&&actions().includes('fit'));
 });
 
 test('El selector de idioma oculto sigue disponible sin duplicar su identificador',()=>{
@@ -245,13 +269,13 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal(view.timeout,null);
 });
 
-test('En móvil Mi Órbita, las pestañas y la lupa comparten curva y la selección descuenta el borde y el margen',()=>{
- const compact=read('features/mobile/compact.css'),orbit=read('features/account/orbit.css');
+test('En móvil las pestañas y la lupa comparten curva y Mi Órbita tiene la misma forma que Más',()=>{
+ const compact=read('features/mobile/compact.css');
  assert.match(compact,/--nav-radius: calc\(var\(--control\) \* \.42\)/);
  assert.match(compact,/@supports \(corner-shape: superellipse\([^)]+\)\)[^{]*\{\s*header \{ --nav-radius: calc\(var\(--control\) \/ 2\)/);
  assert.match(compact,/--tab-radius: calc\(var\(--nav-radius\) - var\(--nav-stroke\) - var\(--tab-inset\)\)/);
  assert.match(compact,/\.segmented,\s*header:not\(\.finding\) #mobileSearch \{[^}]*border-radius: var\(--nav-radius\)/);
- assert.match(orbit,/#saved \{[^}]*height: var\(--control\);[^}]*border-radius: var\(--nav-radius\)/);
+ assert.match(compact,/\.bottom :is\(#saved,#mobileMore\) \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/);
  for(const selector of ['.segmented::before','.segmented button:active::after']){
   assert.ok(compact.split(selector+' {').some((block,i)=>i&&block.split('}')[0].includes('border-radius: var(--tab-radius)')));
  }
