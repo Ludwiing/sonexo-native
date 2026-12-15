@@ -63,8 +63,9 @@
 #storyChoose { flex: 1; min-width: 0; color: var(--gold,#ffd383) }
 #storyFileName { text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
 #storyRemove,#storyAudition { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50% }
-#storyRememberRow { display: flex; align-items: center; justify-content: center; gap: 6px; color: #d8d7e1; font-size: 12px; min-height: 28px }
-#storyRemember { accent-color: var(--accent); width: 16px; height: 16px; margin: 0 }
+#storyRememberRow,#storySilentRow { display: flex; align-items: center; justify-content: center; gap: 6px; color: #d8d7e1; font-size: 12px; min-height: 30px; cursor: pointer }
+#storyRemember,#storySilent { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none }
+#storyCreate:disabled { opacity: .5; cursor: default }
 #storyStart { flex: 1; min-width: 0; accent-color: var(--accent) }
 #storyTime { font-size: 12px; font-variant-numeric: tabular-nums }
 #storyProgress { width: 100%; height: 6px; accent-color: var(--accent) }
@@ -74,7 +75,7 @@
 .storyActions:has(#storyEdit:not([hidden])) #storyEdit { flex: none; width: 45px; font-size: 0; gap: 0 }
 #storyVideoMode:disabled { cursor: wait }
 @media (max-width: 680px) and (orientation: portrait) {
-  .storyComposer:has(#storySound:not([hidden]) #storyRememberRow:not([hidden])) .storyFrame {
+  .storyComposer:has(#storySound:not([hidden]) label:not([hidden])) .storyFrame {
     width: min(100%,338px,max(140px,51.75dvh - 237px));
   }
 }

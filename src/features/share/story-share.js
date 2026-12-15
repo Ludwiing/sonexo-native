@@ -51,7 +51,9 @@ const storyShare=(()=>{
       '<input id="storyStart" type="range" min="0" max="0" step=".1" value="0" aria-label="'+tr('Inicio del fragmento','Clip start')+'">'+
       '<output for="storyStart" id="storyTime"></output></div>'+
      '<label id="storyRememberRow" hidden><input type="checkbox" checked id="storyRemember">'+
-      tr('Recordar este fragmento en este dispositivo','Remember this clip on this device')+'</label></div>'+
+      tr('Recordar este fragmento en este dispositivo','Remember this clip on this device')+'</label>'+
+     '<label id="storySilentRow" hidden><input type="checkbox" id="storySilent">'+
+      tr('Exportar sin audio','Export without audio')+'</label></div>'+
     '<div id="storyDestinations" hidden role="group" aria-label="'+tr('Compartir en','Share to')+'">'+
      networks.map(([network,icon],i)=>'<button data-network="'+i+'">'+ic(icon)+'<span>'+network+'</span></button>').join('')+'</div>'+
     '<div class="storyActions"><button hidden class="primary" id="storyCreate">'+ic('film')+tr('Crear video de 15 s','Create 15s video')+'</button>'+
@@ -69,8 +71,10 @@ const storyShare=(()=>{
   const create=$('storyCreate'),edit=$('storyEdit'),cancel=$('storyCancel'),progress=$('storyProgress');
   const sound=$('storySound'),file=$('storyAudioFile'),listen=$('storyListen'),start=$('storyStart'),audition=$('storyAudition');
   const remember=$('storyRemember'),rememberRow=$('storyRememberRow'),remove=$('storyRemove');
+  const silent=$('storySilent'),silentRow=$('storySilentRow');
   const active=()=>preview===$('storyPreview');
   let audioSource,auto=false,stored=false,lookedUp=false,looking=false;
+  let lookup,credit=null,unavailable=false;
   let render,selected=orbit?1:2,recording,videoMode=false,image,clip,audioURL,data,saveHint;
   // Escuchar el recorte o el resultado debe silenciar la sesión de fondo.
   const pausePlayer=()=>{if(isRunning())toggleAudio()};
@@ -89,6 +93,8 @@ const storyShare=(()=>{
    audioURL=null;
   }
   panelCleanup=()=>{
+   lookup?.abort();
+   looking=false;
    recording?.abort();
    releaseSound();releaseMovie();
    if(image)URL.revokeObjectURL(image.url);
@@ -143,12 +149,28 @@ const storyShare=(()=>{
   send.onclick=()=>share();
   choices.forEach((button,i)=>button.onclick=()=>share(networks[i]));
   function prompt(){
-   if(looking)return tr('Buscando audio en este dispositivo…','Looking for audio on this device…');
-   if(auto)return tr('Audio añadido automáticamente. Pulsa × para olvidarlo.','Audio added automatically. Tap × to forget this clip.');
+   if(looking)return tr('Buscando fragmento de ','Finding a clip of ')+songName+'…';
+   if(auto&&stored)return tr('Audio añadido automáticamente. Pulsa × para olvidarlo.','Audio added automatically. Tap × to forget this clip.');
+   if(auto)return tr('Audio añadido automáticamente. Pulsa ▶ para escucharlo.','Audio added automatically. Tap ▶ to listen.');
    if(audioSource)return songName?tr('Audio para ','Audio for ')+songName:tr('Elige el inicio del fragmento.','Choose the clip start.');
-   return tr('Sin audio. Añade un archivo propio o autorizado, o usa la música de tu red social.',
-    'No audio. Add your own or licensed file, or use music in your social app.');
+   if(silent.checked)return tr('Podrás añadir la canción en la red social.','You can add the song in the social app.');
+   if(unavailable)return tr('No se pudo cargar el audio. Reintenta o añade tu archivo.',
+    'Could not load the audio. Retry or add your own file.');
+   return songName?tr('Sin audio disponible. Añade un archivo autorizado de ',
+    'No clip available. Add a licensed file for ')+songName+'.':
+    tr('Añade un archivo propio o autorizado.','Add your own or licensed audio.');
   }
+  function soundState(){
+   silentRow.hidden=looking||!!audioSource;
+   create.disabled=looking||(!audioSource&&!silent.checked);
+   create.innerHTML=ic('film')+(silent.checked?tr('Crear video sin audio','Create silent video'):tr('Crear video de 15 s','Create 15s video'));
+   if(videoMode&&!clip&&!recording&&image){
+    retry.hidden=!unavailable||!!audioSource||silent.checked;
+    create.hidden=!retry.hidden;
+    status.textContent=prompt();
+   }
+  }
+  silent.onchange=soundState;
   function display(){
    const ready=videoMode?clip:image,editing=videoMode&&!clip&&!recording;
    photo.setAttribute('aria-pressed',String(!videoMode));
@@ -161,7 +183,8 @@ const storyShare=(()=>{
    stage.hidden=cancel.hidden=progress.hidden=!recording;
    movie.hidden=edit.hidden=!(videoMode&&clip);
    sound.hidden=create.hidden=!editing;
-   create.disabled=looking;
+   retry.hidden=true;
+   if(editing)soundState();
    networksBox.hidden=save.hidden=!ready;
    data=ready&&payload(ready.blob,ready.name);
    send.hidden=send.disabled=!data;
@@ -182,7 +205,28 @@ const storyShare=(()=>{
       'Touch and hold the image to see saving options.'):
      tr('Descarga el archivo y súbelo desde la aplicación.','Download the file and upload it in your app.');
     status.textContent=saveHint||format+hint;
-   }else if(editing)status.textContent=prompt();
+   }
+  }
+  async function loadAudio(){
+   lookedUp=looking=true;
+   unavailable=false;
+   display();
+   const controller=lookup=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),12000);
+   const current=()=>active()&&looking&&lookup===controller;
+   try{
+    const local=await storyAudio.get(songKey);
+    if(!current())return;
+    if(local){stored=true;audioChanged(local,true);return}
+    const found=await storyAudio.preview(song,controller.signal);
+    if(found&&current())audioChanged(found.blob,true,found.credit);
+   }catch{
+    if(current())unavailable=true;
+   }finally{
+    clearTimeout(timer);
+    if(current()){looking=false;soundState()}
+    if(lookup===controller)lookup=null;
+   }
   }
   function mode(on){
    if(recording||!image)return;
@@ -193,33 +237,24 @@ const storyShare=(()=>{
    }
    stopListen();movie.pause();
    videoMode=on;
-   if(on&&songKey&&!lookedUp){
-    lookedUp=looking=true;
-    display();
-    return storyAudio.get(songKey).then(blob=>{
-     if(!active()||!looking)return;
-     looking=false;
-     create.disabled=false;
-     if(blob){stored=true;audioChanged(blob,true)}
-     else if(videoMode)status.textContent=prompt();
-    });
-   }
+   if(on&&songKey&&!lookedUp)return loadAudio();
    display();
   }
   photo.onclick=()=>mode(false);
   video.onclick=()=>mode(true);
   edit.onclick=()=>{releaseMovie();display()};
-  function audioChanged(track,automatic=false){
-   looking=false;create.disabled=false;
+  function audioChanged(track,automatic=false,sourceCredit=null){
+   looking=false;unavailable=false;silent.checked=false;
+   lookup?.abort();
    releaseSound();
-   audioSource=track;auto=automatic;
+   audioSource=track;auto=automatic;credit=sourceCredit;
    start.value=start.max='0';
    $('storyTrim').hidden=true;
    $('storyFileName').textContent=auto?songName:track?.name||choose;
    remove.hidden=!track;
-   remove.setAttribute('aria-label',auto?tr('Olvidar este fragmento','Forget this clip'):tr('Quitar audio','Remove audio'));
+   remove.setAttribute('aria-label',auto&&stored?tr('Olvidar este fragmento','Forget this clip'):tr('Quitar audio','Remove audio'));
    rememberRow.hidden=!track||!songKey||auto;
-   if(videoMode)status.textContent=prompt();
+   soundState();
    if(!track)return;
    audioURL=URL.createObjectURL(track);
    listen.src=audioURL;
@@ -243,8 +278,9 @@ const storyShare=(()=>{
   };
   listen.onloadedmetadata=()=>{
    if(!active()||!audioURL||!Number.isFinite(listen.duration))return;
-   start.max=String(Math.max(0,listen.duration-15));
-   start.disabled=listen.duration<=15;
+   // La cabecera de un MP3 parcial puede indicar la duración de toda la obra.
+   start.max=credit==='incompetech'?'0':String(Math.max(0,listen.duration-15));
+   start.disabled=+start.max===0;
    $('storyTrim').hidden=false;start.oninput();
   };
   listen.ontimeupdate=()=>{if(listen.currentTime>=+start.value+15)stopListen()};
@@ -261,7 +297,7 @@ const storyShare=(()=>{
   };
   cancel.onclick=()=>recording?.abort();
   create.onclick=async()=>{
-   if(!image||recording||!videoMode||clip||looking)return;
+   if(!image||recording||!videoMode||clip||looking||(!audioSource&&!silent.checked))return;
    stopListen();
    recording=new AbortController();
    progress.value=0;cancel.textContent=tr('Cancelar','Cancel');
@@ -270,7 +306,7 @@ const storyShare=(()=>{
    const saveAudio=audioSource&&songKey&&!auto&&remember.checked;
    let scene,message,fragment;
    try{
-    scene=render.scene(selected);
+    scene=render.scene(selected,credit);
     const blob=await storyVideo.record({
      signal:recording.signal,audioFile:audioSource,startSeconds:+start.value,
      onDecoded:saveAudio?(buffer,offset)=>{fragment=storyAudio.cut(buffer,offset)}:undefined,
@@ -330,7 +366,7 @@ const storyShare=(()=>{
    }
   }
   for(const button of buttons)button.onclick=()=>update(+button.dataset.style);
-  retry.onclick=()=>update(selected);
+  retry.onclick=()=>image&&videoMode&&unavailable?loadAudio():update(selected);
   return update(selected);
  }
  return {open};

@@ -78,5 +78,21 @@ const storyAudio=(()=>{
  async function remove(id){
   return !!await access(id,'readwrite',store=>store.delete(id));
  }
- return {key,cut,get,set,remove};
+ // El catálogo para historias solo sirve grabaciones autorizadas para
+ // video. Las muestras del reproductor no son una fuente de exportación.
+ async function preview(song,signal){
+  if(!song?.artist||!song.title)return null;
+  const query=new URLSearchParams({artist:song.artist,title:song.title,album:song.album||''});
+  const res=await fetch('/api/story-audio?'+query,{
+   credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal
+  });
+  if(res.status===204)return null;
+  if(res.status!==200||!res.headers.get('content-type')?.startsWith('audio/'))throw Error('Audio unavailable');
+  const credit=res.headers.get('X-Sonexo-Credit');
+  if(credit&&credit!=='incompetech')throw Error('Unknown attribution');
+  const blob=await res.blob();
+  if(!blob.size)throw Error('Empty audio');
+  return {blob,credit};
+ }
+ return {key,cut,get,set,remove,preview};
 })();

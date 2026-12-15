@@ -5,16 +5,17 @@ import {setImmediate as flush} from 'node:timers/promises';
 import {localizedModule} from './localized-module.mjs';
 
 const script=readFileSync(new URL('../src/features/share/story-video.js',import.meta.url),'utf8');
-function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=false,empty=false}={}){
+function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=false,empty=false,
+ channels=[Float32Array.from({length:25000},(_,i)=>i%2?-.25:.25)],missing=false,omit=false,stall=false}={}){
  const window=new EventTarget(),document=new EventTarget();
  const frames=[],progress=[],scheduled=new Map(),timers=new Map(),formats=[],tracks=[],gains=[],starts=[],audioLinks=[];
  const resources={};
  let time=0,id=0;
  function getStream(type){
-  const track={type,stop(){this.stopped=true}};
+  const track={type,enabled:true,readyState:'live',stop(){this.stopped=true}};
   tracks.push(track);
   const items=[track];
-  return {addTrack:t=>items.push(t),getTracks:()=>items,getAudioTracks:()=>items.filter(t=>t.type==='audio')};
+  return {addTrack:t=>items.push(t),getTracks:()=>items,getAudioTracks:()=>missing?[]:items.filter(t=>t.type==='audio')};
  }
  class Canvas{
   getContext(){return {save(){},scale(x,y){resources.scale=[x,y]},restore(){}}}
@@ -39,16 +40,22 @@ function setup({mobile=false,language='es',broken=false,enabled=true,failMP4=fal
   stop(){
    this.state='inactive';
    queueMicrotask(()=>{
-    this.ondataavailable?.({data:new Blob(empty?[]:['clip'],{type:this.mimeType})});
+    let data='clip';
+    if(this.stream.getAudioTracks().length&&!omit)
+     data=this.mimeType.startsWith('video/mp4')?'hdlr\0\0\0\0\0\0\0\0soun':'A_OPUS';
+    this.ondataavailable?.({data:new Blob(empty?[]:[data],{type:this.mimeType})});
     this.onstop?.();
    });
   }
  }
  window.matchMedia=()=>({matches:mobile});
  window.AudioContext=class {
-  currentTime=2;
+  get currentTime(){return stall?2:2+time/1000}
   async resume(){resources.resumed=true}
-  async decodeAudioData(){if(broken)throw Error();return {duration:25}}
+  async decodeAudioData(){
+   if(broken)throw Error();
+   return {duration:25,sampleRate:1000,length:25000,numberOfChannels:channels.length,getChannelData:i=>channels[i]};
+  }
   createBufferSource(){return {
    connect:node=>audioLinks.push(node),
    start:(...values)=>starts.push(values),
@@ -128,6 +135,36 @@ test('Si el codificador MP4 falla, WebM conserva el audio disponible y la duraci
  assert.match(formats.at(-1),/vp8,opus/);
  assert.deepEqual(starts,[[2,21,4]]);
  clean();
+});
+
+test('El control de silencio se aplica solo al tramo elegido y acepta sonido en el segundo canal',async()=>{
+ const left=new Float32Array(25000).fill(.01);
+ const right=Float32Array.from(left,(_,i)=>i>=19000?Math.sin(i):0);
+ const quiet=setup({channels:[left,right]});
+ await assert.rejects(quiet.start({audioFile,startSeconds:4}),/silencio/);
+ assert.equal(quiet.frames.length,0);
+ quiet.clean();
+ const audible=setup({channels:[left,right]});
+ const result=audible.start({audioFile,startSeconds:5});
+ await flush();audible.advance(15000);
+ assert.equal((await result).type,'video/mp4');
+ audible.clean();
+});
+
+test('Una pista ausente, detenida o ignorada por el codificador no entrega un video mudo',async()=>{
+ const absent=setup({missing:true});
+ await assert.rejects(absent.start({audioFile}),/no grabó el audio/);
+ assert.equal(absent.resources.recorder,undefined);
+ absent.clean();
+ for(const config of [{stall:true},{omit:true},{omit:true,failMP4:true},{mute:true}]){
+  const {start,advance,tracks,clean}=setup({...config,language:'en'});
+  const result=start({audioFile});
+  await flush();
+  if(config.mute)tracks.find(t=>t.type==='audio').muted=true;
+  advance(15000);
+  await assert.rejects(result,/did not record audio/);
+  clean();
+ }
 });
 
 test('Cancelar durante la lectura o la animación libera todos los recursos',async()=>{

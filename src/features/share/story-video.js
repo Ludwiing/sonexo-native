@@ -1,5 +1,5 @@
 // La grabación se crea a petición del usuario. No se captura la pantalla,
-// el micrófono ni el reproductor. El único sonido procede del archivo elegido.
+// el micrófono ni el reproductor. Solo se mezcla el fragmento de la historia.
 const storyVideo=(()=>{
  const seconds=15,fps=24;
  function formats(sound){
@@ -12,12 +12,37 @@ const storyVideo=(()=>{
   return typeof MediaRecorder==='function'&&typeof HTMLCanvasElement!=='undefined'&&
    typeof HTMLCanvasElement.prototype.captureStream==='function'&&formats(false).length>0;
  }
+ // Comprobar solo el tramo que se exportará. Descontar la componente
+ // continua y descartar el ruido de cuantización por debajo de -80 dBFS.
+ function hasSignal(buffer,startSeconds){
+  const start=Math.floor(startSeconds*buffer.sampleRate);
+  const end=Math.min(buffer.length,start+seconds*buffer.sampleRate),n=end-start;
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+   const data=buffer.getChannelData(channel);
+   let sum=0,energy=0;
+   for(let i=start;i<end;i++){sum+=data[i];energy+=data[i]*data[i]}
+   if(energy/n-(sum/n)**2>1e-8)return true;
+  }
+  return false;
+ }
+ // El MIME que acepta MediaRecorder no garantiza que haya codificado el
+ // sonido. Buscar el identificador de audio de WebM o el handler de MP4
+ // en las cabeceras. Algunos MP4 guardan la caja moov al final.
+ async function audioTrackEncoded(video){
+  const limit=65536;
+  const header=await video.slice(0,limit).text();
+  if(video.type==='video/webm')return /A_(OPUS|VORBIS)/.test(header);
+  const handler=/hdlr.{8}soun/s;
+  return handler.test(header)||video.size>limit&&handler.test(await video.slice(-limit).text());
+ }
  function record({draw,audioFile,signal,onProgress,onDecoded,startSeconds=0}){
   return new Promise((resolve,reject)=>{
    const failed=()=>Error(tr('No se pudo grabar el video. Vuelve a intentarlo o usa la imagen.',
     'Could not record the video. Try again or use the image.'));
-   const badAudio=()=>Error(tr('No se pudo leer el audio. Elige otro archivo o crea el video sin sonido.',
-    'Could not read the audio. Choose another file or create a silent video.'));
+   const badAudio=()=>Error(tr('No se pudo leer el audio. Prueba otro archivo.',
+    'Could not read the audio. Try another file.'));
+   const missingAudio=()=>Error(tr('El navegador no grabó el audio. Vuelve a intentarlo con Sonexo abierto.',
+    'The browser did not record audio. Try again with Sonexo open.'));
    let canvas,stream,recorder,audio,source,output,frame,timer,done=false,stopping=false;
    const chunks=[];
    function finish(error,video){
@@ -67,6 +92,8 @@ const storyVideo=(()=>{
       if(done)return;
       if(!Number.isFinite(startSeconds)||startSeconds<0||startSeconds>=buffer.duration)
        return finish(Error(tr('El inicio debe estar dentro del audio.','Choose a start time within the audio file.')));
+      if(!hasSignal(buffer,startSeconds))return finish(Error(tr('El fragmento está en silencio. Elige otro tramo.',
+       'The clip is silent. Choose another section.')));
       onDecoded?.(buffer,startSeconds);
       output=audio.createMediaStreamDestination();
       source=audio.createBufferSource();source.buffer=buffer;
@@ -87,7 +114,12 @@ const storyVideo=(()=>{
     }
     paint(0);
     stream=canvas.captureStream(fps);
-    if(output)stream.addTrack(output.stream.getAudioTracks()[0]);
+    const track=output?.stream.getAudioTracks()[0];
+    if(output){
+     if(!track||!track.enabled||track.readyState!=='live')return finish(missingAudio());
+     stream.addTrack(track);
+     if(!stream.getAudioTracks().includes(track))return finish(missingAudio());
+    }
     // isTypeSupported no garantiza que el codificador acepte esta captura.
     for(const mimeType of formats(!!buffer)){
      try{
@@ -101,14 +133,21 @@ const storyVideo=(()=>{
     if(!recorder)return finish(failed());
     recorder.onerror=()=>finish(failed());
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    recorder.onstop=()=>{
+    recorder.onstop=async()=>{
      if(!stopping||!chunks.length)return finish(failed());
      const type=(chunks[0].type||recorder.mimeType).split(';')[0];
-     finish(null,new Blob(chunks,{type}));
+     const video=new Blob(chunks,{type});
+     if(track){
+      try{
+       if(!await audioTrackEncoded(video))return finish(missingAudio());
+      }catch{return finish(missingAudio())}
+     }
+     finish(null,video);
     };
     const start=performance.now();
+    const now=audio?.currentTime;
     if(buffer){
-     const gain=audio.createGain(),now=audio.currentTime;
+     const gain=audio.createGain();
      const duration=Math.min(seconds,buffer.duration-startSeconds);
      gain.gain.setValueAtTime(0,now);
      gain.gain.linearRampToValueAtTime(1,now+Math.min(.32,duration/3));
@@ -135,6 +174,8 @@ const storyVideo=(()=>{
     timer=setTimeout(()=>{
      stopping=true;
      cancelAnimationFrame(frame);
+     if(track&&(!track.enabled||track.muted||track.readyState!=='live'||audio.currentTime<=now))
+      return finish(missingAudio());
      timer=setTimeout(()=>finish(failed()),10000);
      try{recorder.stop();onProgress?.(1)}catch{finish(failed())}
     },seconds*1000);

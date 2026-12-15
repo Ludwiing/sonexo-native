@@ -3,6 +3,7 @@ import chart from './api/chart.js';
 import lyrics from './api/lyrics.js';
 import streams from './api/streams.js';
 import artists from './api/artists.js';
+import storyAudio from './api/story-audio.js';
 import preview from './api/preview.js';
 import search from './api/search.js';
 import musicKit from './api/musickit.js';
@@ -56,6 +57,7 @@ const server = createServer((req, res) => {
   if (path === '/api/lyrics') return lyrics(req, res);
   if (path === '/api/streams') return streams(req, res);
   if (path === '/api/artists') return artists(req, res);
+  if (path === '/api/story-audio') return storyAudio(req, res);
   if (path === '/api/preview') return preview(req, res);
   if (path === '/api/search') return search(req, res);
   if (path === '/api/musickit') return musicKit(req, res);

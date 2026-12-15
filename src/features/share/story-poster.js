@@ -68,7 +68,7 @@ const storyPoster=(()=>{
     scene.dispose();canvas.width=canvas.height=0;
    }
   }
-  render.scene=index=>makeScene(model,covers,brand,key,themes[index]);
+  render.scene=(index,credit)=>makeScene(model,covers,brand,key,themes[index],credit);
   return render;
  }
  function glow(ctx,x,y,r,color){
@@ -251,7 +251,7 @@ const storyPoster=(()=>{
  }
  // Preparar una sola vez los recortes, el polvo y los textos. El mapa
  // recalcula posiciones y curvas en cada fotograma, sin girar las carátulas.
- function makeScene(model,covers,brand,key,theme){
+ function makeScene(model,covers,brand,key,theme,credit){
   const sheets=[];
   function sheet(w,h=w){
    const canvas=document.createElement('canvas');
@@ -294,6 +294,11 @@ const storyPoster=(()=>{
   stars(base,theme,rand);
   glow(base,cx,cy,298,orbit?'#ed80134d':theme.accent+'42');
   lettering(base,model,brand,covers,theme);
+  if(credit==='incompetech'){
+   const song=orbit?model.soundtrack:model.center;
+   text(base,song.title+' · Kevin MacLeod (incompetech.com)',cx,1751,26,935,'#e2deec',600);
+   text(base,tr('Fragmento','Excerpt')+' · CC BY 4.0 · creativecommons.org/licenses/by/4.0/',cx,1786,24,935,'#cec8d8');
+  }
   const palette=orbit?'#ff879d':theme.light;
   const main=model.items.map((p,i)=>{
    const leader=p.lead,rad=leader?56:orbit?37:44;
@@ -308,9 +313,9 @@ const storyPoster=(()=>{
   const band=15/Math.max(1,model.highlights.length);
   function draw(ctx,t=0,animate=true){
    ctx.save();
-   // El sentido es el avance angular de los brazos desde dentro hacia fuera.
-   // Se gira en el disco antes de proyectar, nunca en el plano del lienzo.
-   const phase=t*(turn(510)-turn(275))/15;
+   // En Canvas el eje Y crece hacia abajo. La fase negativa gira el polvo
+   // y las portadas en sentido antihorario antes de proyectar el disco.
+   const phase=-t*(turn(510)-turn(275))/15;
    ctx.fillStyle='#050511';ctx.fillRect(0,0,1080,1920);
    ctx.save();
    ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,flatten);ctx.rotate(phase);

@@ -113,3 +113,28 @@ test('El modo privado, un bloqueo y la falta de cuota no interrumpen la grabaci�
  assert.equal(await api.set('',clip()),false);
  assert.equal(await api.set(api.key(song),new Blob(['test'])),false);
 });
+
+test('El catálogo de video recibe solo la edición solicitada y rechaza respuestas no musicales',async()=>{
+ const calls=[];
+ const url='/api/story-audio?artist=Sonexo&title=Helios&album=Luz+%26+Sol';
+ const track={...song,album:'Luz & Sol'};
+ const audio=new Blob(['fragment'],{type:'audio/mpeg'});
+ const responses=[new Response(audio,{headers:{'X-Sonexo-Credit':'incompetech'}}),
+  new Response(null,{status:204}),new Response('404',{status:404}),new Response('html'),
+  new Response(audio,{headers:{'X-Sonexo-Credit':'unknown'}}),new Response(new Blob([],{type:'audio/mpeg'}))];
+ const api=Function('fetch',source+'\nreturn storyAudio')((...args)=>{calls.push(args);return responses.shift()});
+ const signal=new AbortController().signal;
+ assert.equal(await api.preview({artist:'Sonexo'},signal),null);
+ assert.equal(calls.length,0);
+ const first=await api.preview(track,signal);
+ assert.equal(first.credit,'incompetech');
+ assert.equal(await first.blob.text(),'fragment');
+ assert.equal(await api.preview(track,signal),null);
+ for(let i=0;i<4;i++)await assert.rejects(api.preview(track,signal));
+ for(const [path,options] of calls){
+  assert.equal(path,url);
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.signal,signal);
+  assert.equal(options.redirect,'error');
+ }
+});

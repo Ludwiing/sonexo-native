@@ -166,9 +166,11 @@ const fullMap=()=>{
  return {...galaxy,items,branches,highlights:items.slice(0,3)};
 };
 
-test('El disco inclinado, sus canciones y sus ramas giran en el sentido de la espiral',async()=>{
+for(const kind of ['galaxy','orbit'])test(`${kind}: el disco, las canciones y las ramas giran en sentido antihorario`,async()=>{
  const {api,frame}=setup();
- const model=fullMap(),render=await api.prepare(model),scene=render.scene(2);
+ const model={...fullMap(),kind};
+ if(kind==='orbit')model.center=null;
+ const render=await api.prepare(model),scene=render.scene(2);
  let last;
  for(const t of [0,1,4,7.5,12,14.99]){
   const f=frame(scene,t,t!==0);
@@ -179,14 +181,18 @@ test('El disco inclinado, sus canciones y sus ramas giran en el sentido de la es
    const tile=f.tiles.get(spriteUrl(p,size));
    const dx=tile.x-540,dy=tile.y-854;
    const x=dx*Math.cos(tilt)+dy*Math.sin(tilt),y=(dy*Math.cos(tilt)-dx*Math.sin(tilt))/flatten;
-   return {angle:Math.atan2(y,x),r:Math.hypot(x,y)};
+   return {angle:Math.atan2(y,x),r:Math.hypot(x,y),dx,dy};
   }
   const parent=polar(model.items[0],256),child=polar(model.branches[0][0],160);
   assert(parent.r>270&&parent.r<310&&child.r>400&&child.r<430);
   assert(child.angle>parent.angle);
   if(last){
-   assert(phase>last.phase&&parent.angle>last.parent.angle&&child.angle>last.child.angle);
-   assert(Math.abs((parent.angle-last.parent.angle)-(phase-last.phase))<.065);
+   assert(phase<last.phase);
+   for(const [prev,next] of [[last.parent,parent],[last.child,child]]){
+    // Medir el giro visible alrededor del centro en coordenadas de pantalla.
+    assert(prev.dx*next.dy-prev.dy*next.dx<0);
+    assert(Math.abs((next.angle-prev.angle)-(phase-last.phase))<.065);
+   }
   }
   last={parent,child,phase};
   const visible=[...f.tiles.values()].filter(tile=>tile.opacity>.12&&tile.x>=0&&tile.x<=1080);
