@@ -27,7 +27,7 @@ test('El centro del mapa solo tiene un indicador de origen junto a Play',()=>{
  assert.doesNotMatch(box(item(track.a),-1,150,200,90,70),/playYouTube/);
 });
 
-function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=false}={}){
+function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=false,mobile=false}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];
  const $=id=>nodes[id]??={hidden:true,setAttribute(k,v){this[k]=String(v)},style:{removeProperty(key){delete this[key]}},
   offsetWidth:202,offsetHeight:240,classList:{toggle(k,v){this[k]=v},add(k){this[k]=true},remove(k){this[k]=false}},focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
@@ -47,10 +47,14 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   ready(){this.events.onReady({target:this})}
  }
  const window={YT:{Player},innerHeight:844,addEventListener(){},removeEventListener(){}},overlay={hidden:true};
+ if(mobile){
+  window.innerWidth=390;
+  window.matchMedia=()=>({matches:false});
+ }
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  $,clean,ic:key=>key,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
@@ -465,8 +469,8 @@ test('El visor se libera al abandonar el relevo y se sustituye si el SDK no acep
  }
 });
 
-test('Cerrar un panel durante la preparación reanuda el inicio pendiente y detenerlo libera los observadores',async()=>{
- const {api,callbacks,players,window,overlay,timers}=setup();
+for(const mobile of [false,true])test('Cerrar un panel reanuda el inicio pendiente en '+(mobile?'móvil':'escritorio'),async()=>{
+ const {api,callbacks,players,window,overlay,timers}=setup({mobile});
  let panel;
  window.MutationObserver=class{
   constructor(fn){panel=fn}observe(){}disconnect(){panel=null}
@@ -863,10 +867,34 @@ test('El catálogo integrado reconoce Moves incluso cuando el servicio de búsqu
  api.stop();
 });
 
-test('Minimizar y maximizar mantienen el mismo iframe, reloj y sonido sin enviar órdenes al SDK',async()=>{
+test('En móvil el video empieza en la portada y conserva el tamaño elegido al cambiar de pista',async()=>{
+ const {api,callbacks,players,$,document}=setup({mobile:true});
+ const dock=$('youtubeDock'),expand=$('youtubeMaximize');
+ await api.play(track,callbacks);
+ assert.equal(dock.classList.inPlayer,true);
+ assert.equal(expand.hidden,false);
+ assert.equal(expand['aria-label'],'Ampliar video');
+ assert.equal(document.activeElement,undefined);
+ const [p]=players;
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ expand.onclick();
+ const next={artist:'Drake',title:"God's Plan",t:"God's Plan",a:{}};
+ await api.play(next,callbacks);
+ assert.equal(dock.classList.inPlayer,false);
+ assert.equal(expand.hidden,true);
+ assert.equal(players.length,1);
+ assert.deepEqual(p.calls.at(-1),['load','xpVfcZ0ZcFM']);
+ api.stop();
+ await api.play(track,callbacks);
+ assert.equal(dock.classList.inPlayer,true);
+ assert.equal(expand.hidden,false);
+ api.stop();
+});
+
+test('Minimizar y ampliar mantienen el mismo iframe, reloj y sonido sin enviar órdenes al SDK',async()=>{
  for(const muted of [false,true]){
-  const {api,callbacks,players,$,document,events,timers,window}=setup();
-  window.innerWidth=390;
+  const {api,callbacks,players,$,document,events,timers}=setup({mobile:true});
   await api.play(track,callbacks);
   const [p]=players;
   let silent=false,t=60;
@@ -875,10 +903,14 @@ test('Minimizar y maximizar mantienen el mismo iframe, reloj y sonido sin enviar
   p.ready();p.state(1);silent=muted;
   const [tick]=timers;tick();
   const calls=[...p.calls];
+  $('youtubeMaximize').onclick();
+  assert.equal(api.floating,false);
   $('youtubeSize').onclick();
   assert.equal(api.floating,true);
   assert.equal($('youtubeDock').hidden,false);
   assert.equal($('youtubeDock').classList.floating,true);
+  assert.equal($('youtubeDock').classList.inPlayer,true);
+  assert.equal($('youtubeDock').style.transform,undefined);
   assert.equal($('youtubeMaximize').hidden,false);
   assert.equal(document.activeElement,$('youtubeMaximize'));
   assert(timers.has(tick));
@@ -887,6 +919,7 @@ test('Minimizar y maximizar mantienen el mismo iframe, reloj y sonido sin enviar
   assert.equal($('videoClock').textContent,'1:14');
   $('youtubeMaximize').onclick();
   assert.equal(api.floating,false);
+  assert.equal($('youtubeDock').classList.inPlayer,false);
   assert.equal($('youtubeMaximize').hidden,true);
   assert.equal(document.activeElement,$('youtubeSize'));
   assert.equal(players.length,1);

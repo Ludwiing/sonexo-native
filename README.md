@@ -491,9 +491,11 @@ Si hay resultados, se inicia el primer video disponible, incluso si el título o
 
 En escritorio, YouTube ocupa el lado izquierdo del reproductor en lugar de la portada. **Separar video** abre una ventana flotante que puedes mover con el asa. **Acoplar al reproductor** devuelve el video a la barra. Ambos modos conservan el mismo visor, su posición de reproducción y los [200 × 200 píxeles mínimos](https://developers.google.com/youtube/iframe_api_reference#Requirements).
 
-En móvil, el video aparece separado de la barra y los servicios se identifican por sus íconos. En escritorio, **Letra** abre una ventana que puedes arrastrar por el título. Cuando separas el video, la letra se une a él y ambos se mueven juntos. Se cierra con la X, con Escape o al volver a pulsar el botón. Abrir otros paneles minimiza temporalmente el video sin volver a cargarlo.
+En móvil, el video sustituye a la portada al iniciar la reproducción. Pulsa **Ampliar** debajo del video para verlo en grande y acceder a las demás opciones. Pulsa **Minimizar video** para devolverlo a la barra. Cambiar de tamaño conserva el avance y el volumen. Al cerrar un panel temporal, el visor recupera su posición.
 
-Al cambiar de aplicación, Sonexo pausa el video según las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) e intenta reanudarlo al volver. Para continuar en YouTube pulsa **Segundo plano ↗** en el visor grande o **↗** junto al reloj en la miniatura.
+En escritorio, **Letra** abre una ventana que puedes arrastrar por el título. Cuando separas el video, la letra se une a él y ambos se mueven juntos. Se cierra con la X, con Escape o al volver a pulsar el botón.
+
+Al cambiar de aplicación, Sonexo pausa el video según las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) e intenta reanudarlo al volver. Para continuar en YouTube, amplía el video y pulsa **Segundo plano ↗** o el enlace junto al reloj.
 
 Antes de bloquear el teléfono o salir, toca el enlace **YouTube ↗** junto al reloj. El enlace lleva el identificador del video y el tiempo transcurrido en segundos. Una web que ya está suspendida no puede lanzar otra aplicación de forma fiable. Si el navegador avisó antes de ocultarse, **Tu música** ofrece el último punto guardado.
 

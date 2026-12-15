@@ -5,7 +5,7 @@ const floatingVideo=(()=>{
  const positions=new Map();
  const desktop=window.matchMedia?.('(min-width:681px) and (min-height:501px)');
  const reader=$('lyricDock'),transport=$('transportDock');
- let detached=false,free=false,sizing=null;
+ let detached=false,inPlayer=false,free=false,sizing=null;
  const sizes=new Map();
  function fitSize(width,height,paired){
   const view=window.visualViewport;
@@ -69,7 +69,7 @@ const floatingVideo=(()=>{
   if(!desktop)return;
   for(const [id,title,icon] of [
    ['youtubeSize',desktop.matches?tr('Separar video','Pop out video'):tr('Minimizar video','Minimize video'),desktop.matches?'detach':'shrink'],
-   ['youtubeMaximize',desktop.matches?tr('Acoplar al reproductor','Dock in player'):tr('Maximizar video','Maximize video'),desktop.matches?'shrink':'full']
+   ['youtubeMaximize',desktop.matches?tr('Acoplar al reproductor','Dock in player'):tr('Ampliar video','Expand video'),desktop.matches?'shrink':'full']
   ]){
    const button=$(id);
    button.title=title;button.setAttribute('aria-label',title);button.innerHTML=ic(icon);
@@ -77,8 +77,12 @@ const floatingVideo=(()=>{
  }
  function layout(){
   detached=!!(desktop?.matches&&active&&!temporary);
+  // En el teléfono la miniatura ocupa el lugar de la portada. Al abrir
+  // un panel temporal el visor sale de la barra para seguir visible.
+  inPlayer=!!(transport&&desktop&&!desktop.matches&&active&&!temporary);
   dock.classList.toggle('detached',detached);
   dock.classList.toggle('floating',active&&!detached);
+  dock.classList.toggle('inPlayer',inPlayer);
   if(!desktop)return;
   free=desktop.matches&&!active&&!reader.hidden&&(dock.hidden||!!$('youtubeFrame').querySelector('iframe'));
   reader.classList.toggle('freeLyrics',free);
@@ -87,30 +91,22 @@ const floatingVideo=(()=>{
   const grip=$('lyricDrag');
   if(grip)grip.disabled=!(free||detached);
   if(!free)reader.style.removeProperty('transform');
-  if(detached||free)dock.style.removeProperty('transform');
-  if(!detached&&group&&!group.offsetWidth)group.style.removeProperty('transform');
+  if(detached||free||inPlayer)dock.style.removeProperty('transform');
+  if(!detached&&group?.style.transform&&!group.offsetWidth)group.style.removeProperty('transform');
  }
  // En horizontal estrecho el video ocupa su propia celda, separado de la barra.
  function surface(){
   if(free)return reader;
   return detached||(!active&&group?.offsetWidth)?group:dock;
  }
- const mode=(el=surface())=>free?'lyrics':detached?'detached':active?'mini':el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
+ const mode=(el=surface())=>temporary?'panel':free?'lyrics':detached?'detached':active?'mini':el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
  function bounds(){
   const el=surface(),viewport=window.visualViewport;
   const styles=getComputedStyle(el);
   const inset=side=>Math.max(4,parseFloat(styles.getPropertyValue('--safe-'+side))||0);
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
-  const x=left+inset('left');
-  let y=top+inset('top');
-  // Medir solo al iniciar un gesto o cambiar de tamaño, nunca por cuadro.
-  const map=active&&!temporary&&window.innerWidth<=680&&window.innerHeight>window.innerWidth?
-   $('stage')?.parentElement?.getBoundingClientRect?.():null;
+  const x=left+inset('left'),y=top+inset('top');
   let bottom=top+(viewport?.height??window.innerHeight)-inset('bottom');
-  if(map&&map.height>=el.offsetHeight){
-   y=Math.max(y,map.top);
-   bottom=Math.min(bottom,map.bottom);
-  }
   let right=left+(viewport?.width??window.innerWidth)-inset('right');
   if(active&&!temporary&&window.innerHeight<=500&&window.innerWidth>window.innerHeight){
    const reader=$('lyricDock');
@@ -128,41 +124,24 @@ const floatingVideo=(()=>{
   const origin=free&&styles.position==='absolute'?transport.getBoundingClientRect():null;
   const baseX=origin?origin.left+transport.clientLeft:relative?el.offsetLeft:0;
   const baseY=origin?origin.top+transport.clientTop:relative?el.offsetTop:0;
-  return {el,x,y,width,height,baseX,baseY,map,miniW:el.offsetWidth,miniH:el.offsetHeight};
- }
- function clearOffset(){
-  const style=$('stage')?.style;
-  style?.removeProperty('--mini-x');style?.removeProperty('--mini-y');
+  return {el,x,y,width,height,baseX,baseY,miniW:el.offsetWidth,miniH:el.offsetHeight};
  }
  function place(area,point){
   const {el,x,y,width,height,baseX,baseY}=area;
   const left=Math.round(x+width*point.x-baseX),top=Math.round(y+height*point.y-baseY);
   el.style.transform='translate3d('+left+'px,'+top+'px,0)';
-  if(!area.map||drag?.moved)return;
-  // Dejar libre el centro al aparcar la miniatura. Un arrastre libre no
-  // desplaza la cámara ni cambia el zoom elegido por el oyente.
-  const map=area.map,style=$('stage').style;
-  const edge=point.x<.12||point.x>.88;
-  const gap=map.height-area.miniH;
-  const below=top-map.top<20&&gap>185;
-  const above=map.bottom-top-area.miniH<20&&gap>185;
-  const dx=edge&&!below&&!above?Math.round((point.x<.5?1:-1)*(area.miniW+14)/2):0;
-  const dy=below?Math.round(area.miniH/2):above?-Math.round(area.miniH/2):0;
-  style.setProperty('--mini-x',dx+'px');
-  style.setProperty('--mini-y',dy+'px');
  }
  function move(area,left,top){
   const point={x:area.width?limit((left-area.x)/area.width,0,1):0,
    y:area.height?limit((top-area.y)/area.height,0,1):0};
   positions.set(mode(area.el),point);
-  temporary=false;
   place(area,point);
  }
  // La miniatura nace fuera de los controles. Una posición elegida
  // a mano conserva la libertad de movimiento sobre toda la ventana.
  function defaultMini(area){
   const left=area.x+area.width-8;
-  let top=area.map?area.y+6:window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
+  let top=window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
   const bar=$('player')?.getBoundingClientRect?.();
   if(bar?.width&&bar.right>left-8&&bar.bottom>top){
    top=Math.min(top,bar.top-area.el.offsetHeight-12);
@@ -170,22 +149,28 @@ const floatingVideo=(()=>{
   move(area,left,Math.max(area.y,top));
   positions.delete('mini');
  }
+ function positionSurface(opening=false){
+  // Sin posición guardada, la ventana separada ya tiene su lugar en CSS.
+  if(detached&&!positions.has('detached')){
+   group.style.removeProperty('transform');
+   return;
+  }
+  const area=bounds(),point=positions.get(mode(area.el));
+  if(area.el===group)dock.style.removeProperty('transform');
+  if(temporary&&opening)move(area,area.x,area.y);
+  else if(point)place(area,point);
+  else if(free)place(area,{x:Math.max(0,1-16/Math.max(1,area.width)),y:Math.min(1,80/Math.max(1,area.height))});
+  else if(active)defaultMini(area);
+  else area.el.style.removeProperty('transform');
+ }
  function resize(){
   if(sizing||layoutFrame||dock.hidden&&reader?.hidden&&!free)return;
   layoutFrame=requestAnimationFrame(()=>{
    layoutFrame=0;
    if(sizing)return;
    cancel();layout();
-   if(dock.hidden&&!free)return;
-   const area=bounds();
-   if(!area.map)clearOffset();
-   const point=temporary?{x:0,y:0}:positions.get(mode());
-   if(area.el===group)dock.style.removeProperty('transform');
-   if(point)place(area,point);
-   else if(free)place(area,{x:Math.max(0,1-16/Math.max(1,area.width)),y:Math.min(1,80/Math.max(1,area.height))});
-   else if(detached)group.style.removeProperty('transform');
-   else if(active)defaultMini(area);
-   else area.el.style.removeProperty('transform');
+   if(inPlayer||dock.hidden&&!free)return;
+   positionSurface();
   });
  }
  function cancel(){
@@ -262,9 +247,8 @@ const floatingVideo=(()=>{
   window.visualViewport?.[method]('scroll',resize);
  }
  function set(on,transient=false){
-  if(on===active)return;
+  if(on===active&&temporary===(on&&transient))return;
   active=on;temporary=on&&transient;
-  clearOffset();
   cancel();
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=0;
@@ -272,17 +256,24 @@ const floatingVideo=(()=>{
   restore.hidden=!on;
   dock.style.removeProperty('transform');
   if(!group)listen(on);
-  if(on){
-   const area=bounds();
-   if(temporary)place(area,{x:0,y:0});
-   else if(positions.has(mode()))place(area,positions.get(mode()));
-   else if(detached)group.style.removeProperty('transform');
-   else defaultMini(area);
-  }else if(free)resize();
-  else if(group&&positions.has(mode()))place(bounds(),positions.get(mode()));
+  if(inPlayer)return;
+  if(on)positionSurface(true);
+  else if(free)resize();
+  else if(group&&positions.has(mode()))positionSurface();
+ }
+ function show(){
+  // Solo elegir el tamaño al abrir el visor. Los cambios de pista,
+  // reintentos y transiciones a pantalla completa conservan la elección.
+  if(dock.hidden&&desktop&&!desktop.matches)set(true);
+  dock.hidden=false;
  }
  labels();
- desktop?.addEventListener?.('change',()=>{labels();resize()});
+ desktop?.addEventListener?.('change',()=>{
+  labels();
+  // El modo acoplado corresponde a botones distintos en cada interfaz.
+  if(!temporary&&!dock.hidden&&$('youtubeFrame').querySelector('iframe'))set(!desktop.matches);
+  resize();
+ });
  if(group){
   listen(true);
   // Una letra larga y una rotación del dispositivo cambian los límites.
@@ -295,5 +286,6 @@ const floatingVideo=(()=>{
    if(desktop&&transport)observer.observe(transport);
   }
  }
- return {set,switchSide,bindLyrics,resize,labels,get active(){return active}};
+ return {show,set,switchSide,bindLyrics,resize,labels,
+  get active(){return active},get inPlayer(){return inPlayer}};
 })();

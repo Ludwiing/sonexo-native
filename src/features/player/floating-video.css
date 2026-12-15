@@ -242,5 +242,4 @@
     #youtubeDock:not(.floating) .videoTools #youtubeOpen { font-size: 12px }
     #youtubeDock:not(.floating) .videoTools #youtubeReplace { font-size: 0; width: 32px }
   }
-  #stage { translate: var(--mini-x,0px) var(--mini-y,0px) }
 }

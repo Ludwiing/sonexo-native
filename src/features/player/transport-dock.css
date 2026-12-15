@@ -16,8 +16,12 @@
   }
   & #playerArt .art { width: 100%; height: 100%; border-radius: 13px }
   @media (max-width:680px), (max-height:500px) {
-    --cover-size: clamp(66px, 22vw, 90px);
+    --cover-size: var(--mobile-cover);
+    min-height: calc(var(--cover-size) + 18px);
     padding: 8px 8px 8px calc(var(--cover-size) + 16px);
+    & #playerMain #playerArt {
+      top: 50%; bottom: auto; height: var(--cover-size); transform: translateY(-50%);
+    }
   }
 }
 
@@ -88,6 +92,100 @@
   position: absolute;
 }
 }
+/* En móvil, el video y su botón ocupan juntos el cuadrado de la portada.
+   La vista interna conserva la proporción 16:9 y sus controles nativos. */
+@media (max-width:680px), (max-height:500px) {
+  body {
+    --video-width: 360px;
+    --video-scale: .25;
+    --mobile-cover: calc(var(--video-width) * var(--video-scale));
+    @media (max-width:374px) { --video-scale: .225 }
+  }
+  #transportDock #youtubeDock.floating {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    width: var(--mobile-cover);
+    height: var(--mobile-cover);
+    border: none;
+    border-radius: 13px;
+    & #youtubeFrame {
+      grid-row: 1;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+    }
+    & #youtubeFrame iframe {
+      position: absolute;
+      inset: 0;
+      width: var(--video-width);
+      height: calc(var(--video-width) * 9 / 16);
+      transform-origin: top left;
+      transform: scale(var(--video-scale));
+    }
+    & .videoTools {
+      grid-row: 2;
+      min-height: 0;
+      height: auto;
+      padding: 0;
+      background: #ffffff0e;
+    }
+    & .videoTools :is(#videoClock,#youtubePip,#youtubeOpen,#youtubeClose) { display: none }
+    & .videoTools :is(#youtubeSound,#youtubeMaximize,#youtubeDrag) {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border-radius: 10px;
+      gap: 5px;
+    }
+    & #youtubeMaximize .ic { width: 17px; height: 17px }
+    & #youtubeDrag { padding: 0; justify-content: center }
+    &:is(.inPlayer,:has(#youtubeSound:not([hidden]))) #youtubeDrag { display: none }
+    &.inPlayer #youtubeSound[hidden] ~ #youtubeMaximize::after {
+      content: 'Ampliar';
+      font-size: 12px;
+      font-weight: 600;
+    }
+    &.inPlayer #youtubeSound[hidden] ~ #youtubeMaximize:lang(en)::after { content: 'Expand' }
+  }
+}
+
+/* Compartir la celda de la barra sin mover el iframe de mediaDock.
+   Con un panel abierto la miniatura sale de la celda y conserva su tamaño. */
+#transportDock:has(#youtubeDock.inPlayer:not([hidden])) {
+  --bar-width: var(--player-width, min(570px, 100% - 10px));
+  & #youtubeDock.floating.inPlayer {
+    grid-area: player;
+    place-self: center start;
+    position: relative;
+    inset: auto;
+    margin: 0 0 4px calc((100% - var(--bar-width)) / 2 + 9px);
+    z-index: 18;
+    background: transparent;
+    box-shadow: none;
+  }
+  & #player.withSong {
+    width: var(--bar-width);
+    margin: 0 0 4px;
+    min-height: calc(var(--mobile-cover) + 18px);
+    padding: 8px 8px 8px calc(var(--mobile-cover) + 16px);
+    row-gap: 4px;
+    & #playerMain #playerArt { display: none }
+    & #playerTools #musicServices { left: auto; right: 0; transform: none }
+    @container transport (max-width:285px) {
+      & #playerMain:has(#nextAudio:not([hidden])) {
+        flex-wrap: wrap;
+        justify-content: space-evenly;
+        & .playing { flex-basis: 100% }
+      }
+    }
+  }
+  @media (min-width:681px) and (max-height:500px) and (pointer:fine) {
+    & #player.withSong, & #youtubeDock.floating.inPlayer { position: fixed; inset: auto 0 6px; margin-block: 0; transform: none }
+    & #player.withSong { margin-inline: auto }
+    & #youtubeDock.floating.inPlayer { bottom: 15px }
+  }
+}
+
 #lyricDrag {
   display: flex; flex: 1; min-width: 0; align-items: center; gap: 9px;
   text-align: left; color: inherit; padding: 0; min-height: 36px;

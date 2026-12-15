@@ -93,15 +93,6 @@
   }
 }
 
-/* En horizontal, liberar la parte superior del transporte al aparcar el video. */
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-  body:has(#youtubeDock.floating:not([hidden])):has(#lyricDock:not([hidden])) #player {
-    padding-block: 3px;
-    gap: 0;
-  }
-  #mediaDock:has(#youtubeDock.floating:not([hidden])):has(#lyricDock:not([hidden])) + #player #by { display: none }
-  #mediaDock:has(#youtubeDock.floating:not([hidden])):has(#lyricDock:not([hidden])) + #player #playerMain { min-height: 38px }
-}
 @media (orientation:portrait) and (max-width:680px) {
   @container (max-height: 75px) {
     main #stage { overflow: hidden }

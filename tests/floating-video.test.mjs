@@ -21,7 +21,10 @@ function setup(expanded=false,bar=null,desktop=false){
  const nodes={player:bar,youtubeDock:dock,youtubeDrag:handle,youtubeMaximize:{hidden:true}};
  if(expanded)nodes.mediaDock={...dock,offsetWidth:390,offsetHeight:470,style:{...dock.style,transform:"translate3d(600px,200px,0)"}};
  if(desktop){
-  window.matchMedia=()=>({matches:true});
+  const layout={matches:desktop===true,addEventListener:(name,fn)=>events.set(name,fn)};
+  window.matchMedia=()=>layout;
+  nodes.transportDock={};
+  nodes.stage={style:{...dock.style}};
   nodes.youtubeSize={setAttribute(){}};
   nodes.youtubeMaximize.setAttribute=()=>{};
   nodes.youtubeFrame={querySelector:()=>({})};
@@ -137,4 +140,61 @@ test('Letra y video guardan dimensiones independientes, limitadas a la pantalla'
  corner.ondblclick();flush();
  assert.equal(reader.style.width,undefined);
  assert.equal(reader.style.height,undefined);
+});
+
+test('Minimizar en móvil acopla el visor a la izquierda sin desplazar el mapa y conserva la letra al girar',()=>{
+ const {api,classes,dock,window,nodes,frames,events}=setup(true,null,'phone');
+ const flush=()=>{for(const fn of frames)fn();frames.clear()};
+ const rotate=(width,height)=>{
+  Object.assign(window,{innerWidth:width,innerHeight:height});
+  const media=window.matchMedia(),matches=width>680&&height>500;
+  if(media.matches!==matches){
+   media.matches=matches;
+   events.get('change')();
+  }
+  events.get('resize')();flush();
+ };
+ nodes.mediaDock.offsetWidth=0;
+ Object.defineProperty(nodes.stage,'style',{get:()=>assert.fail('La miniatura no debe desplazar el mapa')});
+ nodes.lyricDock.hidden=false;
+ rotate(390,844);
+ api.set(true);
+ for(const [w,h] of [[390,844],[844,390],[320,568]]){
+  rotate(w,h);
+  assert(api.inPlayer&&api.active&&classes.has('inPlayer'));
+  assert(!classes.has('detached'));
+  assert.equal(dock.style.transform,undefined);
+  assert.equal(nodes.mediaDock.style.transform,undefined);
+  assert.equal(nodes.lyricDock.classList.freeLyrics,false);
+  assert.equal(nodes.youtubeMaximize.hidden,false);
+ }
+ rotate(1200,900);
+ assert(!api.active&&!api.inPlayer&&!classes.has('detached'));
+ assert.equal(nodes.youtubeSize.title,'Separar video');
+ rotate(390,844);
+ assert(api.inPlayer&&!classes.has('detached'));
+ assert.equal(nodes.youtubeMaximize.title,'Ampliar video');
+ api.set(false);
+ assert(!api.active&&!api.inPlayer&&!classes.has('inPlayer'));
+ assert(nodes.youtubeMaximize.hidden);
+});
+
+test('Un panel temporal deja arrastrar el video y lo devuelve a la barra del teléfono al cerrar',()=>{
+ const {api,classes,dock,window,nodes,handle,point,frames,where}=setup(true,null,'phone');
+ Object.assign(window,{innerWidth:390,innerHeight:844});
+ nodes.mediaDock.offsetWidth=0;
+ api.set(true);
+ api.set(true,true);
+ assert(api.active&&!api.inPlayer&&classes.has('floating'));
+ assert.match(dock.style.transform,/translate3d/);
+ handle.onpointerdown(point(20,54));
+ handle.onpointerup(point(100,84));
+ for(const fn of frames)fn();
+ assert(!api.inPlayer);
+ assert.deepEqual(where(),{left:84,top:74});
+ api.set(true);
+ assert(api.inPlayer&&classes.has('inPlayer'));
+ assert.equal(dock.style.transform,undefined);
+ api.set(true,true);
+ assert.deepEqual(where(),{left:4,top:44});
 });

@@ -382,7 +382,8 @@ const youtubePlayback=(()=>{
  }
  function visible(run=current){
   if(nativePip(run))return true;
-  if(!run?.frame||document.hidden||(!floatingVideo.active&&!overlay.hidden)||$('youtubeDock').hidden)return false;
+  if(!run?.frame||document.hidden||$('youtubeDock').hidden)return false;
+  if(!overlay.hidden&&(!floatingVideo.active||floatingVideo.inPlayer))return false;
   const rect=run.frame.getBoundingClientRect?.();
   if(!rect)return true;
   const w=Math.min(rect.right,window.innerWidth)-Math.max(rect.left,0);
@@ -542,7 +543,7 @@ const youtubePlayback=(()=>{
     frame.allowFullscreen=true;
     $('youtubeFrame').replaceChildren(frame);
    }
-   $('youtubeDock').hidden=false;
+   floatingVideo.show();
    run.second=null;
    $('videoClock').textContent=Math.floor(start/60)+':'+String(start%60).padStart(2,'0');
    $('youtubeOpen').textContent='YouTube ↗';

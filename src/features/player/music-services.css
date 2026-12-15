@@ -188,19 +188,17 @@
 .videoSelection .optionCount { margin: 0; padding: 6px 0; font-size: .85rem; color: #bbbcc6 }
 @media (max-height: 420px) and (orientation:landscape) {
   #player:has(:is(#spotifyFrame,#soundcloudFrame):not([hidden])) { max-height: 55dvh; overflow: auto }
-  /* Si el alto no permite apilar ambas superficies, dejar un hueco al lado. */
-  body:has(#youtubeDock.floating:not([hidden])):has(#lyricDock[hidden]) #player {
-    width: min(570px,100% - 224px);
-    justify-self: start;
-    margin-left: 5px;
-  }
 }
 
 @media (max-width:680px) and (orientation:portrait) {
-  body:has(#youtubeDock.floating:not([hidden])) #panel { max-height: calc(100dvh - 252px - env(safe-area-inset-top)) }
+  body:has(#youtubeDock.floating:not([hidden])) #panel {
+    max-height: calc(100dvh - var(--mobile-cover) - 12px - env(safe-area-inset-top));
+  }
 }
 @media (max-width:680px) and (orientation:landscape), (pointer:coarse) and (max-height:500px) {
-  body:has(#youtubeDock.floating:not([hidden])) #panel { width: min(440px, 100vw - 216px - env(safe-area-inset-left)) }
+  body:has(#youtubeDock.floating:not([hidden])) #panel {
+    width: min(440px, 100vw - var(--mobile-cover) - 12px - env(safe-area-inset-left));
+  }
 }
 @container (max-width:409px) {
   #activeSource[data-service=preview], #activeSource[data-service=apple] { padding: 0; width: var(--touch,37px) }
