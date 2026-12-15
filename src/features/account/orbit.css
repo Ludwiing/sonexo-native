@@ -94,6 +94,7 @@
   max-width: min(132px,25vw); text-shadow: 0 1px 3px #000,0 0 6px #000;
 }
 .above .orbitLabel { top: auto; bottom: calc(100% + 7px) }
+.orbitEntity .orbitLabel { transform: translateX(var(--label-shift,0)) }
 .quietLabel:not(:hover,:focus-visible,.sounding) .orbitLabel { display: none }
 .orbitList .art { flex: none; width: 44px; border-radius: 50% }
 .orbitList .libraryRow button:first-child { text-align: left }
@@ -111,6 +112,10 @@
   .orbitLabel { font-size: 11px }
 }
 @media (max-width:385px) {
+  #orbit .orbitModes button { padding-inline: 5px; gap: 3px }
+  #orbit .orbitBar { padding-inline: 9px 3px; gap: 1px }
+}
+@media (max-width:344px) {
   #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
 }
 .googleSignIn { min-height: 40px; display: grid; justify-content: center; color: var(--muted); font-size: 14px }

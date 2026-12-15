@@ -62,3 +62,41 @@ test('El límite de actividad ocasional conserva todos los likes y canciones fre
  assert.equal(profile.orbit.length,162);
  assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),songs.slice(0,2));
 });
+
+async function session(storage,profile,requests){
+ const handlers={};
+ const sessionStorage={setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k),getItem:k=>storage.get(k)||null};
+ const target={addEventListener:(name,fn)=>handlers[name]=fn,getElementById:()=>null};
+ const fetch=async(_,options)=>{
+  const data=JSON.parse(options.body);
+  if(data.action==='read')return Response.json(profile);
+  requests.push(data);
+  assert.equal(data.batchKey,profile.batchKey);
+  for(const e of data.events)applyOrbit(profile,e);
+  return Response.json({orbit:profile.orbit});
+ };
+ const make=spanishModule('window','document','localStorage','sessionStorage','location','fetch',
+  'applyOrbit','setTimeout','return (async()=>{'+read('features/account/session.js')+'; return profileSession})()');
+ return make(target,target,{getItem:()=>1},sessionStorage,{hash:''},fetch,applyOrbit,()=>0);
+}
+test('Las interacciones rápidas sobreviven a una recarga sin duplicar escuchas ni cruzar sesiones',async()=>{
+ const storage=new Map(),requests=[],profile={name:'qa',batchKey:'session-1',orbitIds:[]};
+ const first=await session(storage,profile,requests);
+ for(let i=0;i<6;i++)first.record(event(i));
+ first.record(event(0,'play'));
+ assert.equal(first.orbit.length,6);
+ assert.equal(requests.length,0);
+ const pending=new Map(storage);
+ const reloaded=await session(storage,profile,requests);
+ assert.deepEqual(reloaded.orbit,first.orbit);
+ assert.ok(await reloaded.flush());
+ assert.equal(requests.length,1);
+ assert.equal(requests[0].events.length,7);
+ assert.equal(storage.size,0);
+ const after=await session(new Map(pending),profile,requests);
+ assert.equal(after.orbit[0].plays,1);
+ assert.ok(await after.flush());
+ const other=await session(pending,{...profile,batchKey:'session-2',orbit:[],orbitIds:[]},requests);
+ assert.deepEqual(other.orbit,[]);
+ assert.equal(requests.length,1);
+});

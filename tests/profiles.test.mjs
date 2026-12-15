@@ -87,3 +87,27 @@ test('Mi Órbita se sincroniza entre sesiones sin reemplazar preferencias ni mez
  assert.equal(body.preferences.language,'es');
  assert.deepEqual(body.orbit,[{track:event.track,key:event.key,plays:1,searches:0,liked:true}]);
 });
+
+test('Un lote de corazones se confirma completo, solo una vez y en la sesión que lo creó',async()=>{
+ const {post,users}=setup();
+ const auth={name:'lote',password:'example passphrase'};
+ const {cookie}=await post({action:'register',...auth});
+ const {body:{batchKey}}=await post({action:'read'},cookie);
+ assert.ok(batchKey);
+ const events=Array.from({length:6},(_,i)=>({
+  kind:'like',liked:true,id:crypto.randomUUID(),track:['1','Tema '+i],key:'key'+i
+ }));
+ events.push({...events[0],kind:'play',id:crypto.randomUUID()});
+ const batch={action:'orbit',name:auth.name,batchKey,events};
+ assert.equal((await post({...batch,events:[...events,{}]},cookie)).status,400);
+ assert.equal((await post({action:'read'},cookie)).body.orbit,undefined);
+ const {body}=await post(batch,cookie);
+ assert.equal(body.orbit.length,6);
+ assert.ok(body.orbit.every(r=>r.liked));
+ assert.equal(body.orbit[0].plays,1);
+ assert.deepEqual((await post(batch,cookie)).body,body);
+ assert.equal([...users.values()][0].etag,2);
+ const next=await post({action:'login',...auth});
+ assert.equal((await post(batch,next.cookie)).status,409);
+ assert.deepEqual((await post({action:'read'},next.cookie)).body.orbit,body.orbit);
+});

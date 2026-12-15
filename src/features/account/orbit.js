@@ -261,6 +261,12 @@ const myOrbit=(()=>{
    const size=limit(unit*(row.kind ? .46 : row.from ? .56 : .65-.15*Math.min(1,i/8))*zoom,small?27:32,136);
    el.style.width=size+'px';
    el.style.left=px+'px';el.style.top=py+'px';
+   if(row.kind){
+    // Separar los rótulos que nacen juntos en los extremos de la elipse.
+    const side=Math.abs(Math.sin(slots[i].angle))>.8?(row.kind==='artists'?-1:1)*-Math.sign(y):0;
+    const room=w/2-Math.min(66,w/8)-6;
+    el.style.setProperty('--label-shift',limit(limit(side*26,-room-px-panX,room-px-panX),-26,26)+'px');
+   }
    el.classList.toggle('quietLabel',!row.kind&&(size<34||i>=8&&zoom<1.1));
    el.classList.toggle('above',y<0&&Math.abs(x)<maxX*.65);
   });

@@ -16,10 +16,12 @@ const path=id=>'profiles/v1/'+id+'.json';
 // leída para que un inicio de sesión no borre cambios de otro dispositivo.
 export const privateStore={
   async load(id){
-    const row=await get(path(id),{access:'private',useCache:false});
+    // Leer los bytes originales para obtener el ETag con el que se escribió
+    // el perfil, incluso al crecer por encima del umbral de compresión.
+    const row=await get(path(id),{access:'private',useCache:false,headers:{'Accept-Encoding':'identity'}});
     if(!row)return null;
-    if(row.statusCode!==200)throw Error();
-    return {etag:row.blob.etag,data:await new Response(row.stream).json()};
+    if(row.statusCode!==200||!row.blob.etag)throw Error();
+    return {etag:row.blob.etag.replace(/^W\//,''),data:await new Response(row.stream).json()};
   },
   async write(id,data,etag){
     await put(path(id),JSON.stringify(data),{access:'private',contentType:'application/json',
@@ -166,14 +168,20 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       if(!id)return send(401);
       const existing=await store.load(id),row=existing?.data;
       if(!validSession(row,session)){setCookie('');return send(401)}
+      // La etiqueta solo asocia el trabajo pendiente de una pestaña con su
+      // sesión. La autenticación sigue requiriendo la cookie HttpOnly.
+      const batchKey=hash('orbit:'+session).slice(0,24);
       if(action==='orbit'){
-        if(name!==row.name)return send(409);
-        if(!applyOrbit(row,body.event))return send(400);
+        if(name!==row.name||body.batchKey!==undefined&&body.batchKey!==batchKey)return send(409);
+        const batch=body.events??[body.event];
+        if(!Array.isArray(batch)||!batch.length||batch.length>16)return send(400);
+        if(batch.every(e=>row.orbitIds?.includes(e?.id)))return send(200,{orbit:row.orbit});
+        if(!batch.every(e=>applyOrbit(row,e)))return send(400);
         if(Buffer.byteLength(JSON.stringify(row.orbit))>maxBytes)return send(413);
         await store.write(id,row,existing.etag);
         return send(200,{orbit:row.orbit});
       }
-      if(action==='read')return send(200,view(row));
+      if(action==='read')return send(200,{...view(row),batchKey,orbitIds:row.orbitIds||[]});
       if(action==='logout'){
         row.sessions=row.sessions.filter(s=>s.id!==session);
         await store.write(id,row,existing.etag);
