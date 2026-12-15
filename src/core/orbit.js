@@ -184,6 +184,13 @@ function orbitDiscover(kind,groups,cap=8){
  return extra;
 }
 
+// Centrar en el espacio libre entre los controles, pero dibujar y admitir
+// gestos en toda la ventana, incluso si el reproductor ocupa un lateral.
+function orbitViewport({left,top,width:w,height:h},panX,panY,screenWidth,screenHeight){
+ const x=left+w/2+panX,y=top+h/2+panY;
+ return {w,h,left:-x,right:screenWidth-x,top:-y,bottom:screenHeight-y};
+}
+
 // Proyectar los centros, no las imágenes. Las portadas siempre miran a la
 // cámara y cada línea termina en el centro ya proyectado de su portada.
 function orbitProject(angle,radius,rx,ry,camera,depth=0){

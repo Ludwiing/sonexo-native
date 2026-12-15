@@ -67,7 +67,7 @@
 .orbitEmpty > div { display: flex; gap: 8px; justify-content: center }
 .orbitEmpty { justify-self: center; text-align: center; width: min(340px, 90%); margin-bottom: 14px; position: relative }
 .orbitEmpty p { font-size: 15px; color: #e4dfd8; line-height: 1.5; text-wrap: balance; margin: 0 0 12px }
-#orbitSky { position: relative; touch-action: none; cursor: grab; overflow: clip }
+#orbitSky { position: relative; isolation: isolate; touch-action: none; cursor: grab }
 #orbitSky:active { cursor: grabbing }
 #orbitWorld { position: absolute; top: 50%; left: 50%; width: 0; height: 0 }
 #orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }

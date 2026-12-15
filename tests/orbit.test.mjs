@@ -12,7 +12,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -246,6 +246,23 @@ test('Dar Me gusta a una luna la incorpora una sola vez sin sumar búsquedas ni 
  const [song]=groups.filter(g=>g.key===moon.key);
  assert.deepEqual([song.liked,song.searches,song.plays],[true,0,0]);
  assert.ok(env.orbitDiscover('songs',groups).every(row=>row.key!==moon.key));
+});
+test('El zoom conserva el centro libre y dibuja hasta los bordes de la ventana al desplazar el mapa',()=>{
+ const sky={left:0,top:117,width:1440,height:566};
+ const view=env.orbitViewport(sky,0,0,1440,820);
+ assert.deepEqual(view,{w:1440,h:566,left:-720,right:720,top:-400,bottom:420});
+ // Las portadas pueden quedar entre el límite del área libre y el de la pantalla.
+ const above=-345,below=380;
+ assert.ok(view.top<above&&above<-view.h/2);
+ assert.ok(view.h/2<below&&below<view.bottom);
+ const phone=env.orbitViewport({left:240,top:56,width:600,height:166},-20,42,844,390);
+ assert.deepEqual(phone,{w:600,h:166,left:-520,right:324,top:-181,bottom:209});
+});
+test('Mi Órbita comparte con el mapa la zona de gestos que alcanza los bordes de pantalla',()=>{
+ const css=read('styles/header.css');
+ assert.match(css,/main, #stage, #orbitSky\s*\{\s*overflow:\s*visible/);
+ assert.match(css,/#stage::before, #orbitSky::before\s*\{[^}]*100dvh[^}]*100vw/);
+ assert.doesNotMatch(read('features/account/orbit.css'),/#orbitSky\s*\{[^}]*overflow:\s*(clip|hidden)/);
 });
 test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
  const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,env.orbitDisk(800,600,yaw,pitch));

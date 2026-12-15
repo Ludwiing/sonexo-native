@@ -345,9 +345,11 @@ const myOrbit=(()=>{
    wires.style.setProperty('--line-alpha',Math.max(.32,Math.min(1,12/lanes.length)));
    wires.innerHTML='<defs><path id="orbitGuide" vector-effect="non-scaling-stroke"/></defs>'+
     lanes.map((_,i)=>'<use class="orbitTrack" href="#orbitGuide" opacity="'+(radii.length?alpha:[.4,.35,.24,.14][i])+'"/>').join('')+
-    '<g class="orbitBonds"></g>';
+    '<g class="orbitBonds"></g><path class="sunLink"/><path class="outerLink"/>';
    wires.tracks=wires.querySelectorAll('use');
    wires.peers=wires.querySelector('.orbitBonds');
+   wires.sun=wires.querySelector('.sunLink');
+   wires.outer=wires.querySelector('.outerLink');
   }
   if(wires.spread!==spread){
    wires.spread=spread;
@@ -361,7 +363,7 @@ const myOrbit=(()=>{
   $('orbitGuide').setAttribute('d',path+'Z');
  }
  const coordinatePair=p=>p.x.toFixed(1)+' '+p.y.toFixed(1);
- function drawBonds(wires,slots,visible,projection,rx,ry,count){
+ function drawBonds(wires,slots,projection,rx,ry,count){
   if(wires.focusIndex!==highlight){
    wires.tracks[wires.focusIndex]?.classList.remove('lit');
    wires.focusIndex=highlight;
@@ -378,10 +380,6 @@ const myOrbit=(()=>{
    });
   }
   for(const {i,j,wire} of wires.connections){
-   if(!visible.has(i)||!visible.has(j)){
-    if(wire.hasAttribute('d'))wire.removeAttribute('d');
-    continue;
-   }
    const a=slots[i],b=slots[j];
    // Curvar hacia el interior, dejando el sol libre. Si las portadas se
    // oponen, conservar el lado del arco mientras oscilan a distinta velocidad.
@@ -391,24 +389,23 @@ const myOrbit=(()=>{
    wire.setAttribute('d','M'+coordinatePair(a)+' Q'+coordinatePair(control)+' '+coordinatePair(b));
   }
  }
- function connect(el,a,b,projection,view){
-  const controls=projection.curve?projection.curve(a,b,el.wire).map(coordinatePair).join(' '):
+ function connection(a,b,projection,view){
+  const controls=projection.curve?projection.curve(a,b,{}).map(coordinatePair).join(' '):
    flatArc(view,a,b,false).map(n=>n.toFixed(1)).join(' ');
-  const path='M'+coordinatePair(a)+' C'+controls+' '+coordinatePair(b);
-  el.wire.setAttribute('d',path);
-  if(el.light)el.light.style.offsetPath='path("'+path+'")';
+  return 'M'+coordinatePair(a)+' C'+controls+' '+coordinatePair(b);
  }
  function layout(){
   frame=0;
   if(!active())return;
   const sky=$('orbitSky'),world=$('orbitWorld'),planets=$('orbitPlanets');
-  const w=sky.clientWidth,h=sky.clientHeight,small=w<600;
+  const rect=sky.getBoundingClientRect(),{width:w,height:h}=rect,small=w<600;
   if(!w||!h)return;
   if(width&&height&&(w!==width||h!==height)){
    panX*=w/width;panY*=h/height;
    tiltState.phase=null;
   }
   width=w;height=h;
+  const view=orbitViewport(rect,panX,panY,innerWidth,innerHeight);
   zoom=limit(zoom,minimum(),maxMagnification());
   const compact=h<270,density=limit(Math.sqrt(8/(radii.length||1)),.76,1);
   const unit=limit(Math.min(w,h)*.185,compact?40:50,142)*density;
@@ -440,8 +437,10 @@ const myOrbit=(()=>{
   const origin={x:0,y:0},wires=$('orbitWires');
   let added=false;
   if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,spread,outer);
-  const view={w,h},lights=motion.limited?0:motion.lightweight?2:4;
-  planets.classList.toggle('withArtists',!far&&w>=720&&h>=410&&groups.length<=8);
+  const lights=motion.limited?0:motion.lightweight?2:4;
+  let sunLinks='',outerLinks='';
+  const withArtists=!far&&w>=720&&h>=410&&groups.length<=8;
+  planets.classList.toggle('withArtists',withArtists);
   rows.forEach((row,i)=>{
    const remote=i>=groups.length;
    const angle=phase+(remote?((i-groups.length+.38)*2*Math.PI/extra.length):i<count?i*2*Math.PI/count:i*2.399963);
@@ -453,15 +452,19 @@ const myOrbit=(()=>{
    const point=orbitProject(angle+movement.turn,onTrack?radius:radius*movement.radius,rx*zoom,ry*zoom,projection,onTrack?0:depth);
    if(onTrack){point.angle=angle+movement.turn;point.radius=radius}
    slots.push(point);
+   // Un trazo puede cruzar la ventana aunque su portada quede fuera.
+   // Reunir las curvas en dos rutas SVG y montar solo las portadas cercanas.
+   const path=connection(slots[row.parent]||origin,point,projection,view);
+   if(remote)outerLinks+=path;
+   else sunLinks+=path;
    const px=point.x,py=point.y;
-   if(Math.abs(px+panX)>w/2+100||Math.abs(py+panY)>h/2+80)return;
+   const moons=lunar&&links.moons.get(i);
+   const margin=moons?200:140;
+   if(px<view.left-margin||px>view.right+margin||py<view.top-margin||py>view.bottom+margin)return;
    desired.add(i);
    let el=mounted.get(i);
    if(!el){
     el=pointButton(row,i,remote?' outerSong':'');
-    el.wire=document.createElementNS('http://www.w3.org/2000/svg','path');
-    el.wire.setAttribute('class',remote?'outerLink':'sunLink');
-    wires.append(el.wire);
     planets.append(el);added=true;
    }
    if(i<lights&&!remote&&motion.enabled){
@@ -472,9 +475,8 @@ const myOrbit=(()=>{
      light.style.animationDelay=(-.65-i*1.27)+'s';
      world.append(light);
     }
+    el.light.style.offsetPath='path("'+path+'")';
    }else if(el.light){el.light.remove();el.light=null}
-   connect(el,slots[row.parent]||origin,point,projection,view);
-   const moons=lunar&&links.moons.get(i);
    const size=limit(unit*(remote ? .57:.65-.15*Math.min(1,i/8))*zoom*point.gain,compact&&far?22:small?29:32,136);
    const position='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px)';
    el.style.setProperty('--orbit-size',size.toFixed(1)+'px');
@@ -498,14 +500,23 @@ const myOrbit=(()=>{
     focusCover(el.moons,el.moons.paint??={},blur);
     el.style.setProperty('--label-gap',Math.round(radius+(diameter-size)/2+7)+'px');
    }
-   const room=w/2-Math.min(78,w/8)-6;
-   el.style.setProperty('--label-shift',Math.round(limit(limit(0,-room-px-panX,room-px-panX),-60,60))+'px');
+   // Acercar el título al área libre cuando la portada pasa por debajo
+   // de la barra o el reproductor, sin mover la portada de su trayectoria.
+   const pad=Math.min(78,w/8)+6,y=py+panY;
+   el.style.setProperty('--label-shift',Math.round(limit(limit(0,view.left+pad-px,view.right-pad-px),-pad,pad))+'px');
    const hideTitle=far?!remote&&(!moons||compact||groups.length>4):!row.entity&&(size<34||i>=8&&zoom<1.1);
-   el.classList.toggle('quietLabel',hideTitle);
-   el.classList.toggle('above',py<0&&(moons||compact||Math.abs(px)<rx*zoom*.75));
+   const outside=px<view.left||px>view.right||py<view.top||py>view.bottom;
+   el.classList.toggle('quietLabel',hideTitle||outside);
+   const room=h/2-size/2-(withArtists?50:28);
+   const above=Math.abs(y)>room?y>0:py<0&&(moons||compact||Math.abs(px)<rx*zoom*.75);
+   el.classList.toggle('above',above);
   });
-  if(radii.length)drawBonds(wires,slots,desired,projection,rx*zoom,ry*zoom,count);
-  for(const [i,el] of mounted)if(!desired.has(i)){el.wire.remove();el.light?.remove();el.moons?.remove();el.remove()}
+  if(groups.length){
+   wires.sun.setAttribute('d',sunLinks);
+   wires.outer.setAttribute('d',outerLinks);
+   if(radii.length)drawBonds(wires,slots,projection,rx*zoom,ry*zoom,count);
+  }
+  for(const [i,el] of mounted)if(!desired.has(i)){el.light?.remove();el.moons?.remove();el.remove()}
   const percentage=Math.round(zoom*100)+'%',action=far?tr('Volver','Return'):tr('Descubrir','Discover');
   if($('zoomVal').textContent!==percentage)$('zoomVal').textContent=percentage;
   if(discover.textContent!==action){
@@ -628,6 +639,9 @@ const myOrbit=(()=>{
    if(!pointers.size)moved=false;
    const spin=explorer3d.enabled&&(right||e.button===0&&(mouse&&e.shiftKey?!rotating():rotating()));
    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,spin});
+   // Un arrastre sobre el fondo puede cruzar un control desde el primer
+   // píxel. Las portadas y el sol conservan su clic hasta detectar arrastre.
+   if(e.target===sky)sky.setPointerCapture(e.pointerId);
    if(!mouse)inspect(pointers.size===1?e.target.closest('[data-point]'):null);
    if(gesture)gesture.pointer=true;
    if(pointers.size>1){

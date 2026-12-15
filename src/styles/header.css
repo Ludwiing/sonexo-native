@@ -4,8 +4,8 @@ html { overflow: hidden }
 body { overflow: clip }
 /* El límite de dibujo es la ventana, incluso al ampliar el mapa.
    El área medida para centrar la canción sigue libre de menús. */
-main, #stage { overflow: visible }
-#stage::before {
+main, #stage, #orbitSky { overflow: visible }
+#stage::before, #orbitSky::before {
   content: "";
   position: absolute;
   inset: min(-110px, 100% - 100dvh) min(0px, 100% - 100vw);
@@ -440,6 +440,7 @@ header .barStart .pager button:not(.logo):not(:disabled):hover { background: #ff
 header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
 header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
 body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity,#tune) { display:none }
+body:has(main.orbitMode) header .segmented { background-color: #171820f2 }
 @container toolbar (max-width: 749px) {
   header .wordmark { display: none }
   header .barEnd { gap: 5px }
