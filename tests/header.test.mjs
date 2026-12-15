@@ -337,10 +337,17 @@ test('En horizontal la navegación y el buscador ocupan ambas columnas incluso c
  assert.match(lyrics,/#lyricDock \{[^}]*grid-area: video;[^}]*margin: 4px var\(--mobile-edge,/);
 });
 
-test('La navegación y el buscador respetan toda la franja del gesto de inicio también en la app instalada',()=>{
+test('En vertical la cápsula descuenta el centrado de la fila para seguir el contorno inferior',()=>{
+ const compact=read('features/mobile/compact.css');
+ const portrait=compact.match(/@media \(max-width: 680px\) and \(orientation: portrait\) \{([^]*?)\n\}/)[1];
+ assert.match(portrait,/--nav-gap: calc\(\(var\(--height\) - var\(--control\)\) \/ 2\)/);
+ assert.match(portrait,/--nav-bottom: clamp\(var\(--nav-safe-bottom\) - 22px, var\(--mobile-edge\) - var\(--nav-gap\), var\(--nav-safe-bottom\)\)/);
+});
+
+test('En horizontal se conserva la zona segura y el buscador compensa el teclado con el margen de la barra',()=>{
  const css=read('styles/header.css'),search=read('features/search/network-search.css');
- assert.match(css,/--nav-bottom: env\(safe-area-inset-bottom, 0px\)/);
- assert.doesNotMatch(css,/--nav-bottom:\s*min\(/);
+ assert.match(css,/--nav-safe-bottom: env\(safe-area-inset-bottom, 0px\)/);
+ assert.match(css,/--nav-bottom: var\(--nav-safe-bottom\)/);
  assert.match(css,/height: calc\(var\(--height\) \+ var\(--nav-bottom\)\);\s*padding-block: 0 var\(--nav-bottom\)/);
  assert.match(css,/header\.finding \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
  assert.match(search,/min\(var\(--keyboard, 0px\), var\(--nav-bottom\)\)/);

@@ -318,7 +318,8 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   .bottom { top: calc(8px - var(--map-tools-height)); bottom: auto }
   header {
     grid-area: bar;
-    --nav-bottom: env(safe-area-inset-bottom, 0px);
+    --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --nav-bottom: var(--nav-safe-bottom);
     height: calc(var(--height) + var(--nav-bottom));
     padding-block: 0 var(--nav-bottom);
     z-index: 19;

@@ -187,6 +187,12 @@
   body {
     --mobile-edge: max(clamp(12px, 10vw - 20px, 22px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   }
+  header {
+    /* El centrado de la cápsula ya aporta parte del margen inferior.
+       Igualar el lateral sin bajar más de 22 px ni subir la barra si no hay recorte. */
+    --nav-gap: calc((var(--height) - var(--control)) / 2);
+    --nav-bottom: clamp(var(--nav-safe-bottom) - 22px, var(--mobile-edge) - var(--nav-gap), var(--nav-safe-bottom));
+  }
   #pipGuide, #panel { width: var(--player-width) }
   #pipGuide { max-width: none }
   #panel {
