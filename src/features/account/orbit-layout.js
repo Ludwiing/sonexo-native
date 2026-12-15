@@ -80,6 +80,24 @@ function orbitReveal(zoom,start,end){
  return t*t*(3-2*t);
 }
 
+// Un ciclo lento sin música. Con audio, la apertura sigue a la canción.
+// Acortar el recorrido en los fragmentos evita acelerar la cámara.
+function personalOrbitZoom(lens,zoom,dt,amount,duration,mobile,minimum){
+ const period=100,base=lens.base;
+ if(amount==null){
+  lens.elapsed=(lens.elapsed+dt)%period;
+  amount=.5-.5*Math.cos(2*Math.PI*lens.elapsed/period);
+ }else{
+  lens.elapsed=0;
+  amount*=Math.min(1,duration/period);
+ }
+ const far=Math.max(minimum,base*(mobile?.50:.65));
+ const target=base+(far-base)*amount;
+ // Entrar a media pista, adelantar o volver del fondo no debe dar un salto.
+ const step=base*.018*dt;
+ return zoom+Math.max(-step,Math.min(step,target-zoom));
+}
+
 // Una textura compartida en coordenadas normalizadas, sin bucles de
 // animación propios ni escalado por la densidad de píxeles de la pantalla.
 function orbitDust(compact,limited){

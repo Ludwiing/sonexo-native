@@ -172,9 +172,13 @@ const idleOrbit=(()=>{
    const dragging=!personal&&typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
    if(!pendingSeek&&!dragging){
     const ramp=Math.max(0,Math.min(1,(now-started)/2400));
-    const delta=Math.min(elapsed,150)*ramp*ramp*(3-2*ramp)*pace(playing)*speed;
-    if(personal)personal.advance(delta/1000);
-    else rotateTo((graph.planetTime||0)+delta/1000);
+    const dt=Math.min(elapsed,150)/1000*ramp*ramp*(3-2*ramp);
+    const delta=dt*pace(playing)*speed;
+    if(personal){
+     const position=playing?loopMotion.elapsed(now):null;
+     const duration=loopMotion.duration;
+     personal.advance(delta,dt,expansion(position,duration),duration);
+    }else rotateTo((graph.planetTime||0)+delta);
    }
    // Conservar el orden de las pistas y la jerarquía de los árboles.
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.

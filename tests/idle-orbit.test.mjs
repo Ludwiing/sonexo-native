@@ -97,6 +97,94 @@ for(const space of [false,true])test('Mi Órbita comparte el reloj '+(space?'3D'
  assert.equal(view.time,last);
 });
 
+// Ejecutar la cámara personal con el reloj real de la órbita, sin montar el DOM.
+function personalCamera(space,width){
+ const {env,orbit,step,pending}=setup(space);
+ const read=file=>readFileSync(new URL('../src/features/'+file+'.js',import.meta.url),'utf8');
+ const account=read('account/orbit');
+ const view=Function('explorer3d','currentSample',[
+  read('explore3d/explore3d').split('const explorer3d=')[0],
+  source.split('const idleOrbit=')[0],read('account/orbit-layout'),
+  `const limit=(x,a,b)=>Math.min(b,Math.max(a,x)),maxMagnification=()=>4;
+   const groups=[{}],pointers=new Map(),tiltState={},document={};
+   const height=600,width=${width},layout=()=>{},schedule=()=>{},isRunning=()=>playing;
+   let zoom=1,panX=0,panY=0,yaw=0,pitch=0,shear=0,time=0,lens,frame,hovered,visibleSongs=0,playing=false;`,
+  account.slice(account.indexOf('function minimum()'),account.indexOf('function activity()')),
+  `return {camera,scale,center,play:on=>playing=on,state:()=>({zoom,time,pitch,tilt:initialTilt(height)+pitch})}`
+ ].join('\n'))(env.explorer3d,env.currentSample);
+ orbit.setPersonal(view.camera);
+ return {...view,orbit,step,pending,env};
+}
+
+test('Mi Órbita se aleja y vuelve lentamente incluso sin audio, con inclinación solo en 3D',()=>{
+ for(const space of [false,true])for(const width of [393,1366]){
+  const c=personalCamera(space,width);
+  c.step(5000);
+  let last=c.state(),peak=0;
+  for(let i=1;i<=1012;i++){
+   c.step(100);
+   const now=c.state();
+   assert(Math.abs(now.zoom-last.zoom)<=.001801);
+   assert(Math.abs(now.pitch-last.pitch)<.0018);
+   peak=Math.max(peak,now.tilt);
+   if(i===512)assert(Math.abs(now.zoom-(width<681?.5:.65))<.0001);
+   last=now;
+  }
+  assert(Math.abs(last.zoom-1)<.0001);
+  if(space)assert(peak>34.9*Math.PI/180&&peak<=35*Math.PI/180);
+  else assert.equal(last.pitch,0);
+  assert.equal(c.pending(),1);
+  assert.equal(c.env.graph.planetTime,undefined);
+ }
+});
+
+test('Mi Órbita sigue la pista, conserva la apertura en pausa y respeta el zoom manual',()=>{
+ const c=personalCamera(true,393);
+ let position=0;
+ c.env.loopMotion.duration=200;
+ c.env.loopMotion.elapsed=()=>position;
+ c.scale(1.2);c.play(true);c.step(5000);
+ for(let i=1;i<=2000;i++){
+  position=i/10;c.step(100);
+  if(i===1000){
+   const middle=c.state();
+   assert.equal(middle.zoom,.6);
+   c.play(false);
+   for(let j=0;j<80;j++)c.step(100);
+   assert.equal(c.state().zoom,middle.zoom);
+   assert(c.state().time>middle.time);
+   c.play(true);
+  }
+ }
+ assert.equal(c.state().zoom,1.2);
+ position=100;c.step(100);
+ assert(c.state().zoom>1.197&&c.state().zoom<1.2);
+ c.orbit.visibility(true);
+ const paused=c.state();
+ c.step(60000);assert.deepEqual(c.state(),paused);
+ c.orbit.visibility(false);c.step(100);
+ assert(Math.abs(c.state().zoom-paused.zoom)<.0001);
+ c.center();assert.equal(c.state().zoom,1);
+});
+
+test('Los fragmentos cortos reducen el recorrido y un gesto redefine el encuadre de regreso',()=>{
+ const c=personalCamera(true,393);
+ let position=0;
+ c.env.loopMotion.duration=30;
+ c.env.loopMotion.elapsed=()=>position;
+ c.play(true);c.step(5000);
+ for(let i=1;i<=150;i++){position=i/10;c.step(100)}
+ assert.equal(c.state().zoom,.85);
+ c.orbit.activity();c.scale(.4);
+ c.step(4900);assert.equal(c.state().zoom,.4);
+ c.step(100);
+ for(let i=151;i<=300;i++){
+  position=i/10;c.step(100);
+  assert(c.state().zoom>=.33&&c.state().zoom<=.4);
+ }
+ assert.equal(c.state().zoom,.4);
+});
+
 test('La inclinación 3D recorre fases independientes sin acumular deriva',()=>{
  const {orbit,step,camera,env}=setup(true);
  orbit.sync();step(5000);

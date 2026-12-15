@@ -1,7 +1,7 @@
 const myOrbit=(()=>{
  const root=$('orbit'),home=$('saved'),heart=$('playerHeart');
  let kind,ranked=[],groups=[],links=null,yaw=0,pitch=0,zoom=1,panX=0,panY=0,frame=0,lastPlay,previousFocus;
- let time=0,shear=0,width=0,height=0,hovered=null;
+ let time=0,shear=0,width=0,height=0,hovered=null,lens;
  let radii=[],bonds=[],highlight=-1,visibleSongs=0,windowTimer;
  const tiltState={},pointers=new Map();
  const discover=$('orbitDiscover');
@@ -690,11 +690,11 @@ const myOrbit=(()=>{
   next=limit(next,minimum(),maxMagnification());
   const ratio=next/zoom;
   panX=x+(panX-x)*ratio;panY=y+(panY-y)*ratio;
-  zoom=next;schedule();
+  zoom=next;lens=null;schedule();
  }
  function step(direction){scale(layerScale(0,zoomStepLevel(direction,levelFor(zoom),zoom)))}
  function center(){
-  panX=panY=yaw=pitch=shear=time=0;tiltState.phase=null;zoom=1;
+  panX=panY=yaw=pitch=shear=time=0;tiltState.phase=null;zoom=1;lens=null;
  }
  function reset(){center();schedule()}
  // El reloj del mapa se ocupa de la rampa, el tempo y el presupuesto de
@@ -707,14 +707,21 @@ const myOrbit=(()=>{
    return groups.length&&!pointers.size&&!hovered?.isConnected&&
     !document.activeElement?.matches('#orbitPlanets button:focus-visible');
   },
-  advance(seconds){
+  advance(seconds,dt,amount,duration){
    const before=orbitPhase(time);
    time+=seconds;
+   // El zoom manual fija el punto de regreso. Al pausar una pista se
+   // conserva su encuadre mientras los planetas siguen girando.
+   lens??={base:zoom,elapsed:0};
+   if(amount!=null||!currentSample||lens.track!==currentSample){
+    lens.track=amount==null?null:currentSample;
+    zoom=personalOrbitZoom(lens,zoom,dt,amount,duration,width<=680,minimum());
+   }
    if(!explorer3d.enabled)return;
    const [turn,,slope]=orbitWaves(orbitPhase(time),before);
    const base=initialTilt(height);
    yaw=(yaw+turn)%(2*Math.PI);
-   pitch=advanceTilt(tiltState,base+pitch,seconds)-base;
+   pitch=advanceTilt(tiltState,base+pitch,seconds*.6)-base;
    shear=limit(shear+slope,-.22,.22);
   },
   draw(){if(!frame)layout(true)}
