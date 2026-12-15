@@ -9,7 +9,7 @@ const source=readFileSync(new URL('../src/core/versions.js',import.meta.url),'ut
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
-function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({auto,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -74,7 +74,7 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
  const storage=new Map();
  const env={
   read:key=>storage.get(key)??[],save:(key,data)=>storage.set(key,data),
-  soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
+  soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
@@ -802,6 +802,39 @@ test('SoundCloud conserva su cola aunque YouTube automático esté activo y acom
  assert.equal(moves.at(-1)[0],rows[1].id);
  $('prevAudio').onclick();assert.equal(current(),rows[0]);assert.equal(videos.length,0);
  $('closeAudio').onclick();
+});
+
+test('Pasar al fragmento tras una interrupción del servicio mantiene el identificador de la escucha',async()=>{
+ const ids=[];
+ const myOrbit={sync(){},played(v,id){ids.push(id)}};
+ const {playQueue,tracks,calls,audio}=setup({myOrbit});
+ playQueue(tracks,'disc');await flush();
+ calls[0].cb.error('Servicio interrumpido');await flush();
+ assert.equal(ids.length,2);
+ assert.equal(ids[0],ids[1]);
+ audio.onended();await flush();
+ assert.notEqual(ids.at(-1),ids[0]);
+});
+
+test('Restaurar un fragmento tras recargar conserva la escucha incluso si falló el servicio original',async()=>{
+ for(const fail of [false,true]){
+  const plays=[];
+  const myOrbit={sync(){},played(v,id,restored){plays.push([v,id,restored])}};
+  const {playQueue,tracks,playAt,$}=setup({connected:fail,fail,myOrbit});
+  playQueue(tracks,'disc');await flush();
+  assert.equal(plays.length,1);
+  const [[v,id,restored]]=plays;
+  assert.equal(v,tracks[0]);assert.equal(restored,false);
+  $('toggleAudio').onclick();$('toggleAudio').onclick();await flush();
+  assert.deepEqual(plays.at(-1),[v,id,false]);
+  for(const fraction of [0,.4]){
+   await playAt(0,1,!fail,false,null,null,fraction);await flush();
+   assert.equal(plays.at(-1)[2],true);
+  }
+  await playAt(1);await flush();
+  assert.equal(plays.at(-1)[2],false);
+  assert.equal(plays.at(-1)[0],tracks[1]);
+ }
 });
 
 test('Al recargar, el salto se aplica una vez al recibir la duración y respeta un arrastre manual',async()=>{

@@ -27,7 +27,8 @@ export function applyOrbit(row,event){
   else record.searches++;
   const rest=entries.filter(r=>r!==old);
   if(record.liked||record.plays||record.searches)rest.unshift(record);
-  // Limitar únicamente el ruido de consultas o escuchas aisladas.
+  // Conservar los contadores recurrentes mientras se acumulan escuchas.
+  // La aparición en el mapa se decide por separado en orbitRanking.
   let occasional=0;
   row.orbit=rest.filter(r=>r.liked||r.plays+r.searches>=3||++occasional<=160);
  }
@@ -51,8 +52,10 @@ function orbitRanking(entries,bookmarks=[]){
  }
  const ranked=[];
  for(const record of library.values()){
-  const {track,liked,plays,searches,bookmark}=record;
-  if(!liked&&!bookmark&&plays+searches<3)continue;
+  const {track,liked,plays=0,searches=0,bookmark}=record;
+  // Las búsquedas influyen en el orden, pero solo las escuchas dan
+  // entrada automática a una canción sin corazón ni marcador.
+  if(!liked&&!bookmark&&plays<21)continue;
   if(!bookmark&&!galaxies.validTrack(track))continue;
   const score=(liked?6:bookmark?3:0)+2*Math.log2(1+plays)+Math.log2(1+searches);
   ranked.push({...record,v:bookmark||galaxies.decodeTrack(track),score});

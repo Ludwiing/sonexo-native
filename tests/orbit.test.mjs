@@ -19,20 +19,44 @@ const event=(i,kind='like',liked=true)=>({
  id:randomUUID(),key:keyOf(songs[i]),track:galaxies.encodeTrack(songs[i]),kind,liked
 });
 
-test('Un corazón basta. Los resultados elegidos y las escuchas se suman y los reintentos no se duplican',()=>{
+test('El corazón da entrada inmediata y las búsquedas solo influyen en el orden',()=>{
  const profile={};
  const search=event(0,'search');
  for(const e of [search,search,event(0,'play'),event(1),event(2)])assert.ok(applyOrbit(profile,e));
  assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[2],songs[1]]);
  for(const e of [event(0,'search'),event(1,'play'),event(2,'search')])applyOrbit(profile,e);
  const rows=orbitRanking(profile.orbit);
- assert.deepEqual(rows.map(r=>r.v),[songs[1],songs[2],songs[0]]);
- assert.equal(rows[2].searches,2);
- assert.equal(rows[2].plays,1);
+ assert.deepEqual(rows.map(r=>r.v),[songs[1],songs[2]]);
+ const pending=profile.orbit.find(r=>r.key===keyOf(songs[0]));
+ assert.equal(pending.searches,2);
+ assert.equal(pending.plays,1);
  applyOrbit(profile,event(1,'like',false));
- assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[2],songs[0]]);
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[2]]);
  applyOrbit(profile,{id:randomUUID(),kind:'clear'});
  assert.deepEqual(profile.orbit,[{key:keyOf(songs[2]),track:galaxies.encodeTrack(songs[2]),plays:0,searches:0,liked:true}]);
+});
+test('La escucha 21 incorpora la canción automáticamente sin marcar el corazón ni guardarla',()=>{
+ const profile={};
+ for(let i=0;i<20;i++)applyOrbit(profile,event(0,'play'));
+ for(let i=0;i<25;i++)applyOrbit(profile,event(0,'search'));
+ assert.deepEqual(orbitRanking(profile.orbit),[]);
+ const next=event(0,'play');
+ for(const e of [next,next])assert.ok(applyOrbit(profile,e));
+ const rows=orbitRanking(profile.orbit);
+ assert.equal(rows.length,1);
+ const [row]=rows;
+ assert.equal(row.v,songs[0]);
+ assert.equal(row.plays,21);
+ assert.equal(row.searches,25);
+ assert.equal(row.liked,false);
+ assert.equal(row.bookmark,undefined);
+ assert.deepEqual(env.orbitGroups('songs',rows).map(g=>g.v),[songs[0]]);
+ assert.deepEqual(orbitRanking(profile.orbit,[songs[0]]).map(r=>r.v),[songs[0]]);
+ applyOrbit(profile,event(0));
+ applyOrbit(profile,event(0,'like',false));
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[0]]);
+ applyOrbit(profile,{id:randomUUID(),kind:'clear'});
+ assert.deepEqual(orbitRanking(profile.orbit),[]);
 });
 test('Una ruta solo recorre canciones personales, sin repetir y entre las tres mejores conexiones',()=>{
  const profile={};
@@ -56,13 +80,15 @@ test('El catálogo puede extender una pista personal a una canción, artista y g
  assert.notEqual(keyOf(next),keyOf(songs[0]));
  for(const type of ['artists','genres'])assert.ok(env.musicNetwork(type,next).focus?.key);
 });
-test('El límite de actividad ocasional conserva todos los likes y canciones frecuentes',()=>{
+test('El límite de actividad ocasional conserva las escuchas acumuladas antes de llegar a 21',()=>{
  const profile={};
  applyOrbit(profile,event(0));
- for(let i=0;i<3;i++)applyOrbit(profile,event(1,'play'));
+ for(let i=0;i<20;i++)applyOrbit(profile,event(1,'play'));
  for(let i=0;i<300;i++)applyOrbit(profile,{...event(2,'search'),key:'other'+i});
  assert.equal(profile.orbit.length,162);
- assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),songs.slice(0,2));
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[0]]);
+ applyOrbit(profile,event(1,'play'));
+ assert.deepEqual(orbitRanking(profile.orbit).map(r=>r.v),[songs[1],songs[0]]);
 });
 
 async function session(storage,profile,requests){
@@ -206,7 +232,7 @@ test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afini
 test('Las lunas conservan el índice del corazón aunque haya canciones más escuchadas',()=>{
  const profile={};
  applyOrbit(profile,event(0));
- for(let i=1;i<=8;i++)for(let n=0;n<10;n++)applyOrbit(profile,event(i,'play'));
+ for(let i=1;i<=8;i++)for(let n=0;n<21;n++)applyOrbit(profile,event(i,'play'));
  const ranked=orbitRanking(profile.orbit,[songs[9]]);
  const groups=env.orbitGroups('songs',ranked);
  assert.equal(groups[8].liked,true);

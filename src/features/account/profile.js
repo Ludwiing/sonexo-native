@@ -178,10 +178,10 @@ function libraryPanel(){
   '<button class="chip" type="submit">'+tr('Eliminar mi cuenta y mis datos','Delete my account and data')+'</button></form></details><small id="authMsg" role="status"></small>':'';
  showPanel(tr('Mi biblioteca','My library'),'bookmark','<div class="libraryPanel">'+account+
   (user?'<button class="profileEntry orbitEntry" id="openOrbit">'+ic('myOrbit')+'<span><b>'+tr('Mi Órbita','My Orbit')+'</b><small>'+
-   tr('Tus Me gusta y tus canciones frecuentes','Likes and frequently played or searched songs')+'</small></span>'+ic('next')+'</button>'+
+   tr('Tus Me gusta, guardados y canciones frecuentes','Liked, saved and frequently played songs')+'</small></span>'+ic('next')+'</button>'+
    '<details><summary>'+tr('Actividad de Mi Órbita','My Orbit activity')+'</summary><p>'+
-   tr('Cada canción entra con un Me gusta o al sumar tres búsquedas y reproducciones. Borrar los recuentos conserva los Me gusta.',
-   'Songs join after a like or three combined searches and plays. Clearing counts preserves likes.')+'</p>'+
+   tr('Las canciones que guardas o marcas con Me gusta entran de inmediato. Las demás aparecen al escucharlas 21 veces. Borrar los recuentos conserva tus Me gusta y guardados.',
+   'Songs you save or like appear right away. Other songs appear on their 21st play. Clearing counts keeps your likes and saved songs.')+'</p>'+
    '<button class="chip" id="clearOrbit">'+tr('Borrar recuentos','Clear counts')+'</button></details>':'')+
   galaxyCards.songs()+galaxyCards.maps(false,true)+
   '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+entries+

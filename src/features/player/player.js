@@ -151,12 +151,12 @@ function resetAudio(handoff,nextVideo){
  if(!nextVideo||nextVideo.id!==preparedVideo)cancelVideoPlan();
  else preparedVideo='';
  streaming?.stop(nextVideo);
- audio.onended=null;audio.onerror=null;audio.pause();
+ audio.onended=audio.onerror=audio.onplaying=null;audio.pause();
  loopMotion.resetTrack();
  streaming=null;streamPlaying=false;
  audio.removeAttribute('src');audio.load();updateSeek(0);
  if(handoff){
-  audio.onplay=audio.onpause=audio.onplaying=audio.ontimeupdate=null;
+  audio.onplay=audio.onpause=audio.ontimeupdate=null;
   previewMix.recycle(audio);
   handoff.el.volume=audio.volume;
   audio=handoff.el;bindPreview();
@@ -270,7 +270,7 @@ function showPlayer(title,album){
   loadArt(cover);
  }
 }
-async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null,startFraction=null){
+async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null,startFraction=null,listenId=null){
  if(!queue[index])return stopSample();
  // También se puede llegar a la canción reservada al navegar a mano.
  if(queuedNext?.id===queue[index].id)queuedNext=null;
@@ -282,6 +282,10 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
   !(typeof pendingService!=='undefined'&&pendingService)&&
   !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
  resetAudio(handoff,nextVideo);let token=sampleRequest;
+ // Un cambio automático de fuente puede crear otra petición de audio
+ // durante la misma escucha. Mantener su identidad para Mi Órbita.
+ listenId??=token;
+ const started=()=>followPlayback(startFraction!==null,listenId);
  resumeFraction=startFraction??0;
  singleVideo=video;
  position=index;const v=currentSample=queue[index];loadingSample=true;
@@ -315,6 +319,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    syncMusicServices();
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
    const valid=()=>token===sampleRequest && streaming===provider;
+   const preview=issue=>playAt(index,dir,true,false,issue,null,startFraction,listenId);
    const fallback=(message,reason,code)=>{
     if(!valid())return;
     if(provider.service==='soundcloud'){
@@ -326,11 +331,11 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
      const issue=provider.issue?.(v)||{reason,code};
      notify(tr('YouTube no pudo reproducir esta canción. Probando el fragmento de Apple Music.',
       'YouTube could not play this song. Trying the Apple Music preview.'),5200);
-     return playAt(index,dir,true,false,issue);
+     return preview(issue);
     }
     if(provider.allowPreviewFallback===false&&playbackSource()!=='apple')return fullUnavailable(message);
     notify((message||tr('Canción no disponible.','Song unavailable.'))+tr(' Se intentará reproducir el fragmento.',' Trying a preview instead.'),4200);
-    playAt(index,dir,true);
+    return preview();
    };
    try{
     await provider.play(v,{
@@ -352,7 +357,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
       $('storeLink').href=provider.url||v.a.url;
       $('storeLink').hidden=!validUrl($('storeLink').href);
       $('storeLink').textContent=names[playbackSource()];
-      credit(v);syncPlayer();followPlayback(startFraction!==null);
+      credit(v);syncPlayer();started();
      },
      pause(){if(valid()){streamPlaying=false;syncPlayer()}},
      volume(value){if(valid()&&typeof playerTools!=='undefined')playerTools.volumeChanged(value)},
@@ -392,10 +397,13 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
      token=retryToken;open(fallback);
     }catch{skipMissing(retryToken,dir)}
    };
+   // Igual que los servicios conectados, restaurar un fragmento tras
+   // una recarga conserva la escucha anterior, incluso en el segundo cero.
+   audio.onplaying=()=>{if(sourceToken===sampleRequest)started()};
    audio.onended=()=>{if(sourceToken===sampleRequest)playbackEnded()};
    loadingSample=false;
    if(alreadyPlaying){
-    followPlayback();syncPlayer();audio.ontimeupdate();return;
+    started();syncPlayer();audio.ontimeupdate();return;
    }
    syncPlayer();
    return resumeAudio(token,dir);
@@ -464,10 +472,10 @@ async function playSample(v){
  playQueue(a.tracks.map(t=>item(a,t)),v.id);
 }
 bindPreview();
-function followPlayback(restored=false){
+function followPlayback(restored,listenId){
  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
   openLyricReader(currentSample,true);
- if(typeof myOrbit!=='undefined')myOrbit.played(currentSample,sampleRequest,restored===true);
+ if(typeof myOrbit!=='undefined')myOrbit.played(currentSample,listenId,restored);
  rememberRecording(currentSample);
  if(typeof rememberListen==='function')rememberListen(currentSample);
  if(!loopOn&&!queueId?.startsWith('orbit:')&&streaming?.service==='soundcloud'&&!restored&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
@@ -514,7 +522,6 @@ function bindPreview(){
   if(!audio.ended)previewMix.pause();
   syncPlayer();
  };
- audio.onplaying=followPlayback;
  audio.ontimeupdate=()=>{
   if(streaming)return;
   setPlaybackPosition(audio.duration?audio.currentTime/audio.duration:0,audio.duration);

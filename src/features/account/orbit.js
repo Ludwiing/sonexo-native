@@ -180,7 +180,7 @@ const myOrbit=(()=>{
   bonds=radii.length?orbitBonds(groups):[];
   highlight=-1;
   const login=button('orbitLogin','account',tr('Iniciar sesión','Sign in'),tr('Iniciar sesión','Sign in'));
-  const empty=kind==='songs'?tr('Guarda una canción o dale un corazón para verla alrededor de tu sol.','Save or like a song to see it orbit your sun.'):
+  const empty=kind==='songs'?tr('Guarda una canción, dale Me gusta o escúchala 21 veces para verla en tu órbita.','Save a song, like it or play it 21 times to see it in your orbit.'):
    tr('Guarda música para empezar a explorar esta vista.','Save music to start exploring this view.');
   root.innerHTML='<div class="orbitBar" role="group" aria-label="'+title()+'"><div class="orbitTitle"><h2>'+title()+'</h2><small>'+tabName()+' · '+total+'</small></div>'+
    (ranked.length?'<div class="orbitModes">'+button('orbitPlay','play',tr('Reproducir por afinidad','Play in affinity order'),tr('Por afinidad','By affinity'))+
@@ -191,7 +191,7 @@ const myOrbit=(()=>{
    '<button id="orbitSun" aria-label="'+tr('Tu sol · Centrar','Your sun · Center')+'"><span></span><b>'+tr('Tú','You')+'</b></button>'+
    '<div id="orbitPlanets"></div></div></div>'+
    (total?'':
-    '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta, búsquedas y escuchas.','Sign in to build your orbit from likes, searches and plays.'))+
+    '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta y tus canciones más escuchadas.','Sign in to build your orbit from your likes and most played songs.'))+
     '</p><div>'+(profileSession.name?button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music')):login)+'</div></div>');
   $('orbitClose').onclick=close;
   $('orbitSun').onclick=reset;
