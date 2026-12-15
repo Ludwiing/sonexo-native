@@ -642,7 +642,7 @@ body:has(#player:not([hidden])) #details {
   }
 }
 
-@media (max-width: 979px) {
+@media (min-width: 681px) and (max-width: 979px) {
   body:has(#backdrop:not([hidden])) #player {
     bottom: 10px;
     left: auto;

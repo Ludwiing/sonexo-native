@@ -239,7 +239,9 @@
   #youtubeDock:not(.floating) .videoTools #youtubeOpen { flex: 1; white-space: nowrap }
   #youtubeDock:not(.floating) .videoTools #youtubeReplace { color: var(--accent) }
   @container (max-width: 364px) {
-    #youtubeDock:not(.floating) .videoTools #youtubeOpen { font-size: 12px }
+    /* En vertical el enlace ya incluye la flecha junto al tiempo. */
+    #youtubeDock:not(.floating) .videoTools #youtubeOpen { font-size: 12px; justify-content: start }
+    #youtubeDock:not(.floating) .videoTools #youtubeOpen::after { content: none }
     #youtubeDock:not(.floating) .videoTools #youtubeReplace { font-size: 0; width: 32px }
   }
 }

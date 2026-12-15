@@ -299,27 +299,33 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal(view.timeout,null);
 });
 
-test('En móvil las pestañas y la lupa comparten curva y Mi Órbita tiene la misma forma que Más',()=>{
+test('La barra móvil es una sola cápsula con cuatro vistas y una quinta celda para Buscar',()=>{
  const compact=read('features/mobile/compact.css');
- assert.match(compact,/--nav-radius: calc\(var\(--control\) \* \.42\)/);
- assert.match(compact,/@supports \(corner-shape: superellipse\([^)]+\)\)[^{]*\{\s*header \{ --nav-radius: calc\(var\(--control\) \/ 2\)/);
- assert.match(compact,/--tab-radius: calc\(var\(--nav-radius\) - var\(--nav-stroke\) - var\(--tab-inset\)\)/);
- assert.match(compact,/\.segmented,\s*header:not\(\.finding\) #mobileSearch \{[^}]*border-radius: var\(--nav-radius\)/);
- assert.match(compact,/\.bottom :is\(#saved,#mobileMore\) \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/);
- for(const selector of ['.segmented::before','.segmented button:active::after']){
-  assert.ok(compact.split(selector+' {').some((block,i)=>i&&block.split('}')[0].includes('border-radius: var(--tab-radius)')));
+ const bar=header.match(/<div class="mapSwitcher">([\s\S]+?)<\/div>\s*<button id="mobileMap"/)[1];
+ assert.deepEqual([...bar.matchAll(/<button[^>]+id="(\w+)"/g)].map(m=>m[1]),
+  ['albums','songs','genres','artists','mobileSearch']);
+ assert.match(bar,/class="segmented" role="group"[^]*?<\/div>\s*<button class="icon" id="mobileSearch"/);
+ assert.match(read('styles/header.css'),/\.mapSwitcher \{ display: contents \}/);
+ const nav=compact.slice(0,compact.indexOf('main .bottom'));
+ assert.doesNotMatch(nav,/superellipse|corner-shape/);
+ assert.match(nav,/\.mapSwitcher \{[^}]*repeat\(5, minmax\(0,1fr\)\)[^}]*border-radius: 999px/);
+ assert.match(nav,/\.segmented \{[^}]*grid-column: span 4[^}]*repeat\(4, minmax\(0,1fr\)\)[^}]*background: none/);
+ assert.match(nav,/\.segmented::before \{[^}]*width: 25%;[^}]*border-radius: 999px/);
+ for(const [i,id] of ['songs','genres','artists'].entries()){
+  assert.ok(nav.includes(`#${id}[aria-pressed=true])::before { transform: translateX(${100*(i+1)}%) }`));
  }
- assert.match(compact,/padding: 0 var\(--tab-inset\)/);
- assert.match(compact,/width: calc\(\(100% - 2 \* var\(--tab-inset\)\) \/ 4\)/);
+ assert.match(compact,/\.bottom :is\(#saved,#mobileMore\) \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/);
 });
 
-test('Las pestañas llenan el ancho útil junto a la lupa y se alinean con el reproductor',()=>{
+test('El reproductor, los paneles, la letra y el video siguen los márgenes de navegación en vertical',()=>{
  const compact=read('features/mobile/compact.css');
- assert.match(compact,/--mobile-edge: max\(8px, env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
+ assert.match(compact,/--mobile-edge: max\(clamp\([^)]+\), env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
  assert.match(compact,/header \{[^}]*padding-inline: var\(--mobile-edge\)/);
- assert.match(compact,/header:not\(\.finding\) \.segmented \{[^}]*flex: 1 1 0;[^}]*repeat\(4, minmax\(0,1fr\)\)/);
- assert.match(compact,/header:not\(\.finding\) #mobileSearch \{[^}]*width: var\(--control\);[^}]*flex: none/);
  assert.match(compact,/--player-width: calc\(100% - 2 \* var\(--mobile-edge\)\)/);
+ assert.match(compact,/#pipGuide, #panel \{ width: var\(--player-width\)/);
+ assert.match(read('features/player/music-services.css'),/#player \{[^}]*width: var\(--player-width,/);
+ assert.match(read('features/player/floating-video.css'),/#mediaDock:has\([^{}]+\) \{[^}]*width: var\(--player-width\)/);
+ assert.match(read('features/player/lyric-dock.css'),/#mediaDock > #lyricDock \{ width: var\(--player-width\)/);
 });
 
 test('En horizontal la navegación y el buscador ocupan ambas columnas incluso con la letra abierta',()=>{
@@ -327,6 +333,8 @@ test('En horizontal la navegación y el buscador ocupan ambas columnas incluso c
  assert.match(header,/grid-template-areas: "map video" "player video" "bar bar"/);
  assert.doesNotMatch(lyrics,/grid-template-areas:[^;]*"(bar video|video bar)"/);
  assert.match(header,/header\.finding #searchZone \{ max-width: none \}/);
+ assert.match(header,/#youtubeDock\.opposite \{[^}]*margin: 0 var\(--mobile-edge\)/);
+ assert.match(lyrics,/#lyricDock \{[^}]*grid-area: video;[^}]*margin: 4px var\(--mobile-edge,/);
 });
 
 test('La navegación y el buscador respetan toda la franja del gesto de inicio también en la app instalada',()=>{

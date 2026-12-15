@@ -285,9 +285,6 @@ main.orbitMoving #orbitPlanets .art { transition: none }
 #orbitPlanets .orbitLabel { transform: translateX(var(--label-shift,0)) }
 #orbitPlanets button.sounding { z-index: 76 !important }
 #orbitPlanets img { -webkit-user-drag: none }
-@media (max-width:355px) {
-  header:not(.finding) { gap: 4px; --control: 44px }
-}
 
 /* La foto permanece libre hasta recibir el puntero, el foco o un toque. */
 #playerArt { position: relative; cursor: pointer; pointer-events: auto }

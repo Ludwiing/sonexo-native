@@ -3,91 +3,84 @@
 .touchNav .bottom .mapNav .zoom { display: contents }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
   /* En horizontal el body ya descuenta los recortes laterales. */
-  body { --mobile-edge: 8px }
+  body {
+    --mobile-edge: 8px;
+    --player-width: calc(100% - 2 * var(--mobile-edge));
+  }
   header {
-    --height: 68px;
-    --control: 54px;
-    --nav-stroke: 1px;
-    --tab-inset: 3px;
-    --nav-radius: calc(var(--control) * .42);
-    --tab-radius: calc(var(--nav-radius) - var(--nav-stroke) - var(--tab-inset));
+    --height: 72px;
+    --control: 60px;
+    --tab-inset: 4px;
     padding-inline: var(--mobile-edge);
     border: 0;
     background: transparent;
   }
-  /* Curva continua en la barra, la lupa y la selección interior.
-     Con arcos circulares se reduce el radio para conservar la silueta. */
-  @supports (corner-shape: superellipse(1.34)) {
-    header { --nav-radius: calc(var(--control) / 2) }
-    header:not(.finding) :is(.segmented,#mobileSearch),
-    header .segmented::before,
-    header .segmented button,
-    header .segmented button:active::after,
-    header.finding :is(.search,#cancelFind) {
-      corner-shape: superellipse(1.34);
-    }
-  }
-  header.finding { --control: 44px }
-  header.finding :is(.search,#cancelFind) { border-radius: var(--nav-radius) }
-  header:not(.finding) {
-    display: flex;
-    gap: 8px;
-  }
-  header:not(.finding) :is(.barStart, .barEnd, #mobileMap) { display: none }
-  header:not(.finding) .segmented,
-  header:not(.finding) #mobileSearch {
-    margin-inline-start: 0;
+  header.finding :is(.search,#cancelFind) { border-radius: 999px }
+  header:not(.finding) { display: flex }
+  header:not(.finding) :is(.barStart,.barEnd,#mobileMap) { display: none }
+
+  /* Una sola cápsula. Buscar comparte el ancho de cada vista, pero queda
+     fuera del grupo de selección y no mueve el indicador. */
+  header:not(.finding) .mapSwitcher {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0,1fr));
+    grid-template-rows: minmax(0,1fr);
+    width: 100%;
     height: var(--control);
-    background: #181922f2;
-    border: var(--nav-stroke) solid #ffffff25;
-    border-radius: var(--nav-radius);
-    box-shadow: inset 0 1px #ffffff07, 0 4px 16px #0005;
+    padding: var(--tab-inset);
+    border: 1px solid #ffffff29;
+    border-radius: 999px;
+    background: var(--player-glass);
+    -webkit-backdrop-filter: var(--player-blur);
+    backdrop-filter: var(--player-blur);
+    box-shadow: inset 0 1px #ffffff0a, 0 4px 16px #0005;
+    pointer-events: auto;
   }
   header:not(.finding) .segmented {
     display: grid;
-    flex: 1 1 0;
-    min-width: 0;
+    grid-column: span 4;
     grid-template-columns: repeat(4, minmax(0,1fr));
-    padding: 0 var(--tab-inset);
-    gap: 0;
-    isolation: isolate;
     position: relative;
+    isolation: isolate;
+    width: auto;
+    min-width: 0;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
-  header:not(.finding) .segmented button {
+  header:not(.finding) .segmented button,
+  header:not(.finding) #mobileSearch {
     position: relative;
     display: flex;
     width: 100%;
-    height: var(--control);
-    gap: 0;
-    margin: calc(-1 * var(--nav-stroke)) 0;
-    padding: 0;
+    height: 100%;
     min-width: 0;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
     background: none;
-    border-radius: var(--nav-radius);
     box-shadow: none;
     font-size: 0;
-    color: #c8c9d6;
+    color: #e1e2ea;
   }
   header .segmented .tabValue { display: none }
   header .segmented [data-ic] { display: flex }
-  header:not(.finding) .segmented .ic, header:not(.finding) #mobileSearch .ic {
+  header:not(.finding) .mapSwitcher .ic, header:not(.finding) #mobileSearch .ic {
     display: block;
-    width: 23px;
-    height: 23px;
-  }
-  header:not(.finding) #mobileSearch {
-    width: var(--control);
-    flex: none;
-    padding: 0;
-    display: flex;
-    color: var(--ink);
+    width: 25px;
+    height: 25px;
   }
   header .segmented::before {
     content: '';
     position: absolute;
-    inset: var(--tab-inset) auto var(--tab-inset) var(--tab-inset);
-    width: calc((100% - 2 * var(--tab-inset)) / 4);
-    border-radius: var(--tab-radius);
+    inset: 0 auto 0 0;
+    width: 25%;
+    border-radius: 999px;
     background: var(--fill);
     z-index: -1;
     pointer-events: none;
@@ -98,24 +91,17 @@
   header .segmented:has(#artists[aria-pressed=true])::before { transform: translateX(300%) }
   header:not(.finding) .segmented button[aria-pressed=true] { color: white }
   [data-music="spotify"] header:not(.finding) .segmented button[aria-pressed=true] { color: #07190f }
-  header:not(.finding) #mobileSearch:active { background-color: #ffffff22 }
-  header .segmented button:active::after {
-    content: '';
-    position: absolute;
-    inset: calc(var(--nav-stroke) + var(--tab-inset)) 0;
-    border-radius: var(--tab-radius);
-    background: #ffffff22;
-    pointer-events: none;
-  }
+  [data-theme="neon"] header:not(.finding) .segmented button[aria-pressed=true] { color: var(--on-neon) }
+  header:not(.finding) .segmented button:active, header:not(.finding) #mobileSearch:active { background: #ffffff22 }
   header button:focus-visible { outline-offset: -2px }
   @media (prefers-reduced-motion: reduce) {
     header .segmented::before { transition: none }
   }
   @media (max-height: 710px) {
-    header { --height: 60px; --control: 50px }
+    header { --height: 60px; --control: 52px; --tab-inset: 3px }
   }
   @media (orientation: landscape) {
-    header { --height: 52px; --control: 46px }
+    header { --height: 52px; --control: 48px; --tab-inset: 1px }
   }
   /* Los controles del mapa se agrupan en los dos extremos de la fila superior. */
   main .bottom {
@@ -197,10 +183,20 @@
     border-top: 1px solid #ffffff14;
   }
 
-  /* Alinear el reproductor, el visor y la navegación con el mismo margen. */
+  /* Compartir los bordes sin recortar las pantallas estrechas ni la zona segura. */
   body {
-    --mobile-edge: max(8px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
-    --player-width: calc(100% - 2 * var(--mobile-edge));
+    --mobile-edge: max(clamp(12px, 10vw - 20px, 22px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  }
+  #pipGuide, #panel { width: var(--player-width) }
+  #pipGuide { max-width: none }
+  #panel {
+    --panel-bottom: max(8px,env(safe-area-inset-bottom));
+    inset-inline: 0;
+    bottom: var(--panel-bottom);
+    margin-inline: auto;
+    max-height: min(92dvh, 100dvh - var(--panel-bottom) - env(safe-area-inset-top) - 8px);
+    border: 1px solid #ffffff24;
+    border-radius: 22px;
   }
   #youtubeMove { display: none }
   #youtubeDock, #youtubeDock.opposite {
@@ -215,7 +211,6 @@
   #player { margin-bottom: 4px; box-shadow: none }
   #player #seek:disabled { opacity: .45 }
   @media (max-height: 620px) {
-    header { --height: 54px }
     #youtubeOptions { padding-block: 2px }
     #player { margin-bottom: 3px }
   }
@@ -237,7 +232,7 @@
 
 @media (max-width:680px) and (orientation:portrait) and (max-height:625px) {
   body { --map-tools-height: 46px }
-  header { --height: 52px; --control: 46px }
+  header { --height: 54px; --control: 48px; --tab-inset: 1px }
   #youtubeDock:not(.floating) #youtubeOptions { display: none }
   #youtubeFrame.videoChoices { max-height: 200px }
 }

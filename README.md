@@ -45,7 +45,7 @@ Las guías se pueden leer sin JavaScript. Los ejemplos abren una búsqueda en la
 
 ## Idioma y navegación
 
-La [cabecera](src/styles/header.css) centra los modos entre la marca y los botones circulares. Puedes leer el nombre de cada acción al pasar el cursor, pulsarla o enfocarla con el teclado. Según el espacio disponible, algunas acciones pasan a **Más opciones**, la lupa despliega el buscador y el selector **Tipo de mapa** reúne las cuatro vistas. En un teclado, pulsa `/` para buscar. El campo busca artistas en **Artistas**, géneros en **Géneros** y títulos o intérpretes en los mapas de canciones y álbumes. La cabecera es transparente. En teléfonos, las cuatro vistas comparten un selector inferior redondeado y la búsqueda tiene un botón separado a la derecha. **Más** queda arriba.
+La [cabecera](src/styles/header.css) centra los modos entre la marca y los botones circulares. Puedes leer el nombre de cada acción al pasar el cursor, pulsarla o enfocarla con el teclado. Según el espacio disponible, algunas acciones pasan a **Más opciones**, la lupa despliega el buscador y el selector **Tipo de mapa** reúne las cuatro vistas. En un teclado, pulsa `/` para buscar. El campo busca artistas en **Artistas**, géneros en **Géneros** y títulos o intérpretes en los mapas de canciones y álbumes. La cabecera es transparente. En teléfonos, las cuatro vistas y **Buscar** comparten una sola barra redondeada en la parte inferior. **Más** queda arriba.
 
 El selector de idioma de la cabecera o de **Más opciones** permite usar español, inglés o el idioma del dispositivo. En modo automático se toma el primer idioma compatible de las preferencias del navegador. Si ninguno coincide, Sonexo abre en español. La selección manual se conserva en este navegador cuando el almacenamiento local está disponible. Cambiar de idioma no interrumpe la música ni cambia las puntuaciones o los nombres del catálogo.
 
@@ -508,7 +508,7 @@ El reproductor reúne **YouTube**, **Apple Music**, **Spotify** y **SoundCloud**
 
 El [control de volumen](src/features/player/player-tools.js) regula el video de YouTube, SoundCloud, MusicKit, los fragmentos de Apple Music o el reproductor web de Spotify. Mueve el deslizador o toca el altavoz del panel para silenciar y recuperar el nivel anterior. Si el reproductor no admite el ajuste, por ejemplo en el visor incrustado de Spotify, el panel indica que uses los botones del dispositivo.
 
-En móvil, la barra inferior ocupa el ancho útil con 8 px de margen a cada lado y respeta el espacio que el sistema reserva para el gesto de inicio. El buscador usa el mismo margen y se ajusta al teclado. En móvil, los haces comparten el ciclo de la órbita automática. La animación se suspende al cubrir el mapa con un panel o al ocultar la aplicación. El zoom manual conserva todos los niveles de detalle.
+En vertical, la barra inferior, el reproductor, el video ampliado, la letra, el buscador y los paneles comparten márgenes laterales de 12 a 22 px, o más si lo exige la zona segura. La barra deja libre el gesto de inicio y el buscador se ajusta al teclado. En móvil, los haces comparten el ciclo de la órbita automática. La animación se suspende al cubrir el mapa con un panel o al ocultar la aplicación. El zoom manual conserva todos los niveles de detalle.
 
 ### Videos de YouTube
 

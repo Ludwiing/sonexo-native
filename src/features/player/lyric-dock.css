@@ -27,14 +27,18 @@
   }
   body:has(#lyricDock:not([hidden])):has(#youtubeDock:is([hidden],.floating)) { --reader-height: 31dvh }
   #mediaDock > #lyricDock { width: var(--player-width) }
-  #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) { border-radius: 17px 17px 0 0 }
+  #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
+    border-radius: 17px 17px 0 0;
+    /* Si la pantalla es casi cuadrada, dejar sitio al mapa al ampliar el video con la letra. */
+    & #youtubeFrame iframe { max-height: 25dvh }
+  }
 }
 @media (max-height:500px) and (orientation:landscape), (max-width:680px) and (orientation:landscape) {
   /* La columna de la letra termina sobre la fila de navegación. */
   #lyricDock {
     grid-area: video;
     width: clamp(206px,40vw,358px);
-    margin: 4px;
+    margin: 4px var(--mobile-edge, 4px);
   }
   #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
     align-self: start;
@@ -51,7 +55,7 @@
   @media (max-height:390px) {
     #mediaDock #youtubeDock:not([hidden],.floating) ~ #lyricDock {
       grid-area: map;
-      width: calc(100% - 12px);
+      width: var(--player-width, calc(100% - 12px));
       margin: var(--map-top) 0 4px;
       border-radius: 16px;
       background: #14151d;

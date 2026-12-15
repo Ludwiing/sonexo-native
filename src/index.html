@@ -81,13 +81,15 @@
         ><i data-ic="compare"></i></button>
         <button class="icon" id="history" aria-label="Historial" title="Historial" data-ic="history"></button>
       </div>
-      <div class="segmented" role="group" aria-label="Tipo de mapa">
-        <button id="albums" aria-label="Álbumes" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
-        <button id="songs" aria-label="Canciones" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
-        <button id="genres" aria-pressed="false"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
-        <button id="artists" aria-pressed="false"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
+      <div class="mapSwitcher">
+        <div class="segmented" role="group" aria-label="Tipo de mapa">
+          <button id="albums" aria-label="Álbumes" title="Álbumes" aria-pressed="true"><span data-ic="disc"></span>Álbumes</button>
+          <button id="songs" aria-label="Canciones" title="Canciones" aria-pressed="false"><span data-ic="music"></span>Canciones</button>
+          <button id="genres" aria-pressed="false"><span data-ic="genres"></span><span class="tabValue">Géneros</span></button>
+          <button id="artists" aria-pressed="false"><span data-ic="artists"></span><span class="tabValue">Artistas</span></button>
+        </div>
+        <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/"><span data-ic="search"></span></button>
       </div>
-      <button class="icon" id="mobileSearch" aria-label="Buscar música" aria-controls="searchZone" aria-keyshortcuts="/"><span data-ic="search"></span></button>
       <button id="mobileMap" class="phoneOnly" aria-labelledby="mobileMap mobileMapLabel" aria-label="Tipo de mapa" aria-haspopup="dialog">
         <span id="mobileMapLabel"></span><i data-ic="next"></i>
       </button>

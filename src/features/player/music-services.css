@@ -38,15 +38,15 @@ button.sample[aria-busy="true"]::after {
 :is(#playYouTube,#activeSource[data-service=youtube]) path { fill: white; stroke: white; stroke-width: 1 }
 :is(#playSpotify,#activeSource[data-service=spotify]) .ic { color: #1ed760 }
 /* La fila de acciones se adapta al ancho de la barra de reproducción. */
-#transportDock {
+#transportDock, .mapSwitcher {
   --player-glass: rgb(21 22 32 / 71%);
   --player-blur: blur(10px);
 }
 @media (max-width:680px), (pointer:coarse) and (max-height:500px) {
-  #transportDock { --player-blur: blur(6px) }
+  #transportDock, .mapSwitcher { --player-blur: blur(6px) }
 }
 @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
-  #transportDock { --player-glass: #191a22; --player-blur: none }
+  #transportDock, .mapSwitcher { --player-glass: #191a22; --player-blur: none }
 }
 #player {
   container: transport / inline-size;
@@ -208,7 +208,7 @@ button.sample[aria-busy="true"]::after {
 
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#youtubeDock.floating:not([hidden])) #panel {
-    max-height: calc(100dvh - var(--mobile-cover) - 12px - env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--panel-bottom) - var(--mobile-cover) - 12px - env(safe-area-inset-top));
   }
 }
 @media (max-width:680px) and (orientation:landscape), (pointer:coarse) and (max-height:500px) {
