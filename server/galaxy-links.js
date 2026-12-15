@@ -1,6 +1,7 @@
 // Mapas públicos inmutables. El esquema excluye perfil, título privado y ajustes.
 import {createHash} from 'node:crypto';
-import {get,put} from '@vercel/blob';
+import {put} from '@vercel/blob';
+import {readPrivateJson} from './private-json.js';
 const validId=/^g[A-Za-z0-9_-]{12}$/;
 const criteria=new Set(['style','genre','tempo','lyrics','era','chords','progression','structure']);
 const text=(x,n)=>typeof x==='string'&&x.length<=n&&!/[\x00-\x1f]/.test(x);
@@ -18,7 +19,7 @@ const codeOf=json=>'g'+createHash('sha256').update(json).digest('base64url').sli
 const path=code=>'public-galaxies/v1/'+code+'.json';
 const store={
  async load(code){
-  const obj=await get(path(code),{access:'private',useCache:false});
+  const obj=await readPrivateJson(path(code));
   if(!obj)return null;
   if(obj.statusCode!==200)throw Error();
   return new Response(obj.stream).text();

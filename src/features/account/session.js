@@ -3,7 +3,7 @@
 const profileSession=(()=>{
  const marker='sonexo.session',outbox='sonexo.orbit.pending',pending=new Map();
  const events=[];
- const signIn=location.hash.match(/^#signin=(ok|deleted|error|linked|conflict)$/)?.[1];
+ const signIn=location.hash.match(/^#signin=(ok|deleted|error|linked|conflict|unavailable)$/)?.[1];
  const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,orbitTimer,issue=0;
@@ -46,7 +46,7 @@ const profileSession=(()=>{
    if(signIn!=='ok'&&!localStorage.getItem(marker))return;
    current=await request('read');
    recover();
-  }catch(e){if(e.status===401)mark(false);else issue=503}
+  }catch(e){if(e.status===401)mark(false);else issue=e.status||'network'}
  }
  function status(){
   const el=document.getElementById('syncNote');
@@ -157,7 +157,7 @@ const profileSession=(()=>{
     if(!host.isConnected)return;
     if(onError)return onError(err);
     const msg=$('authMsg');
-    if(msg)msg.textContent=tr('Vuelve a abrir el perfil e intenta de nuevo.','Reopen your profile and try again.');
+    if(msg)msg.textContent=profileFailure(err.status,'google');
    }
   }});
   // Google dibuja a un ancho fijo. Recalcularlo solo al cambiar el espacio

@@ -527,6 +527,7 @@ Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. 
 | Variable | Uso |
 | --- | --- |
 | `BLOB_READ_WRITE_TOKEN` | Token privado de Vercel Blob para las cuentas de producción. Vincula un almacén privado al proyecto. La variable solo se usa en el servidor. |
+| `SONEXO_BLOB_READER` | Marca aleatoria de servidor para instalaciones donde [la protección contra bots también afecta a Blob](https://vercel.com/docs/vercel-blob/security#firewall-and-waf-integration). Usa un valor sensible independiente del token de Blob. Limita la excepción de navegador al host exacto del almacén privado, método GET, rutas de documentos de [perfiles y galaxias](server/private-json.js) y coincidencia exacta de la cabecera `x-sonexo-reader`. Blob sigue exigiendo autenticación. |
 | `SONEXO_SPOTIFY_CLIENT_ID` | ID público de [Spotify for Developers](https://developer.spotify.com/dashboard). Registra cada retorno exacto que uses, como `https://www.sonexo.app/`, `https://sonexo-music.vercel.app/` o `http://127.0.0.1:3000/`. |
 | `SONEXO_MUSICKIT_TEAM_ID` | Identificador del equipo de Apple Developer. |
 | `SONEXO_MUSICKIT_KEY_ID` | Identificador de la clave de Media Services asociada a MusicKit. |

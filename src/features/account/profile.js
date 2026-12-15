@@ -5,6 +5,25 @@ function accountEntry(){
   '</small></span>'+ic('next')+'</button>';
 }
 
+function profileFailure(status,action){
+ const google=action==='google';
+ if(status>=500)return google?
+  tr('El servicio de cuentas de Sonexo no está disponible. Vuelve a abrir tu perfil más tarde.',
+   'Sonexo accounts are temporarily unavailable. Reopen your profile later to try again.'):
+  tr('El servicio de cuentas de Sonexo no está disponible. Inténtalo más tarde.',
+   'Sonexo accounts are temporarily unavailable. Try again later.');
+ if(status===429)return google?tr('Espera un minuto y vuelve a abrir tu perfil.','Wait a minute and reopen your profile.'):
+  tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.');
+ if(status===409)return action==='register'?tr('Ese usuario ya existe.','Username already taken.'):
+  tr('Tu perfil cambió. Recarga la página antes de volver a intentarlo.','Your profile changed. Reload the page before trying again.');
+ if(status===401)return google?
+  tr('No se pudo confirmar tu cuenta de Google. Vuelve a abrir tu perfil e inténtalo de nuevo.',
+   'Could not verify your Google account. Reopen your profile and try again.'):
+  tr('Revisa el usuario y la contraseña.','Check your username and password.');
+ if(google)return tr('Revisa tu conexión y vuelve a abrir tu perfil.','Check your connection and reopen your profile.');
+ return tr('No se pudo completar. Verifica la conexión y vuelve a intentar.','Could not complete this action. Check your connection and try again.');
+}
+
 async function signInOptions(like){
  const host=$('signInOptions');
  try{
@@ -14,8 +33,8 @@ async function signInOptions(like){
    if(provider==='google'&&!googleRedirect){
     const slot=document.createElement('div');
     slot.className='googleSignIn';host.append(slot);
-    profileSession.authorize(provider,{host:slot,onConfirm:()=>myOrbit.beforeLogin(like)}).catch(()=>{
-     slot.textContent=tr('Google no está disponible en este navegador.','Google is unavailable in this browser.');
+    profileSession.authorize(provider,{host:slot,onConfirm:()=>myOrbit.beforeLogin(like)}).catch(err=>{
+     slot.textContent=err.status>=500?profileFailure(err.status,'google'):tr('Google no está disponible en este navegador.','Google is unavailable in this browser.');
     });
     continue;
    }
@@ -33,9 +52,9 @@ async function authorizeProfile(provider,button,remove=false){
   const host=button.parentElement;
   await profileSession.authorize(provider,{remove,host});
  }
- catch{
+ catch(err){
   button.disabled=false;
-  $('authMsg').textContent=tr('No se pudo iniciar la conexión. Vuelve a intentarlo.','Could not connect. Try again.');
+  $('authMsg').textContent=err.status>=500?profileFailure(err.status):tr('No se pudo iniciar la conexión. Vuelve a intentarlo.','Could not connect. Try again.');
  }
 }
 async function googleAccount(){
@@ -69,7 +88,8 @@ async function googleAccount(){
   msg.textContent=tr('Un momento…','One moment…');
   function failed(err,fromGoogle=false){
    slot.remove();form.hidden=false;button.disabled=false;
-   msg.textContent=err.status===409&&fromGoogle?tr('Esa cuenta de Google ya pertenece a otro perfil de Sonexo. Elige otra.','That Google account already belongs to another Sonexo profile. Choose another one.'):
+   msg.textContent=err.status>=500?profileFailure(err.status):
+    err.status===409&&fromGoogle?tr('Esa cuenta de Google ya pertenece a otro perfil de Sonexo. Elige otra.','That Google account already belongs to another Sonexo profile. Choose another one.'):
     err.status===409?tr('Tu perfil cambió. Recarga la página antes de volver a intentarlo.','Your profile changed. Reload the page before trying again.'):
     fromGoogle?tr('No se pudo confirmar la cuenta de Google. Inténtalo de nuevo.','Could not confirm the Google account. Try again.'):
     err.status===429?tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.'):
@@ -106,6 +126,8 @@ function profilePanel(register=false,like=null){
   '<button class="chip" id="switchAuth">'+(register?tr('Ya tengo cuenta','I have an account'):tr('Crear cuenta','Create account'))+'</button>'+
   '<button class="smallLink" id="localLibrary">'+tr('Mis guardados en este dispositivo','Saved on this device')+'</button>'+
   (!register&&(saved.length||galaxyCards.records().length)?galaxyCards.overview():'')+'</div>');
+ const failure=profileSession.signIn==='unavailable'?503:profileSession.issue;
+ if(failure)$('authMsg').textContent=profileFailure(failure);
  signInOptions(like);
  galaxyCards.bind(()=>profilePanel(register,like));
  $('switchAuth').onclick=()=>profilePanel(!register,like);
@@ -124,10 +146,7 @@ async function submitProfile(action,params,button){
  try{await profileSession.change(action,params)}
  catch(e){
   button.disabled=false;
-  msg.textContent=e.status===409?tr('Ese usuario ya existe.','Username already taken.'):
-   e.status===401?tr('Revisa el usuario y la contraseña.','Check your username and password.'):
-   e.status===429?tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.'):
-   tr('No se pudo completar. Verifica la conexión y vuelve a intentar.','Could not complete this action. Check your connection and try again.');
+  msg.textContent=profileFailure(e.status,action);
  }
 }
 
@@ -174,6 +193,7 @@ function libraryPanel(){
   '<button type="submit" class="primary" '+(!heard.length?'disabled':'')+'>'+ic('mix')+tr('Crear playlist','Create playlist')+'</button></form>'+
   '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>');
  if(user){
+  if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
   googleAccount();
   $('openOrbit').onclick=myOrbit.open;
   $('clearOrbit').onclick=()=>{

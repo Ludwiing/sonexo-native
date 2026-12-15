@@ -21,5 +21,8 @@
   "dependencies": {
     "@vercel/blob": "2.9.0",
     "jose": "5.10.0"
+  },
+  "devDependencies": {
+    "undici": "6.29.2"
   }
 }

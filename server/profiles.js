@@ -1,8 +1,9 @@
 import {identityService} from './identity.js';
+import {readPrivateJson} from './private-json.js';
 import {applyOrbit} from '../src/core/orbit.js';
 import {randomBytes, createHash, scrypt, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
-import {get, put, del, BlobPreconditionFailedError, BlobError, BlobAccessError,
+import {put, del, BlobPreconditionFailedError, BlobError, BlobAccessError,
   BlobStoreSuspendedError, BlobServiceRateLimited} from '@vercel/blob';
 
 const derive=promisify(scrypt);
@@ -17,9 +18,7 @@ const path=id=>'profiles/v1/'+id+'.json';
 // leída para que un inicio de sesión no borre cambios de otro dispositivo.
 export const privateStore={
   async load(id){
-    // Leer los bytes originales para obtener el ETag con el que se escribió
-    // el perfil, incluso al crecer por encima del umbral de compresión.
-    const row=await get(path(id),{access:'private',useCache:false,headers:{'Accept-Encoding':'identity'}});
+    const row=await readPrivateJson(path(id));
     if(!row)return null;
     if(row.statusCode!==200||!row.blob.etag)throw Error();
     return {etag:row.blob.etag.replace(/^W\//,''),data:await new Response(row.stream).json()};
