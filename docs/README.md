@@ -268,7 +268,7 @@ sequenceDiagram
 
 ## Servidor y pruebas
 
-Desde la raíz del repositorio con Node.js 20.1 o posterior, ejecuta `npm ci` y `npm run dev`. En otra terminal puedes comprobar los contratos con estas solicitudes de lectura.
+Usa Node.js 26 LTS actualizado. Desde la raíz del repositorio, ejecuta `npm ci` y `npm run dev`. En otra terminal puedes comprobar los contratos con estas solicitudes de lectura.
 
 ~~~sh
 curl -i 'http://127.0.0.1:3000/api/search?term=Blinding%20Lights'
@@ -276,6 +276,8 @@ curl -i 'http://127.0.0.1:3000/api/search?term=x'
 curl -i 'http://127.0.0.1:3000/api/chart'
 curl -i 'http://127.0.0.1:3000/api/artists'
 ~~~
+
+El servidor local y Vercel comparten las [cabeceras de seguridad](../vercel.json). Impiden que otro sitio incruste Sonexo, restringen la información de referencia al origen y desactivan el acceso a la cámara, el micrófono y la ubicación. Los reproductores integrados siguen disponibles. El retorno de autenticación usa `no-referrer` y las respuestas de perfil y autenticación llevan `private, no-store`. Compruébalo con `node --test tests/security-headers.test.mjs tests/identity.test.mjs`.
 
 [search.js L6–18](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L6-L18) acepta exactamente un parámetro entre `term`, `artist`, `id` y `artistId`. El texto normalizado debe tener entre 2 y 140 caracteres. La segunda consulta debe devolver 400. En [search.js L97–110](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L97-L110) una búsqueda por término pide canciones y álbumes en paralelo con `Promise.allSettled`. Si responde una sola fuente se conserva el resultado con `partial: true`. Si fallan ambas se devuelve 502. Una respuesta completa con resultados permite 60 segundos de caché pública y 300 en la CDN de Vercel.
 

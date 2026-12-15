@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import chart from './api/chart.js';
 import lyrics from './api/lyrics.js';
@@ -14,6 +15,9 @@ import {compile} from './build.mjs';
 
 const port = Number(process.env.PORT || 3000);
 const dev = process.argv.includes('--dev');
+// Compartir con Vercel las cabeceras generales sin aplicar la caché de producción.
+const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'));
+const commonHeaders = config.headers.find(rule => rule.source === '/(.*)').headers;
 const types = {
   html: 'text/html; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
@@ -49,6 +53,7 @@ const profile=profileHandler(accountStore,true);
 const callback=identityCallback(accountStore,true);
 
 const server = createServer((req, res) => {
+  for (const {key, value} of commonHeaders) res.setHeader(key, value);
   const path = req.url.split('?')[0];
   if (path === '/api/galaxy') return galaxy(req,res);
   if (path === '/api/auth') return callback(req,res);

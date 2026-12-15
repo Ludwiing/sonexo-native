@@ -5,7 +5,9 @@ import {identityService} from '../server/identity.js';
 import {identityCallback,profileHandler} from '../server/profiles.js';
 
 const origin='https://www.sonexo.app';
-const signing=await generateKeyPair('RS256'),appleKey=await generateKeyPair('ES256');
+const signing=await generateKeyPair('RS256');
+// Solo la clave simulada de Apple se exporta para probar la carga en formato PKCS#8.
+const appleKey=await generateKeyPair('ES256',{extractable:true});
 const env={SONEXO_GOOGLE_CLIENT_ID:'google-client',SONEXO_GOOGLE_CLIENT_SECRET:'test-secret',
  SONEXO_APPLE_SERVICE_ID:'apple-client',SONEXO_APPLE_TEAM_ID:'team',
  SONEXO_APPLE_KEY_ID:'test',SONEXO_APPLE_PRIVATE_KEY:await exportPKCS8(appleKey.privateKey)};
@@ -25,7 +27,8 @@ function setup(){
   }
   const claims={iss:apple?'https://appleid.apple.com':'https://accounts.google.com',aud:body.get('client_id'),
    sub:'opaque-subject',nonce:state.nonce,exp:Math.floor(Date.now()/1000)+300,...state.overrides};
-  const token=await new SignJWT(claims).setProtectedHeader({alg:'RS256'}).setIssuedAt().sign(signing.privateKey);
+  const token=await new SignJWT(claims).setProtectedHeader({alg:'RS256'})
+   .setIssuedAt(state.issuedAt).sign(state.signingKey??signing.privateKey);
   return Response.json({id_token:token,access_token:'not stored'});
  }});
  function start(provider,remove=false){
@@ -58,6 +61,24 @@ test('Google y Apple validan estado, cookie, nonce, emisor, destino, caducidad y
    state.overrides=overrides;
    await assert.rejects(service.finish(req,origin,false));
   }
+ }
+});
+test('Google y Apple solo admiten la audiencia de Sonexo, una firma de confianza y una emisión reciente',async()=>{
+ const other=await generateKeyPair('RS256');
+ for(const provider of ['google','apple']){
+  const {service,start,state}=setup();
+  const req=start(provider);
+  const client=provider==='google'?env.SONEXO_GOOGLE_CLIENT_ID:env.SONEXO_APPLE_SERVICE_ID;
+  state.overrides={aud:[client],azp:client};
+  assert.equal((await service.finish(req,origin,false)).subject,'opaque-subject');
+  state.overrides={aud:[client,'other-client'],azp:client};
+  await assert.rejects(service.finish(req,origin,false));
+  state.overrides={};
+  state.signingKey=other.privateKey;
+  await assert.rejects(service.finish(req,origin,false),{code:'ERR_JWS_SIGNATURE_VERIFICATION_FAILED'});
+  state.signingKey=signing.privateKey;
+  state.issuedAt=Math.floor(Date.now()/1000)-660;
+  await assert.rejects(service.finish(req,origin,false),{code:'ERR_JWT_EXPIRED'});
  }
 });
 test('Google y Apple con el mismo sub conservan cuentas distintas y requieren el mismo proveedor para borrar',async()=>{

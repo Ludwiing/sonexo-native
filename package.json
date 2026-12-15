@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.1"
+    "node": "26.x"
   },
   "scripts": {
     "dev": "node server.mjs --dev",
@@ -20,9 +20,14 @@
   },
   "dependencies": {
     "@vercel/blob": "2.9.0",
-    "jose": "5.10.0"
+    "jose": "6.3.1"
   },
   "devDependencies": {
-    "undici": "6.29.2"
+    "undici": "8.14.1"
+  },
+  "overrides": {
+    "@vercel/cli-config@0.3.1": {
+      "zod": "4.6.7"
+    }
   }
 }

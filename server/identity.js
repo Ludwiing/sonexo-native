@@ -73,6 +73,8 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
     issuer:service.issuer,audience:service.client,algorithms:['RS256'],
     maxTokenAge:'10m',clockTolerance:10,requiredClaims:['exp','sub','nonce','iat']
    });
+   // jose verifica que el cliente aparezca en aud. Solo confiamos en un cliente por proveedor.
+   if(Array.isArray(payload.aud)&&payload.aud.some(id=>id!==service.client))throw Error();
    if(payload.nonce!==sha('nonce:'+flow)||typeof payload.sub!=='string'||!payload.sub||
       (payload.azp!==undefined&&payload.azp!==service.client))throw Error();
    return {provider,action,subject:payload.sub,...(action==='link'?{linkKey:sha('link:'+flow)}:{})};

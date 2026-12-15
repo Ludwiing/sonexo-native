@@ -57,7 +57,7 @@ En 2D y en 3D, el mapa centra la nueva canción con el mismo zoom. El historial 
 
 ## Ejecutarlo con Node.js
 
-Necesitas Node.js 20.1 o posterior y npm. Instala las dependencias del servidor con npm. El servidor local conserva las cuentas de prueba en memoria hasta que lo reinicies.
+Usa la última actualización de Node.js 26 LTS y npm. Si usas nvm, ejecuta `nvm install` en la carpeta del repositorio para seleccionar la versión indicada en [`.nvmrc`](.nvmrc). El servidor local conserva las cuentas de prueba en memoria hasta que lo reinicies.
 
 ```sh
 git clone https://github.com/sr3m/sonexo.git
@@ -73,6 +73,7 @@ Abre [http://127.0.0.1:3000/](http://127.0.0.1:3000/). El mapa, la comparación 
 | `npm start` | Abre el servidor en [127.0.0.1:3000](http://127.0.0.1:3000/). Usa Ctrl+C para detenerlo. |
 | `npm run dev` | Vuelve a leer las fuentes al recargar la página. Reinicia si cambias el servidor o el script de compilación. |
 | `npm test` | Comprueba el mapa, el cálculo de afinidad, el ranking, las interacciones y la reproducción. Simula los servicios que necesitan cuenta. |
+| `npm audit` | Consulta los avisos de seguridad de las dependencias instaladas. Añade `--omit=dev` para limitar la revisión a producción. |
 | `npm run build` | Crea el HTML, los estilos, JavaScript y los recursos de identidad e instalación en `dist/`. |
 
 Puedes cambiar el puerto con la variable de entorno `PORT`. Para conservar la actualización de ambas listas usa el servidor Node o Vercel. La salida estática por sí sola contiene ediciones de respaldo.
@@ -647,6 +648,8 @@ En Vercel, activa [Web Analytics](https://vercel.com/docs/analytics/quickstart) 
 El plan [Hobby](https://vercel.com/docs/plans/hobby) tiene cuotas distintas para [Web Analytics](https://vercel.com/docs/analytics/limits-and-pricing) y [Speed Insights](https://vercel.com/docs/speed-insights/limits-and-pricing). Al agotar una cuota, Vercel pausa la medición correspondiente. Las reglas del firewall se gestionan en el panel de cada proyecto. En Sonexo, la regla de frecuencia sobre `POST /api/galaxy` registra los picos de solicitudes sin bloquearlos. El servidor aplica su propio límite de 24 solicitudes por minuto por IP e instancia.
 
 ## Pruebas y diagnóstico
+
+Al actualizar dependencias, ejecuta `npm ci`, `npm audit` y `npm audit signatures` antes de probar y compilar. El ajuste de Zod en [package.json](package.json) se limita a `@vercel/cli-config@0.3.1`, que fija una versión afectada por [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Retíralo cuando la cadena de Vercel Blob ya incluya una versión corregida y comprueba el resultado con `npm ls zod`.
 
 Desde la raíz, `npm test` ejecuta las pruebas con el módulo nativo de Node. Para aislar una función puedes ejecutar un conjunto más pequeño.
 
