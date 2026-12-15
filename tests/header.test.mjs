@@ -299,7 +299,7 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal(view.timeout,null);
 });
 
-test('La barra móvil es una sola cápsula con cuatro vistas y una quinta celda para Buscar',()=>{
+test('La barra móvil separa el botón circular de Buscar de la cápsula con las cuatro vistas',()=>{
  const compact=read('features/mobile/compact.css');
  const bar=header.match(/<div class="mapSwitcher">([\s\S]+?)<\/div>\s*<button id="mobileMap"/)[1];
  assert.deepEqual([...bar.matchAll(/<button[^>]+id="(\w+)"/g)].map(m=>m[1]),
@@ -308,9 +308,13 @@ test('La barra móvil es una sola cápsula con cuatro vistas y una quinta celda 
  assert.match(read('styles/header.css'),/\.mapSwitcher \{ display: contents \}/);
  const nav=compact.slice(0,compact.indexOf('main .bottom'));
  assert.doesNotMatch(nav,/superellipse|corner-shape/);
- assert.match(nav,/\.mapSwitcher \{[^}]*repeat\(5, minmax\(0,1fr\)\)[^}]*border-radius: 999px/);
- assert.match(nav,/\.segmented \{[^}]*grid-column: span 4[^}]*repeat\(4, minmax\(0,1fr\)\)[^}]*background: none/);
- assert.match(nav,/\.segmented::before \{[^}]*width: 25%;[^}]*border-radius: 999px/);
+ const row=nav.match(/\.mapSwitcher \{([^}]+)\}/)[1];
+ assert.match(row,/grid-template-columns: minmax\(0,1fr\) var\(--control\);[^]*gap: 8px;[^]*height: var\(--control\)/);
+ assert.doesNotMatch(row,/background|border|box-shadow/);
+ assert.match(nav,/\.segmented,\s*header:not\(\.finding\) #mobileSearch \{[^}]*height: 100%;[^}]*margin: 0;[^}]*background: var\(--player-glass\)/);
+ assert.match(nav,/#mobileSearch \{[^}]*width: 100%;[^}]*border-radius: 50%/);
+ assert.match(nav,/\.segmented \{[^}]*repeat\(4, minmax\(0,1fr\)\)[^}]*padding: var\(--tab-inset\);[^}]*border-radius: 999px/);
+ assert.match(nav,/\.segmented::before \{[^}]*width: calc\(\(100% - 2 \* var\(--tab-inset\)\) \/ 4\);[^}]*border-radius: 999px/);
  for(const [i,id] of ['songs','genres','artists'].entries()){
   assert.ok(nav.includes(`#${id}[aria-pressed=true])::before { transform: translateX(${100*(i+1)}%) }`));
  }

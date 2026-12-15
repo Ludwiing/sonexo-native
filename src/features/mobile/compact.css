@@ -19,40 +19,44 @@
   header:not(.finding) { display: flex }
   header:not(.finding) :is(.barStart,.barEnd,#mobileMap) { display: none }
 
-  /* Una sola cápsula. Buscar comparte el ancho de cada vista, pero queda
-     fuera del grupo de selección y no mueve el indicador. */
+  /* La fila conserva los bordes del reproductor. La lupa ocupa un cuadrado
+     del alto de la cápsula y las cuatro vistas se reparten el resto. */
   header:not(.finding) .mapSwitcher {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0,1fr));
+    grid-template-columns: minmax(0,1fr) var(--control);
     grid-template-rows: minmax(0,1fr);
+    gap: 8px;
     width: 100%;
     height: var(--control);
-    padding: var(--tab-inset);
+  }
+  header:not(.finding) .segmented,
+  header:not(.finding) #mobileSearch {
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    gap: 0;
     border: 1px solid #ffffff29;
-    border-radius: 999px;
     background: var(--player-glass);
     -webkit-backdrop-filter: var(--player-blur);
     backdrop-filter: var(--player-blur);
     box-shadow: inset 0 1px #ffffff0a, 0 4px 16px #0005;
-    pointer-events: auto;
+  }
+  header:not(.finding) #mobileSearch {
+    display: flex;
+    width: 100%;
+    border-radius: 50%;
+    color: var(--ink);
   }
   header:not(.finding) .segmented {
     display: grid;
-    grid-column: span 4;
     grid-template-columns: repeat(4, minmax(0,1fr));
     position: relative;
     isolation: isolate;
     width: auto;
-    min-width: 0;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
+    padding: var(--tab-inset);
+    border-radius: 999px;
   }
-  header:not(.finding) .segmented button,
-  header:not(.finding) #mobileSearch {
+  header:not(.finding) .segmented button {
     position: relative;
     display: flex;
     width: 100%;
@@ -78,8 +82,8 @@
   header .segmented::before {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 25%;
+    inset: var(--tab-inset) auto var(--tab-inset) var(--tab-inset);
+    width: calc((100% - 2 * var(--tab-inset)) / 4);
     border-radius: 999px;
     background: var(--fill);
     z-index: -1;
