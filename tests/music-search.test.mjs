@@ -5,13 +5,14 @@ import {spanishModule} from './localized-module.mjs';
 
 const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
 const seed=read('data/catalog.json');
-const source=['core/catalog.js','shared/ui.js','shared/rows.js','services/itunes.js','services/catalog.js',
+const source=['core/catalog.js','core/storage.js','shared/ui.js','shared/rows.js','services/itunes.js','services/catalog.js',
+ 'data/chart-global.js','features/charts/global.js',
  'core/versions.js','features/search/local.js','features/search/artist-hits.js','features/search/network-search.js','features/search/search.js'].map(read).join('\n');
 const song=(trackName,artistName,trackId=1)=>({
  kind:'song',trackName,artistName,trackId,collectionId:42,collectionName:'Disco de prueba'
 });
 
-function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
+function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'},store=new Map()){
  const elements={},selected=[],requests=[],scripts=[],timers=new Set();
  const likes=new Set(),searches=[];
  const noop=()=>{};
@@ -30,7 +31,9 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
   },
   streamSources:JSON.parse(read('data/stream-reports.json')),musicalGenres:()=>[],
   enterNetwork:(kind,key)=>selected.push([kind,key]),
-  $,SEED:JSON.parse(seed),graph:{},recent:[],rememberSample:noop,neighborsCache:new Map(),
+  $,SEED:JSON.parse(seed),graph:{},rememberSample:noop,neighborsCache:new Map(),
+  localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)},
+  chooseRow:(ev,v,choose)=>choose(),
   loadArt:noop,picture:()=>'',ic:()=>'',cancelClick:noop,go:v=>selected.push(v),
   document:{addEventListener(name,fn){this[name]=fn},querySelector:()=>({classList:{remove:noop}}),createTextNode:s=>s,
    createElement(tag){scripts.push(tag);throw Error('No se esperaba JSONP')}},
@@ -54,8 +57,106 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
   timers.delete(fn);
   return fn();
  }
- return {$,api,find,enter,run,requests,scripts,selected,document:env.document,likes,searches};
+ return {$,api,find,enter,run,requests,scripts,selected,document:env.document,likes,searches,store};
 }
+
+test('Las flechas solo actualizan las dos opciones afectadas y permiten volver al inicio',()=>{
+ const {$,find}=setup();
+ find('');
+ const changes=[],marked=new Set();
+ for(let i=0;i<20;i++){
+  const el=$('opt'+i);
+  el.classList={add:()=>marked.add(i),remove:()=>marked.delete(i)};
+  el.setAttribute=(k,v)=>changes.push([i,k,v]);
+ }
+ const key=key=>$('query').onkeydown({key,preventDefault(){}});
+ key('ArrowUp');
+ assert.deepEqual([...marked],[19]);
+ key('ArrowDown');
+ assert.deepEqual([...marked],[0]);
+ assert.deepEqual(changes,[[19,'aria-selected','true'],[19,'aria-selected','false'],[0,'aria-selected','true']]);
+});
+
+test('La búsqueda reutiliza los puestos hasta recibir otra edición del Top global',()=>{
+ let reads=0;
+ const homeChart={tracks:[{get artist(){reads++;return 'Sol'},title:'Luna',rank:1}]};
+ const score=Function('homeChart','clean',read('features/search/local.js')+
+  ';return ()=>searchScore({t:"Luna",title:"Luna",artist:"Sol",a:{artist:"Sol"}},musicQuery("Luna"))')(homeChart,s=>s.toLowerCase());
+ const first=score();
+ for(let i=0;i<40;i++)assert.equal(score(),first);
+ assert.equal(reads,1);
+ homeChart.tracks=[{artist:'Sol',title:'Luna',rank:2}];
+ assert.equal(score(),first-6);
+});
+
+test('El buscador vacío ofrece el Top global en orden aunque se hayan abierto varios mapas',()=>{
+ const a=JSON.parse(seed)[0];
+ const store=new Map([['sonexo.v1.recent',JSON.stringify(a.tracks.slice(0,3).map(t=>({a:a.url.split('/').pop(),t})))]]);
+ const {$,find,enter,api,searches,requests}=setup(undefined,undefined,store);
+ $('results').hidden=true;
+ $('query').onclick();
+ assert.match($('matches').innerHTML,/Top 20 global de Spotify · .*20\d\d/);
+ assert.deepEqual([...$('matches').innerHTML.matchAll(/class="searchRank">(\d+)/g)].map(m=>+m[1]),
+  Array.from({length:20},(_,i)=>i+1));
+ assert.equal(api.options.length,20);
+ assert.ok(api.options.every(v=>v.t));
+ assert.equal(($('matches').innerHTML.match(/data-search-like=/g)||[]).length,20);
+ enter();
+ find('Arkangel');
+ find('   ');
+ assert.equal(api.options.length,20);
+ assert.deepEqual(requests,[]);
+ assert.deepEqual(searches,[]);
+ assert.equal(store.has('sonexo.v1.recentSearches'),false);
+});
+
+test('Una sola canción elegida ya reemplaza el Top, se ordena al repetir y puede borrarse',()=>{
+ const {$,find,enter,api,store,searches}=setup();
+ find('Arkangel');
+ $('matches').click({target:{closest:()=>({dataset:{num:'0'}})}});
+ find('');
+ assert.match($('matches').innerHTML,/Búsquedas recientes/);
+ assert.deepEqual(api.options.map(v=>v.t),['Arkangel']);
+ enter();
+ assert.equal(searches.length,1);
+ find('One Dance Drake');enter();
+ find('');
+ assert.deepEqual(api.options.map(v=>v.t),['One Dance','Arkangel']);
+ find('arkangel thornhill');enter();
+ const other=setup(undefined,undefined,store);
+ other.find('');
+ assert.deepEqual(other.api.options.map(v=>v.t),['Arkangel','One Dance']);
+ assert.doesNotMatch(other.$('matches').innerHTML,/searchRank/);
+ other.$('otherSource').onclick();
+ assert.equal(other.api.options.length,20);
+ assert.deepEqual(JSON.parse(store.get('sonexo.v1.recentSearches')),[]);
+});
+
+test('Recientes conserva las diez últimas canciones, sin incluir álbumes o consultas sin seleccionar',()=>{
+ const {find,api,$,store,enter}=setup();
+ const album=JSON.parse(seed)[0];
+ for(const t of album.tracks){
+  find(t+' '+album.artist);
+  const num=api.options.findIndex(v=>v.t===t&&v.artist===album.artist);
+  assert.ok(num>=0,t);
+  $('matches').click({target:{closest:()=>({dataset:{num:String(num)}})}});
+ }
+ find('ICEMAN Drake');enter();
+ find('Arkangel');find('');
+ assert.deepEqual(api.options.map(v=>v.t),album.tracks.slice(-10).reverse());
+ assert.equal(JSON.parse(store.get('sonexo.v1.recentSearches')).length,10);
+});
+
+test('Las fichas externas elegidas se recuperan tras recargar aunque haya un registro dañado',async()=>{
+ const {find,run,enter,store}=setup(()=>({results:[song('Nebulario','Siroco')]}));
+ find('Nebulario');await run();enter();
+ const key='sonexo.v1.recentSearches';
+ store.set(key,JSON.stringify([null,{a:'rota',t:'Rota',extra:{}},...JSON.parse(store.get(key))]));
+ const next=setup(undefined,undefined,store);
+ next.find('');
+ assert.deepEqual(next.api.options.map(v=>[v.t,v.artist]),[['Nebulario','Siroco']]);
+ assert.deepEqual(next.requests,[]);
+});
 
 test('El corazón guarda y quita una canción sin elegirla, borrar la consulta ni cerrar el teclado',()=>{
  const {$,api,find,document,likes,searches,selected}=setup();

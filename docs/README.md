@@ -152,6 +152,16 @@ Un ejemplo útil de transposición aparece en [harmony.js L26–31](https://gith
 
 ## Shuffle y Loop
 
+### Reproducción en Mi Órbita
+
+[El generador de colas](../src/core/orbit.js) elige la primera pista entre todas las canciones de la colección. Cuando hay alternativas, excluye del sorteo inicial la última canción que abrió una cola en esa pestaña. La pista excluida puede aparecer en cualquier posición posterior.
+
+**Por afinidad** asigna a cada canción restante un tiempo aleatorio exponencial cuya tasa es su puntuación personal. Al ordenar esos tiempos de menor a mayor, cada pista tiene una probabilidad de salir proporcional a su puntuación entre las que quedan.
+
+**Ruta de afinidad** (*Affinity path*) recalcula las tres mejores conexiones de la canción anterior entre las pendientes. Si ninguna tiene conexión, usa las tres de mayor puntuación personal. Sortea el salto con pesos iguales al cuadrado de las puntuaciones.
+
+[Los controles de Mi Órbita](../src/features/account/orbit.js) conservan la cola al pausar o reanudar. La lista permite elegir directamente la primera pista. Al recargar la página, [la restauración de la vista](../src/features/player/reload.js) recupera la pestaña, la cámara y el sistema que se estaba explorando.
+
 ### Mezclar sin cambiar de canción
 
 [shuffle-affinity.js L41–68](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/shuffle-affinity.js#L41-L68) selecciona sin reemplazo. Primero considera títulos nuevos, después vistos y, si faltan alternativas, parte de la vista actual.

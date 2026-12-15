@@ -98,39 +98,82 @@ test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube
  assert.equal(app.playbackChoice(),'apple');
 });
 
-test('El selector móvil refleja la fuente, se cierra y evita duplicar las acciones del mismo tema',()=>{
+function setupPlayerTools(){
  const code=readFileSync(new URL('../src/features/player/player-tools.js',import.meta.url),'utf8');
- const nodes={},events={};
+ const nodes={},events={},opened=[];
  let selected,focus;
- const $=id=>nodes[id]??={id,hidden:true,dataset:{},classList:{toggle(k,v){this[k]=v}},
+ const $=id=>nodes[id]??={id,hidden:true,dataset:{},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
   setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},focus(){focus=id},
   contains(el){return this===el||id==='musicServices'&&el===selected},querySelector(){return selected}};
- const env={$,document:{addEventListener:(k,fn)=>events[k]=fn},
+ const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn},
   matchMedia:()=>({addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
+  streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,go:v=>opened.push(v),openRecord:v=>opened.push(v),
   names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
   isSaved:()=>false,showPlayer(){},setPlayerNote(){},ic:id=>id};
  const app=localizedModule({language:'es'},...Object.keys(env),code+
-  '\nreturn {...playerTools,browse:v=>{currentSample=cur;cur=v;loadingSample=true;playerTools.sync()}}')(...Object.values(env));
+  '\nreturn {...playerTools,browse:(center,sample,atlas=null)=>{cur=center;currentSample=sample;graph.atlas=atlas;playerTools.sync()}}')(...Object.values(env));
+ $('player').hidden=false;
+ return {...app,$,events,opened,select:id=>{selected=$(id)},get focus(){return focus}};
+}
+test('Ver álbum abre la ficha de la canción que suena aunque cambie el mapa',()=>{
+ const app=setupPlayerTools();
+ const other={...track,id:'other:b',a:{id:'other',title:'Otro disco'}};
+ app.browse(track,null);app.$('playerAlbum').onclick();
+ app.browse(track,other);app.$('playerAlbum').onclick();
+ assert.deepEqual(app.opened,[track,other]);
+});
+
+test('El selector móvil refleja la fuente, se cierra y evita duplicar las acciones del mismo tema',()=>{
+ const app=setupPlayerTools(),{$,events}=app;
  const picker=$('sourcePicker'),player=$('player');
- player.hidden=false;
  app.sync();
  assert(player.classList.matchesCenter);
  assert.equal(picker.dataset.service,'youtube');
  for(const [id,service] of [['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud'],['playYouTube','youtube']]){
-  selected=$(id);app.sync();
+  app.select(id);app.sync();
   assert.equal(picker.dataset.service,service);
-  picker.onclick();assert.equal(focus,id);
+  picker.onclick();assert.equal(app.focus,id);
   assert.equal(picker['aria-expanded'],'true');
-  events.click({target:selected});
+  events.click({target:$(id)});
   assert.equal(picker['aria-expanded'],'false');
  }
  picker.onclick();events.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});
- assert.equal(focus,'sourcePicker');
+ assert.equal(app.focus,'sourcePicker');
  assert.equal(picker['aria-expanded'],'false');
  picker.onclick();events.pointerdown({target:player});
  assert.equal(picker['aria-expanded'],'false');
  picker.onclick();events.change();assert.equal(picker['aria-expanded'],'false');
- app.browse({...track,id:'otra'});
+ app.browse({...track,id:'otra'},track);
  assert.equal(player.classList.matchesCenter,false);
+});
+
+test('Explorar canciones abre la galaxia de la pista activa solo si no está centrada',()=>{
+ const {$,browse,opened}=setupPlayerTools();
+ const explore=$('playerExplore'),other={...track,id:'1234:b',t:'Otra',title:'Otra'};
+ browse(track,null);
+ assert.equal(explore.hidden,true);
+ browse({...track},track);
+ assert.equal(explore.hidden,true);
+ browse(other,track);
+ assert.equal(explore.hidden,false);
+ explore.onclick();
+ assert.deepEqual(opened,[track]);
+ browse(track,track);
+ assert.equal(explore.hidden,true);
+ browse({...track,id:'misma-grabación'},track);
+ assert.equal(explore.hidden,true);
+ $('orbit').hidden=false;
+ browse(track,track);
+ assert.equal(explore.hidden,false);
+ assert.equal(explore['aria-label'],'Explorar · '+track.title);
+ $('orbit').hidden=true;
+ browse(track,track,{kind:'artists'});
+ assert.equal(explore.hidden,false);
+ browse(record,other);
+ assert.equal(explore.hidden,false);
+ explore.onclick();
+ assert.deepEqual(opened,[track,other]);
+ browse(record,null);
+ assert.equal(explore.hidden,true);
 });

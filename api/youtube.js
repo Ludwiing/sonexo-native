@@ -1,6 +1,6 @@
 // El servidor resuelve identificadores y metadatos públicos. La reproducción y la
 // comprobación de disponibilidad corresponden al iframe oficial de YouTube.
-import {catalogVideoInfo,catalogVideos,videoIdentity,videoText as normalize} from '../src/data/youtube.js';
+import {catalogVideoInfo,catalogVideos,orderVideoCandidates,videoIdentity,videoText as normalize} from '../src/data/youtube.js';
 
 const recordingId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const videoId = /^[\w-]{11}$/;
@@ -319,8 +319,6 @@ function videoMatches(title,channelTitle,song) {
   return sameGuest(song,match)&&(similarTitle(match.title,song.title)||owned&&similarTitle(raw,song.title));
 }
 
-// El orden de search.list es el que verá el oyente. No volver a puntuar
-// por canal, categoría, título o edición. Verificar solo la reproducción.
 // Leer únicamente resultados de video de la columna principal, sin ejecutar
 // scripts ni incluir anuncios, carruseles, playlists o recomendaciones laterales.
 async function publicVideos(terms,deadline){
@@ -473,7 +471,8 @@ export default async function handler(req,res) {
       res.setHeader('Cache-Control','public, max-age=300');
       res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=900');
     }
-    return send(200,candidates,details);
+    // Comparar antes de recortar la lista, incluso si el original llegó al final.
+    return send(200,orderVideoCandidates(song,candidates).slice(0,limit),details);
   }
   // Las listas con dos referencias locales ya pueden empezar. Con un
   // MBID o tras un error se consultan las demás grabaciones disponibles.
@@ -502,7 +501,7 @@ export default async function handler(req,res) {
     entry.expanded=true;
     entry.promise=fromRecording(song,deadline,exclude,state).catch(()=>found);
   }
-  let candidates=(await entry.promise).filter(row=>!exclude.has(row.id)).slice(0,limit);
+  const candidates=(await entry.promise).filter(row=>!exclude.has(row.id));
   function append(rows){
     for(const row of rows){
       if(candidates.length>=limit)break;

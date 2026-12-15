@@ -149,7 +149,7 @@
   padding: 5px 8px;
   border-top: 1px solid #ffffff14;
 }
-#youtubeOptions a, .videoPicker {
+#youtubeOptions .youtubeBackground, .videoPicker {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -165,8 +165,12 @@
   white-space: nowrap;
 }
 #youtubeOptions .ic { width: 16px; height: 16px }
-#youtubeOptions a:hover, .videoPicker { background: #ffffff0e }
-#youtubeOptions a:focus-visible, .videoPicker:focus-within { outline: 2px solid var(--accent); outline-offset: -2px }
+#youtubeOptions .youtubeBackground:hover, .videoPicker { background: #ffffff0e }
+#youtubeOptions .youtubeBackground:focus-visible, .videoPicker:focus-within { outline: 2px solid var(--accent); outline-offset: -2px }
+#youtubeDock:has(#youtubePip[hidden]) #youtubeMinimize,
+#youtubeDock:has(#youtubePip[aria-pressed=true]) #youtubeMinimize span:first-of-type,
+#youtubeDock:not(:has(#youtubePip[aria-pressed=true])) #youtubeMinimize span:last-child { display: none }
+#youtubeDock:has(#youtubePip[aria-pressed=true]) #youtubeMinimize { color: var(--accent) }
 .videoPicker { margin-inline-start: auto; flex: 1; max-width: 158px; border: 1px solid #ffffff1d }
 .videoPicker .ic:first-child { color: #ff536a }
 .videoPicker .ic:last-of-type { transform: rotate(90deg) }

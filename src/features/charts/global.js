@@ -17,11 +17,14 @@ function validChart(data) {
   return data.tracks.every((row,i)=>row?.rank===i+1&&valid(row.title,250)&&valid(row.artist,180))&&
     new Set(data.tracks.map(chartKey)).size===20;
 }
-function chartBadge(v) {
-  if (v.id !== topSong?.id) return '';
-  const date = new Date(topChart.date + 'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'), {
+function chartDate(day) {
+  return new Date(day + 'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'), {
     day:'numeric', month:'short', year:'numeric', timeZone:'UTC'
   });
+}
+function chartBadge(v) {
+  if (v.id !== topSong?.id) return '';
+  const date=chartDate(topChart.date);
   const rank=topChart.rank;
   const label=tr('N.º '+rank+' global en Spotify según Kworb · ','#'+rank+' globally on Spotify according to Kworb · ')+date;
   return '<a class="chartBadge" target="_blank" rel="noopener noreferrer" href="' + rankingUrl +
@@ -37,6 +40,14 @@ function chartTrack(entry) {
   if(!row)return null;
   const album=fromStore(row);
   return album?item(album,row.trackName):null;
+}
+// El ranking puede llegar antes que las portadas. Mantener los puestos sin
+// hacer consultas por cada canción ni consumir la rotación de inicio.
+function chartSearchSongs() {
+  return homeChart.tracks.map(entry=>chartTrack(entry)||item({
+    id:'kworb-'+chartKey(entry),artist:entry.artist,title:'',origin:'kworb',
+    tags:[],tracks:[entry.title]
+  },entry.title));
 }
 async function resolveTop(entry) {
   const key=chartKey(entry);
@@ -155,6 +166,7 @@ function startChart(restorePlayback) {
       if(active){prepareChartSong();return}
       const next=pickChartEntry(homeChart.tracks);
       if(!chartReadyLocally(next))await resolveTop(next).catch(()=>{});
+      if(typeof myOrbit!=='undefined'&&myOrbit.active)return;
       if(/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname)||initial!==renderId||request!==sampleRequest||!overlay.hidden||!results.hidden||currentSample||level||tx||ty||
           camera!==explorer3d.revision||query.value||query===document.activeElement)return;
       // La selección anterior salió del Top 20 antes de iniciar el audio.

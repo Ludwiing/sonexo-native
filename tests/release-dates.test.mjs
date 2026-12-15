@@ -17,9 +17,24 @@ function setup(){
   $:()=>({}),rememberSample(){},ic:()=>'',picture:()=>'',compositionNotes:()=>({})};
  return spanishModule(...Object.keys(env),src+`
   return {item,row,trackline,fromStore,releaseYear,match,comparisonReport,galaxies,addAlbum,musicalGenres,
-   lookup(a,rows){apple=async()=>rows;return fetchTracks(a)}};
+   lookup(a,rows){apple=async()=>rows;return fetchTracks(a)},
+   release(a,media){mb=async()=>({media});return fetchTracks(a)}};
  `)(...Object.values(env));
 }
+
+test('La lista de un álbum doble sigue el orden de disco y pista, aunque la búsqueda empiece por el final',async()=>{
+ const api=setup(),last={...dust,discNumber:2,trackNumber:1};
+ const a=api.fromStore(last);
+ await api.lookup(a,[last,{...rock,discNumber:1,trackNumber:2},{...rock,trackName:'Intro',discNumber:1,trackNumber:1}]);
+ const expected=['Intro',rock.trackName,dust.trackName];
+ assert.deepEqual(a.tracks,expected);
+ const mb={mbid:'12345678-1234-1234-1234-123456789012',tags:[]};
+ await api.release(mb,[
+  {position:2,tracks:[{position:1,title:dust.trackName}]},
+  {position:1,tracks:[{position:2,title:rock.trackName},{position:1,title:'Intro'}]}
+ ]);
+ assert.deepEqual(mb.tracks,expected);
+});
 
 test('La búsqueda, la lista del disco y la comparación distinguen canción y recopilación en cualquier orden',()=>{
  for(const rows of [[rock,dust,album],[album,dust,rock]]){

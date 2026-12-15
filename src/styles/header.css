@@ -451,7 +451,12 @@ header .barStart .pager button:not(.logo):not(:disabled):hover { background: #ff
 header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
 header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
 body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity,#tune) { display:none }
-:where(body:has(main.orbitMode)) header .segmented { background-color: #171820f2 }
+body:has(main.orbitMode) header :is(.segmented,.pager,.side-tools) {
+  background-color: var(--neon-surface,#171820);
+  pointer-events: auto;
+}
+body:has(main.orbitMode) :is(#mobileSearch,#cancelFind,#mobileMore) { background-color: #1a1b24 }
+body:has(main.orbitMode) :is(#mobileSearch,#cancelFind,#mobileMore):hover { background-color: #2a2c37 }
 @container toolbar (max-width: 779px) {
   header .wordmark { display: none }
 }

@@ -13,9 +13,11 @@ const expandOrbitCatalog=(()=>{
   }
   // Cuando varios centros comparten grupo, completar con sus mejores
   // conexiones para ofrecer también otros discos e intérpretes.
+  const liked=groups.some(g=>g.liked);
   const sparse=[...systems].sort(([,a],[,b])=>a.near.length-b.near.length||a.outer.length-b.outer.length);
   for(const [parent,{near,outer}] of sparse){
-   if(near.length>=5&&outer.length>=Math.min(36,Math.floor(120/systems.size)))continue;
+   const expands=!liked||groups[parent].liked;
+   if(near.length>=5&&(!expands||outer.length>=Math.min(36,Math.floor(120/systems.size))))continue;
    include(groups[parent].v);
    if(near.length)neighbors.push(near[0].v);
   }

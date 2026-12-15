@@ -73,7 +73,7 @@ const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}
  $:id=>elements[id]??=attrs(),motion:{enabled:true,move:noop},
  matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{scheduled++;frame=fn;return scheduled},
  cancelAnimationFrame:noop,cancelClick:noop,refreshMotion:noop,notify:noop};
-const mapCode=['network','viewport','render'].map(name=>
+const mapCode=['network','layout','viewport','render'].map(name=>
  readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const {view,travel,setQuickMap,replace,pan,projectAt}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
  '\ngraph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()},'+
@@ -126,6 +126,36 @@ toggle.onclick();checkFlat(1.67);
 toggle.onclick();checkProjection();
 toggle.onclick();checkFlat(1.67);
 console.log('Perspectiva, giro, zoom fraccional, enlaces y regreso al mapa plano correctos.');
+
+test('El paneo 2D reutiliza las curvas hasta que la órbita avanza o se reconstruye una capa',()=>{
+ const {path}=edges[0],write=path.setAttribute;
+ let writes=0;
+ path.setAttribute=function(k,v){if(k==='d')writes++;write.call(this,k,v)};
+ try{
+  travel(2);
+  graph.planetTime=3;
+  view.render();
+  const first=path.attrs.d;
+  assert.equal(writes,1);
+  for(let i=0;i<50;i++)pan(i,0);
+  travel(2.1);
+  assert.equal(writes,1);
+  graph.planetTime+=.1;
+  view.render();
+  assert.equal(writes,2);
+  assert.notEqual(path.attrs.d,first);
+  const {lines}=graph.mounted.get(2);
+  lines.firstChild.remove();
+  // showBranches reemplaza también las curvas por las del plano original.
+  for(const edge of edges)if(graph.records[edge.i].depth===2)edge.path.setAttribute('d',edge.d);
+  view.render();
+  assert.equal(writes,3);
+  assert.equal(lines.firstChild.attrs.class,'orbitGuide');
+ }finally{
+  path.setAttribute=write;
+  view.clearFlat();delete graph.planetTime;pan(0,0);
+ }
+});
 
 const orbitLayer=Function(code.split('const explorer3d=')[0]+';return orbitLayer')();
 const layout=readFileSync(new URL('../src/features/map/layout.js',import.meta.url),'utf8');

@@ -267,7 +267,7 @@ const motion=(()=>{
   byRoute.set(i,light);
   light.dataset.routeIndex=i;
   light.className=i===graph.leader?'signalLight goldenLight':'signalLight';
-  const d=route.getAttribute('d');
+  const d=surface?surface.readPath(route):route.getAttribute('d');
   if(!surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
  }
  function createLight(){

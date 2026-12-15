@@ -11,10 +11,11 @@ const env=spanishModule('SEED','matchMedia','limit',[
  ...engineFiles.map(read),read('features/library/galaxies.js'),
  read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
+ read('features/account/orbit-layout.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
-const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
+const {orbitQueue,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
  id:randomUUID(),key:keyOf(songs[i]),track:galaxies.encodeTrack(songs[i]),kind,liked
 });
@@ -58,12 +59,35 @@ test('La escucha 21 incorpora la canción automáticamente sin marcar el corazó
  applyOrbit(profile,{id:randomUUID(),kind:'clear'});
  assert.deepEqual(orbitRanking(profile.orbit),[]);
 });
+test('Ambos modos pueden empezar en cualquier posición y evitan repetir el inicio anterior',()=>{
+ const rows=songs.slice(0,6).map((v,i)=>({v,score:30-i}));
+ const original=rows.slice();
+ for(const path of [false,true]){
+  assert.deepEqual(orbitQueue([],path),[]);
+  assert.deepEqual(orbitQueue(rows.slice(0,1),path,keyOf(songs[0])),[songs[0]]);
+  for(const [i,{v}] of rows.entries()){
+   const draw=()=>(i+.5)/rows.length;
+   assert.equal(orbitQueue(rows,path,null,draw)[0],v);
+   const next=orbitQueue(rows,path,keyOf(v),draw);
+   assert.notEqual(next[0],v);
+   assert.equal(next.length,rows.length);
+   assert.deepEqual(new Set(next),new Set(rows.map(r=>r.v)));
+  }
+ }
+ assert.deepEqual(rows,original);
+});
+test('Por afinidad pondera el resto de la cola sin fijar un orden para las favoritas',()=>{
+ const rows=[3,6,3].map((score,i)=>({score,v:songs[i]}));
+ const draw=values=>orbitQueue(rows,false,null,()=>values.shift());
+ assert.deepEqual(draw([0,.5,.5]),[songs[0],songs[1],songs[2]]);
+ assert.deepEqual(draw([0,.95,.1]),[songs[0],songs[2],songs[1]]);
+});
 test('Una ruta solo recorre canciones personales, sin repetir y entre las tres mejores conexiones',()=>{
  const profile={};
  songs.forEach((_,i)=>applyOrbit(profile,event(i)));
  const ranking=orbitRanking(profile.orbit);
- const path=orbitPath(ranking,()=>.74),rest=new Set(songs);
- assert.notDeepEqual(path,orbitPath(ranking,()=>0));
+ const path=orbitQueue(ranking,true,null,()=>.74),rest=new Set(songs);
+ assert.notDeepEqual(path,orbitQueue(ranking,true,null,()=>0));
  for(const [i,song] of path.entries()){
   if(i){
    const score=v=>env.linkedScore(path[i-1],v);
@@ -73,7 +97,7 @@ test('Una ruta solo recorre canciones personales, sin repetir y entre las tres m
   assert.ok(rest.delete(song));
  }
  assert.equal(rest.size,0);
- assert.deepEqual(orbitPath([]),[]);
+ assert.deepEqual(orbitQueue([],true),[]);
 });
 test('El catálogo puede extender una pista personal a una canción, artista y género navegables',()=>{
  const next=env.related(songs[0]).find(r=>r.linked).v;
@@ -337,23 +361,45 @@ test('Mi Órbita comparte con el mapa la zona de gestos que alcanza los bordes d
  assert.match(css,/#stage::before, #orbitSky::before\s*\{[^}]*100dvh[^}]*100vw/);
  assert.doesNotMatch(read('features/account/orbit.css'),/#orbitSky\s*\{[^}]*overflow:\s*(clip|hidden)/);
 });
-test('Explorar sigue la grabación del reproductor al entrar y salir de Mi Órbita',()=>{
- const source=read('features/account/orbit.js');
- const button={hidden:true,dataset:{},setAttribute(key,value){this[key]=value}};
- const sync=spanishModule('playerExplore','currentSample','cur','graph','active','keyOf',
-  source.slice(source.indexOf('function syncExplore()'),source.indexOf('function sync(){'))+'\nsyncExplore()');
- const [playing,other]=songs;
- const update=(sample,center,personal=false,atlas=false)=>sync(button,sample,center,{atlas},()=>personal,keyOf);
- update(null,other);assert(button.hidden);
- update(playing,other);
- assert(!button.hidden);
- assert.equal(button['aria-label'],'Explorar · '+playing.title);
- update(playing,playing);assert(button.hidden);
- update(playing,playing,true);assert(!button.hidden);
- update(playing,playing,false,true);assert(!button.hidden);
- update(playing,{...playing,id:'misma-grabación'});assert(button.hidden);
- update(other,playing);assert.equal(button.title,'Explorar · '+other.title);
+test('La barra opaca de Mi Órbita queda por encima de las portadas incluso al enfocarlas',()=>{
+ const css=read('features/account/orbit.css');
+ const rule=selector=>css.split('\n'+selector+' {')[1].split('}')[0];
+ const sky=rule('#orbitSky'),bar=rule('.orbitBar');
+ const layer=body=>Number(body.match(/z-index:\s*(-?\d+)/)?.[1]);
+ assert.match(sky,/isolation:\s*isolate/);
+ assert.ok(layer(bar)>layer(sky));
+ assert.match(bar,/background:\s*#[\da-f]{6}\s*;/i);
+ assert.match(css,/main\.orbitMode \+ #transportDock[^{]*\{[^}]*--player-glass:\s*#[\da-f]{6}\s*;/i);
 });
+test('Los lazos opuestos rodean el sol por el mismo lado al oscilar y no saltan al girar',()=>{
+ const camera=env.flatOrbitMatrix(800,600,0);
+ const a=env.spiralPoint(0,0,1,150,90,camera);
+ const middle=[];
+ for(const turn of [-.002,.002]){
+  const b=env.spiralPoint(Math.PI,turn,1,150,90,camera);
+  const [p,q]=env.orbitHandles(a,b,true);
+  middle.push((a.y+3*p.y+3*q.y+b.y)/8);
+ }
+ assert.ok(Math.abs(middle[0])>85);
+ assert.ok(Math.abs(middle[0]-middle[1])<1);
+});
+
+test('Las curvas de Mi Órbita siguen la cámara y se despliegan sin saltos hasta la última luna',()=>{
+ for(const pitch of [0,Math.PI/2-.24,Math.PI]){
+  const camera=env.orbitDisk(800,600,1.2,pitch);
+  const a=env.spiralPoint(0,12,1,150,90,camera);
+  const b=env.spiralPoint(.7,12,1.8,150,90,camera,1);
+  const center=env.spiralOrigin(a,150,90,camera);
+  for(const [from,to] of [[center,a],[a,b]]){
+   const open=env.orbitHandles(from,to);
+   const almost=env.orbitHandles(from,to,false,.9999);
+   for(const axis of ['x','y'])for(let i=0;i<2;i++){
+    assert.ok(Math.abs(open[i][axis]-almost[i][axis])<.05);
+   }
+  }
+ }
+});
+
 test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
  const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,env.orbitDisk(800,600,yaw,pitch));
  const front=project(0,.8),back=project(Math.PI,.8);
@@ -421,4 +467,62 @@ test('Affinity Loop recorre solo canciones de la órbita y de los sistemas dibuj
   current=route.next(current,seen,new Set());
  }
  assert.equal(pending.size,0);
+});
+
+test('Discover conserva cada elipse y anida sistemas afines solo en los Me gusta de una colección mixta',()=>{
+ const groups=songs.slice(0,10).map((v,i)=>({v,key:keyOf(v),name:v.title,liked:i===3||i===8,plays:23}));
+ const original=env.orbitSongSystems(groups);
+ const systems=env.orbitSongSystems(groups,undefined,{discover:true});
+ const arms=env.orbitArms(systems,groups.length);
+ const seen=new Set(groups.map(g=>env.affinityKey(g.v)));
+ let count=0,depth=0;
+ for(const [i,{near,outer}] of systems){
+  assert.deepEqual(near,original.get(i).near);
+  assert.equal(!!outer.length,groups[i].liked);
+  assert.equal(near[0].best,true);
+  for(const row of near.concat(outer)){
+   const title=env.affinityKey(row.v);
+   assert.ok(!seen.has(title));
+   seen.add(title);
+   assert.equal(row.parent,i);
+   assert.equal(row.score,env.linkedScore(row.from.v,row.v));
+   assert.ok(row.score>=3.2);
+  }
+  for(const spot of arms.get(i)){
+   if(spot.local)continue;
+   count++;
+   depth=Math.max(depth,spot.layer);
+   if(!spot.row.satellite)assert.ok(spot.moons>=1);
+   if(spot.via){
+    assert.equal(spot.row.from,spot.via.row);
+    assert.equal(spot.via.layer,spot.layer-(spot.row.satellite?0:1));
+    assert.ok(!spot.via.local&&!spot.via.row.satellite);
+   }else{
+    assert.equal(spot.layer,1);
+    assert.equal(spot.row.from,groups[i]);
+   }
+  }
+ }
+ assert.ok(count>0&&count<=120);
+ assert.ok(depth>=3&&depth<=5);
+ const updated=env.orbitSongSystems(groups,undefined,{discover:true,previous:systems});
+ for(const [i,{near}] of systems)near.forEach((row,j)=>assert.equal(updated.get(i).near[j],row));
+ const route=env.orbitLoopRoute(groups,env.orbitBonds(groups),systems);
+ const played=new Set();
+ for(let current=route.start();current;current=route.next(current,played,new Set())){
+  assert.ok(!played.has(keyOf(current)));
+  played.add(keyOf(current));
+ }
+ assert.equal(played.size,seen.size);
+});
+
+test('La profundidad de campo cubre ambos extremos y recupera las miniaturas al acercar la cámara',()=>{
+ const center=depth=>({point:{depth},row:{},layer:1,width:22});
+ assert.equal(env.orbitDefocus(center(0),.36),0);
+ for(const z of [-.8,.8])assert.equal(env.orbitDefocus(center(z),.36),1);
+ const moon={row:{satellite:true},layer:1,via:center(0),point:{z:0},width:6};
+ assert.equal(env.orbitDefocus(moon,.36),1);
+ assert.equal(env.orbitDefocus(moon,.78),0);
+ assert.equal(env.orbitDefocus({...moon,width:15},.36),0);
+ assert.ok(env.orbitDefocus({...center(0),layer:5},.36)>.6);
 });

@@ -13,7 +13,7 @@ function setup(storage=new Map(),type='reload',user=''){
  const $=id=>nodes[id]??={};
  const youtubePlayback={reloadPlaying:true},soundcloudPlayback={service:'soundcloud'};
  const env={
-  $,topSong:null,window:{addEventListener:(name,fn)=>events[name]=fn},profileSession:{name:user,flush:async()=>true},
+  $,topSong:null,myOrbit:{active:false},window:{addEventListener:(name,fn)=>events[name]=fn},profileSession:{name:user,flush:async()=>true},
   performance:{getEntriesByType:()=>[{type}]},location:{pathname:'/',hash:'',search:''},
   sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
   youtubePlayback,soundcloudPlayback,spotifyEmbed:{},providers:{youtube:youtubePlayback},
@@ -69,6 +69,36 @@ test('Recargar recupera una sola vez el centro, el orden de las órbitas y la pi
  assert.deepEqual(next.plays,[[0,1,false,true,null,null,.42]]);
  assert.equal(next.api.restore(),undefined);
  assert.equal(storage.size,0);
+});
+test('Mi Órbita sobrevive a la recarga con o sin audio y se consume una sola vez',()=>{
+ const view={kind:'songs',panX:85,panY:-34,zoom:.73,system:{key:'luz',angle:-.7}};
+ for(const mode of ['playing','paused','empty']){
+  const storage=new Map(),first=setup(storage);
+  Object.assign(first.myOrbit,{active:true,snapshot:()=>view});
+  if(mode!=='empty')first.api.mode(sun,first.youtubePlayback);
+  first.youtubePlayback.reloadPlaying=mode==='playing';
+  first.events.pagehide();
+  const next=setup(storage);
+  assert.equal(!!next.api.restore(),mode==='playing');
+  assert.deepEqual(next.api.restoreOrbit(),view);
+  assert.equal(next.api.restoreOrbit(),undefined);
+  assert.equal(storage.size,0);
+ }
+});
+test('Salir de Mi Órbita, cambiar de cuenta o seguir un enlace descarta el encuadre anterior',()=>{
+ for(const reason of ['closed','profile','navigate','back_forward','url','auth','damaged']){
+  const storage=new Map(),first=setup(storage,'reload','uno');
+  Object.assign(first.myOrbit,{active:true,snapshot:()=>({kind:'artists'})});
+  first.events.pagehide();
+  if(reason==='closed'){first.myOrbit.active=false;first.events.pagehide()}
+  if(reason==='damaged')storage.set('sonexo.orbit.reload.v1','{');
+  const type=['navigate','back_forward'].includes(reason)?reason:'reload';
+  const next=setup(storage,type,reason==='profile'?'dos':'uno');
+  if(reason==='url')next.location.hash='#ejemplo=obsesion';
+  if(reason==='auth')next.location.search='?state=sx-play-123';
+  assert.equal(next.api.restoreOrbit(),undefined,reason);
+  assert.equal(storage.size,0);
+ }
 });
 test('Pausar, detener, cambiar de perfil o abrir un enlace nuevo conserva el inicio habitual',()=>{
  for(const skip of ['pause','stop','navigate','back_forward','profile','link','oauth']){

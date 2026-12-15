@@ -11,9 +11,11 @@
 #youtubePip[aria-pressed=true] { color: var(--accent); background: #ffffff14 }
 
 /* Antes de reproducir y con el video separado, la portada abarca las dos filas. */
-#player.servicesOnly.withSong:not(.minimized),
-#mediaDock:has(> #youtubeDock[hidden]) + #player.withSong:not(.servicesOnly):has(#playYouTube[aria-current=true]),
-#mediaDock:has(> #youtubeDock.detached:not([hidden])) + #player.withSong:not(.servicesOnly) {
+:is(
+  #player.servicesOnly.withSong:not(.minimized),
+  #mediaDock:has(> #youtubeDock[hidden]) + #player.withSong:not(.servicesOnly):has(#playYouTube[aria-current=true]),
+  #mediaDock:has(> #youtubeDock.detached:not([hidden])) + #player.withSong:not(.servicesOnly)
+):has(> #playerExplore[hidden]) {
   --cover-size: 100px;
   padding-left: calc(8px + var(--cover-size) + 12px);
   & #playerMain #playerArt {
@@ -38,6 +40,33 @@
   }
 }
 
+/* Explorar comparte la columna de la portada. El cambio de canción
+   sustituye la imagen dentro de playerArt sin retirar el botón. */
+#playerExplore {
+  position: absolute; left: 8px; top: calc(50% + 34px); transform: translateY(-50%);
+  width: var(--explore-width); height: 32px; gap: 5px; border-radius: 18px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--gold); background: #ffd17a1a;
+  &:is(:hover,:focus-visible) { background: #ffd17a30 }
+  & i { display: flex }
+  & .ic { width: 17px; height: 17px }
+}
+#player.withSong:has(> #playerExplore:not([hidden])) {
+  --explore-width: var(--mobile-cover,94px);
+  min-height: 118px; padding-left: calc(var(--explore-width) + 16px);
+  & #playerMain #playerArt {
+    display: block; position: absolute; margin: 0;
+    inset: calc(50% - 18px) auto auto calc(8px + var(--explore-width) / 2);
+    width: 64px; height: 64px; transform: translate(-50%,-50%);
+    & .art { width: 100%; height: 100%; border-radius: var(--cover-radius); corner-shape: var(--mobile-curve,round) }
+  }
+  @container transport (max-width: 320px) {
+    & #playerMain:has(#nextAudio:not([hidden])) {
+      flex-wrap: wrap; justify-content: space-evenly;
+      & .playing { flex-basis: 100% }
+    }
+  }
+}
 @media (min-width:681px) and (min-height:501px) {
 /* Separar las condiciones para que WebKit quite la cuadrícula al desacoplar
    el video, aunque el iframe siga montado en el mismo lugar. */
@@ -67,7 +96,27 @@
   & #mediaDock #lyricDock.freeLyrics { position: absolute }
   & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
   & #youtubeFrame iframe { width: 200px; height: 200px }
+  &:has(#playerExplore:not([hidden])) {
+    & #youtubeFrame { grid-row-end: 4 }
+    & #playerExplore {
+      grid-area: 4 / 1; place-self: center; position: static; transform: none;
+      width: auto; height: 36px; padding-inline: 16px; font-size: 13px; gap: 7px;
+      & .ic { width: 19px; height: 19px }
+    }
+    & #player.withSong #playerMain #playerArt { display: none }
+  }
   & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
+  /* La ventana flotante muestra el video. Al avanzar, el visor local
+     queda vacío hasta que el oyente vuelva al reproductor. */
+  &:has(#youtubePip[aria-pressed=true]):has(#youtubeFrame iframe:not([src])) {
+    & #youtubeFrame { visibility: hidden }
+    & #player.withSong #playerMain #playerArt {
+      display: block; position: absolute; inset: 8px auto auto 8px;
+      width: 200px; height: 200px; margin: 0; transform: none;
+      & .art { width: 100%; height: 100%; border-radius: 14px }
+    }
+  }
+  &:has(#youtubeOptions:not([hidden]) #youtubeMinimize) #youtubeDock .videoTools #youtubePip { display: none }
   & #youtubeDock .videoTools {
     grid-area: 1 / 2; height: auto; min-height: 36px; padding: 0; gap: 4px;
     & #youtubeOpen { padding-inline: 10px; font-variant-numeric: tabular-nums }
@@ -104,9 +153,8 @@
   }
   & #playerMain { grid-area: 3 / 2 }
   & #playerTools { grid-area: 4 / 2 }
-  /* Tomar el ancho de cada control, incluido Explorar cuando lleva texto. */
-  & #playerTools #songActions { flex: 0 1 auto }
-  & #playerTools #songActions .icon { flex: 0 1 auto; min-width: 0 }
+  & #playerTools #songActions { flex: 0 1 216px }
+  & #playerTools #songActions .icon { flex: 0 1 40px; min-width: 0 }
   @media (min-width:1280px) {
     width: min(784px, 100vw - 658px);
   }
@@ -237,10 +285,18 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
       }
     }
   }
+  &:has(#playerExplore:not([hidden])) {
+    & #youtubeDock.floating.inPlayer { margin-bottom: 40px }
+    & #player.withSong {
+      min-height: calc(var(--mobile-cover) + 54px);
+      & #playerMain #playerArt { display: none }
+      & #playerExplore { top: calc(50% + var(--mobile-cover) / 2 + 2px) }
+    }
+  }
   @media (min-width:681px) and (max-height:500px) and (pointer:fine) {
     & #player.withSong, & #youtubeDock.floating.inPlayer { position: fixed; inset: auto 0 6px; margin-block: 0; transform: none }
     & #player.withSong { margin-inline: auto }
-    & #youtubeDock.floating.inPlayer { bottom: 15px }
+    & #youtubeDock.floating.inPlayer { bottom: 15px; z-index: 23 }
   }
 }
 

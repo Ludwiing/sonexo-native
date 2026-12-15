@@ -43,7 +43,7 @@ function searchNetwork(atlas,term,current){
  const empty=tr('Sin coincidencias para «','No matches for “')+term+tr('»','”');
  const online=artist&&q.length>=2&&!local.some(({node})=>node.key===q);
  const hint=online?tr('Buscando artistas en iTunes…','Looking up artists on iTunes…'):'';
- display(local,local.length?label:hint||empty,local.length?hint:'','',true);
+ display(local,local.length?label:hint||empty,local.length?hint:'','','network');
  if(!online)return;
  // No reemplazar el mapa mientras se escribe. Al seleccionar un artista
  // nuevo se reconstruye la red con los temas que devolvió el catálogo.
@@ -64,7 +64,7 @@ function searchNetwork(atlas,term,current){
   }
   pending=false;
   if(enterAfterSearch&&found.length){choose(found[0]);return}
-  display(found,found.length?label:empty,info,'',true);
+  display(found,found.length?label:empty,info,'','network');
  },550);
 }
 

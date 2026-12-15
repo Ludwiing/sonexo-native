@@ -150,6 +150,7 @@ test('al cambiar de pista se invalidan los controles anteriores y YouTube queda 
  const pause=handlers.get('pause');
  env.loadingSample=true;sync();
  assert.equal(handlers.size,0);
+ assert.equal(audioSession.type,'playback');
  env.currentSample={t:'Dos',title:'Dos',artist:'Grupo'};
  env.loadingSample=false;sync();
  pause();
@@ -159,6 +160,35 @@ test('al cambiar de pista se invalidan los controles anteriores y YouTube queda 
  assert.equal(audioSession.type,'auto');
  assert.equal(mediaSession.metadata,null);
  assert.equal(handlers.size,0);
+});
+
+test('preparar un fragmento solo solicita la sesión para audio nativo disponible',()=>{
+ const {env,sync,audioSession}=setup();
+ env.audio.paused=true;
+ env.loadingSample=true;sync(true);
+ assert.equal(audioSession.type,'auto');
+ env.loadingSample=false;
+ env.streaming=env.youtubePlayback;sync(true);
+ assert.equal(audioSession.type,'auto');
+ env.streaming={};sync(true);
+ assert.equal(audioSession.type,'auto');
+ env.streaming=null;sync(true);
+ assert.equal(audioSession.type,'playback');
+ env.loadingSample=true;sync();
+ assert.equal(audioSession.type,'playback');
+ env.currentSample=null;sync();
+ assert.equal(audioSession.type,'auto');
+});
+
+test('el inicio y la pausa del fragmento respetan una sesión ya ocupada',()=>{
+ for(const type of ['playback','play-and-record']){
+  const {env,sync,audioSession}=setup();
+  audioSession.type=type;
+  env.audio.paused=true;sync(true);
+  env.audio.paused=false;sync();
+  env.audio.paused=true;sync();
+  assert.equal(audioSession.type,type);
+ }
 });
 
 test('los SDK de música mantienen sus controles y se respeta una sesión de audio ajena',()=>{

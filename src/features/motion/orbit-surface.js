@@ -1,6 +1,5 @@
 // Una sola superficie para el cielo y las curvas de la órbita automática.
-// Los controles, textos y portadas conservan la resolución nativa. El SVG
-// sigue siendo la fuente de coordenadas del bucle y del mapa interactivo.
+// Los controles, textos y portadas conservan la resolución nativa.
 function orbitResolution(w,h,dpr){
  const scale=Math.min(dpr,1.6,Math.sqrt(1650000/(w*h)),4096/Math.max(w,h));
  return [Math.max(1,Math.floor(w*scale)),Math.max(1,Math.floor(h*scale))];
@@ -8,6 +7,15 @@ function orbitResolution(w,h,dpr){
 function orbitSurface(stars,cloud,mist){
  let sheet,ctx,failed=false,fade=1;
  const styles=new WeakMap();
+ // Mientras el lienzo tapa el SVG, mantener solo la última geometría.
+ // El bucle y los haces consultan esa misma curva sin pasar por el DOM.
+ const pending=new Map();
+ function defer(path,d){
+  if(!sheet)return false;
+  pending.set(path,d);
+  return true;
+ }
+ function readPath(path){return pending.get(path)??path.getAttribute('d')}
  // Reservar curvas solo para los pocos haces que viajan por la órbita.
  // Al volver al SVG, entregar la posición final al navegador.
  const beams=new Map();
@@ -42,6 +50,8 @@ function orbitSurface(stars,cloud,mist){
  }
  function clear(){
   if(!sheet)return;
+  for(const [path,d] of pending)if(path.isConnected)path.setAttribute('d',d);
+  pending.clear();
   for(const [light,d] of beams){
    light.style.offsetPath='path("'+d+'")';
    light.style.offsetDistance=(100*light.elapsed/Number(light.dataset.period)).toFixed(2)+'%';
@@ -63,7 +73,7 @@ function orbitSurface(stars,cloud,mist){
   return cached;
  }
  function stroke(path,color,width,alpha){
-  const d=path.getAttribute('d');
+  const d=readPath(path);
   if(!d)return;
   ctx.strokeStyle=color;
   ctx.globalAlpha=alpha*fade;
@@ -74,6 +84,8 @@ function orbitSurface(stars,cloud,mist){
   if(failed||!stars.getContext||!graph.w||!graph.h||quickMap||zoom>1||
      graph.atlas||graph.disc||!app.classList.contains('orbitMoving'))return clear();
   const {w,h}=graph;
+  // El zoom puede retirar anillos sin interrumpir la animación.
+  for(const path of pending.keys())if(!path.isConnected)pending.delete(path);
   if(!sheet){
    sheet=document.createElement('canvas');
    sheet.className='orbitSurfaceLayer';
@@ -167,5 +179,5 @@ function orbitSurface(stars,cloud,mist){
   if(failed)return;
   try{draw(paths,yaw,pitch)}catch{failed=true;clear()}
  }
- return {clear,paint,track,get active(){return !!sheet}};
+ return {clear,paint,track,defer,readPath,get active(){return !!sheet}};
 }

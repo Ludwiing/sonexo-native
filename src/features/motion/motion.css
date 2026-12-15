@@ -110,8 +110,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .meteorEnabled .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
 }
-main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg,.starSheet),
-main:is(.sleeping,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky > img {
+main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg,.starSheet),
+main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky > img {
   animation-play-state: paused;
 }
 

@@ -182,7 +182,7 @@ const loopMotion=(()=>{
  // Un haz puede cambiar de rama al terminar el recorrido. Consultar solo
  // la asociación actual, sin volver a buscar elementos en el DOM.
  function updateEdge(edge,d){
-  edge.path.setAttribute('d',d);
+  if(!motion.surface?.defer(edge.path,d))edge.path.setAttribute('d',d);
   const light=edge.index!=null&&motion.lightFor?.(edge.index);
   if(light&&!motion.surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
  }
@@ -210,6 +210,7 @@ const loopMotion=(()=>{
   const first=graph.mounted.get(0);
   const wire=first?.lines.querySelector('[data-line="'+i+'"]');
   if(!wire||!el)return null;
+  const readPath=path=>motion.surface?motion.surface.readPath(path):path.getAttribute('d');
   const edges=[];
   for(const [depth,band] of graph.mounted){
    if(depth>1)break;
@@ -220,12 +221,12 @@ const loopMotion=(()=>{
     const start=side?(explorer3d.enabled?b:a):graph.records[a].parent;
     const end=side?(explorer3d.enabled?a:b):a;
     if(start!==i&&end!==i)continue;
-    const d=path.getAttribute('d');
+    const d=readPath(path);
     edges.push({path,d,index:side?null:a,start:start===i,end:end===i,
      move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
    }
   }
-  const coords=wire.querySelector('.route').getAttribute('d').match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
+  const coords=readPath(wire.querySelector('.route')).match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
   const projected=explorer3d.enabled;
   const bandScale=projected?1:Math.min(1,zoom);
   const nodeScale=projected?1/(Number(el.style.getPropertyValue('--bandInverse'))||1):1;

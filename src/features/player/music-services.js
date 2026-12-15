@@ -2,21 +2,7 @@
 // su URL para abrir una pestaña con el menú contextual o el teclado.
 async function playFromService(v,name){
  if(!v)return;
- if(!v.t){
-  if(currentService()===providers[name])return playSample(v);
-  const a=v.a;
-  stopSample();
-  const token=sampleRequest;
-  if(!a.complete){
-   showPlayer(a.title,a);loadingSample=true;
-   setPlayerNote('Cargando álbum…','Loading album…');syncPlayer();
-   try{await fetchTracks(a)}catch{}
-   if(token!==sampleRequest)return;
-  }
-  if(!a.tracks.length){stopSample();return notify(tr('Álbum sin pistas disponibles.','No tracks available.'))}
-  queueId=v.id;queue=a.tracks.map(t=>item(a,t));position=0;
-  v=queue[0];
- }
+ if(!v.t)return currentService()===providers[name]?playSample(v):playAlbum(v,name);
  const service=providers[name];
  const same=currentSample?.id===v.id&&queue[position];
  if(same&&(streaming===service||name==='spotify'&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed))return toggleAudio();

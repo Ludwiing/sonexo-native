@@ -174,9 +174,15 @@ const videoList=(()=>{
    }).join('')+'</select></label>':'';
   const tip=tr('Continuar desde aquí en la app de YouTube. El segundo plano requiere Premium.',
    'Continue from here in the YouTube app. Background play requires Premium.');
-  box.innerHTML='<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
-   '" aria-label="'+tip+'">'+ic('share')+'<span>'+tr('Segundo plano ↗','Background play ↗')+'</span></a>'+
-   picker;
+  // El enlace del reloj sigue disponible para abrir YouTube. Cuando hay
+  // ventana flotante, el gesto aquí mantiene al oyente en la cola de Sonexo.
+  const background=youtubePlayback.supportsPipWindow?
+   '<button class="youtubeBackground" id="youtubeMinimize" title="'+tr('Imagen en imagen','Picture-in-Picture')+'">'+
+    ic('shrink')+'<span>'+tr('Seguir al minimizar','Play when minimized')+'</span>'+
+    '<span>'+tr('Volver al reproductor','Return to player')+'</span></button>':
+   '<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
+    '" aria-label="'+tip+'">'+ic('share')+'<span>'+tr('Segundo plano ↗','Background play ↗')+'</span></a>';
+  box.innerHTML=background+picker;
   box.onchange=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    const choice=rows[Number(e.target.value)];
@@ -184,6 +190,7 @@ const videoList=(()=>{
   };
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
+   if(e.target.closest('#youtubeMinimize'))return $('youtubePip').click();
    const link=e.target.closest('a.youtubeBackground');
    if(link)youtubePlayback.openExternal(link);
   };

@@ -16,7 +16,7 @@ const script=[...engineFiles.map(read),read('shared/ui.js'),read('services/itune
    let currentSample=null,cur,trail=[],at=-1,renderId=0,sampleRequest=0;
    const ready=startChart();
    return {get topSong(){return topSong},get topChart(){return topChart},
-    get first(){return related(topSong)[0]},chartBadge,ready,explorer3d,visits,plays,openChartHome,
+    get first(){return related(topSong)[0]},chartBadge,chartSearchSongs,ready,explorer3d,visits,plays,openChartHome,
     query,overlay,badge,play(){currentSample=cur},stop(){sampleRequest++},move(){renderId++}};`].join('\n');
 
 function openHome({history=[],entry,store=new Map(),random=()=>0,language='es',apple=async()=>[]}={}) {
@@ -35,6 +35,24 @@ function updated(){
  return {source:snapshot.source,date:'2026-12-13',tracks};
 }
 const save=(store,key,value)=>store.set('sonexo.v1.'+key,JSON.stringify(value));
+
+test('El buscador usa el orden nuevo incluso sin portada y no altera la rotación ni pide fichas',async()=>{
+ const entry=updated(),store=new Map(),lookups=[];
+ entry.tracks.reverse().forEach((row,i)=>{row.rank=i+1});
+ entry.tracks[1]={rank:2,title:'Novedad',artist:'Grupo nuevo'};
+ const app=openHome({entry,store,apple:async(...args)=>{lookups.push(args);return []}});
+ await app.ready;
+ const before=store.get('sonexo.v1.chartRotation'),count=lookups.length;
+ const rows=app.chartSearchSongs();
+ assert.equal(rows.length,20);
+ const titles=new Map(snapshot.tracks.map(row=>[row.title,row.song?.trackName||row.title]));
+ assert.deepEqual(rows.map(v=>v.t.toLowerCase()),entry.tracks.map(row=>(titles.get(row.title)||row.title).toLowerCase()));
+ assert.equal(rows[1].artist,'Grupo nuevo');
+ assert.equal(rows[1].a.origin,'kworb');
+ assert.equal(lookups.length,count);
+ assert.equal(store.get('sonexo.v1.chartRotation'),before);
+ assert.equal(app.visits.length,1);
+});
 
 test('Los 20 puestos se pueden elegir desde la primera visita sin red, con carátula, video, afinidad y posición real',async()=>{
  const titles=new Set(),lookups=[];

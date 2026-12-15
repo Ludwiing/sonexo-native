@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
-import {videoIdentity,catalogVideos,catalogVideoInfo} from '../src/data/youtube.js';
+import {videoIdentity,catalogVideos,catalogVideoInfo,orderVideoCandidates} from '../src/data/youtube.js';
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
@@ -55,7 +55,7 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,ic:key=>key,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  $,clean,ic:key=>key,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,videoIdentity,catalogVideos,catalogVideoInfo,orderVideoCandidates,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
   app:{},cancelClick(){},resumeLanguage(){},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
@@ -1159,6 +1159,40 @@ test('La lista tras una búsqueda vacía o un fallo de red no repite la consulta
  }
 });
 
+test('Make Them Cry abre la opción breve de Drake y conserva las otras versiones para elegir',async()=>{
+ const song={artist:'Drake',title:'Make Them Cry',t:'Make Them Cry',a:{}};
+ const candidates=[
+  {id:custom,title:'Drake - Make them cry Among us sped up 🎶 version.',channel:'Youtube100 v'},
+  {id:'uxNuuys19XE',title:'Make Them Cry',channel:'Drake'},
+  {id:'XSiEA19SeNE',title:'Drake - Make Them Pay',channel:'Drake'},
+  {id:'instrument1',title:'Drake - Make Them Cry [ Instrumental 3rd Beat ]',channel:'2legitjay'},
+  {id:'intro_part2',title:'drake - make them cry (2nd part intro)',channel:'Jay Lee'},
+  {id:'lyrics_1234',title:'Drake - Make Them Cry (Lyrics)',channel:'Manvik C'},
+  {id:'hour_123456',title:'Drake - Make them cry [1 HOUR]',channel:'One Hour Music'}
+ ];
+ const ids=candidates.map(row=>row.id);
+ const {api,callbacks,players,requests}=setup({youtubeSearch:true,fetch:async()=>Response.json({
+  id:ids[0],alternatives:ids.slice(1),candidates
+ })});
+ let rows;
+ callbacks.options=options=>{rows=options};
+ await api.prepare(song);
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch(ids[1]));
+ assert.equal(rows[0].id,ids[1]);
+ assert.deepEqual(new Set(rows.map(row=>row.id)),new Set(ids));
+ assert.equal(rows.at(-1).id,ids[2]);
+ assert(api.choose(song,custom));
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch(custom));
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch(ids[1]));
+ await players.at(-1).events.onError({data:150});
+ assert.equal(api.url,watch('lyrics_1234'));
+ assert.equal(requests.length,1);
+ api.stop();
+});
+
 test('Una coincidencia exacta arranca primero y presenta las restantes sin otra consulta',async()=>{
  const {api,callbacks,requests,players}=setup({fetch:async()=>({ok:true,json:async()=>({
   id:custom,alternatives:[video],suggestions:[{id:'another_id2',title:'Otra (Live)'}]
@@ -1254,9 +1288,9 @@ test('El visor distingue las opciones de Garrix por canal desde el inicio sin bu
  callbacks.options=options=>{rows=options};
  await api.play(song,callbacks);
  assert.equal(requests.length,0);
- assert.equal(api.url,watch('zzCGlkpn3Vc'));
- assert.deepEqual(rows.map(x=>x.channel),['WaveMusic','Colorave Records','Martin Garrix - Topic']);
- assert.match(rows[0].title,/Lyrics/);
+ assert.equal(api.url,watch('nV2_ehKrjHg'));
+ assert.deepEqual(rows.map(x=>x.channel),['Martin Garrix - Topic','Colorave Records','WaveMusic']);
+ assert.match(rows[2].title,/Lyrics/);
  api.stop();
 });
 
@@ -1297,7 +1331,7 @@ test('Conserva el video que realmente sonó y su segundo al bloquear el disposit
  second.getCurrentTime=()=>83.95;
  second.ready();second.state(1);
  document.hidden=true;listeners.visibilitychange();
- assert.equal(api.lastVideo().url,watch('7clk5w5g6bE')+'&t=83s');
+ assert.equal(api.lastVideo().url,watch('OtVuivhlwEg')+'&t=83s');
  assert.equal(api.lastVideo().time,83);
  assert.equal(api.lastVideo().title,song.title);
  assert.equal(second.calls.at(-1),'pause');
@@ -1361,13 +1395,13 @@ test('Verano tiene cinco opciones, con el capítulo del álbum limitado a la pri
  const v={artist:'Caramelos de Cianuro',title:'Verano',t:'Verano',a:{}};
  const {api,callbacks,requests,players,events}=setup();
  await api.play(v,callbacks);
- assert.equal(api.url,watch('lvOqPo8T-Uo'));
+ assert.equal(api.url,watch('b10jbEc-1jo'));
  const rows=await api.candidates(v,{},false,true);
  assert.equal(new Set(rows.map(m=>m.id)).size,5);
  assert.equal(requests.length,0);
  assert(api.choose(v,'zxsw8j3hHFA'));
  await api.play(v,callbacks);
- assert.equal(api.playlistVideo(v),'lvOqPo8T-Uo');
+ assert.equal(api.playlistVideo(v),'b10jbEc-1jo');
  const p=players.at(-1);
  assert.equal(new URL(p.frame.src).searchParams.get('end'),'184');
  p.ready();p.state(1);
@@ -1610,8 +1644,8 @@ test('Recargar distingue la pausa del oyente de la pausa automática al ocultars
  api.stop();assert(!api.reloadPlaying);
 });
 
-function pipFixture(){
- const f=setup(),{window,document}=f;
+function pipFixture(options){
+ const f=setup(options),{window,document}=f;
  let calls=0;
  const win={YT:window.YT,addEventListener(){},setTimeout(){},close(){this.closed=true},
   document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
@@ -1654,6 +1688,122 @@ test('Al cambiar de aplicación se pide PiP incluso si el navegador no emite la 
  assert.equal($('youtubePip')['aria-pressed'],'false');
  assert.deepEqual(p.calls.slice(-2),[[93,true],'play']);
  api.stop();assert.equal(timers.size,0);
+});
+
+test('La cola avanza con Sonexo minimizado en la misma ventana PiP y vuelve en la canción y el segundo correctos',async()=>{
+ for(const paused of [true,false]){
+  const {api,callbacks,players,win,document,listeners,requests,$,events,timers}=pipFixture();
+  api.assign(other,watch(custom));
+  await api.play(track,{...callbacks,ended(){api.stop(other);api.play(other,callbacks)}});
+  const [main]=players;main.ready();main.state(1);
+  document.hidden=true;listeners.visibilitychange();await flush();
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  let actual=video,volume=44;
+  mini.getVideoUrl=()=>watch(actual);
+  mini.loadVideoById=id=>mini.calls.push(['load',id]);
+  mini.getVolume=()=>volume;mini.setVolume=value=>volume=value;
+  mini.ready();mini.state(1);mini.state(0);
+  assert.deepEqual(mini.calls,['play',['load',custom]]);
+  assert.equal(requests(),1);assert(!win.closed);
+  assert.equal(players.length,2);
+  assert.equal(main.calls.at(-1),'destroy');
+  assert.equal($('youtubePip')['aria-pressed'],'true');
+  assert.equal(win.document.title,other.title);
+  assert.equal(api.url,watch(custom));
+  events.length=0;
+  mini.state(0);mini.state(1);main.state(1);
+  mini.events.onAutoplayBlocked({target:mini});
+  mini.events.onError({data:150,target:mini});
+  assert(!win.closed);
+  assert.deepEqual(events,[]);
+  actual=custom;mini.getCurrentTime=()=>23.7;mini.state(1);
+  assert.equal(events.at(-2)[0],'playing');
+  actual=video;mini.state(0);actual=custom;
+  assert(!win.closed);
+  assert.equal(api.getVolume(),.44);
+  assert(api.setVolume(.37));
+  api.seek(.5);assert.deepEqual(mini.calls.at(-1),[120,true]);
+  if(paused)mini.state(2);
+  document.hidden=false;listeners.visibilitychange();
+  assert(win.closed);
+  const inline=players[2],url=new URL(inline.frame.src);
+  assert.equal(url.pathname,'/embed/'+custom);
+  assert.equal(url.searchParams.get('start'),'23');
+  assert.equal(url.searchParams.get('autoplay'),paused?'0':'1');
+  inline.setVolume=value=>inline.calls.push(['volume',value]);
+  inline.ready();
+  assert.deepEqual(inline.calls,paused?[['volume',37]]:[['volume',37],'play']);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('La ventana mantiene los controles de sonido, pausa y reintento al cargar otro video',async()=>{
+ const alt='another_id2';
+ const {api,callbacks,players,win,document,listeners,$,timers,events}=pipFixture({
+  fetch:async()=>Response.json({id:custom,alternatives:[alt]})
+ });
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ document.hidden=true;listeners.visibilitychange();await flush();
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];
+ let muted=false;
+ mini.getVolume=()=>65;mini.setVolume=()=>{};
+ mini.isMuted=()=>muted;mini.mute=()=>muted=true;mini.unMute=()=>muted=false;
+ mini.loadVideoById=id=>mini.calls.push(['load',id]);
+ mini.ready();mini.state(1);
+ assert(api.setVolume(0));
+ await api.play(other,callbacks);
+ assert.deepEqual(mini.calls.at(-1),['load',custom]);
+ await mini.events.onError({target:mini,data:150});
+ assert.deepEqual(mini.calls.at(-1),['load',alt]);
+ assert(!win.closed);
+ api.pause();mini.state(1);
+ assert.equal(mini.calls.at(-1),'pause');
+ assert(!api.reloadPlaying);
+ api.resumeAudio();mini.state(1);
+ assert(api.reloadPlaying);
+ assert(muted&&$('youtubeSound').hidden);
+ api.setVolume(.65);mini.state(1);
+ muted=true;mini.state(1);
+ assert(!$('youtubeSound').hidden);
+ $('youtubeSound').onclick();assert(!muted);
+ mini.state(0);
+ assert.equal(events.at(-1)[0],'ended');
+ assert(win.closed);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('El relevo en PiP se cancela al cerrar durante la búsqueda o al abandonar la cola',async()=>{
+ for(const action of ['close','stop','abandon']){
+  const {promise,resolve}=Promise.withResolvers();
+  const {api,callbacks,players,win,document,listeners,timers}=pipFixture({fetch:()=>promise});
+  let close;
+  win.addEventListener=(type,fn)=>{if(type==='pagehide')close=fn};
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  document.hidden=true;listeners.visibilitychange();await flush();
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  mini.loadVideoById=()=>assert.fail('No reproducir en la ventana cerrada');
+  mini.ready();mini.state(1);
+  api.stop(other);
+  if(action!=='abandon'){
+   const next=api.play(other,callbacks);
+   if(action==='close')close();else api.stop();
+   resolve(response(custom));
+   await next;
+   if(action==='close'){
+    document.hidden=false;listeners.visibilitychange();
+    assert.equal(new URL(players[2].frame.src).pathname,'/embed/'+custom);
+   }
+  }
+  await flush();assert(win.closed);
+  assert.equal(mini.calls.at(-1),'destroy');
+  assert.equal(players.length,action==='close'?3:2);
+  api.stop();assert.equal(timers.size,0);
+ }
 });
 
 test('PiP manual mantiene progreso, pausa, controles y enlaces en la ventana activa',async()=>{
@@ -1735,5 +1885,29 @@ test('Si el permiso automático falla se conserva el punto y se respeta una paus
   document.hidden=false;listeners.visibilitychange();
   assert.equal(p.calls.at(-1),paused?'pause':'play');
   api.stop();
+ }
+});
+
+test('Un PLAYING tardío al minimizar no anula el regreso cuando el visor vuelva a ser visible',async()=>{
+ for(const pause of [true,false]){
+  const {api,callbacks,players,document,listeners,window,overlay,timers}=setup();
+  let check;
+  window.MutationObserver=class {
+   constructor(fn){check=fn}
+   observe(){}
+   disconnect(){check=null}
+  };
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  document.hidden=true;listeners.visibilitychange();main.state(1);main.state(2);
+  assert(api.reloadPlaying);
+  overlay.hidden=false;
+  document.hidden=false;listeners.visibilitychange();
+  assert.equal(main.calls.at(-1),'pause');
+  if(pause)api.pause();
+  overlay.hidden=true;check?.();
+  assert.equal(main.calls.at(-1),pause?'pause':'play');
+  assert.equal(check,null);
+  api.stop();assert.equal(timers.size,0);
  }
 });

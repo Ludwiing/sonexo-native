@@ -97,6 +97,19 @@ test('3D y Girar se activan de inicio. El mapa plano desplaza sin olvidar la pre
  third.check(true,false);
  third.rotate();start().check(true,true);
 });
+test('El tercer anillo activa el giro ligero en 3D y recupera el detalle al terminar la inercia',()=>{
+ for(const enabled of [false,true]){
+  const {send,stage,wait,paint}=setup(enabled,true,ctx=>{
+   ctx.net.mounted=new Map([[0,{}],[1,{}],[2,{}]]);
+  });
+  const scroll=()=>send('wheel',{deltaMode:0,deltaX:5,deltaY:3,altKey:true});
+  scroll();paint();wait(100);scroll();paint();wait(100);
+  assert.equal(stage.classList.contains('quickMap'),enabled);
+  wait(40);
+  assert(!stage.classList.contains('quickMap'));
+ }
+});
+
 test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle sin perder el último cambio',()=>{
  const {fire,stage,frames,renders,paint}=setup(false,true);
  let measurements=0;

@@ -162,7 +162,10 @@ async function fetchTracks(a){
   a.durations=arr.map(t=>timeLabel(t.trackTimeMillis));a.complete=true;
  }else if(uuid(a.mbid)){
   const data=await mb('release/'+a.mbid,{inc:'recordings+artist-credits+release-groups+genres'});
-  const arr=(data.media||[]).flatMap(m=>m.tracks||[]).filter(t=>t.title||t.recording?.title);
+  // La numeración se reinicia en cada disco. No reordenar la respuesta en caché.
+  const byPosition=(l,r)=>l.position-r.position;
+  const arr=(data.media||[]).slice().sort(byPosition)
+   .flatMap(m=>(m.tracks||[]).slice().sort(byPosition)).filter(t=>t.title||t.recording?.title);
   if(!arr.length)throw Error('missing');
   a.tracks=arr.map(t=>t.title||t.recording.title);
   a.durations=arr.map(t=>timeLabel(t.length||t.recording?.length));

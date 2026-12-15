@@ -1,9 +1,23 @@
 // La barra sigue la pista que suena. En reposo usa la selección del mapa.
 const playerTools=(()=>{
  const player=$('player'),start=$('playerStart'),bookmark=$('playerSave');
+ const explore=$('playerExplore');
  const track=()=>currentSample||(!graph?.atlas&&cur);
  start.onclick=()=>playSample(track());
- $('playerAlbum').onclick=()=>expandAlbum(item(track().a));
+ explore.onclick=()=>{
+  if(!currentSample?.t)return;
+  const rect=$('playerArt').getBoundingClientRect();
+  go(currentSample,true,rect.width?rect:null,false,null,true);
+ };
+ function syncExplore(){
+  const v=currentSample;
+  const centered=$('orbit').hidden&&!graph?.atlas&&cur?.t&&v?.t&&(cur.id===v.id||keyOf(cur)===keyOf(v));
+  explore.hidden=!v?.t||!!centered;
+  if(explore.hidden)return;
+  explore.title=tr('Explorar','Explore')+' · '+v.title;
+  explore.setAttribute('aria-label',explore.title);
+ }
+ $('playerAlbum').onclick=()=>openRecord(track());
  $('playerShare').onclick=()=>galaxies.panelView(track());
  const picker=$('sourcePicker'),sources=$('musicServices');
  const mobile=matchMedia('(max-width:680px), (max-height:500px)');
@@ -25,8 +39,6 @@ const playerTools=(()=>{
   if(sourcesOpen()&&sources.contains(e.target))closeSources(true);
  },true);
  function syncPicker(v){
-  const same=!!v?.t&&!graph?.atlas&&cur?.id===v.id;
-  player.classList.toggle('matchesCenter',same);
   if(player.hidden||picker.dataset.track!==v?.id)closeSources();
   if(!v)return;
   picker.dataset.track=v.id;
@@ -175,6 +187,7 @@ const playerTools=(()=>{
   if(!changing)readLevel(true);
  };
  function outside(e){
+  if(!$('nextSongInfo').hidden&&!$('peekNext').contains(e.target))nextSongPeek.close();
   if(sourcesOpen()&&!sources.contains(e.target)&&!picker.contains(e.target))closeSources();
   if(!bubble.hidden&&!bubble.contains(e.target)&&!bookmark.contains(e.target))hideBubble();
   if(!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target))close();
@@ -182,6 +195,9 @@ const playerTools=(()=>{
  document.addEventListener('pointerdown',outside,true);
  document.addEventListener('focusin',outside,true);
  document.addEventListener('keydown',e=>{
+  if(!$('nextSongInfo').hidden&&e.key==='Escape'){
+   e.preventDefault();e.stopPropagation();nextSongPeek.close();return;
+  }
   if(sourcesOpen()&&e.key==='Escape'){
    e.preventDefault();e.stopPropagation();closeSources(true);return;
   }
@@ -195,6 +211,9 @@ const playerTools=(()=>{
  function sync(){
   const v=track();
   const song=!!v?.t;
+  const matchesCenter=song&&!graph?.atlas&&cur?.id===v.id;
+  player.classList.toggle('matchesCenter',matchesCenter);
+  syncExplore();
   syncPicker(v);
   if(savingTrack&&savingTrack.id!==v?.id)hideBubble();
   $('songActions').hidden=!song;
@@ -218,5 +237,5 @@ const playerTools=(()=>{
    if(next)readLevel();
   }else if(!panel.hidden&&!changing)readLevel();
  }
- return {sync,syncSave,volumeChanged};
+ return {sync,syncExplore,syncSave,volumeChanged};
 })();

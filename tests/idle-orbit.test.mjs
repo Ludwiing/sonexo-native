@@ -97,126 +97,71 @@ for(const space of [false,true])test('Mi Órbita comparte el reloj '+(space?'3D'
  assert.equal(view.time,last);
 });
 
-// Ejecutar la cámara personal con el reloj real de la órbita, sin montar el DOM.
-function personalCamera(space,width){
- const {env,orbit,step,pending,events}=setup(space);
- const read=file=>readFileSync(new URL('../src/features/'+file+'.js',import.meta.url),'utf8');
- const account=read('account/orbit');
- const view=Function('explorer3d','currentSample',[
-  read('explore3d/explore3d').split('const explorer3d=')[0],
-  source.split('const idleOrbit=')[0],read('account/orbit-layout'),
-  `const limit=(x,a,b)=>Math.min(b,Math.max(a,x)),maxMagnification=()=>4;
-   const groups=[{}],pointers=new Map(),tiltState={},document={};
-   const height=600,width=${width},layout=()=>{},schedule=()=>{},isRunning=()=>playing;
-   let zoom=1,panX=0,panY=0,yaw=0,pitch=0,shear=0,time=0,moonTime=0,system,lens,frame,visibleSongs=0,playing=false;`,
-  account.slice(account.indexOf('function minimum()'),account.indexOf('function activity()')),
-  `return {camera,scale,center,play:on=>playing=on,focus:on=>system=on?{scale:1}:null,moonTime:()=>moonTime,
-   state:()=>({zoom,time,pitch,yaw,shear,panX,panY,tilt:initialTilt(height)+pitch})}`
- ].join('\n'))(env.explorer3d,env.currentSample);
- orbit.setPersonal(view.camera);
- return {...view,orbit,step,pending,env,events};
-}
-
-test('Pasar el ratón por Mi Órbita no retrasa el inicio ni pausa el giro',()=>{
- const c=personalCamera(true,1366);
- for(let i=0;i<60;i++){
-  c.events.pointermove({movementX:2,movementY:1});
-  c.step(100);
- }
- const before=c.state().time;
- assert(before>0);
- c.events.pointermove({movementX:10});
- c.step(100);
- assert(c.state().time>before);
- c.orbit.activity();
- const after=c.state();
- c.step(4900);assert.deepEqual(c.state(),after);
- c.step(100);c.step(100);
- assert(c.state().time>after.time);
+for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin música conserva la cámara y solo avanza el giro',()=>{
+ const {orbit,step,env,events}=setup(space);
+ env.loopMotion.duration=120;
+ const read=name=>readFileSync(new URL('../src/features/'+name+'.js',import.meta.url),'utf8');
+ const personal=read('account/orbit');
+ const view=Function('explorer3d','limit',source.split('const idleOrbit=')[0]+
+  read('explore3d/explore3d').split('const explorer3d=')[0]+
+  read('account/orbit-layout')+
+  'let system=null,time=0,cameraTime=0,yaw=0,pitch=0,shear=0,height=600,zoom=1,width=900,lens,following;'+
+  'const tiltState={},currentSample={},minimum=()=>.33;'+
+  personal.slice(personal.indexOf(' const camera={'),personal.indexOf(' function activity()'))+
+  `return {advance:camera.advance,count:5,area:480000,canMove:true,playing:false,draw(){},
+    pose:()=>[zoom,cameraTime,yaw,pitch,shear,planetMotion(time,1,0,5,cameraTime).radius],
+    angle:()=>planetMotion(time,1,0,5,cameraTime).turn};`)(env.explorer3d,(v,a,b)=>Math.max(a,Math.min(b,v)));
+ orbit.setPersonal(view);step(4500);events.pointermove({movementX:2});step(500);
+ const initial=view.pose();
+ step(35);assert.ok(view.angle()===0);
+ step(15);assert.ok(view.angle()<0);
+ assert.deepEqual(view.pose(),initial);
+ view.playing=true;orbit.sync();
+ for(let i=0;i<60;i++)step(34);
+ const paused=view.pose(),angle=view.angle();
+ assert.ok(paused[0]<initial[0]);
+ view.playing=false;orbit.sync();
+ for(let i=0;i<60;i++)step(50);
+ assert.deepEqual(view.pose(),paused);
+ assert.ok(view.angle()<angle);
+ view.playing=true;orbit.sync();step(34);
+ assert.notDeepEqual(view.pose(),paused);
 });
 
-test('Al centrar una canción siguen girando las lunas y se conserva la cámara de Mi Órbita',()=>{
- const c=personalCamera(true,393);
- c.scale(1.4,80,-35);c.step(5000);
- for(let i=0;i<80;i++)c.step(100);
- const original=c.state(),start=c.moonTime();
- c.focus(true);
- c.scale(.8,-10,24);
- for(let i=0;i<90;i++)c.step(100);
- assert.deepEqual(c.state(),original);
- assert(c.moonTime()>start);
- c.focus(false);
- assert.deepEqual(c.state(),original);
- c.step(100);assert(c.state().time>original.time);
-});
-
-test('Mi Órbita se aleja y vuelve lentamente incluso sin audio, con inclinación solo en 3D',()=>{
- for(const space of [false,true])for(const width of [393,1366]){
-  const c=personalCamera(space,width);
-  c.step(5000);
-  let last=c.state(),peak=0;
-  for(let i=1;i<=1012;i++){
-   c.step(100);
-   const now=c.state();
-   assert(Math.abs(now.zoom-last.zoom)<=.001801);
-   assert(Math.abs(now.pitch-last.pitch)<.0018);
-   peak=Math.max(peak,now.tilt);
-   if(i===512)assert(Math.abs(now.zoom-(width<681?.5:.65))<.0001);
-   last=now;
-  }
-  assert(Math.abs(last.zoom-1)<.0001);
-  if(space)assert(peak>34.9*Math.PI/180&&peak<=35*Math.PI/180);
-  else assert.equal(last.pitch,0);
-  assert.equal(c.pending(),1);
-  assert.equal(c.env.graph.planetTime,undefined);
- }
-});
-
-test('Mi Órbita sigue la pista, conserva la apertura en pausa y respeta el zoom manual',()=>{
- const c=personalCamera(true,393);
- let position=0;
- c.env.loopMotion.duration=200;
- c.env.loopMotion.elapsed=()=>position;
- c.scale(1.2);c.play(true);c.step(5000);
- for(let i=1;i<=2000;i++){
-  position=i/10;c.step(100);
-  if(i===1000){
-   const middle=c.state();
-   assert.equal(middle.zoom,.6);
-   c.play(false);
-   for(let j=0;j<80;j++)c.step(100);
-   assert.equal(c.state().zoom,middle.zoom);
-   assert(c.state().time>middle.time);
-   c.play(true);
-  }
- }
- assert.equal(c.state().zoom,1.2);
- position=100;c.step(100);
- assert(c.state().zoom>1.197&&c.state().zoom<1.2);
- c.orbit.visibility(true);
- const paused=c.state();
- c.step(60000);assert.deepEqual(c.state(),paused);
- c.orbit.visibility(false);c.step(100);
- assert(Math.abs(c.state().zoom-paused.zoom)<.0001);
- c.center();assert.equal(c.state().zoom,1);
-});
-
-test('Los fragmentos cortos reducen el recorrido y un gesto redefine el encuadre de regreso',()=>{
- const c=personalCamera(true,393);
- let position=0;
- c.env.loopMotion.duration=30;
- c.env.loopMotion.elapsed=()=>position;
- c.play(true);c.step(5000);
- for(let i=1;i<=150;i++){position=i/10;c.step(100)}
- assert.equal(c.state().zoom,.85);
- c.orbit.activity();c.scale(.4);
- c.step(4900);assert.equal(c.state().zoom,.4);
- c.step(100);
- for(let i=151;i<=300;i++){
-  position=i/10;c.step(100);
-  assert(c.state().zoom>=.33&&c.state().zoom<=.4);
- }
- assert.equal(c.state().zoom,.4);
+test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan las pausas',()=>{
+ const {orbit,step,events,env,pending,requests}=setup();
+ const animations=Array.from({length:5},()=>({
+  playState:'paused',playbackRate:1,
+  play(){this.playState='running'},pause(){this.playState='paused'},
+  updatePlaybackRate(rate){this.playbackRate=rate}
+ }));
+ const view={canMove:true,playing:false};
+ const check=state=>{
+  assert.ok(animations.every(a=>a.playState===state));
+  assert.equal(pending(),0);
+ };
+ orbit.setPersonal(view);
+ assert.equal(pending(),1);
+ view.moonAnimations=animations;
+ orbit.activity();check('running');
+ step(7000);assert.equal(requests(),0);
+ events.pointerdown({pointerId:1});check('paused');
+ events.pointerup({pointerId:1});check('running');
+ view.canMove=false;orbit.activity();check('paused');
+ view.canMove=true;orbit.activity();check('running');
+ env.overlay.hidden=false;events.changed();check('paused');
+ env.overlay.hidden=true;events.changed();check('running');
+ orbit.visibility(true);step(9000);check('paused');
+ orbit.visibility(false);check('running');
+ env.motion.enabled=false;orbit.sync();check('paused');
+ env.motion.enabled=true;view.playing=true;env.currentSample.bpm=140;
+ orbit.sync();check('running');
+ assert.ok(animations.every(a=>a.playbackRate>1&&a.playbackRate<=1.1));
+ view.playing=false;orbit.sync();
+ assert.ok(animations.every(a=>a.playbackRate===1));
+ orbit.setPersonal(null);
+ assert.ok(animations.every(a=>a.playState==='paused'));
+ assert.equal(pending(),1);
 });
 
 test('La inclinación 3D recorre fases independientes sin acumular deriva',()=>{

@@ -193,6 +193,19 @@ test('Segundo plano abre el video activo sin mostrar Buscar',()=>{
  assert.deepEqual(calls,[open]);
 });
 
+test('Seguir al minimizar activa la ventana flotante sin enviar la cola a YouTube',()=>{
+ const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
+ const youtubePlayback={supportsPipWindow:true,openExternal:()=>assert.fail('Debe permanecer en Sonexo')};
+ p.$('youtubePip').click=()=>calls.push('pip');
+ const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
+ const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
+ list.show(v,[], 'yKNxeF4KMsY');
+ assert.match(box.innerHTML,/youtubeMinimize.*Seguir al minimizar.*Volver al reproductor/);
+ assert.doesNotMatch(box.innerHTML,/target="_blank"/);
+ box.onclick({target:{closest:selector=>selector==='#youtubeMinimize'}});
+ assert.deepEqual(calls,['pip']);
+});
+
 test('Si falla también el visor estándar se ofrecen alternativas sin repetir el mismo reintento',async()=>{
  const {list,v,box,calls}=chooser(async()=>[{id:'B',title:'Alternativa'}]);
  await list.offer(v,{reason:'identity',code:153,id:'A',standard:true});

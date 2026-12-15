@@ -991,6 +991,24 @@ main {
   padding: 0 12px;
 }
 
+.albumPlayback {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  flex-basis: 100%;
+}
+
+.albumPlayback #playAlbum {
+  flex: 1;
+  height: 44px;
+}
+
+.panelBtns.albumActions .chip {
+  flex: 1 0 auto;
+  padding-inline: 5px;
+  gap: 5px;
+}
+
 .primary {
   height: 39px;
   padding: 0 15px;

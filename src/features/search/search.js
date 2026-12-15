@@ -1,6 +1,35 @@
 const query=$('query'),results=$('results'),matches=$('matches');
-const searchPageSize=20;
+const searchPageSize=20,recentSearchLimit=10;
 let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false,displayedJob=-1;
+// El historial del mapa incluye el inicio automático y la navegación.
+// Aquí solo cuentan las canciones elegidas tras escribir una consulta.
+let recentSearches;
+function searchedSongs(){
+ if(recentSearches)return recentSearches;
+ const rows=read('recentSearches');
+ recentSearches=[];
+ if(Array.isArray(rows))for(const entry of rows.slice(0,recentSearchLimit)){
+  if(typeof entry?.t!=='string'||!entry.t)continue;
+  try{
+   const v=restore(entry);
+   if(v)recentSearches.push(v);
+  }catch{ /* Una ficha dañada no debe impedir el resto de la búsqueda. */ }
+ }
+ return recentSearches;
+}
+function saveSearches(songs){
+ recentSearches=songs.slice(0,recentSearchLimit);
+ save('recentSearches',recentSearches.map(pack));
+}
+function showSearchStart(){
+ const songs=searchedSongs();
+ if(!songs.length){
+  display(chartSearchSongs(),tr('Top 20 global de Spotify','Spotify Global Top 20')+' · '+chartDate(homeChart.date),'','','chart');
+  return;
+ }
+ display(songs,tr('Búsquedas recientes','Recent searches'),'',tr('Borrar búsquedas recientes','Clear recent searches'));
+ $('otherSource').onclick=()=>{saveSearches([]);query.focus();search()};
+}
 function syncInput(){
  $('clear').hidden=!query.value;$('slash').hidden=!!query.value;
  query.setAttribute('aria-expanded',String(!results.hidden));query.removeAttribute('aria-activedescendant');
@@ -12,7 +41,11 @@ function closeSearch(clear=false){
 }
 function choose(v){
  if(!v)return;
- if(v.t&&query.value.trim()&&typeof myOrbit!=='undefined')myOrbit.record(v,'search');
+ if(v.t&&clean(query.value)){
+  const key=searchKey(v);
+  saveSearches([v,...searchedSongs().filter(song=>searchKey(song)!==key)]);
+  if(typeof myOrbit!=='undefined')myOrbit.record(v,'search');
+ }
  closeSearch(true);
  if(v.networkKind){
   query.blur();
@@ -20,26 +53,27 @@ function choose(v){
   else enterNetwork(v.networkKind,v.node.key);
  }else go(v);
 }
-function searchOption(v,i){
+function searchOption(v,i,rank=0){
  if(v.networkKind)return networkOption(v,i);
- const option=row(v,i,true);
+ const option=row(v,i,true,rank);
  if(!v.t)return option;
  const name=tr('Me gusta','Like')+' · '+v.title+' · '+v.artist;
  return '<div class="searchSong">'+option+'<button type="button" class="icon heart" data-search-like="'+i+
   '" aria-label="'+esc(name)+'" aria-pressed="'+myOrbit.liked(v)+'">'+ic('heart')+'</button></div>';
 }
-function display(vs,caption,info='',extra='',network=false){
+function display(vs,caption,info='',extra='',mode='music'){
  const refresh=displayedJob===job;
  displayedJob=job;
  const previous=refresh&&options[index]?.id,scroll=refresh?matches.scrollTop:0;
- const all=network?vs:chart(vs);
- if(!network){
+ const all=mode==='music'?chart(vs):vs;
+ if(mode==='music'){
   const artist=artistMatch(all,query.value.trim().slice(0,140));
   if(artist)all.unshift(artist);
  }
- const count=network?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
+ const count=mode==='network'?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
  options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
- matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map(searchOption).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ const renderOption=(v,i)=>searchOption(v,i,mode==='chart'?i+1:0);
+ matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map(renderOption).join(''):'<div class="empty">'+esc(caption)+'</div>');
  matches.scrollTop=scroll;
  // Con el teclado horizontal se desplaza el panel entero, incluido el pie.
  if(!refresh)results.scrollTop=0;
@@ -49,7 +83,7 @@ function display(vs,caption,info='',extra='',network=false){
  if(more)$('moreResults').onclick=()=>{
   const start=options.length,rows=all.slice(start,start+searchPageSize);
   options.push(...rows);
-  matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>searchOption(v,start+i)).join(''));
+  matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>renderOption(v,start+i)).join(''));
   loadArt(matches);
   $('opt'+start).scrollIntoView({block:'start'});
   const remaining=all.length-options.length;
@@ -64,9 +98,15 @@ function display(vs,caption,info='',extra='',network=false){
 }
 function highlight(n){
  if(!options.length)return;
+ const previous=index;
  index=(n+options.length)%options.length;query.setAttribute('aria-activedescendant','opt'+index);
- matches.querySelectorAll('[data-num]').forEach((el,i)=>{el.classList.toggle('hi',i===index);el.setAttribute('aria-selected',String(i===index))});
- $('opt'+index).scrollIntoView({block:'nearest'})
+ if(previous>=0&&previous!==index){
+  const old=$('opt'+previous);
+  old.classList.remove('hi');old.setAttribute('aria-selected','false');
+ }
+ const selected=$('opt'+index);
+ selected.classList.add('hi');selected.setAttribute('aria-selected','true');
+ selected.scrollIntoView({block:'nearest'});
 }
 function orderByQuery(vs,term,external=[]){
  const q=musicQuery(term),positions=new Map();
@@ -79,10 +119,7 @@ function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
  if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
- if(!q){
-  const suggestions=[item(SEED[9],SEED[9].tracks[6]),item(SEED[0],SEED[0].tracks[6]),item(SEED[18],SEED[18].tracks[8]),item(SEED[12]),item(SEED[7]),item(SEED[25])];
-  display(chart([...(recent.length>1?recent.slice(0,3):[]),...suggestions]).slice(0,7),recent.length>1?tr('Recientes y sugerencias','Recent and suggested'):tr('Explora estas conexiones','Explore these connections'));return;
- }
+ if(!q)return showSearchStart();
  const base=searchLocal(term),parsed=musicQuery(term);
  if(q.length<2&&!force){display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Escribe al menos dos letras para buscar en línea.','Type at least two letters to search online.'));return}
  const dead=()=>current!==job||results.hidden;

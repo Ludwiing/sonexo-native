@@ -22,16 +22,25 @@ document.addEventListener('keydown',ev=>{
 });
 countVisit();
 const shortGalaxy=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname);
-let restoredPlayback;
+let restoredPlayback,restoredOrbit;
 startChart(()=>{
  restoredPlayback=playbackReload.restore();
+ const view=playbackReload.restoreOrbit?.();
+ if(view&&!profileSession.signIn&&validOrbitView(view)){
+  restoredOrbit=view;
+  // Sin audio, conservar la portada bajo Mi Órbita y el alto de su barra.
+  if(!restoredPlayback&&galaxies.validTrack(view.root)){
+   go(galaxies.decodeTrack(view.root),true,null,false,null,true);
+   return true;
+  }
+ }
  // Una guía ya tiene destino. Evitar sortear y guardar otra canción de portada.
  return restoredPlayback||!shortGalaxy&&openGuideExample();
 });
 // Los retornos de autorización pueden limpiar la URL al recuperar la sesión.
 const autoplayHome=!restoredPlayback&&!shortGalaxy&&!location.hash&&!profileSession.signIn&&
  !/[?&](?:code|state|error|access_token)=/.test(location.search);
-if(!restoredPlayback&&!shortGalaxy)galaxies.fromUrl();
+if(!restoredPlayback&&!restoredOrbit&&!shortGalaxy)galaxies.fromUrl();
 window.addEventListener('hashchange',()=>{
  if(galaxies.fromUrl())followServiceSelection(cur);
  else openGuideExample();
@@ -40,7 +49,6 @@ restoreService();
 resumeTransfer();
 automaticVideo.start();
 if(restoredPlayback)playbackReload.resume(restoredPlayback);
-else if(shortGalaxy)galaxies.fromShortLink();
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
 // Resolver solo los ejemplos publicados, con su edición exacta del catálogo local.
@@ -98,5 +106,8 @@ function countVisit() {
   event.type==='vital'?{type:'vital',url:home,route:'/'}:null);
 }
 
-if(typeof myOrbit!=='undefined')myOrbit.ready();
-if(autoplayHome)automaticVideo.playHome();
+if(typeof myOrbit!=='undefined')myOrbit.ready(restoredOrbit);
+if(typeof myOrbit==='undefined'||!myOrbit.active){
+ if(!restoredPlayback&&shortGalaxy)galaxies.fromShortLink();
+ else if(autoplayHome)automaticVideo.playHome();
+}

@@ -219,7 +219,11 @@ const storyData=(()=>{
   const choices=first.map((group,i)=>{
    if(!songs)return group.members;
    const system=systems?.get(i);
-   return system?system.near.concat(system.outer):[];
+   // La historia muestra una sola generación. Verificar el vínculo con
+   // la raíz antes de proyectar sobre ella una afinidad de otra rama.
+   if(!system)return [];
+   return system.near.concat(system.outer.filter(row=>!row.layer||row.from===group||
+    allowsSong(group.v,row.v)&&linkedScore(group.v,row.v)>=minOrbitAffinity));
   });
   const branches=songs?branchesFor(parents,choices,groups.map(g=>g.v),[...parents.keys()]):branchesFor(parents,choices);
   const bonds=songs?(links||orbitBonds(first)).filter(({i,j})=>i<first.length&&j<first.length)

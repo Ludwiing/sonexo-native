@@ -30,6 +30,18 @@ const searchPopularity=(()=>{
  return {artists,tracks,hits};
 })();
 function searchKey(v){return clean(v.artist)+'|'+clean(v.title)+(v.t?'':'|album')}
+// Cada actualización del Top global sustituye la lista completa. Indexar
+// sus puestos una vez por edición y reutilizarlos al escribir y ordenar.
+let rankedTracks,searchRanks;
+function searchRank(key){
+ const tracks=typeof homeChart!=='undefined'&&homeChart?.tracks;
+ if(!tracks)return;
+ if(tracks!==rankedTracks){
+  rankedTracks=tracks;
+  searchRanks=new Map(tracks.map(r=>[clean(r.artist)+'|'+clean(r.title),r.rank]));
+ }
+ return searchRanks.get(key);
+}
 function searchScore(v,{q,joined,compact,tokens,words},position){
  const name=clean(v.title),artist=clean(v.artist),both=name+' '+artist;
  const all=v.t&&v.a.artist!==v.artist?both+' '+clean(v.a.artist):both;
@@ -44,8 +56,9 @@ function searchScore(v,{q,joined,compact,tokens,words},position){
  else if(tokens.every(t=>all.includes(t)))score=300;
  else if(joined!==q&&words.every(t=>all.includes(t)))score=250;
  if(!score)return 0;
- const count=v.t&&searchPopularity.tracks.get(searchKey(v));
- const rank=v.t&&typeof homeChart!=='undefined'&&homeChart?.tracks?.find(r=>clean(r.artist)===artist&&clean(r.title)===name)?.rank;
+ const key=artist+'|'+name;
+ const count=v.t&&searchPopularity.tracks.get(key);
+ const rank=v.t&&!count&&searchRank(key);
  const provider=position==null?0:10/(1+position*.15);
  const fame=count?14+Math.log10(count)*2:rank?14+12/rank:provider;
  const derivative=/\b(karaoke|tribute to|in the style of|originally performed by|homenaje a)\b/.test(both)&&!q.includes('karaoke');

@@ -72,10 +72,13 @@ const audioSessionControls=(()=>{
   }
   session.playbackState=audio.paused?'paused':'playing';
  }
- function sync(){
-  const ready=currentSample?.t&&!loadingSample&&streaming!==youtubePlayback;
-  const song=ready&&(streaming||audio.src)?currentSample:null;
-  try{syncAudio(song&&isRunning())}catch{}
+ function sync(startingPreview=false){
+  const eligible=currentSample?.t&&streaming!==youtubePlayback;
+  const song=eligible&&!loadingSample&&(streaming||audio.src)?currentSample:null;
+  // Retirar los controles de la pista anterior durante la carga, pero
+  // conservar la sesión que ya usamos hasta que arranque la siguiente.
+  const continuing=eligible&&loadingSample&&claimedAudio;
+  try{syncAudio(continuing||song&&(isRunning()||startingPreview&&!streaming))}catch{}
   try{syncMedia(song)}catch{}
  }
  return {sync,artworkLoaded};

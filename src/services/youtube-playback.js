@@ -37,10 +37,21 @@ const youtubePlayback=(()=>{
   const row=recent.get(key(v));
   if(row&&row.expires>Date.now())return row;
  }
- function idsOf(v){
-  const k=key(v);
-  return [...new Set([manual.get(k),...(cached(v)?.ids||[]),...catalog(v)].filter(valid))];
+ // El selector y el inicio automático comparten el orden, incluso cuando
+ // se combinan resultados de búsqueda con referencias del catálogo local.
+ function ranked(v){
+  const saved=manual.get(key(v)),row=cached(v),song=videoIdentity(v.artist,v.title);
+  const ids=new Set([...(row?.ids||[]),...catalogVideos(song)].filter(valid));
+  function describe(id){
+   const info=row?.details.get(id),fallback=catalogVideoInfo.get(id);
+   return {id,title:info?.title||fallback?.title||'',channel:info?.channel||fallback?.channel||''};
+  }
+  ids.delete(saved);
+  const rows=orderVideoCandidates(song,[...ids].map(describe));
+  if(saved)rows.unshift(describe(saved));
+  return rows;
  }
+ const idsOf=v=>ranked(v).map(row=>row.id);
  // Una elección guardada sigue teniendo prioridad. Cuando el servicio está
  // configurado, consultar el orden actual incluso para temas del catálogo.
  function needsSearch(v){
@@ -144,12 +155,8 @@ const youtubePlayback=(()=>{
    ['zxsw8j3hHFA','Verano · 0:00–3:04']]]
  ]);
  function options(v,expanded=false){
-  const row=cached(v),details=row?.details;
-  const ids=idsOf(v);
-  const rows=ids.map(id=>{
-   const info=details?.get(id),fallback=catalogVideoInfo.get(id);
-   return {id,title:info?.title||fallback?.title||v.title,channel:info?.channel||fallback?.channel||'',url:watch(id)};
-  });
+  const rows=ranked(v).map(({id,title,channel})=>({id,title:title||v.title,channel,url:watch(id)}));
+  const ids=rows.map(row=>row.id);
   for(const original of ids)for(const [id,title] of versions.get(original)||[]){
    if((expanded||current?.id===id)&&!ids.includes(id))rows.push({id,title,channel:'',url:watch(id)});
   }
@@ -241,7 +248,8 @@ const youtubePlayback=(()=>{
   clearPending(run);
  }
  function removePlayer(run,replacing=false){
-  closePip();bindPip(false);
+  if(!replacing||pip?.run)closePip();
+  bindPip(false);
   if(run.slot)run.slot.events=null;
   try{run.player?.destroy()}catch{}
   run.player=run.frame=run.slot=null;
@@ -259,22 +267,36 @@ const youtubePlayback=(()=>{
   handoff=null;
  }
  function stop(next){
-  closePip();bindPip(false);
   if(!next?.t||preparation?.key!==key(next))cancelPreparation();
   discardHandoff();
   const run=current;
   current=null;
-  if(!run)return;
+  if(!run){closePip();return}
   clearWatch(run);release(run);
-  // Conservar el reproductor que el usuario ya autorizó. Si el nuevo ID
-  // está resuelto, loadVideoById ocurre en el mismo gesto de selección.
-  if(next?.t&&!run.fullscreen&&!run.recovering&&run.ready&&run.player?.loadVideoById&&visible(run)&&!!choice?.standard===run.standard){
+  const reuse=next?.t&&!run.fullscreen&&!run.recovering&&!!choice?.standard===run.standard;
+  // La ventana visible ya tiene permiso. Al avanzar la cola, desvincular
+  // la pista sin cerrar la ventana ni solicitar otro gesto del usuario.
+  if(reuse&&pip?.started&&!pip.win.closed&&pip.player.loadVideoById){
+   clearInterval(pip.timer);
+   pip.run=null;
+   pip.muted=run.intentionalMute;
+   pip.playing=pip.started=false;
+   if(!run.ended)pip.player.pauseVideo();
+   removePlayer(run,true);
+   handoff={next:key(next),pip};
+  }else{
+   closePip();
+   if(!reuse||!run.ready||!run.player?.loadVideoById||!visible(run))return removePlayer(run);
+   bindPip(false);
+   // Conservar el reproductor que el usuario ya autorizó. Si el nuevo ID
+   // está resuelto, loadVideoById ocurre en el mismo gesto de selección.
    run.slot.events=null;
    if(!run.ended&&!idsOf(next).length)run.player.pauseVideo();
-   const saved=handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
+   handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
     silent:run.silent};
-   queueMicrotask(()=>{if(handoff===saved)discardHandoff()});
-  }else removePlayer(run);
+  }
+  const saved=handoff;
+  queueMicrotask(()=>{if(handoff===saved)discardHandoff()});
  }
  function clearStall(run){
   if(!run)return;
@@ -298,16 +320,20 @@ const youtubePlayback=(()=>{
  }
  // El resto del reproductor trabaja en [0,1]. YouTube usa porcentajes
  // enteros y mantiene el silencio separado del nivel guardado.
+ function volumePlayer(){
+  if(pip?.ready)return pip.run===current&&current?pip.player:null;
+  return current?.ready?current.player:null;
+ }
  function getVolume(){
-  const p=pip?.ready?pip.player:current?.player;
-  if(!current?.ready||!p?.getVolume||!p.setVolume)return;
+  const p=volumePlayer();
+  if(!p?.getVolume||!p.setVolume)return;
   if(p.isMuted?.())return 0;
   const value=p.getVolume();
   if(Number.isFinite(value))return limit(value,0,100)/100;
  }
  function setVolume(value){
-  const p=pip?.ready?pip.player:current?.player;
-  if(!current?.ready||!p?.setVolume||!Number.isFinite(value))return false;
+  const p=volumePlayer();
+  if(!p?.setVolume||!Number.isFinite(value))return false;
   const level=Math.round(limit(value,0,1)*100);
   if(level===0&&p.mute)p.mute();
   else{
@@ -324,15 +350,20 @@ const youtubePlayback=(()=>{
  function loadedId(player){
   try{return youtubeId(player?.getVideoUrl?.())}catch{return ''}
  }
- function pause(){
+ function pause(automatic=false){
   if(!current)return;
   if(pip){
    pip.playing=false;
+   pip.pauseRequested=true;
+   clearTimeout(current.watchdog);
    pip.player?.pauseVideo();
    if(!pip.started)current.cb.pause();
    return;
   }
-  current.resumeOnReturn=false;
+  if(!automatic&&current.resumeOnReturn){
+   current.resumeOnReturn=false;
+   clearPending(current);
+  }
   clearTimeout(current.kick);clearStall(current);
   current.paused=true;
   current.player?.pauseVideo?.();
@@ -417,6 +448,8 @@ const youtubePlayback=(()=>{
  }
  function resumeAudio(){
   if(pip){
+   if(!current||pip.run!==current)return;
+   pip.pauseRequested=false;
    pip.playing=true;
    if(pip.ready)pip.player.playVideo();
    return;
@@ -428,13 +461,14 @@ const youtubePlayback=(()=>{
  }
  function enableSound(){
   const run=current;
-  if(!visible(run)||!run.ready||$('youtubeSound').hidden)return;
+  if(!run||$('youtubeSound').hidden)return;
   if(pip){
-   if(!pip.ready)return;
+   if(!pip.ready||pip.run!==run)return;
    soundOn(pip.player);
    if(!pip.playing)resumeAudio();
    return;
   }
+  if(!visible(run)||!run.ready)return;
   if(!run.started||run.blocked||playerState(run.player)!==1)run.resume(true);
   else soundOn(run.player);
  }
@@ -448,8 +482,8 @@ const youtubePlayback=(()=>{
   const standard=!!(selected&&choice.standard);
   lastIssue=null;
   choice=null;
-  if(handoff&&(handoff.next!==k||!visible(handoff)||!window.YT?.Player))discardHandoff();
-  const reuse=handoff;handoff=null;
+  if(handoff&&(handoff.next!==k||!handoff.pip&&!visible(handoff)||!window.YT?.Player))discardHandoff();
+  const reuse=handoff?.pip?null:handoff;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
   const run=current={key:k,standard,title:v.title,cb};
@@ -507,11 +541,13 @@ const youtubePlayback=(()=>{
    if(!next||run.paused)return fail(message,reason,id);
    // El iframe anterior ya no admite ese video. Invalidar todos sus eventos
    // antes de volver a montar el visor, incluso si el SDK los envía tarde.
+   if(pip?.run===run)pip.run=null;
    removePlayer(run,true);
    mount(next);
   }
   function mount(id,previous,transfer){
    if(!transfer)attempts++;
+   run.restore=run.pipError=null;
    run.fullscreen=!!transfer?.fullscreen;
    run.recovering=false;
    run.id=id;
@@ -642,7 +678,8 @@ const youtubePlayback=(()=>{
     if(run.end&&t>=run.end){
      if(!run.ended){
       run.ended=true;clearInterval(run.timer);clearStall(run);
-      player.pauseVideo();closePip();cb.ended();
+      player.pauseVideo();cb.ended();
+      if(pip?.run===run)closePip();
      }
      return;
     }
@@ -751,7 +788,7 @@ const youtubePlayback=(()=>{
      }
      if(e.data===0||e.data===2||(e.data===1&&!run.started))clearStall(run);
      if(e.data===1){
-      if(!visible()&&!nativePresentation(run)){pause();return}
+      if(!visible()&&!nativePresentation(run)){pause(true);return}
       if(!run.started&&!run.intentionalMute&&silent(run.player)){
        if(!run.blocked)requestTap();
        if(alive())run.player.pauseVideo();
@@ -795,6 +832,25 @@ const youtubePlayback=(()=>{
      fail(message,reason);
     }
    };
+   if(pip&&!pip.run&&!pip.win.closed){
+    // Cuando se cierre la ventana, construir el visor de la página desde
+    // la posición actual. Mientras tanto solo existe un visor con video.
+    run.restore=settings=>switchMode(false,settings);
+    run.intentionalMute=!!pip.muted;
+    run.pipError=events.onError;
+    pip.run=run;
+    pip.id=id;
+    pip.start=0;
+    pip.pauseRequested=false;
+    pip.playing=true;
+    pip.win.document.title=run.title;
+    pip.frame.title=frame.title;
+    bindPip(true);
+    buffering();
+    run.watchdog=setTimeout(timedOut,14000);
+    try{pip.player.loadVideoById(selection)}catch{closePip(true)}
+    return;
+   }
    if(previous){
     run.slot=previous.slot;run.slot.events=events;
     run.player=previous.player;
@@ -863,8 +919,13 @@ const youtubePlayback=(()=>{
   const {win,run,player}=state;
   clearInterval(state.timer);
   $('youtubePip').setAttribute('aria-pressed','false');
-  let seconds=state.start,playing=state.playing;
-  if(restore&&state.ready&&run===current)transferVolume(player,run.player);
+  let seconds=state.start,playing=state.playing,volume,muted;
+  if(restore&&state.ready&&run&&run===current){
+   if(run.restore){
+    try{volume=player.getVolume?.()}catch{}
+    muted=silent(player);
+   }else transferVolume(player,run.player);
+  }
   try{
    const time=player?.getCurrentTime?.();
    if(state.started&&Number.isFinite(time))seconds=time;
@@ -872,12 +933,14 @@ const youtubePlayback=(()=>{
    player?.destroy();
   }catch{}
   if(!win.closed)win.close();
-  if(!restore||current!==run||run.id!==state.id)return;
+  if(!restore||!run||current!==run||run.id!==state.id)return;
+  if(run.restore)return run.restore({seconds:Math.floor(seconds),paused:!playing,volume,muted});
   try{run.player.seekTo(seconds,true)}catch{}
   if(playing&&visible(run))run.resume();
   else{
-   run.resumeOnReturn=playing&&document.hidden;
+   run.resumeOnReturn=playing;
    run.cb.pause();
+   if(playing&&!document.hidden)resumeWhenVisible(run);
   }
  }
  async function openPip(automatic=false){
@@ -915,8 +978,15 @@ const youtubePlayback=(()=>{
    win.addEventListener('pagehide',()=>{if(pip===state)closePip(true)},{once:true});
    const fail=()=>{
     if(pip!==state)return;
+    const active=state.run;
     closePip(true);
-    if(!automatic&&current===run&&!document.hidden)showPipGuide(run,true);
+    if(!automatic&&active&&current===active&&!document.hidden)showPipGuide(active,true);
+   };
+   // El SDK puede entregar un evento de la pista anterior tras loadVideoById.
+   const activeTrack=target=>{
+    if(pip!==state||!state.run||state.run.recovering||state.run.ended)return;
+    const actual=loadedId(target);
+    if(!actual||actual===state.id)return state.run;
    };
    const script=doc.createElement('script');
    script.src='https://www.youtube.com/iframe_api';
@@ -924,7 +994,7 @@ const youtubePlayback=(()=>{
    win.onYouTubeIframeAPIReady=()=>{
     if(pip!==state)return;
     try{
-     const frame=doc.createElement('iframe');
+     const frame=state.frame=doc.createElement('iframe');
      const host=run.standard?'https://www.youtube.com':'https://www.youtube-nocookie.com';
      const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',controls:'1',origin:location.origin,start:String(Math.floor(start))});
      if(run.end)opts.set('end',String(run.end));
@@ -941,31 +1011,44 @@ const youtubePlayback=(()=>{
        transferVolume(run.player,target);
        if(state.playing)target.playVideo();
       },
-      onStateChange({data}){
-       if(pip!==state)return;
+      onStateChange({data,target}){
+       const run=activeTrack(target);
+       if(!run)return;
        if(data===1){
+        if(state.pauseRequested){state.player.pauseVideo();return}
+        clearTimeout(run.watchdog);
         clearInterval(state.timer);
+        run.started=true;
         state.started=state.playing=true;
         run.cb.playing();
-        if(pip!==state)return;
+        if(pip!==state||state.run!==run)return;
         state.timer=setInterval(run.progress,500);
         run.progress();
        }
+       if(data===2)state.pauseRequested=false;
        if(data===2&&state.started){
         clearInterval(state.timer);
         state.playing=false;run.cb.pause();
        }
        if(data===0&&state.started){
-        closePip();
-        run.slot?.events?.onStateChange({data:0,target:run.player});
+        run.ended=true;
+        run.cb.ended();
+        if(state.run===run&&pip===state)closePip();
        }
       },
-      onAutoplayBlocked(){
-       if(pip!==state)return;
+      onAutoplayBlocked(event){
+       const run=activeTrack(event?.target);
+       if(!run)return;
+       clearTimeout(run.watchdog);
        state.playing=false;
        run.cb.pause();
       },
-      onError:fail
+      onError(event){
+       const run=activeTrack(event?.target);
+       if(!run)return;
+       if(run.pipError)return run.pipError(event);
+       fail();
+      }
      }});
     }catch{fail()}
    };
@@ -976,6 +1059,22 @@ const youtubePlayback=(()=>{
    else win?.close();
    if(!automatic&&run===current)showPipGuide(run,true);
   }finally{if(opening===request)opening=null}
+ }
+ function resumeWhenVisible(run){
+  if(run.pending)return tryStart(run);
+  whenVisible(run,()=>{
+   if(!run.resumeOnReturn||run.ended||pip)return;
+   run.resumeOnReturn=false;
+   run.resume();
+   if(!pipHintShown&&typeof notify==='function'){
+    pipHintShown=true;
+    notify(presentation.supportsWindow()?
+     tr('Pulsa «Seguir al minimizar» antes de salir para mantener el video en una ventana flotante.',
+        'Choose “Play when minimized” before leaving to keep the video in a floating window.'):
+     tr('Para seguir viendo el video al cambiar de app, pulsa «Imagen en imagen» antes de salir.',
+        'To keep watching when switching apps, choose Picture-in-Picture before leaving.'),5000);
+   }
+  });
  }
  window.addEventListener?.('pagehide',()=>rememberPosition(current));
  document.addEventListener('visibilitychange',()=>{
@@ -993,7 +1092,7 @@ const youtubePlayback=(()=>{
    if(nativePresentation(run))return;
    if(!run.player||run.paused)return;
    const resume=run.started&&!run.blocked&&!run.ended;
-   pause();
+   pause(true);
    run.resumeOnReturn=resume;
    // Algunos navegadores no envían la acción de Media Session para un
    // iframe. Solicitar la ventana si el navegador lo permite. Si exige
@@ -1001,15 +1100,8 @@ const youtubePlayback=(()=>{
    if(resume&&presentation.supportsWindow())openPip(true);
    return;
   }
-  if(run.resumeOnReturn&&visible(run)){
-   run.resumeOnReturn=false;
-   run.resume();
-   if(!pipHintShown&&typeof notify==='function'){
-    pipHintShown=true;
-    notify(tr('Para seguir viendo el video al cambiar de app, pulsa «Imagen en imagen» antes de salir.',
-              'To keep watching when switching apps, choose Picture-in-Picture before leaving.'),5000);
-   }
-  }else tryStart(run);
+  if(run.resumeOnReturn)resumeWhenVisible(run);
+  else tryStart(run);
  });
  $('youtubeOpen').onclick=()=>openExternal($('youtubeOpen'));
  $('youtubeSound').onclick=enableSound;
@@ -1036,6 +1128,7 @@ const youtubePlayback=(()=>{
    return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
   },
   get buffering(){return current?.stall!=null},
+  get supportsPipWindow(){return presentation.supportsWindow()},
   get floating(){return floatingVideo.active},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}
  };

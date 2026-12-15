@@ -1,11 +1,18 @@
 // Una sola recuperación por recarga. sessionStorage separa las pestañas y
 // el nombre distingue los perfiles sin enviar el historial al servidor.
 const playbackReload=(()=>{
- const key='sonexo.reload.v1';
+ const key='sonexo.reload.v1',orbitKey='sonexo.orbit.reload.v1';
  const profile=()=>profileSession.name||'';
  const path=()=>location.pathname+(/^#(?:g|ejemplo)=/.test(location.hash)?location.hash:'');
  const authorizing=()=>/[?&](?:code|state|error|access_token)=/.test(location.search);
  function capture(){
+  // La vista personal puede estar abierta incluso sin una pista cargada.
+  try{
+   sessionStorage.removeItem(orbitKey);
+   if(!authorizing()&&typeof myOrbit!=='undefined'&&myOrbit.active){
+    sessionStorage.setItem(orbitKey,JSON.stringify({path:path(),profile:profile(),view:myOrbit.snapshot()}));
+   }
+  }catch{}
   try{
    sessionStorage.removeItem(key);
    // YouTube puede pausar al ocultarse la página antes de recibir pagehide.
@@ -28,15 +35,21 @@ const playbackReload=(()=>{
    sessionStorage.setItem(key,JSON.stringify(state));
   }catch{} // El almacenamiento privado puede no estar disponible.
  }
- function restore(){
+ function take(storageKey){
   try{
-   const raw=sessionStorage.getItem(key);
+   const raw=sessionStorage.getItem(storageKey);
    if(!raw)return;
-   sessionStorage.removeItem(key);
+   sessionStorage.removeItem(storageKey);
    const nav=performance.getEntriesByType?.('navigation')?.[0];
    if(!(nav?nav.type==='reload':performance.navigation?.type===1)||authorizing())return;
    const state=JSON.parse(raw);
-   if(state.profile!==profile()||state.path!==path()||!galaxies.validTrack(state.song)||
+   if(state.profile===profile()&&state.path===path())return state;
+  }catch{}
+ }
+ function restore(){
+  try{
+   const state=take(key);
+   if(!state||!galaxies.validTrack(state.song)||
      !['youtube','apple','spotify','spotifyEmbed','soundcloud','preview'].includes(state.source)||
      !galaxies.valid(state.data))return;
    // Recuperar la insignia y la referencia de Spotify sin repetir el sorteo.
@@ -72,5 +85,5 @@ const playbackReload=(()=>{
   return playAt(0,1,source==='preview',source==='youtube',null,direct,fraction);
  }
  window.addEventListener('pagehide',capture);
- return {restore,resume};
+ return {restore,resume,restoreOrbit:()=>take(orbitKey)?.view};
 })();

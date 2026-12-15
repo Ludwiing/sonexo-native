@@ -4,7 +4,7 @@ nodes.addEventListener('click',ev=>{
  if(ev.target.closest('.fav')){cancelClick();if(v.t)galaxies.saveChoice(v);else toggleSave(v);return}
  if(ev.target.closest('#seeTracks')){
   cancelClick();
-  if(graph.disc)openRecord(v);else expandAlbum(item(v.a));
+  if(v.t||graph.disc)openRecord(v);else expandAlbum(item(v.a));
   return;
  }
  if(!ev.target.closest('.coverlink'))return;
@@ -103,7 +103,9 @@ const syncMapGestures=(()=>{
   return points.size||gesture ? (gestureRect??=stage.getBoundingClientRect()) : stage.getBoundingClientRect();
  }
  let wheelIdle;
- const dense=()=>graph?.mounted?.size>=4;
+ // A partir del tercer anillo el giro ya mueve decenas de portadas.
+ // En el plano 2D el navegador puede trasladar las capas sin reproyectarlas.
+ const dense=()=>graph?.mounted?.size>=(explorer3d.enabled?3:4);
  function settle(){
   if(points.size||gesture)return;
   gestureRect=null;

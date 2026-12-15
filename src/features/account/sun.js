@@ -90,16 +90,3 @@ function paintSun(host){
  }
  host.replaceChildren(...solarLayers);
 }
-
-// La miniatura de regreso comparte la textura del sol y no necesita
-// otros lienzos animados ni generar de nuevo la superficie.
-function paintOrbitBack(button){
- if(button.querySelector('canvas')||!solarLayers)return;
- const canvas=document.createElement('canvas');
- canvas.width=canvas.height=256;
- canvas.setAttribute('aria-hidden','true');
- const ctx=canvas.getContext('2d');
- if(!ctx)return;
- for(const layer of [solarLayers[0],solarLayers.at(-1)])ctx.drawImage(layer,0,0,256,256);
- button.append(canvas);
-}

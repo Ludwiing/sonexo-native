@@ -76,6 +76,9 @@ const idleOrbit=(()=>{
  }
  function stop(){
   cancelSeek();
+  for(const animation of personal?.moonAnimations||[]){
+   if(animation.playState==='running')animation.pause();
+  }
   clearTimeout(timer);
   if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
@@ -138,7 +141,7 @@ const idleOrbit=(()=>{
   setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
   // El video y la órbita comparten el presupuesto del compositor.
   // Mantener el reloj musical y la velocidad aun si hay más anillos.
-  const resting=now-started>15000&&!playing;
+  const resting=!playing&&(!!personal||now-started>15000);
   const video=typeof youtubePlayback!=='undefined'&&streaming===youtubePlayback&&streamPlaying;
   const rings=personal?Math.ceil(personal.count/24):graph.mounted.size;
   const large=(personal?personal.area:graph.w*graph.h)>1600000;
@@ -175,9 +178,9 @@ const idleOrbit=(()=>{
     const dt=Math.min(elapsed,150)/1000*ramp*ramp*(3-2*ramp);
     const delta=dt*pace(playing)*speed;
     if(personal){
-     const position=playing?loopMotion.elapsed(now):null;
-     const duration=loopMotion.duration;
-     personal.advance(delta,dt,expansion(position,duration),duration);
+     const duration=playing?loopMotion.duration:0;
+     const amount=playing?expansion(loopMotion.elapsed(now),duration):null;
+     personal.advance(delta,playing,dt,amount,duration);
     }else rotateTo((graph.planetTime||0)+delta);
    }
    // Conservar el orden de las pistas y la jerarquía de los árboles.
@@ -243,6 +246,18 @@ const idleOrbit=(()=>{
   }
   if(!eligible()){stop();return}
   const playing=playingHere();
+  // Al enfocar un solo planeta no hay cámara que proyectar. Las lunas
+  // avanzan en el navegador sin esperar el reposo del mapa ni pedir rAF.
+  if(personal?.moonAnimations){
+   if(timer||frame||wake||held.size)stop();
+   if(held.size)return;
+   const rate=pace(playing);
+   for(const animation of personal.moonAnimations){
+    if(animation.playbackRate!==rate)animation.updatePlaybackRate(rate);
+    if(animation.playState!=='running')animation.play();
+   }
+   return;
+  }
   if(frame||wake){
    if(!playing)setIdlePlayback(false);
    return;
@@ -255,6 +270,7 @@ const idleOrbit=(()=>{
   }
  }
  function activity(){
+  if(personal?.moonAnimations)return sync();
   if(frame||wake)stop();
   if(!timer)return sync();
   idleDue=performance.now()+delay;
@@ -267,7 +283,10 @@ const idleOrbit=(()=>{
   setIdlePlayback(false);
  }
  const capture={capture:true,passive:true};
- window.addEventListener('pointerdown',e=>{held.add(e.pointerId);input()},capture);
+ window.addEventListener('pointerdown',e=>{
+  held.add(e.pointerId);input();
+  if(personal?.moonAnimations)stop();
+ },capture);
  function release(e){
   if(e.type==='blur')held.clear();
   else held.delete(e.pointerId);
@@ -278,8 +297,6 @@ const idleOrbit=(()=>{
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
  window.addEventListener('blur',release);
  for(const type of ['keydown','wheel','input'])window.addEventListener(type,input,capture);
- // En Mi Órbita, pasar por una portada destaca sus lazos sin reiniciar
- // la espera ni interrumpir el movimiento de su sistema.
  window.addEventListener('pointermove',e=>{if(!personal&&(e.movementX||e.movementY))input()},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.

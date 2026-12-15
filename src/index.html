@@ -269,6 +269,7 @@
         <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
         <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
       </div>
+      <button id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" hidden><i data-ic="map"></i>Explorar</button>
       <button type="button" id="queuedNext" hidden><i data-ic="skip"></i><span id="queuedTitle"></span><i data-ic="x"></i></button>
       <div id="playerTools">
         <button id="sourcePicker" type="button" class="icon" aria-label="Servicios de música" aria-controls="musicServices" aria-expanded="false"></button>
@@ -279,7 +280,6 @@
           <button id="playSoundCloud" type="button" aria-expanded="false" aria-label="SoundCloud" aria-haspopup="dialog"><span data-ic="soundcloud"></span>SoundCloud</button>
         </div>
         <div id="songActions" role="group" aria-label="Acciones de la canción">
-          <button class="icon" id="playerExplore" aria-label="Explorar canción" title="Explorar canción" data-ic="map" hidden></button>
           <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>
           <button
             class="icon loopButton"
@@ -289,7 +289,8 @@
             aria-pressed="false"
             data-ic="infinity"
           ></button>
-          <button class="icon" id="playerAlbum" aria-label="Ver álbum" title="Ver álbum" data-ic="disc"></button>
+          <button class="icon" id="peekNext" type="button" aria-label="Ver siguiente canción" title="Ver siguiente canción" aria-expanded="false" aria-controls="nextSongInfo" data-ic="queue" hidden></button>
+          <button class="icon" id="playerAlbum" aria-label="Ver álbum" title="Ver álbum" aria-haspopup="dialog" data-ic="disc"></button>
           <button class="icon" id="playerShare" aria-label="Compartir o guardar galaxia" title="Compartir o guardar galaxia" aria-haspopup="dialog" data-ic="share"></button>
           <button class="icon fav" id="playerSave" aria-expanded="false" aria-controls="saveBubble" aria-haspopup="dialog" aria-label="Guardar canción o galaxia" title="Guardar canción o galaxia" aria-pressed="false" data-ic="bookmark"></button>
         </div>
@@ -304,6 +305,14 @@
 
     </div>
 
+    <div id="nextSongInfo" role="status" hidden>
+      <span id="nextSongLabel"></span>
+      <small id="nextSongOrigin"></small>
+      <b id="nextSongTitle" dir="auto"></b>
+      <small id="nextSongArtist" dir="auto"></small>
+      <small id="nextSongAffinity"></small>
+      <small id="nextSongShared"></small>
+    </div>
     <div id="saveBubble" role="dialog" hidden></div>
     <dialog id="pipGuide" aria-labelledby="pipTitle" aria-describedby="pipInfo">
       <h2 id="pipTitle"></h2>

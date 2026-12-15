@@ -1,7 +1,54 @@
+const orbitTabs=['albums','songs','genres','artists'];
+// El encuadre se recupera en bloque para no mezclar coordenadas incompletas.
+function validOrbitView(view){
+ return orbitTabs.includes(view?.kind)&&
+  view.width>0&&view.height>0&&view.zoom>0&&view.time>=0&&view.cameraTime>=0&&
+  [view.zoom,view.panX,view.panY,view.width,view.height,view.yaw,view.pitch,view.shear,view.time,view.cameraTime]
+   .every(n=>Number.isFinite(n)&&Math.abs(n)<1e9);
+}
+
 // classList.toggle necesita un booleano explícito incluso en las hojas
 // sin miembros, o invertiría el resaltado cada vez que entra una portada.
 function orbitSounding(row,key){
  return !!key&&(row.key===key||!!row.members?.some(r=>r.key===key));
+}
+
+// La escucha puede cambiar el orden de los planetas. Resolver por grabación
+// también cuando el nodo queda fuera de la pantalla o cambia de grupo.
+function orbitPlaybackTarget(key,groups,arms){
+ const index=groups.findIndex(row=>orbitSounding(row,key));
+ if(index>=0)return {index};
+ if(arms)for(const [index,arm] of arms){
+  const moon=arm.findIndex(spot=>spot.row.key===key);
+  if(moon>=0)return {index,moon,spot:arm[moon]};
+ }
+}
+
+function orbitPlaybackFrame(from,spot,elapsed,compact,maxZoom){
+ const t=Math.min(1,Math.max(0,elapsed/620));
+ const blend=t*t*(3-2*t);
+ // Una luna exterior desaparece al plegarse su franja. Acercar la
+ // cámara hasta la escala en la que todavía se ve completa.
+ const goal=spot&&!spot.local?Math.min(.74,.91-.09*spot.layer):
+  Math.min(maxZoom,Math.max(from.zoom,spot?2.2:compact?1.55:1.8));
+ return {blend,zoom:from.zoom+(goal-from.zoom)*blend};
+}
+
+// Seguir el avance de la canción. En fragmentos cortos el recorrido es menor.
+function personalOrbitZoom(base,zoom,dt,amount,duration,mobile,minimum){
+ amount*=Math.min(1,duration/100);
+ const far=Math.max(minimum,base*(mobile?.50:.65));
+ const target=base+(far-base)*amount;
+ // Entrar a media pista, adelantar o volver del fondo no debe dar un salto.
+ const step=base*.018*dt;
+ return zoom+Math.max(-step,Math.min(step,target-zoom));
+}
+
+// Reservar el mayor contraste para las afinidades altas. Al enfocar una
+// canción, iluminar sus lazos sin perder las diferencias entre ellos.
+function orbitBondOpacity(score,inspecting){
+ const affinity=Math.max(0,Math.min(1,score/24));
+ return (inspecting ? .32:.14)+.64*affinity**1.5;
 }
 
 // Una órbita inclinada por canción. El eje menor y la distancia al plano
@@ -16,23 +63,10 @@ function satellitePoint(plane,radius,theta){
  return {x:x*plane.cos-y*plane.sin,y:x*plane.sin+y*plane.cos,z:t*plane.depth};
 }
 
-// Reservar el borde para la luna más grande y el pie para los datos de
-// la selección. En horizontal, el texto cabe al lado de la elipse.
-function orbitSystemFrame(w,h,scale=1){
- const side=h<300&&w>=500;
- const compact=!side&&h<320;
- const room=side?h/2:Math.max(h*.22,h/2-(compact?52:84));
- let span=Math.min(260,w*(side?.21:.385),room/1.07);
- const lateral=w/2-span*1.26>=116||side;
- const sun=Math.min(lateral?96:68,Math.max(36,Math.min(w*.16,h*.135)));
- // Al lado en escritorio, en la esquina del mismo lado en un teléfono.
- // Reservar el espacio incluso al acercar o alejar las lunas.
- const backX=lateral?Math.min(w/2-64,span*1.24+sun+32):w/2-54;
- const backY=lateral?0:Math.max(-h/2+sun/2+12,-span-sun-12);
- const clearance=Math.hypot(Math.max(0,backX-49),Math.max(0,-backY-sun/2-25));
- span=Math.min(span,clearance/1.23);
- const radius=span*scale;
- return {radius,span,size:radius*.70,moon:radius*.32,side,compact,sun,backX,backY};
+// La cámara, la guía y cada luna comparten el mismo centro proyectado.
+function orbitMoonPoint(center,plane,radius,turn,index,count){
+ const {x,y,z}=satellitePoint(plane,radius,turn+index*2*Math.PI/count);
+ return {x:center.x+x,y:center.y+y,z,depth:z};
 }
 
 // Las sugerencias de una sola canción ocupan a lo sumo tres elipses
@@ -51,13 +85,47 @@ function orbitSystemLayers(count,span,scale){
  return layers;
 }
 
-// Recorrer la misma curva en los dos sentidos, incluso al volver antes
-// de que la cámara haya terminado de acercarse.
-function orbitSystemProgress(system,now,animate){
- const direction=system.back?-1:1;
- const t=animate?system.startPosition+direction*(now-system.start)/780:(system.back?0:1);
- system.position=Math.max(0,Math.min(1,t));
- return system.position**2*(3-2*system.position);
+// Dos radios que giran en sentidos opuestos suman (rx·cos t, ry·sin t).
+// El último giro mantiene la portada vertical. El navegador interpola la
+// vuelta completa sin que JS mida ni recoloque las lunas en cada cuadro.
+function orbitMoonFrames(rx,ry,angle){
+ const sum=(rx+ry)/2,diff=(rx-ry)/2;
+ return [angle,angle-2*Math.PI].map(t=>({
+  transform:'translate(-50%,-50%) rotate('+t+'rad) translateX('+sum+'px) '+
+   'rotate('+(-2*t)+'rad) translateX('+diff+'px) rotate('+t+'rad)'
+ }));
+}
+
+// Coordenadas relativas al centro del cielo. En vertical, reservar la
+// primera fila al sol y su botón para aprovechar todo el ancho de la elipse.
+function orbitSystemLayout(w,height){
+ const stacked=w<600;
+ const compact=!stacked&&height<300;
+ const h=Math.max(height,stacked?294:138);
+ const sun=stacked?Math.min(88,h*.16):Math.min(136,w*.115,Math.max(56,h*.22));
+ const head=stacked?sun+32:0,foot=compact?0:Math.min(92,h*.21);
+ const available=h-head-foot;
+ const rx=Math.min(stacked?w*.35:compact?w*.18:w*.215,available*.62,330);
+ const ry=Math.min(rx*(stacked?1.05:.77),available*.37);
+ const size=Math.min(204,rx*.73,ry*.94);
+ const x=stacked?0:compact?w*.065:rx*.16,y=(head-foot)/2;
+ const sx=stacked?-Math.min(85,w*.21):compact?Math.max(154+sun/2-w/2,x-210):x-1.76*rx;
+ const sy=stacked?(head-h)/2:y;
+ // El lazo comparte los dos centros y se curva hacia el hueco entre lunas.
+ const dx=sx-x,dy=sy-y;
+ const path='M'+dx+' '+dy+'Q'+(dx*.54+dy*.26)+' '+(dy*.5+dx*.32)+' 0 0';
+ return {stacked,compact,h,sun,rx,ry,size,x,y,sx,sy,path};
+}
+
+// La profundidad de la luna se mide respecto a su sistema. En los
+// extremos del campo y a pocos píxeles basta un disco de luz sin imagen.
+function orbitDefocus(spot,zoom){
+ const {point,layer,width,row,via}=spot;
+ const z=row.satellite?via.point.depth+point.z*.52:point.depth;
+ const distance=orbitReveal(zoom,.78,.36);
+ const blur=depthOfField(z*1.55);
+ const small=row.satellite?orbitReveal(width,12,6):orbitReveal(width,14,6)*.42;
+ return Math.max(blur,small*distance,Math.min(1,(layer-1)*.19)*distance);
 }
 
 // Dar más espacio a los sistemas interiores sin arrastrar los de los
@@ -73,7 +141,9 @@ function orbitBearing(i,total){
  while(i>=count){
   i-=count;total-=count;count+=4;band++;
  }
- return (i+(band%2)*.5)*2*Math.PI/Math.min(count,total);
+ // Desfasar media celda de la vuelta anterior. Si solo quedan dos
+ // canciones, media celda de la nueva vuelta las alinearía con el centro.
+ return (i*2*Math.PI/Math.min(count,total)+band*Math.PI/(count-4))%(2*Math.PI);
 }
 
 // Al desplazar colecciones grandes, priorizar las portadas cercanas al
@@ -84,39 +154,82 @@ function orbitWindow(slots,x,y,w,h,focus){
  return rank.sort((a,b)=>a.d-b.d).slice(0,orbitWindowSize).map(r=>r.i).sort((a,b)=>a-b);
 }
 
-// Conservar el origen y la estrella de cada rama durante el zoom. Las
-// franjas exteriores tienen más espacio y admiten más portadas por vuelta.
+const orbitLayersCount=6,orbitTwist=.39;
+const spiralStart=.64,spiralSpacing=Math.PI/2;
+
+// Solo los centros nuevos ocupan posiciones en los brazos. Cada luna
+// mantiene el índice de su elipse, independientemente del nivel de zoom.
 function orbitArms(systems,total){
- const bands=Array.from({length:6},()=>[]),arms=new Map();
+ const bands=Array.from({length:orbitLayersCount},()=>[]),arms=new Map();
  for(const [parent,{near,outer}] of systems){
-  const arm=[];
+  const arm=near.map((row,index)=>({row,index,local:true,layer:0}));
   arms.set(parent,arm);
-  const rows=near.concat(outer);
-  let k=0;
-  for(const [layer,fraction] of [0,.10,.25,.45,.70,1].entries()){
-   const end=1+Math.round((rows.length-1)*fraction);
-   for(;k<end&&k<rows.length;k++){
-    const slot={row:rows[k],layer,local:k<near.length};
-    arm.push(slot);
-    bands[layer].push(slot);
+  const centers=new Map();
+  for(const row of outer){
+   const {layer,satellite}=row,via=centers.get(row.from);
+   const spot={row,layer,via,local:false};
+   if(satellite)spot.index=via.moons++;
+   else{
+    spot.moons=0;
+    centers.set(row,spot);
+    bands[layer].push(spot);
    }
+   arm.push(spot);
   }
  }
+ // Conservar el orden de las raíces, también cuando una se bifurca.
+ // Distribuir cada generación en su propia vuelta para que los sistemas
+ // queden separados incluso si una sola favorita aporta toda la música.
  for(const band of bands){
-  band.sort((a,b)=>orbitBearing(a.row.parent,total)-orbitBearing(b.row.parent,total));
-  for(const [i,slot] of band.entries()){
-   // Distribuir de forma uniforme aunque algunas ramas tengan pocos datos.
-   // Las primeras de cada capa quedan alineadas con su origen.
-   const {layer}=slot;
-   const offset=Math.max(0,band.length/systems.size-1)/2;
-   slot.angle=2*Math.PI*(i-offset)/band.length+.28+layer*.32;
-   slot.jitter=layer?.065*Math.sin(2.4*i+layer):0;
-   // Selección estable de hasta seis miniaturas por franja exterior.
-   // No cambia durante el giro ni alcanza la estrella de cada canción.
-   slot.soft=layer>=3&&i%Math.ceil(band.length/6)===0;
+  if(!band.length)continue;
+  const origin=s=>s.via?.angle??orbitBearing(s.row.parent,total);
+  band.sort((a,b)=>origin(a)-origin(b));
+  const step=2*Math.PI/band.length;
+  const start=band.reduce((sum,s,i)=>sum+origin(s)-step*i,0)/band.length;
+  for(const [i,spot] of band.entries()){
+   spot.index=i;
+   spot.count=band.length;
+   spot.jitter=.12*Math.sin(2.4*i+spot.layer*2);
+   spot.angle=start+step*i+orbitTwist+spot.jitter*.42;
   }
  }
  return arms;
+}
+
+// En cada portada, una dirección radial y una tangente proyectadas por
+// la misma cámara. Los ramales comparten ambas incluso al inclinar el disco.
+function spiralPoint(bearing,turn,radius,rx,ry,camera,depth=0){
+ const angle=bearing+turn,epsilon=.025;
+ const point=orbitProject(angle,radius,rx,ry,camera,depth);
+ const side=orbitProject(angle+epsilon,radius,rx,ry,camera,depth);
+ point.radius=radius;
+ point.angle=angle;
+ point.bearing=bearing;
+ point.ux=point.x/radius;point.uy=point.y/radius;
+ point.tx=(side.x-point.x)/epsilon;point.ty=(side.y-point.y)/epsilon;
+ return point;
+}
+function spiralOrigin(point,rx,ry,camera){
+ const sweep=Math.min(1.35,.95*point.radius);
+ const start=orbitProject(point.angle-sweep,1,rx,ry,camera);
+ return {x:0,y:0,ux:start.x,uy:start.y,tx:0,ty:0,radius:0,
+  angle:point.angle-sweep,bearing:point.bearing-sweep};
+}
+function orbitHandles(a,b,peer=false,mix=1){
+ // Elegir el lado del arco con los ángulos de reposo, para que una
+ // oscilación entre planetas opuestos nunca invierta el trazo.
+ const turns=Math.round((b.bearing-a.bearing)/(2*Math.PI));
+ const delta=b.angle-a.angle-turns*2*Math.PI;
+ const dr=b.radius-a.radius;
+ // Los lazos entre canciones personales siguen la elipse. Al salir
+ // hacia una luna, favorecer la tangente de la espiral compartida.
+ const bend=Math.min(.48,Math.abs(delta)*.8);
+ const sweep=peer?delta:delta+.55*Math.max(-bend,Math.min(bend,.92*dr-delta));
+ const k=4/3*Math.tan(sweep/4)*mix,r=dr*mix/3;
+ return [
+  {x:a.x+r*a.ux+k*a.tx,y:a.y+r*a.uy+k*a.ty},
+  {x:b.x-r*b.ux-k*b.tx,y:b.y-r*b.uy-k*b.ty}
+ ];
 }
 
 function orbitReveal(zoom,start,end){
@@ -124,26 +237,37 @@ function orbitReveal(zoom,start,end){
  return t*t*(3-2*t);
 }
 
-// Un ciclo lento sin música. Con audio, la apertura sigue a la canción.
-// Acortar el recorrido en los fragmentos evita acelerar la cámara.
-function personalOrbitZoom(lens,zoom,dt,amount,duration,mobile,minimum){
- const period=100,base=lens.base;
- if(amount==null){
-  lens.elapsed=(lens.elapsed+dt)%period;
-  amount=.5-.5*Math.cos(2*Math.PI*lens.elapsed/period);
- }else{
-  lens.elapsed=0;
-  amount*=Math.min(1,duration/period);
- }
- const far=Math.max(minimum,base*(mobile?.50:.65));
- const target=base+(far-base)*amount;
- // Entrar a media pista, adelantar o volver del fondo no debe dar un salto.
- const step=base*.018*dt;
- return zoom+Math.max(-step,Math.min(step,target-zoom));
+// Cada sistema exterior aparece junto a sus lunas y su enlace.
+function orbitBandLight(zoom,layer,unfold){
+ if(!layer)return unfold;
+ return Math.min(unfold,orbitReveal(zoom,1.01-layer*.09,.91-layer*.09));
 }
 
-// Una textura compartida en coordenadas normalizadas, sin bucles de
-// animación propios ni escalado por la densidad de píxeles de la pantalla.
+// Solo rotular los cruces principales que tienen espacio. Todas las
+// medidas proceden de la proyección, sin consultar la geometría del DOM.
+function orbitCaptions(candidates,covers,view,panY){
+ const captions=[];
+ for(const {x,y,r,slot,above} of candidates){
+  const cy=y+(above?-1:1)*(r+14);
+  const clear=captions.length<12&&x>view.left+70&&x<view.right-70&&Math.abs(cy+panY)<view.h/2-12&&
+   !covers.some(c=>Math.abs(c.y-cy)<c.r+11&&Math.abs(c.x-x)<c.r+66)&&
+   !captions.some(c=>Math.abs(c.y-cy)<24&&Math.abs(c.x-x)<136);
+  if(clear)captions.push({x,y:cy});
+  if(slot.caption!==clear){
+   slot.caption=clear;
+   slot.classList.toggle('caption',clear);
+  }
+ }
+}
+
+// La última franja ocupa el 86 % del diámetro. Dejar un margen de
+// transparencia para que los extremos se disipen al ampliar la vista.
+const dustEdge=.43;
+function dustAngle(r){
+ return spiralStart+orbitTwist*(orbitLayersCount-1+(r/dustEdge-1)/.115);
+}
+
+// Haces difusos y polvo se pintan una vez, a resolución acotada.
 function orbitDust(compact,limited){
  const sheet=document.createElement(limited?'div':'canvas');
  sheet.className='orbitDust';
@@ -155,10 +279,28 @@ function orbitDust(compact,limited){
  if(!ctx)return sheet;
  let seed=2145;
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ // Nubes difusas de distintos tamaños para evitar bordes de banda.
+ const clouds=['#ffb276','#c8a6f6','#79b5ff'].map(color=>{
+  const glow=ctx.createRadialGradient(0,0,0,0,0,1);
+  glow.addColorStop(0,color);
+  glow.addColorStop(.42,color+'66');
+  glow.addColorStop(1,color+'00');
+  return glow;
+ });
+ for(let i=0;i<720;i++){
+  const r=.045+.405*random(),scatter=random()+random()-1;
+  const a=i%4*spiralSpacing+dustAngle(r)+scatter*.60;
+  const size=Math.min(.49-r,.014+.094*random()**2)*side;
+  ctx.fillStyle=clouds[r<.096?0:r<.24||random()<.20?1:2];
+  ctx.globalAlpha=.045+.07*random();
+  ctx.setTransform(size,0,0,size,(.5+r*Math.cos(a))*side,(.5+r*Math.sin(a))*side);
+  ctx.fillRect(-1,-1,2,2);
+ }
+ ctx.resetTransform();
  const colors=['#b3d6ff','#d7c9ff','#ffe4b9'];
  for(let i=0;i<(compact?1050:2100);i++){
-  const r=.06+.44*random();
-  const a=i%5*2*Math.PI/5+4.8*r+.95*(random()+random()-1);
+  const r=.04+.46*random();
+  const a=i%4*spiralSpacing+dustAngle(r)+.72*(random()+random()-1);
   const x=.5+r*Math.cos(a),y=.5+r*Math.sin(a);
   const size=.65+random()**3*1.15;
   ctx.globalAlpha=(.18+random()*.62)*Math.min(1,(.5-r)*10);
@@ -166,6 +308,18 @@ function orbitDust(compact,limited){
   ctx.fillRect(x*side,y*side,size,size);
  }
  return sheet;
+}
+
+// El polvo comparte la cámara de los enlaces. Transformar la textura,
+// sin volver a calcular las partículas al girar o cambiar de perspectiva.
+function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY){
+ if(!dust?.parentNode||dust.limited)return;
+ const {edge,phase,rx,ry,projection,view}=scene;
+ const scale=edge/(dust.width*dustEdge);
+ const angle=phase+planetMotion(time,0,0,Infinity).turn;
+ const matrix=projection.onDisk?[1,0,0,Math.cos(initialTilt(view.h)+pitch)]:projection;
+ dust.style.transform='translate(-50%,-50%) translate('+panX+'px,'+panY+'px) matrix('+matrix.join(',')+
+  ',0,0) scale('+rx*scale+','+ry*scale+') rotate('+(angle+(projection.onDisk?yaw:0))+'rad)';
 }
 
 // Cada escena conserva una sola textura. El giro no modifica la capa y

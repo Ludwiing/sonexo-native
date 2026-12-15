@@ -118,7 +118,7 @@ function orbitLoopRoute(groups,bonds,systems){
  for(const group of groups)add(group.v);
  for(const {i,j,score} of bonds)connect(centers[i],centers[j],score);
  for(const [i,{near,outer}] of systems){
-  for(const row of near.concat(outer))connect(centers[i],add(row.v),row.score);
+  for(const row of near.concat(outer))connect(row.from?keyOf(row.from.v):centers[i],add(row.v),row.score);
   for(const row of outer)outerKeys.add(keyOf(row.v));
  }
  for(const links of neighbors.values())links.sort((a,b)=>b.score-a.score);
@@ -139,6 +139,7 @@ function orbitLoopRoute(groups,bonds,systems){
     // los lazos y las lunas que se ven a la escala inicial.
     if(outerKeys.has(edge.key)){
      if(playable(edge.key))outer??=songs.get(edge.key);
+     else pending.push(edge.key);
      continue;
     }
     if(playable(edge.key))return songs.get(edge.key);
@@ -153,19 +154,34 @@ function orbitLoopRoute(groups,bonds,systems){
    if(!outerKeys.has(edge.key))return songs.get(edge.key);
    outer??=songs.get(edge.key);
   }
-  return outer;
+  if(outer)return outer;
+  // También puede quedar una rama cuyo centro ya sonó o no está disponible.
+  for(const key of outerKeys)if(playable(key))return songs.get(key);
  }
  return {start,next,centers:new Set(centers)};
 }
 
-// Cada salto sortea entre las tres mejores conexiones que quedan.
-// Sin evidencia musical se vuelve a las preferencias del oyente.
-function orbitPath(ranked,random=Math.random){
- const rest=ranked.slice(),order=[];
+// Todas las canciones pueden abrir la cola. Si hay alternativas, saltar
+// la que abrió la cola anterior sin quitarla de las candidatas posteriores.
+function orbitQueue(ranked,path,previous,random=Math.random){
+ if(ranked.length<2)return ranked.map(row=>row.v);
+ const rest=ranked.slice();
+ const skip=previous?rest.findIndex(row=>keyOf(row.v)===previous):-1;
+ let index=Math.floor(random()*(rest.length-(skip>=0?1:0)));
+ if(skip>=0&&index>=skip)index++;
+ const order=[rest.splice(index,1)[0].v];
+ if(!path){
+  // Ordenar tiempos exponenciales independientes equivale a sortear
+  // sin reemplazo con peso proporcional a la puntuación personal.
+  const picks=rest.map(({v,score})=>({v,time:-Math.log1p(-random())/score}));
+  return order.concat(picks.sort((a,b)=>a.time-b.time).map(pick=>pick.v));
+ }
+ // Cada salto sortea entre las tres mejores conexiones que quedan.
+ // Sin evidencia musical se vuelve a las preferencias del oyente.
  while(rest.length){
   const last=order.at(-1);
-  const links=last?rest.map((row,i)=>({i,score:linkedScore(last,row.v)}))
-   .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,3):[];
+  const links=rest.map((row,i)=>({i,score:linkedScore(last,row.v)}))
+   .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
   const choices=links.length?links:rest.slice(0,3).map(({score},i)=>({i,score}));
   let draw=random()*choices.reduce((sum,r)=>sum+r.score**2,0);
   const pick=choices.find(r=>(draw-=r.score**2)<=0)||choices.at(-1);
@@ -216,7 +232,7 @@ function orbitGroups(kind,ranked,bookmarks=[]){
 // Una órbita por canción, también para marcadores y escuchas sin corazón.
 // El mapa puede pedir solo los centros cercanos a la cámara. Excluir siempre
 // la colección completa, incluidas otras ediciones de cada título.
-function orbitSongSystems(groups,indices=groups.keys()){
+function orbitSongSystems(groups,indices=groups.keys(),{discover=false,previous}={}){
  const systems=new Map(),sources=[];
  if(!groups.length)return systems;
  const personal=new Set(groups.map(g=>g.key)),seen=new Set(groups.map(g=>affinityKey(g.v)));
@@ -236,9 +252,15 @@ function orbitSongSystems(groups,indices=groups.keys()){
   scan(albums[i],budget);
   budget-=1+albums[i].tracks.length;
  }
+ // Una ampliación asíncrona del catálogo puede completar la elipse,
+ // pero no desalojar una luna que el usuario ya está viendo.
  for(const parent of indices){
-  const from=groups[parent],near=[],outer=[],options=[];
+  const near=previous?.get(parent)?.near.slice()||[],outer=[];
+  for(const row of near)seen.add(affinityKey(row.v));
   systems.set(parent,{near,outer});
+ }
+ function choicesFor(from){
+  const options=[];
   for(const song of pool){
    if(seen.has(song.title)||!allowsSong(from.v,song.v))continue;
    const score=linkedScore(from.v,song.v);
@@ -255,9 +277,12 @@ function orbitSongSystems(groups,indices=groups.keys()){
    (covers.has(album)||o.score<cutoff?rest:first).push(o);
    covers.add(album);
   }
-  const source={parent,from,near,outer,choices:first.concat(rest),next:0};
+  return first.concat(rest);
+ }
+ for(const [parent,{near,outer}] of systems){
+  const from=groups[parent],source={parent,from,near,outer,choices:choicesFor(from),next:0};
   sources.push(source);
-  take(source,near);
+  if(!near.length)take(source,near);
  }
  // Repartir por rondas evita que una canción agote las afinidades de otro
  // centro del mismo estilo antes de que este reciba su primera sugerencia.
@@ -273,24 +298,64 @@ function orbitSongSystems(groups,indices=groups.keys()){
     Object.assign(row,{best:true,starEligible,criteria});
    }
    target.push(row);
-   return true;
+   return row;
   }
  }
  // Hasta tres planetas adicionales por escuchas o por un vínculo del 80 %.
  for(let round=1;round<8;round++)for(const source of sources){
   const {near,from}=source;
   const count=5+(from.plays>=5)+(from.plays>=21)+(near[0]?.score>=24*.8);
-  if(round<count)take(source,near);
+  if(round<count&&near.length<=round)take(source,near);
  }
- // Redistribuir el espacio que deje un género con pocos candidatos.
- let remaining=120;
- for(let round=0;round<48&&remaining;round++){
-  const before=remaining;
-  for(const source of sources){
-   if(take(source,source.outer))remaining--;
-   if(!remaining)break;
+ // Las historias planas solo admiten vínculos directos con su portada.
+ if(!discover){
+  let remaining=120;
+  for(let round=0;round<48&&remaining;round++){
+   const before=remaining;
+   for(const source of sources){
+    if(take(source,source.outer))remaining--;
+    if(!remaining)break;
+   }
+   if(before===remaining)break;
   }
-  if(before===remaining)break;
+  return systems;
+ }
+ // Solo las favoritas originan galaxias. En una colección sin corazones
+ // se puede seguir descubriendo música desde los demás centros personales.
+ const liked=groups.some(g=>g.liked);
+ let frontier=sources.filter(s=>!liked||s.from.liked),remaining=120;
+ // parent conserva el índice de la raíz. from identifica la canción que
+ // realmente se comparó, tanto en la ficha como en el recorrido de audio.
+ for(let layer=1;layer<=5&&frontier.length&&remaining>=2;layer++){
+  const next=[];
+  const forks=frontier.length<=5?2:1;
+  const moons=frontier.length>15?2:3;
+  for(let fork=0;fork<forks;fork++)for(const source of frontier){
+   if(remaining<2)break;
+   const {parent,outer}=source;
+   const center=take(source,outer);
+   if(!center)continue;
+   center.layer=layer;
+   const child={parent,from:center,outer,choices:choicesFor(center),next:0};
+   const moon=take(child,outer);
+   if(!moon){
+    // No dibujar un sistema vacío ni retener la canción para otras ramas.
+    outer.pop();
+    seen.delete(affinityKey(center.v));
+    continue;
+   }
+   Object.assign(moon,{layer,satellite:true});
+   next.push(child);
+   remaining-=2;
+  }
+  for(let n=1;n<moons&&remaining;n++)for(const child of next){
+   const moon=take(child,child.outer);
+   if(moon){
+    Object.assign(moon,{layer,satellite:true});
+    if(!--remaining)break;
+   }
+  }
+  frontier=next;
  }
  return systems;
 }

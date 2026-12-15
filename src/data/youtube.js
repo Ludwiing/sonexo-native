@@ -749,6 +749,34 @@ function videoIdentity(artist, title) {
   return {artist:name,title:track,guest:[...guests].join(' ')};
 }
 
+// Comparar la canción antes de medir el texto. Un título corto de otro
+// tema no debe ganar, y «Live» puede formar parte del nombre solicitado.
+function orderVideoCandidates(song,rows) {
+  if(rows.length<2||!song.artist||!song.title)return rows;
+  const artist=song.artist.replaceAll(' ','');
+  const track=' '+song.title+' ',credit=' '+song.artist+' ';
+  function rank(row){
+    const title=' '+videoText(row.title)+' ';
+    const channel=videoText(row.channel).replaceAll(' ','');
+    const owned=channel===artist||channel.replace(/(?:vevo|topic|official|oficial|music)$/,'')===artist;
+    const extra=title.replace(track,' ');
+    const credited=extra.includes(credit);
+    // Sin datos que confirmen la canción, conservar el orden de la fuente.
+    if(extra===title||(!owned&&!credited&&!channel))return {row,group:5,length:0};
+    const tags=extra.replace(credit,' ');
+    const version=/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|cover|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|lyrics?|letra|subtitulos|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial)\b/.test(tags);
+    const guest=song.guest&&videoIdentity('',row.title).guest;
+    const otherGuest=guest&&song.guest!==guest;
+    // El canal del artista y el crédito explícito en el título son señales
+    // más fiables que compartir solo el nombre de la canción.
+    let group=owned?0:credited?1:3;
+    if(version)group=owned||credited?2:4;
+    if(otherGuest)group=4;
+    return {row,group,length:row.title.trim().length};
+  }
+  return rows.map(rank).sort((a,b)=>a.group-b.group||a.length-b.length).map(item=>item.row);
+}
+
 const catalogVideos=(()=>{
   const index=new Map();
   for(const [artist,title,...ids] of youtubePicks){
@@ -771,4 +799,4 @@ const catalogVideos=(()=>{
   };
 })();
 
-export {videoIdentity,videoText,catalogVideos,catalogVideoInfo};
+export {videoIdentity,videoText,catalogVideos,catalogVideoInfo,orderVideoCandidates};

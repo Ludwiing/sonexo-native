@@ -48,14 +48,13 @@ function picture(a){
 function artSources(a){
  return unique([readyArt.get(a.id),a.cover,a.group&&'https://coverartarchive.org/release-group/'+a.group+'/front-250',a.mbid&&'https://coverartarchive.org/release/'+a.mbid+'/front-250']).filter(u=>validUrl(u)&&!noArt.has(u));
 }
-function loadArt(root=document){
+function loadArt(root=document,depth=root.dataset?.depth){
  for(const node of root.querySelectorAll('[data-art]:not([data-loaded])')){
   const a=byId.get(node.dataset.art);if(!a)continue;
   node.dataset.loaded='yes';
   const opts=artSources(a);
   // Reservar la imagen completa para la estrella, el reproductor y el
   // fundido. La miniatura nunca reemplaza la imagen de Media Session.
-  const depth=root.dataset?.depth;
   let original=opts[0],thumb=branchCover(original,depth);
   const img=document.createElement('img');img.alt='';img.draggable=false;img.referrerPolicy='no-referrer';img.decoding='async';
   if(root.id==='matches'||root.id==='playerArt')img.loading='lazy';

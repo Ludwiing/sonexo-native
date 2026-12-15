@@ -1,4 +1,13 @@
 .searchSong { position: relative; --show-heart: 0 }
+.searchRank {
+  flex: 0 0 2ch;
+  text-align: center;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--muted);
+}
+.searchSong:is(:hover,:focus-within,:has(.hi)) .searchRank { color: var(--accent) }
 .searchSong:is(:hover,:focus-within,:has(.hi,[aria-pressed=true])) { --show-heart: 1 }
 @media (hover: none), (any-pointer: coarse) {
   .searchSong { --show-heart: 1 }
@@ -114,10 +123,12 @@
   #networkTracks .streamCount .ic { display: none }
 }
 
+/* Las acciones de la lista deben quedar accesibles sobre el reproductor. */
+header.finding:not([inert]) { z-index: 23 }
+
 /* El teclado puede recortar la pantalla sin cambiar las unidades dvh.
    También limita la lista en tabletas con el buscador en la parte superior. */
 @media (max-width: 680px), (pointer: coarse) {
-  header.finding { z-index: 19 }
   header.finding #searchZone { isolation: isolate }
   header.finding #searchZone::before {
     content: "";

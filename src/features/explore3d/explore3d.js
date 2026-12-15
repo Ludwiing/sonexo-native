@@ -3,22 +3,25 @@
 // orden angular los enlaces vecinos forman brazos y cada pista del álbum
 // comparte radio con su recomendación. La geometría se calcula una sola vez.
 const orbitLayers=new WeakMap();
+// Un salto hacia atrás puede dejar el reloj antes del arranque automático.
+function planetEase(time){
+ const t=Math.min(1,Math.abs(time)/2);
+ return t*t*(3-2*t);
+}
 // Los anillos exteriores tienen periodos más largos. Dentro de cada uno,
 // la variación de velocidad tiene amplitud limitada por la separación angular.
 // Así las órbitas vecinas no se adelantan ni se amontonan en una sola fase.
-function planetMotion(time,index,depth,count){
+function planetMotion(time,index,depth,count,radialTime=time){
  const phase=(index+1)*2.399963+depth*.83;
  const speed=.21/(1+depth*.42);
  const wave=.25+.12*Math.cos(phase);
- // La pendiente de la onda con rampa es como máximo hypot(.75,.37) < 1.
- // Limitar su amplitud por la velocidad evita retrocesos en anillos lentos.
+ // Limitar la oscilación evita retrocesos en los anillos lentos.
  const swing=Math.min(speed,1/Math.max(count,1));
- // Al volver antes del arranque automático el tiempo orbital puede ser
- // negativo. Mantener el giro con signo y la entrada dentro de [0,1].
- const t=Math.min(1,Math.abs(time)/2),ease=t*t*(3-2*t);
- // En pantalla Y crece hacia abajo. Un ángulo decreciente gira en sentido antihorario.
+ const ease=planetEase(time);
+ // El ángulo decrece para girar en sentido antihorario.
  const turn=-(speed*time+swing*Math.sin(wave*time+phase)*ease);
- const radius=1+ease*(.012*Math.cos(phase+time*.19)-.016);
+ const radialEase=radialTime===time?ease:planetEase(radialTime);
+ const radius=radialEase?1+radialEase*(.012*Math.cos(phase+radialTime*.19)-.016):1;
  return {turn,radius,ease};
 }
 function orbitSample(theta,depth){
@@ -351,6 +354,9 @@ const explorer3d=(()=>{
  const lens=new WeakMap();
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
+ function setPath(path,d){
+  if(!motion.surface?.defer(path,d))path.setAttribute('d',d);
+ }
  function clearPreview(){
   if(pose?.previewLevel==null)return;
   nodes.style.removeProperty('transform');
@@ -421,10 +427,20 @@ const explorer3d=(()=>{
  }
  function flatPlanets(){
   const {w,h,records,center,planetTime}=graph;
+  // El paneo y la escala los aplica el plano. Solo cambia la geometría
+  // local al avanzar el reloj o al montar o reconstruir un anillo.
+  let changed=false;
+  for(const {lines} of graph.mounted.values()){
+   const bundle=groups.get(lines);
+   if(bundle?.flatTime!==planetTime||bundle.guide!==lines.firstChild){changed=true;break}
+  }
+  if(!changed)return;
+  if(graph.loopIndex>=0)loopMotion.release();
   const points=new Map(),curves=new Map();
   for(const [depth,{lines,collapsed}] of graph.mounted){
    const ids=graph.bands[depth],cx=w/2,cy=depth?h/2:center.y;
    const bundle=paths(lines);
+   bundle.flatTime=planetTime;
    if(!bundle.flat){
     bundle.flat=true;
     for(const joint of lines.querySelectorAll('.joint'))joint.style.display='none';
@@ -460,8 +476,6 @@ const explorer3d=(()=>{
   if(!graph)return;
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
-    // El trazado plano cambia incluso cuando el zoom se queda quieto.
-    if(graph.loopIndex>=0)loopMotion.release();
     flatPlanets();
     if(graph.loopIndex>=0)loopMotion.project();
    }
@@ -588,7 +602,7 @@ const explorer3d=(()=>{
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick&&!batch&&details)guide.setAttribute('d',camera.rings(depth).map(outline).join(''));
+   if(!quick&&!batch&&details)setPath(guide,camera.rings(depth).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);
@@ -606,7 +620,7 @@ const explorer3d=(()=>{
       // Las curvas de llegada reciben su desplazamiento en project().
       // Evitar escribir primero la curva sin desplazar.
       held=capture&&capture(path,d,a,u,v,b);
-      if(!held)path.setAttribute('d',d);
+      if(!held)setPath(path,d);
       wire.pending=null;
      }
      if(!side&&!held)b.route=d;
@@ -621,7 +635,7 @@ const explorer3d=(()=>{
      if(wire.light!==light){wire.light=light;path.style.setProperty('--wireAir',light)}
     }
    }
-   if(batch)guide.setAttribute('d',strokes);
+   if(batch)setPath(guide,strokes);
   }
   // Incluso en un giro rápido, solo las curvas con destello necesitan
   // actualizar su trayectoria CSS. La animación continúa en el navegador.
@@ -703,7 +717,10 @@ const explorer3d=(()=>{
  }
  function leave(){
   if(typeof watchLeader==='function')watchLeader.covered(false);
-  if(typeof motion!=='undefined')motion.orient?.(0,0,1);
+  if(typeof motion!=='undefined'){
+   motion.surface?.clear();
+   motion.orient?.(0,0,1);
+  }
   loopMotion.release();
   lastGraph=null;reset();
   if(!graph)return;

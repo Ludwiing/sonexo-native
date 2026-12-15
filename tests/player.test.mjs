@@ -5,11 +5,11 @@ import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
 
 const source=readFileSync(new URL('../src/core/versions.js',import.meta.url),'utf8')+'\n'+
- ['previews','next-in-loop','affinity-loop','loop-motion','music-services','player'].map(name=>
+ ['previews','next-in-loop','affinity-loop','loop-motion','music-services','audio-session','player'].map(name=>
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
-function setup({auto,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -36,6 +36,8 @@ function setup({auto,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fi
    return [];
   }
  };
+ $('player').getBoundingClientRect=()=>({width:600,right:900,top:550});
+ $('nextSongInfo').style={setProperty(){}};
  $('album').sampleItem=item(album);
  $('album').dataset.sample=$('album').sampleItem.id;
  const decks=[];
@@ -77,10 +79,10 @@ function setup({auto,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fi
   soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
-  $,document,Audio,videoList,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
-  services:{appleToken},location:{hostname},apple,clean,idFor,app:{classList:{toggle(){}}},
+  $,document,Audio,videoList,innerWidth:1200,innerHeight:720,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
+  services:{appleToken},location:{hostname},apple,fetchTracks,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
-  allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:()=>({criteria:["style","tempo"]}),
+  allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:compare||(()=>({criteria:["style","tempo"]})),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
   validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube',soundcloud:'SoundCloud'},serviceName:'apple',youtubePlayback,
   automaticVideo:auto==null?undefined:{enabled:()=>auto},currentService:()=>connected?provider:null,pendingService,appleSessionProblem
@@ -314,6 +316,45 @@ test('El botón del álbum controla la sesión, el progreso y el avance de la co
  assert.equal($('album').getAttribute('aria-pressed'),'false');
 });
 
+test('Reproducir álbum sustituye el loop, controla la pausa y conserva el orden tras un salto',async()=>{
+ const {tracks,playSample,startAlbum,$,calls,tap,current,isRunning}=setup();
+ const button=$('album');button.id='playAlbum';
+ await playSample(tracks[2]);
+ $('playerLoop').onclick();
+ startAlbum();await flush();
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+ assert.equal(current().id,tracks[0].id);
+ assert.match(button.innerHTML,/Pausar álbum/);
+ startAlbum();assert(!isRunning());assert.match(button.innerHTML,/Reanudar álbum/);
+ startAlbum();assert(isRunning());
+ tap(tracks[1]);await flush();
+ assert.match($('by').textContent,/2\/3/);
+ calls.at(-1).cb.ended();await flush();
+ assert.equal(current().id,tracks[2].id);
+ calls.at(-1).cb.ended();
+ assert.equal(current(),null);assert.match(button.innerHTML,/Reproducir álbum/);
+ assert.deepEqual(calls.map(c=>c.v.t),['Tres','Uno','Dos','Tres']);
+});
+
+test('Un fallo al cargar el disco no reproduce la lista parcial de la búsqueda',async()=>{
+ const {tracks,startAlbum,calls,current,messages}=setup({fetchTracks:async()=>{throw Error('offline')}});
+ Object.assign(tracks[0].a,{complete:false,tracks:['Tres']});
+ startAlbum();await flush();
+ assert.equal(current(),null);assert.equal(calls.length,0);
+ assert.match(messages.at(-1),/álbum completo/);
+});
+
+test('Si fallan YouTube y el fragmento, el álbum pasa a la siguiente pista en orden',async()=>{
+ const {tracks,startAlbum,videos,audio,current,messages,offers}=setup({auto:true,connected:false,mobile:true});
+ startAlbum();await flush();
+ videos[0].cb.error('No disponible','missing');await flush();
+ await audio.onerror();await flush();
+ assert.equal(current().id,tracks[1].id);
+ assert.equal(videos[1].v.id,tracks[1].id);
+ assert.match(messages.at(-1),/Se omite/);
+ assert.deepEqual(offers,[]);
+});
+
 test('Affinity Loop continúa por la rama de mayor afinidad y mueve el mapa una sola vez',async()=>{
  const {playSample,tracks,graph,calls,current,$,moves}=setup();
  const [one,two,three]=tracks;
@@ -420,6 +461,88 @@ test('Encolar desde una pista en pausa conserva el progreso y permite cambiar o 
  $('nextAudio').onclick();assert.equal(current(),two);
  $('prevAudio').onclick();toggleQueuedNext(three);$('nextAudio').onclick();
  assert.equal(current(),three);
+});
+
+test('Ver siguiente canción respeta la pausa, el progreso y el orden del álbum',async()=>{
+ const {startAlbum,tracks,$,current,isRunning,calls,moves}=setup();
+ const button=$('peekNext'),info=$('nextSongInfo');
+ startAlbum();await flush();
+ calls[0].cb.progress(.45,180);$('toggleAudio').onclick();
+ assert(!button.hidden&&!button.disabled);
+ button.onclick();
+ assert(!info.hidden);assert.equal(button.getAttribute('aria-expanded'),'true');
+ assert.equal($('nextSongTitle').textContent,tracks[1].title);
+ assert.equal($('nextSongArtist').textContent,tracks[1].artist);
+ assert.equal(current().id,tracks[0].id);assert(!isRunning());
+ assert.equal($('seek').value,45);assert.equal(calls.length,1);assert.deepEqual(moves,[]);
+ button.onclick();assert(info.hidden);
+ $('toggleAudio').onclick();button.onclick();
+ calls[0].cb.ended();await flush();
+ assert(info.hidden);assert.equal(current().id,tracks[1].id);
+ button.onclick();assert.equal($('nextSongTitle').textContent,tracks[2].title);
+ $('nextAudio').onclick();assert(info.hidden);assert(button.disabled);
+ $('closeAudio').onclick();assert(button.hidden);
+});
+
+test('La afinidad de la próxima pista se calcula con la que suena, aunque el mapa muestre otra',async()=>{
+ const pairs=[];
+ const compare=(from,to,details)=>{
+  pairs.push([from.title,to.title,details]);
+  return {percent:76,criteria:['genre','lyrics','era'],genre:['pop'],themes:['culpa']};
+ };
+ const {startAlbum,$,calls}=setup({compare});
+ startAlbum();await flush();
+ calls[0].cb.ended();await flush();
+ assert.deepEqual(pairs,[]);
+ $('peekNext').onclick();
+ assert.deepEqual(pairs,[['Dos','Tres',true]]);
+ assert.equal($('nextSongOrigin').textContent,'Mismo álbum');
+ assert.equal($('nextSongAffinity').textContent,'76% de afinidad con «Dos»');
+ assert.equal($('nextSongShared').textContent,'En común · letras sobre culpa · pop');
+ $('peekNext').onclick();
+});
+
+test('La consulta distingue cero afinidad de datos ausentes y respeta el orden de la playlist',async()=>{
+ const {playQueue,tracks,$,calls}=setup({compare:from=>({criteria:[],percent:from.title==='Tres'?0:null})});
+ playQueue([tracks[2],tracks[1],tracks[0]],'mix:test');await flush();
+ $('peekNext').onclick();
+ assert.equal($('nextSongOrigin').textContent,'Playlist');
+ assert.equal($('nextSongAffinity').textContent,'0% de afinidad con «Tres»');
+ assert.equal($('nextSongShared').textContent,'');
+ calls[0].cb.ended();await flush();
+ $('peekNext').onclick();
+ assert.equal($('nextSongTitle').textContent,'Uno');
+ assert.equal($('nextSongAffinity').textContent,'Sin datos de afinidad');
+ assert.equal($('nextSongShared').textContent,'');
+ $('closeAudio').onclick();
+});
+
+test('La consulta sigue la elección manual o la afinidad sin consumir la siguiente canción',async()=>{
+ const {playSample,tracks,graph,calls,current,$,toggleQueuedNext,isRunning}=setup();
+ const [one,two,three]=tracks;
+ graph.records=[{v:two,depth:0,parent:-1,score:9}];
+ await playSample(one);
+ assert($('peekNext').hidden);
+ $('playerLoop').onclick();$('peekNext').onclick();
+ assert.equal($('nextSongTitle').textContent,two.title);
+ assert.equal($('nextSongOrigin').textContent,'Affinity Loop');
+ toggleQueuedNext(three);
+ assert.equal($('nextSongOrigin').textContent,'Elegida por ti');
+ assert.equal($('nextSongTitle').textContent,three.title);
+ assert(!$('queuedNext').hidden);assert(isRunning());assert.equal(calls.length,1);
+ calls[0].cb.ended();await flush();
+ assert.equal(current(),three);assert($('nextSongInfo').hidden);
+});
+
+test('Mi Órbita muestra el destino automático incluso al retroceder por el historial',async()=>{
+ const {tracks,$,calls,current}=orbitPlayer();
+ $('playerLoop').onclick();await flush();
+ $('peekNext').onclick();assert.equal($('nextSongTitle').textContent,tracks[2].title);
+ calls.at(-1).cb.ended();await flush();
+ $('prevAudio').onclick();await flush();
+ $('peekNext').onclick();assert.equal($('nextSongTitle').textContent,tracks[0].title);
+ calls.at(-1).cb.ended();await flush();
+ assert.equal(current(),tracks[0]);
 });
 
 test('Al reproducir un álbum se conserva el orden de las pistas aunque se intente encolar otra',async()=>{
@@ -592,6 +715,86 @@ test('El rechazo tardío de play() de la pista anterior no reinicia el audio act
 
 const tick=(deck,seconds)=>{deck.currentTime=seconds;deck.ontimeupdate()};
 const finish=deck=>{deck.ended=true;deck.pause();deck.onended();deck.ended=false};
+function sessionChanges(navigator){
+ const changes=[];
+ let type='auto';
+ navigator.audioSession={get type(){return type},set type(value){type=value;changes.push(value)}};
+ return changes;
+}
+
+test('los fragmentos solicitan la sesión antes de play y la conservan al avanzar en segundo plano',async t=>{
+ const {promise,resolve}=Promise.withResolvers();
+ const {navigator,document,audio,startAlbum,samples,tracks,current,$}=setup({connected:false,apple:()=>promise});
+ const changes=sessionChanges(navigator),atPlay=[];
+ const play=audio.play.bind(audio);
+ t.mock.method(audio,'play',()=>{atPlay.push(navigator.audioSession.type);return play()});
+ samples.delete(tracks[1].id);
+ startAlbum();await flush();
+ document.hidden=true;
+ finish(audio);await flush();
+ assert.equal(current().id,tracks[1].id);
+ assert.deepEqual(changes,['playback']);
+ resolve([]);await flush();
+ assert.deepEqual(atPlay,['playback','playback']);
+ assert.deepEqual(changes,['playback']);
+ $('toggleAudio').onclick();
+ assert.equal(navigator.audioSession.type,'auto');
+ $('toggleAudio').onclick();
+ assert.deepEqual(atPlay,['playback','playback','playback']);
+ $('closeAudio').onclick();
+ assert.deepEqual(changes,['playback','auto','playback','auto']);
+});
+
+test('la cola de fragmentos no abre un video oculto y vuelve a respetar la preferencia al regresar',async()=>{
+ const {document,audio,startAlbum,choosePreview,videos,tracks,current,isRunning}=setup({connected:false,auto:true});
+ startAlbum();await flush();
+ assert.equal(videos.length,1);
+ await choosePreview();
+ document.hidden=true;
+ finish(audio);await flush();
+ assert.equal(current().id,tracks[1].id);
+ assert.equal(videos.length,1);
+ assert(isRunning()&&!audio.paused);
+ document.hidden=false;
+ finish(audio);await flush();
+ assert.equal(videos.length,2);
+ assert.equal(videos[1].v.id,tracks[2].id);
+});
+
+test('una solicitud de play rechazada libera la sesión y permite reintentar',async t=>{
+ for(const name of ['AbortError','NotAllowedError']){
+  const {navigator,audio,tap,tracks,$}=setup({connected:false});
+  const changes=sessionChanges(navigator);
+  t.mock.method(audio,'play',async()=>{throw new DOMException('Audio',name)},{times:1});
+  tap(tracks[0]);await flush();
+  assert.deepEqual(changes,['playback','auto']);
+  $('toggleAudio').onclick();
+  assert.equal(navigator.audioSession.type,'playback');
+  finish(audio);
+  assert.equal(navigator.audioSession.type,'auto');
+ }
+});
+
+test('el servicio de música conserva la sesión entre pistas y la suelta antes de abrir YouTube',async()=>{
+ const {navigator,provider,startAlbum,calls,tapYouTube,youtubePlayback}=setup();
+ const changes=sessionChanges(navigator);
+ provider.play=async(v,cb)=>{calls.push({v,cb})};
+ startAlbum();await flush();
+ assert.deepEqual(changes,[]);
+ calls[0].cb.playing();
+ calls[0].cb.ended();await flush();
+ assert.deepEqual(changes,['playback']);
+ calls[1].cb.pause();
+ assert.equal(navigator.audioSession.type,'auto');
+ calls[1].cb.playing();
+ assert.equal(navigator.audioSession.type,'playback');
+ let onVideo;
+ youtubePlayback.play=async()=>{onVideo=navigator.audioSession.type};
+ tapYouTube();await flush();
+ assert.equal(onVideo,'auto');
+ assert.deepEqual(changes,['playback','auto','playback','auto']);
+});
+
 const closeTo=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' ≠ '+expected);
 async function crossfade(){
  const player=setup({connected:false});
@@ -895,6 +1098,17 @@ test('SoundCloud conserva su cola aunque YouTube automático esté activo y acom
  assert.equal(moves.at(-1)[0],rows[1].id);
  $('prevAudio').onclick();assert.equal(current(),rows[0]);assert.equal(videos.length,0);
  $('closeAudio').onclick();
+});
+
+test('Reproducir una canción individual de SoundCloud en Mi Órbita conserva la vista personal',async()=>{
+ const {tracks,playSample,myOrbit,moves,current}=orbitPlayer();
+ const plays=[];
+ myOrbit.played=v=>plays.push(v);
+ const song={...tracks[1],a:{...tracks[1].a,id:'sc-2',origin:'soundcloud'}};
+ await playSample(song);
+ assert.equal(current(),song);
+ assert.deepEqual(plays,[song]);
+ assert.deepEqual(moves,[]);
 });
 
 test('Pasar al fragmento tras una interrupción del servicio mantiene el identificador de la escucha',async()=>{

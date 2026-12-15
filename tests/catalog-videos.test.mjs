@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {catalogVideoInfo,catalogVideos,videoIdentity} from '../src/data/youtube.js';
+import {catalogVideoInfo,catalogVideos,orderVideoCandidates,videoIdentity} from '../src/data/youtube.js';
 
 const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url),'utf8'));
+
+test('La edición solicitada y las palabras del título se respetan al comparar versiones',()=>{
+  const song=videoIdentity('Banda','Live Forever (Remix)');
+  const rows=[
+    {title:'Live Forever',channel:'Banda'},
+    {title:'Live Forever (Remix)',channel:'Otro grupo'},
+    {title:'Live Forever (Remix) [Lyrics]',channel:'Banda'},
+    {title:'Banda - Live Forever (Remix)',channel:'BandaVEVO'},
+    {title:'Live Forever (Remix)',channel:'Banda - Topic'}
+  ];
+  assert.deepEqual(orderVideoCandidates(song,rows),[rows[4],rows[3],rows[2],rows[1],rows[0]]);
+});
 
 test('Cada canción del catálogo local tiene videos de respaldo válidos y sin duplicados',()=>{
   for(const {artist,tracks} of albums){
