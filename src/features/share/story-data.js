@@ -103,13 +103,23 @@ const storyData=(()=>{
   if(!term)return;
   return async()=>{
    if(navigator.onLine===false||navigator.connection?.saveData)return branches;
-   let timer;
+   let timer,backup;
    try{
-    const search=apple('search',{term,entity:'song',limit:150}).catch(()=>{
-     // En móviles apple() ya usó el buscador del servidor.
-     return mobileCatalog()?[]:catalogRows({term});
-    });
-    const rows=await Promise.race([search,new Promise(resolve=>{timer=setTimeout(()=>resolve([]),1800)})]);
+    // Una búsqueda por texto puede tardar o traer solo álbumes. Usar
+    // entonces las listas del género, con la misma caché del explorador.
+    const genre=term==='Christmas'?'christmas music':term.toLowerCase();
+    const songs=rows=>{
+     const tracks=rows.filter(x=>x?.kind==='song'&&x.primaryGenreName);
+     if(!tracks.length)throw Error('No tracks');
+     return tracks;
+    };
+    const search=apple('search',{term,entity:'song',limit:150}).then(songs);
+    const directory=new Promise(resolve=>{
+     backup=setTimeout(resolve,600);
+     search.catch(()=>resolve());
+    }).then(()=>catalogRows({genre})).then(songs);
+    const rows=await Promise.race([Promise.any([search,directory]),
+     new Promise(resolve=>{timer=setTimeout(()=>resolve([]),2400)})]);
     const seen=new Set([root,...parents].map(affinityKey));
     for(const entry of branches.flat())seen.add(affinityKey({t:entry.title,artist:entry.artist}));
     const pool=[];
@@ -140,7 +150,7 @@ const storyData=(()=>{
     }
     return result;
    }catch{return branches}
-   finally{clearTimeout(timer)}
+   finally{clearTimeout(timer);clearTimeout(backup)}
   };
  }
  function galaxyBonds(parents,active){

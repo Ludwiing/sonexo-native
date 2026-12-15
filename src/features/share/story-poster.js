@@ -92,6 +92,31 @@ const storyPoster=(()=>{
  // nubes, sin hornear una imagen fija ni descargar una textura por color.
  const turn=r=>2.55*Math.log((r+100)/470)-.65;
  const bands=[408,494,549,604],columns=[0,-1,1];
+ // Cuando solo unas ramas tienen muchas lunas, separarlas en el disco.
+ // Mantener los índices de los lazos y el orden de la lista de afinidad.
+ function placeBranches(main){
+  const n=main.length,slots=main.map((_,i)=>i);
+  const sizes=main.map(p=>p.children.length);
+  if(n<4||Math.max(...sizes)-Math.min(...sizes)<3)return slots;
+  const order=slots.slice().sort((i,j)=>sizes[j]-sizes[i]);
+  const placed=[],lanes=[];
+  for(const index of order){
+   let best=0,distance=-1;
+   for(const [k,slot] of slots.entries()){
+    const spacing=Math.min(...placed.map(other=>{
+     const delta=Math.abs(other-slot);
+     return Math.min(delta,n-delta);
+    }));
+    if(spacing>distance){best=k;distance=spacing}
+   }
+   const [slot]=slots.splice(best,1);
+   placed.push(slot);
+   lanes[index]=(slot+1)%n;
+  }
+  return lanes;
+ }
+ // Ocupar dos o tres radios antes de completar la hilera interior.
+ const sparseSlots=[0,3,5,7,8,1,6,2];
  const tilt=-.52,flatten=.64,cos=Math.cos(tilt),sin=Math.sin(tilt);
  const rise=Math.sqrt(1-flatten*flatten);
  function project(angle,r){
@@ -278,6 +303,7 @@ const storyPoster=(()=>{
    });
    return {p,r:rad,tile:sprite(p,rad,leader?gold:palette),children};
   });
+  const lanes=placeBranches(main);
   const origin={x:cx,y:cy};
   const band=15/Math.max(1,model.highlights.length);
   function draw(ctx,t=0,animate=true){
@@ -295,7 +321,7 @@ const storyPoster=(()=>{
    const selected=animate&&model.highlights[index];
    const pulse=.5+.5*Math.sin(t*3.2);
    const planets=main.map(({p,r,tile,children},i)=>{
-    const lane=i*tau/n+phase;
+    const lane=lanes[i]*tau/n+phase;
     const radius=288+12*Math.sin(2.8*i+.55)+4*Math.sin(t*.6+i);
     const angle=lane+turn(radius);
     const pos=project(angle,radius);
@@ -304,7 +330,8 @@ const storyPoster=(()=>{
     // Las curvas y las portadas comparten el ángulo logarítmico del polvo.
     const width=Math.min(1.32,tau/n);
     for(const [j,child] of children.entries()){
-     const layer=Math.floor(j/3),column=columns[j%3];
+     const slot=children.length<9?sparseSlots[j]:j;
+     const layer=Math.floor(slot/3),column=columns[slot%3];
      const d=bands[layer]+4*Math.sin(j*2.35+i)+2*Math.sin(t*.47+i+j);
      const offset=width*(column*(layer?.32:.345)+.018*Math.sin(j*1.77+i+layer));
      const a=lane+turn(d)+offset;

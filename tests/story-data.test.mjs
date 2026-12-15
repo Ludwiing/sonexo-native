@@ -5,10 +5,10 @@ import {engineFiles} from '../build.mjs';
 import {localizedModule} from './localized-module.mjs';
 
 const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
-function setup(language='es',apple,navigator={}){
+function setup(language='es',apple,navigator={},catalogRows){
  const source=[...engineFiles,'shared/ui.js','shared/artwork.js','features/playlist/mix.js',
   'features/library/galaxies.js','features/share/story-data.js','services/itunes.js','data/seasonal.js'].map(read).join('\n');
- return localizedModule({language},'SEED','matchMedia','apple','navigator',[source,
+ return localizedModule({language},'SEED','matchMedia','apple','navigator','catalogRows',[source,
   read('core/orbit.js').replace('export function','function'),
   `function rememberSample(){}
   function sleighRide(){
@@ -20,7 +20,7 @@ function setup(language='es',apple,navigator={}){
   }
   return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,orbitBonds,albums,
    minOrbitAffinity,sleighRide,songs:SEED.map(a=>item(a,a.tracks[0]))}`
- ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),apple,navigator);
+ ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),apple,navigator,catalogRows);
 }
 
 test('La historia conserva el centro y la estrella del mapa, sin alterar el orden de reproducción',()=>{
@@ -260,4 +260,25 @@ test('Una galaxia con pocas coincidencias consulta solo el género público y co
  navigator.onLine=false;
  assert.equal(await story.expand(),story.branches);
  assert.equal(requests.length,1);
+});
+
+test('La lista de género cubre una búsqueda fallida sin consultar el título ni repetir grabaciones',async()=>{
+ const queries=[],navigator={onLine:true};
+ const backup=async params=>{
+  queries.push(params);
+  return ['Snow','New star','New star (Live)','Winter sky'].map((trackName,i)=>({
+   kind:'song',collectionId:2300+i,artistName:'Band',collectionName:'Disc',trackName,primaryGenreName:'christmas music'
+  }));
+ };
+ const {storyData,item}=setup('es',async()=>{throw Error('offline provider')},navigator,backup);
+ const track=t=>item({origin:'apple',id:t,title:t,artist:'Singer',tracks:[t],
+  storeGenre:'Christmas: Pop',tags:['navidad','música navideña']},t);
+ const story=storyData.galaxy(track('Snow'),[{v:track('Winter'),score:9,linked:true}]);
+ navigator.connection={saveData:true};
+ assert.equal(await story.expand(),story.branches);
+ assert.equal(queries.length,0);
+ navigator.connection.saveData=false;
+ const expanded=await story.expand();
+ assert.deepEqual(queries,[{genre:'christmas music'}]);
+ assert.deepEqual(expanded[0].map(p=>p.title),['New star','Winter sky']);
 });

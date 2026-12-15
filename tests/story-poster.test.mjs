@@ -217,3 +217,21 @@ for(const filters of [true,false])test('La profundidad de campo varía al girar 
  scene.dispose();
  assert.ok(surfaces.every(canvas=>canvas.width===0&&canvas.height===0));
 });
+
+test('Las dos ramas más pobladas se reparten a lados opuestos aunque sean contiguas en la lista',async()=>{
+ const {api,frame}=setup();
+ const model=fullMap();
+ model.branches=model.branches.map((rows,i)=>i===4||i===5?rows:rows.slice(0,2));
+ const render=await api.prepare(model),scene=render.scene(2);
+ for(const t of [0,7.5,14.99]){
+  const f=frame(scene,t);
+  const parent=i=>f.tiles.get(spriteUrl(model.items[i],256));
+  const a=parent(4),b=parent(5);
+  assert(Math.hypot(a.x+b.x-1080,a.y+b.y-1708)<70);
+  for(const [i,branch] of model.branches.entries()){
+   const moon=f.tiles.get(spriteUrl(branch[0],160));
+   assert(link(f,parent(i),moon));
+  }
+ }
+ scene.dispose();
+});
