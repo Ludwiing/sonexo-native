@@ -321,6 +321,22 @@ function depthOfField(z){
  const d=limit((Math.abs(z)-.20)/.60,0,1);
  return d*d*(3-2*d);
 }
+// Recuperar nitidez al cruzar la portada central o el sol.
+function coverDefocus(z,x,y,extent){
+ const amount=depthOfField(z);
+ if(!amount||z<=0||extent<=0)return amount;
+ return amount*(.18+.82*limit((Math.hypot(x,y)/extent-.75)*2,0,1));
+}
+// Evitar filtros sobre el plano nítido y no invalidar los estilos en
+// cada cuadro por cambios de desenfoque imperceptibles.
+function focusCover(el,paint,amount){
+ const step=Math.round(amount*16);
+ if(step===paint.blur)return;
+ paint.blur=step;
+ el.classList.toggle('outOfFocus',step>0);
+ if(step)el.style.setProperty('--defocus',step/16);
+ else el.style.removeProperty('--defocus');
+}
 const explorer3d=(()=>{
  const toggle=$('explore3d');
  let enabled=read('mapDimension','3d')!=='2d',yaw=0,pitch=0,shear=0,revision=0,lastGraph,pose;
@@ -328,16 +344,6 @@ const explorer3d=(()=>{
  const widths=new WeakMap();
  const groups=new WeakMap();
  const lens=new WeakMap();
- // Evitar filtros sobre el plano nítido y no invalidar los estilos en
- // cada cuadro por cambios de desenfoque imperceptibles.
- function focusCover(el,paint,amount){
-  const step=Math.round(amount*16);
-  if(step===paint.blur)return;
-  paint.blur=step;
-  el.classList.toggle('outOfFocus',step>0);
-  if(step)el.style.setProperty('--defocus',step/16);
-  else el.style.removeProperty('--defocus');
- }
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
  function clearPreview(){
@@ -556,13 +562,7 @@ const explorer3d=(()=>{
     if(quick&&!following)continue;
     if(!quick){
      rows.push({p,q});
-     q.defocus=depthOfField(q.z);
-     // Recuperar nitidez al cruzar la portada central sin medir el DOM.
-     if(q.z>0&&sunRadius>0){
-      const extent=sunRadius+p.s*q.size/2;
-      const distance=Math.hypot(q.x-camera.center.x,q.y-camera.center.y);
-      q.defocus*=.18+.82*limit((distance/extent-.75)*2,0,1);
-     }
+     q.defocus=coverDefocus(q.z,q.x-camera.center.x,q.y-camera.center.y,sunRadius>0?sunRadius+p.s*q.size/2:0);
      if(!compactMotion)focusCover(el,paint,q.defocus);
     }
     const inverse=automatic?Math.round(200/q.size)/200:1/q.size;

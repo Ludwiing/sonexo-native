@@ -62,10 +62,8 @@
 #orbit #orbitPlay,#orbit .orbitEmpty button { background: var(--gold); color: #271905 }
 #orbit #orbitShuffle[aria-pressed=true] { background: #ffd47c20; color: var(--gold) }
 #orbit #orbitClose { color: #c3c4ce; background: #ffffff0a }
-#orbit .orbitBar #orbitSaved { padding-inline: 10px; color: var(--gold) }
 #orbit :is(.orbitBar,.orbitEmpty) button:hover { filter: brightness(1.13); background-color: #ffffff18 }
 #orbit #orbitPlay:hover { background-color: #ffe3a3 }
-#orbit .orbitEmpty #orbitSaved { color: var(--gold); background: var(--glass); border: var(--border) }
 .orbitEmpty > div { display: flex; gap: 8px; justify-content: center }
 .orbitEmpty { justify-self: center; text-align: center; width: min(340px, 90%); margin-bottom: 14px; position: relative }
 .orbitEmpty p { font-size: 15px; color: #e4dfd8; line-height: 1.5; text-wrap: balance; margin: 0 0 12px }
@@ -73,9 +71,14 @@
 #orbitSky:active { cursor: grabbing }
 #orbitWorld { position: absolute; top: 50%; left: 50%; width: 0; height: 0 }
 #orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }
-#orbitWires .orbitTrack { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4; vector-effect: non-scaling-stroke }
-#orbitWires .sunLink,#orbitWires .outerLink { stroke: #ffba4e80; stroke-width: 1.4 }
+#orbitWires .orbitTrack { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round }
+#orbitWires .orbitTrack.lit { stroke: var(--gold); stroke-width: 1.4; opacity: .9 }
+#orbitWires .sunLink,#orbitWires .outerLink { stroke: #ffba4e70; stroke-width: 1.4; opacity: var(--line-alpha) }
 #orbitWires .outerLink { stroke: #94bdff85 }
+#orbitWires .orbitBonds { stroke: #91c2ff; stroke-width: 1.6; opacity: var(--line-alpha) }
+#orbitWires.inspecting .orbitBonds { stroke: #a6deff; stroke-width: 2.2; opacity: 1 }
+#orbitWires.inspecting .orbitBonds path { opacity: 1 }
+#orbitWires.inspecting .sunLink { opacity: calc(.45 * var(--line-alpha)) }
 #orbitWorld .signalLight { display: none }
 @media (prefers-reduced-motion:no-preference) {
   main.flowing:not(.orbitLite) #orbitWorld .signalLight { display: block; animation-name: flowAlong }
@@ -91,6 +94,7 @@
 #orbitSun span { position: absolute; inset: -37.67%; pointer-events: none }
 #orbitSun canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 #orbitSun b { position: absolute; top: calc(100% + 12px); font-size: 14px; color: #fff5cd; text-shadow: 0 1px 5px #100600 }
+#orbitSun.innerLabel b { top: 50%; transform: translateY(-50%); font-size: 12px; color: #3a1900; text-shadow: 0 0 4px #fff5cd }
 @media (prefers-reduced-motion:no-preference) {
   .flowing #orbitSun canvas:first-child { animation: flare 5.5s ease-in-out infinite alternate }
   .flowing #orbitSun canvas:last-child { animation: photosphere 88s linear infinite }
@@ -98,11 +102,19 @@
   @keyframes photosphere { to { transform: rotate(360deg) } }
 }
 #orbitPlanets button { left: 0; top: 0; box-shadow: 0 0 0 1px #ffe6be99,0 0 14px #ffa35448,0 2px 10px #0009; background: #121924 }
-#orbitPlanets button:is(:hover,:focus-visible),#orbitPlanets button.sounding {
+#orbitPlanets button:is(:hover,:active,:focus-visible),#orbitPlanets button.sounding {
   z-index: 80 !important; opacity: 1 !important; box-shadow: 0 0 0 3px var(--gold),0 0 23px #ff923f9a;
 }
 #orbitPlanets button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
 #orbitPlanets .art { position: absolute; width: 100%; height: 100%; border-radius: 50%; inset: 0; box-shadow: none }
+#orbitPlanets > button { width: var(--orbit-size) }
+#orbitPlanets > .outOfFocus:not(:hover,:active,:focus-visible,.sounding) > :is(.art,.ic),
+#orbitPlanets .orbitMoons.outOfFocus .moonSlot:not(:hover,:focus-within) .art {
+  filter: blur(calc(var(--defocus) * min(3.25px,var(--moon-size,var(--orbit-size)) * .07)));
+}
+@media (prefers-reduced-motion:no-preference) and (pointer:fine) {
+  .drifting #orbitPlanets .art { transition: filter .2s ease }
+}
 #orbitPlanets .outerSong { box-shadow: 0 0 0 1px #a7deff99,0 0 15px #5b98ff70 }
 #orbitPlanets .orbitMoons { position: absolute; top: 0; left: 0; width: 0; height: 0 }
 .orbitMoons::before {
@@ -160,7 +172,7 @@
 .withArtists .orbitLabel small { display: block }
 .above .orbitLabel { top: auto; bottom: calc(100% + var(--label-gap,7px)) }
 .orbitEntity .orbitLabel { transform: translateX(var(--label-shift,0)) }
-.quietLabel:not(:hover,:focus-visible,.sounding) .orbitLabel { display: none }
+.quietLabel:not(:hover,:active,:focus-visible,.sounding) .orbitLabel { display: none }
 .orbitList .art { flex: none; width: 44px; border-radius: 50% }
 .orbitList .libraryRow button:first-child { text-align: left }
 .orbitList .libraryRow span:not(.art) { flex: 1; min-width: 0 }
@@ -199,7 +211,7 @@
       position: absolute; top: calc(-.5 * var(--map-tools-height)); left: calc(50% - 46px);
       transform: translate(-50%,-50%); --tap: 40px; padding: 3px 5px 3px 14px;
     }
-    #orbit .orbitBar #orbitSaved,#orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
+    #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
   }
 }
 @container (max-width: 602px) {
@@ -207,7 +219,7 @@
   .orbitTitle { margin-inline-end: 7px }
   .orbitTitle h2 { font-size: 14px }
   .orbitModes { gap: 3px }
-  #orbit .orbitBar #orbitSaved,#orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
+  #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
   #orbit #orbitPlay .ic { width: 20px; height: 20px }
 }
 @container (max-width: 353px) {
@@ -221,6 +233,13 @@
 @container (max-width: 300px) {
   .orbitTitle { display: none }
   .orbitBar { padding: 2px }
+}
+/* En horizontal, dejar el acceso a la cuenta junto al sol y sobre el reproductor. */
+@media (min-width:480px) and (max-height:500px) {
+  #orbit:has(.orbitEmpty) { grid-template-columns: repeat(2,minmax(0,1fr)); padding-bottom: 4px }
+  #orbit:has(.orbitEmpty) .orbitModes button { padding: 0; font-size: 0; gap: 0 }
+  .orbitEmpty { grid-area: 1 / 2 / -1 / 3; align-self: center; margin: 0 }
+  .orbitEmpty p { font-size: 14px; line-height: 1.35; margin-bottom: 8px }
 }
 .googleSignIn {
   /* Evitar que el navegador pinte un fondo blanco detrás del iframe. */
@@ -237,7 +256,7 @@
   font-size: 14px;
 }
 
-/* Acceso común a las dos colecciones personales. */
+/* Acceso a Mi Órbita. */
 .bottom #saved {
   border: 1px solid #f6c97950; background: #322518bb;
 }

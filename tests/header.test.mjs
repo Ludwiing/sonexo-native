@@ -14,6 +14,8 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  }
  assert.match(header,/id="lucky"[^]*?<\/button>\s*<button\s+class="round"\s+id="tune"/);
  assert.match(header,/id="artists"[^]*?<\/button>\s*<\/div>\s*<button class="icon" id="mobileSearch"/);
+ assert.match(header,/id="saved" aria-label="Mi Órbita" title="Mi Órbita"\s+aria-controls="orbit" aria-expanded="false"/);
+ assert.doesNotMatch(html,/id="bookmarks"/);
  assert.doesNotMatch(html,/class="map-bar"/);
  assert.match(header,/class="wordmark">sonexo</);
  assert.doesNotMatch(header,/Everything sounds connected/i);
@@ -21,7 +23,7 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
 });
 
-function menu(visualViewport,phone=false,orbit=false){
+function menu(visualViewport,phone=false,orbit=false,locale='en'){
  const calls=[],elements={},view={};
  const $=id=>elements[id]??={
   id,attrs:{},textContent:id,style:{},visible:false,click:()=>calls.push(id),
@@ -41,7 +43,8 @@ function menu(visualViewport,phone=false,orbit=false){
   {value:'auto',textContent:'Device language'},{value:'es',textContent:'Español'},{value:'en',textContent:'English'}]});
  const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c),toggle(c,v){this[c]=v}},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
-  $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>en,
+  $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>locale==='es'?es:en,
+  collection:which=>calls.push('collection:'+which),
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
   setTimeout(fn){view.timeout=fn;return 1},clearTimeout(){view.timeout=null},
@@ -93,18 +96,32 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['saved','musicAccount','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','saved','musicAccount','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['mix','history','compare','shuffleAffinity','lucky','tune','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','mix','history','compare','shuffleAffinity','lucky','tune','in','out','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['history','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','history','in','out','help']);
+});
+
+test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{
+ for(const phone of [false,true])for(const orbit of [false,true]){
+  const {$,actions,view,calls}=menu(undefined,phone,orbit,phone?'es':'en');
+  $('saved').visible=true;
+  $('mobileMore').onclick();
+  assert.equal(actions().filter(id=>id==='bookmarks').length,1);
+  assert.ok(!actions().includes('saved'));
+  const group=phone?'Tu música':'Your music',label=phone?'Guardados':'Saved';
+  assert.ok(view.content.includes('<h3 class="menuSection">'+group+'</h3><button data-action="bookmarks">[bookmark]<span>'+label+'</span>'));
+  view.buttons[actions().indexOf('bookmarks')].onclick();
+  assert.deepEqual(calls,['close','collection:saved']);
+ }
 });
 
 test('En móvil las flechas siguen al logo y Más conserva el historial sin duplicar las flechas ni Mi Órbita',()=>{

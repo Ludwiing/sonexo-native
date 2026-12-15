@@ -12,7 +12,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitGroups,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -132,6 +132,57 @@ test('La colección combina canciones guardadas y Me gusta sin duplicar su peso'
  assert.equal(env.orbitGroups('albums',[],[album]).length,1);
 });
 
+test('Cada canción tiene un radio distinto y el gusto personal acerca las favoritas al sol',()=>{
+ const radii=scores=>env.orbitRadii(scores.map(score=>({score})));
+ assert.deepEqual(radii([]),[]);
+ assert.ok(radii([6])[0]>0);
+ for(const scores of [[6,6],[12,9,6,3],Array(8).fill(6),Array(130).fill(3)]){
+  const r=radii(scores);
+  assert.equal(r.length,scores.length);
+  assert.ok(r.every((n,i)=>Number.isFinite(n)&&n>(r[i-1]||0)));
+ }
+ assert.ok(radii([12,11,3])[1]<radii([12,4,3])[1]);
+ const profile={};
+ for(const e of [event(0),event(1),event(0,'play')])applyOrbit(profile,e);
+ const rows=orbitRanking(profile.orbit,[songs[2]]);
+ assert.deepEqual(rows.map(r=>r.v),[songs[0],songs[1],songs[2]]);
+ const [played,liked,saved]=env.orbitRadii(rows);
+ assert.ok(played<liked&&liked<saved);
+});
+test('Los lazos unen corazones y marcadores con afinidad musical y excluyen la mera actividad',()=>{
+ const source=songs[0];
+ const similar=songs.find(v=>env.linkedScore(source,v)>=3.2);
+ const other=songs.find(v=>v!==source&&env.linkedScore(source,v)<3.2);
+ assert.ok(similar&&other);
+ const rows=[{v:source,liked:true},{v:similar,bookmark:similar},{v:other,liked:true},{v:similar,plays:7}];
+ const bonds=env.orbitBonds(rows);
+ assert.ok(bonds.some(({i,j})=>i===0&&j===1));
+ assert.ok(!bonds.some(({i,j})=>i===0&&j===2||j===3));
+ assert.deepEqual(env.orbitBonds([rows[0],rows[2]]),[]);
+ assert.deepEqual(env.orbitBonds(rows,3),[]);
+});
+test('La vista general limita los cruces y el foco recupera todos los lazos de una canción',()=>{
+ const rows=songs.slice(0,80).map(v=>({v,liked:true}));
+ const pairs=env.orbitBonds(rows),seen=new Set();
+ const degree=new Uint8Array(rows.length);
+ for(const {i,j,score} of pairs){
+  assert.ok(i<j&&score>=3.2&&!seen.has(i+' '+j));
+  assert.equal(score,env.linkedScore(rows[i].v,rows[j].v));
+  seen.add(i+' '+j);
+  assert.ok(++degree[i]<=2&&++degree[j]<=2);
+ }
+ const focus=9;
+ const all=env.orbitBonds(rows,focus);
+ assert.ok(all.length>2);
+ assert.deepEqual(all.map(({i,j})=>i===focus?j:i),rows.flatMap(({v},i)=>env.linkedScore(rows[focus].v,v)>=3.2?[i]:[]));
+});
+test('El enfoque conserva el plano central y recupera detalle al pasar frente al sol',()=>{
+ assert.equal(env.coverDefocus(0,180,90,80),0);
+ assert.equal(env.coverDefocus(-.9,180,90,80),1);
+ assert.equal(env.coverDefocus(.9,180,90,80),1);
+ assert.ok(env.coverDefocus(.9,20,10,80)<.2);
+});
+
 test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afinidades',()=>{
  const profile={};
  for(const i of [0,1,2,9,12])applyOrbit(profile,event(i));
@@ -212,10 +263,12 @@ test('El giro plano conserva las portadas enfrentadas y no cambia su tamaño',()
  assert.equal(a.gain,1);
  assert.equal(a.depth,0);
 });
-test('Mi Órbita y Guardados comparten un botón de perfil junto a 3D en la barra derecha',()=>{
+test('Mi Órbita tiene su acceso junto a 3D y deja Guardados en Más',()=>{
  const html=read('index.html');
  assert.match(html,/<title>sonexo — /);
  assert.equal(html.match(/id="saved"/g).length,1);
+ assert.match(html,/id="saved"[^>]*aria-label="Mi Órbita"[^>]*aria-controls="orbit"/);
+ assert.doesNotMatch(read('features/account/orbit.js'),/orbitSaved/);
  assert.doesNotMatch(html,/id="orbitHome"/);
  const tools=html.match(/<div class="barEnd">\s*<div class="side-tools">([^]*?)<\/div>/)[1];
  assert.match(tools,/id="explore3d"[^>]*><i data-ic="cube"><\/i><\/button>\s*<button [^>]*id="saved"[^>]*data-ic="myOrbit"/);

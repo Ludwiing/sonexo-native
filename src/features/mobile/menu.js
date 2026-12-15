@@ -139,17 +139,20 @@ function setupHeaderHints(){
 }
 setupHeaderHints();
 
-// La barra y los menús disparan las mismas acciones. Las opciones ocultas
-// por el estado del mapa no aparecen en el menú al reducir la pantalla.
+// Las acciones exclusivas del menú se ejecutan directamente. Las demás
+// conservan la disponibilidad y el estado del botón de la barra.
 function toolbarMenu(title,icon,items,withLanguage=false){
- const rows=items.filter(([id])=>!$(id).hidden&&!$(id).disabled);
+ const actions=new Map();
  let section;
- const buttons=rows.map(([id,glyph,label,group])=>{
+ const buttons=items.map(([id,glyph,label,group,run])=>{
+  const button=run?null:$(id);
+  if(button?.hidden||button?.disabled)return '';
+  actions.set(id,run||(()=>button.click()));
   const heading=group&&section!==group?'<h3 class="menuSection">'+esc(group)+'</h3>':'';
   section=group;
-  const button=$(id),active=button.getAttribute('aria-pressed')==='true';
+  const state=button?.getAttribute('aria-pressed'),active=state==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
-  const pressed=button.getAttribute('aria-pressed')!=null?' aria-pressed="'+active+'"':'';
+  const pressed=state!=null?' aria-pressed="'+active+'"':'';
   return heading+'<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
  const language=$('language');
@@ -168,7 +171,8 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   picker.onchange=()=>{language.value=picker.value;setLanguage(picker.value);dismiss()};
  }
  for(const b of panel.querySelectorAll('[data-action]')){
-  b.onclick=()=>{dismiss();$(b.dataset.action).click()};
+  const run=actions.get(b.dataset.action);
+  b.onclick=()=>{dismiss();run()};
  }
 }
 $('mobileMap').onclick=()=>toolbarMenu($('mobileMap').getAttribute('aria-label'),'map',[
@@ -184,8 +188,10 @@ $('mobileMore').onclick=()=>{
   ...($('explore3d').getAttribute('aria-pressed')==='true'?[['rotateMap','rotate',tr('Girar al arrastrar','Drag to rotate')]]:[]),
   ['fit','focus',tr('Volver al centro','Recenter')]
  ]:[['explore3d','cube']];
+ const music=tr('Tu música','Your music');
  const items=[
-  ...group(tr('Tu música','Your music'),[
+  ['bookmarks','bookmark',tr('Guardados','Saved'),music,()=>collection('saved')],
+  ...group(music,[
    ...(!phone?[['saved','myOrbit']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
   ...group(tr('Explorar','Explore'),[

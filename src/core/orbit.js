@@ -60,6 +60,44 @@ function orbitRanking(entries,bookmarks=[]){
  return ranked.sort((a,b)=>b.score-a.score);
 }
 
+// La puntuación separa los gustos más marcados. Reservar también espacio
+// por posición mantiene órbitas distintas incluso al empatar en puntos.
+function orbitRadii(rows){
+ if(rows.length<2)return rows.map(()=>.88);
+ const top=rows[0].score,range=top-rows.at(-1).score;
+ return rows.map(({score},i)=>{
+  const loss=range?(top-score)/range:i/(rows.length-1);
+  const base=i<8?.70+.38*i/Math.min(7,rows.length-1):1.42+.36*(Math.sqrt(i)-Math.sqrt(8));
+  return base+.16*loss;
+ });
+}
+
+// Los lazos azules miden el parecido musical, independientemente del
+// puesto personal. En la vista general se priorizan los más fuertes.
+function orbitBonds(rows,focus=-1){
+ const saved=rows.map((row,i)=>row.liked||row.bookmark?i:-1).filter(i=>i>=0);
+ const candidates=[];
+ function compare(i,j){
+  const score=linkedScore(rows[i].v,rows[j].v);
+  if(score>=3.2)candidates.push({i,j,score});
+ }
+ if(focus>=0){
+  if(saved.includes(focus))for(const i of saved)if(i!==focus)compare(Math.min(i,focus),Math.max(i,focus));
+  return candidates;
+ }
+ // Limitar el trabajo al abrir colecciones grandes. Al enfocar una
+ // canción se comprueban siempre todas sus relaciones, aun las lejanas.
+ for(let a=0;a<saved.length;a++){
+  for(let b=a+1;b<saved.length&&(a<8||b-a<=48);b++)compare(saved[a],saved[b]);
+ }
+ const degree=new Uint8Array(rows.length);
+ return candidates.sort((a,b)=>b.score-a.score).filter(({i,j})=>{
+  if(degree[i]>=2||degree[j]>=2)return false;
+  degree[i]++;degree[j]++;
+  return true;
+ });
+}
+
 // Cada salto sortea entre las tres mejores conexiones que quedan.
 // Sin evidencia musical se vuelve a las preferencias del oyente.
 function orbitPath(ranked,random=Math.random){
