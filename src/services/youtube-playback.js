@@ -902,6 +902,13 @@ const youtubePlayback=(()=>{
    const state=pip={win,run,id,start,playing,automatic};
    $('youtubePip').setAttribute('aria-pressed','true');
    const doc=win.document;
+   // Inicializar el documento vacío desde Sonexo antes de cargar el SDK.
+   // Si conserva about:blank, el navegador omite el origen de la página
+   // en el Referer y YouTube rechaza el video con el error 153.
+   if(doc.URL==='about:blank'){
+    doc.open();
+    doc.close();
+   }
    doc.title=run.title;
    doc.body.style.cssText='margin:0;background:#000;color:white;font:14px system-ui;display:grid;place-items:center;height:100dvh';
    doc.body.textContent=tr('Abriendo YouTube…','Opening YouTube…');
@@ -924,7 +931,7 @@ const youtubePlayback=(()=>{
      frame.src=host+'/embed/'+id+'?'+opts;
      frame.title=run.frame.title;
      frame.allow=run.frame.allow;
-     frame.referrerPolicy=run.frame.referrerPolicy;
+     frame.referrerPolicy=run.frame.referrerPolicy||'strict-origin';
      frame.style.cssText='border:0;width:100%;height:100%;min-width:200px;min-height:200px';
      doc.body.replaceChildren(frame);
      state.player=new win.YT.Player(frame,{host,events:{

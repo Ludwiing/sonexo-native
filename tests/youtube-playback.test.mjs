@@ -1619,6 +1619,24 @@ function pipFixture(){
  return {...f,win,requests:()=>calls};
 }
 
+test('YouTube en PiP se carga desde el documento de Sonexo y conserva la política de referencia',async()=>{
+ const {api,callbacks,players,win,$}=pipFixture();
+ const order=[];
+ Object.assign(win.document,{
+  URL:'about:blank',
+  open(){order.push('open');this.URL='https://www.sonexo.app/'},
+  close(){order.push('close')},
+  head:{append(script){order.push(script.src)}}
+ });
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ await $('youtubePip').onclick();
+ assert.deepEqual(order,['open','close','https://www.youtube.com/iframe_api']);
+ win.onYouTubeIframeAPIReady();
+ assert.equal(players[1].frame.referrerPolicy,'strict-origin-when-cross-origin');
+ api.stop();
+});
+
 test('Al cambiar de aplicación se pide PiP incluso si el navegador no emite la acción multimedia',async()=>{
  const {api,callbacks,players,win,document,listeners,requests,$,timers}=pipFixture();
  await api.play(track,callbacks);
