@@ -32,6 +32,7 @@ const storyPoster=(()=>{
   });
  }
  async function prepare(model){
+  if(model.expand)model={...model,branches:await model.expand()};
   const outer=new Set((model.branches||[]).flat());
   const tracks=[model.center,...model.items,...outer].filter(Boolean);
   const branding=Promise.all(['sonexo-header','sonexo-wordmark'].map(name=>load('/assets/'+name+'.svg',2000)));

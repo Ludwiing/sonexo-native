@@ -86,6 +86,63 @@ const storyData=(()=>{
   }
   return branchesFor(parents,choices,[root,...parents],active);
  }
+ // Una búsqueda recién abierta puede traer solo un tema por álbum. Usar
+ // metadatos del género para esas ramas sin registrar álbumes en el mapa.
+ function expandedBranches(root,parents,active,branches){
+  const sparse=active.filter(i=>branches[i].length<8);
+  if(!sparse.length)return;
+  const terms=new Map();
+  for(const i of sparse){
+   const a=parents[i].a;
+   if(a.origin!=='apple'||!a.storeGenre)continue;
+   const name=a.storeGenre.split(':')[0].trim();
+   const term=/^(christmas|holiday|navidad)$/i.test(name)?'Christmas':name;
+   if(term.length>=2&&term.length<64)terms.set(term,(terms.get(term)||0)+1);
+  }
+  const [term]=[...terms.keys()].sort((a,b)=>terms.get(b)-terms.get(a));
+  if(!term)return;
+  return async()=>{
+   if(navigator.onLine===false||navigator.connection?.saveData)return branches;
+   let timer;
+   try{
+    const search=apple('search',{term,entity:'song',limit:150}).catch(()=>{
+     // En móviles apple() ya usó el buscador del servidor.
+     return mobileCatalog()?[]:catalogRows({term});
+    });
+    const rows=await Promise.race([search,new Promise(resolve=>{timer=setTimeout(()=>resolve([]),1800)})]);
+    const seen=new Set([root,...parents].map(affinityKey));
+    for(const entry of branches.flat())seen.add(affinityKey({t:entry.title,artist:entry.artist}));
+    const pool=[];
+    for(const x of rows.slice(0,150)){
+     const g=x.primaryGenreName,t=x.trackName;
+     if(x.kind!=='song'||!g||!t||!x.artistName||!x.collectionName||!Number.isSafeInteger(x.collectionId))continue;
+     const tags=genres.find(([re])=>re.test(clean(g)))?.[1]||[];
+     const v=item({id:String(x.collectionId),artist:x.artistName,title:x.collectionName,
+      year:parseInt(x.releaseDate)||0,tags:[g.toLowerCase(),...tags],storeGenre:g,
+      cover:artUrl(x),tracks:[t]},t);
+     const key=affinityKey(v);
+     if(!seen.has(key)){seen.add(key);pool.push(v)}
+    }
+    if(!pool.length)return branches;
+    const result=branches.map(b=>b.slice()),available=new Set(pool);
+    const choices=sparse.map(i=>pool.filter(v=>allowsSong(parents[i],v))
+     .map(v=>({v,score:linkedScore(parents[i],v)})).filter(row=>row.score>0)
+     .sort((a,b)=>b.score-a.score));
+    for(let round=0;round<perBranch&&available.size;round++){
+     for(const [k,i] of sparse.entries()){
+      const branch=result[i];
+      if(branch.length>round)continue;
+      const row=choices[k].find(row=>available.has(row.v));
+      if(!row)continue;
+      available.delete(row.v);
+      branch.push({...cover(row.v),percent:percent(parents[i],row),lead:!branch.length});
+     }
+    }
+    return result;
+   }catch{return branches}
+   finally{clearTimeout(timer)}
+  };
+ }
  function galaxyBonds(parents,active){
   const links=[],degree=parents.map(()=>0);
   for(const i of active)for(const j of active){
@@ -130,7 +187,7 @@ const storyData=(()=>{
   const stats=n?[n+(n===1?tr(' conexión',' connection'):tr(' conexiones',' connections')),artists([center,...linked])]:
    [v.a.year&&String(v.a.year),v.bpm&&v.bpm+' BPM'].filter(Boolean);
   const heading=n&&acoustic?tr('Afinidad acústica','Acoustic affinity'):tr('Afinidad musical','Musical affinity');
-  return {kind:'galaxy',title:center.title,subtitle:center.artist,center,items,branches,bonds,highlights:linked.slice(0,3),heading,stats};
+  return {kind:'galaxy',expand:expandedBranches(v,parents,active,branches),title:center.title,subtitle:center.artist,center,items,branches,bonds,highlights:linked.slice(0,3),heading,stats};
  }
 
  function orbit(kind,groups,ranked,systems,links,current){

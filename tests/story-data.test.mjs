@@ -5,10 +5,10 @@ import {engineFiles} from '../build.mjs';
 import {localizedModule} from './localized-module.mjs';
 
 const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
-function setup(language='es'){
+function setup(language='es',apple,navigator={}){
  const source=[...engineFiles,'shared/ui.js','shared/artwork.js','features/playlist/mix.js',
   'features/library/galaxies.js','features/share/story-data.js','services/itunes.js','data/seasonal.js'].map(read).join('\n');
- return localizedModule({language},'SEED','matchMedia',[source,
+ return localizedModule({language},'SEED','matchMedia','apple','navigator',[source,
   read('core/orbit.js').replace('export function','function'),
   `function rememberSample(){}
   function sleighRide(){
@@ -20,7 +20,7 @@ function setup(language='es'){
   }
   return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,orbitBonds,albums,
    minOrbitAffinity,sleighRide,songs:SEED.map(a=>item(a,a.tracks[0]))}`
- ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
+ ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),apple,navigator);
 }
 
 test('La historia conserva el centro y la estrella del mapa, sin alterar el orden de reproducción',()=>{
@@ -236,4 +236,28 @@ test('Las pestañas personales muestran sus propios grupos, incluso con un únic
   assert.equal(data.items[0].title,groups[0].name);
   assert.equal(data.items[0].artist,groups[0].members.length===1?'1 song':'2 songs');
  }
+});
+
+test('Una galaxia con pocas coincidencias consulta solo el género público y conserva cada rama sin duplicados',async()=>{
+ const requests=[],rows=Array.from({length:110},(_,i)=>({kind:'song',trackName:'Theme '+i,collectionId:2000000+i,
+  primaryGenreName:'Christmas',artistName:'Singer '+i,collectionName:'Season '+i,
+  artworkUrl100:'https://is1-ssl.mzstatic.com/image/thumb/season'+i+'/100x100bb.jpg'}));
+ const navigator={onLine:true},lookup=async(path,params)=>{requests.push({path,params});return [...rows,rows[0]]};
+ const {storyData,item,albums}=setup('es',lookup,navigator);
+ const track=i=>item({id:'rare'+i,origin:'apple',title:'Snow '+i,artist:'Performer '+i,
+  storeGenre:'Christmas',tags:['christmas','navidad','música navideña'],tracks:['Snow '+i]},'Snow '+i);
+ const root=track(0),edges=Array.from({length:8},(_,i)=>({v:track(i+1),linked:true,score:20}));
+ const story=storyData.galaxy(root,edges),original=JSON.stringify(story.branches),count=albums.length;
+ assert.equal(requests.length,0);
+ const expanded=await story.expand();
+ assert.equal(requests.length,1);
+ assert.deepEqual(requests[0],{path:'search',params:{term:'Christmas',entity:'song',limit:150}});
+ assert.equal(expanded.flat().length,96);
+ assert.equal(new Set(expanded.flat().map(p=>p.title)).size,96);
+ assert(expanded.every(branch=>branch.filter(song=>song.lead).length===1));
+ assert.equal(albums.length,count);
+ assert.equal(JSON.stringify(story.branches),original);
+ navigator.onLine=false;
+ assert.equal(await story.expand(),story.branches);
+ assert.equal(requests.length,1);
 });
