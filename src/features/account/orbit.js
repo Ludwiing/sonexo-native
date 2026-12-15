@@ -323,9 +323,9 @@ const myOrbit=(()=>{
   el.onclick=()=>explore(row);
   return el;
  }
- function moonSlot(row,i){
+ function moonSlot({row,soft},i){
   const slot=document.createElement('div');
-  slot.className='moonSlot';
+  slot.className=soft?'moonSlot softMoon':'moonSlot';
   const moon=pointButton(row,row.parent+'-'+i,' orbitMoon quietLabel');
   const like=document.createElement('button');
   like.className='heart moonHeart';
@@ -407,38 +407,39 @@ const myOrbit=(()=>{
     continue;
    }
    if(!slot){
-    slot=moonSlot(row,i);ring.slots.set(i,slot);
+    slot=moonSlot(spot,i);ring.slots.set(i,slot);
     ring.append(slot);scene.added=true;
    }
    visibleSongs++;
-   slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%)';
-   slot.style.setProperty('--moon-size',(diameter*gain).toFixed(1)+'px');
-   slot.style.opacity=(opacity*(1+Math.min(0,depth)*.34)).toFixed(2);
-   slot.style.zIndex=String(row.best?72:unfold>.5?10+Math.round(8*depth):z+(depth>=0?1:-1));
+   // Interpolar pequeños cambios con la transformación de posición.
+   // Recalcular el tamaño de los controles solo al cambiar de escala.
+   const width=diameter*gain;
+   if(!slot.diameter||Math.abs(width-slot.diameter)>.1*slot.diameter){
+    slot.diameter=width;
+    slot.style.width=width.toFixed(2)+'px';
+   }
+   slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%) scale('+(width/slot.diameter).toFixed(3)+')';
+   const alpha=Math.round(opacity*(1+Math.min(0,depth)*.34)*100);
+   const order=row.best?72:unfold>.5?10+Math.round(8*depth):z+(depth>=0?1:-1);
+   if(slot.alpha!==alpha){slot.alpha=alpha;slot.style.opacity=alpha/100}
+   if(slot.order!==order){slot.order=order;slot.style.zIndex=order}
   }
  }
- // Una sola curva proyectada por cuadro. Cada canción reutiliza la misma
- // geometría a su propia escala, incluso al inclinar el disco.
- function guides(wires,projection,rx,ry,spread,outer){
+ // En Canciones bastan los lazos y las elipses locales. Las otras vistas
+ // mantienen sus cuatro referencias orbitales, con una sola curva común.
+ function guides(wires,projection,rx,ry,outer){
   if(!wires.children.length){
-   const lanes=wires.lanes=radii.length?radii:[.86,1.2,1.59,outer];
-   const alpha=Math.min(.68,6/lanes.length);
-   // Atenuar los trazos en bibliotecas densas, manteniendo el contraste
-   // de la canción que el oyente está inspeccionando.
-   wires.style.setProperty('--line-alpha',Math.max(.32,Math.min(1,12/lanes.length)));
-   wires.innerHTML='<defs><path id="orbitGuide" vector-effect="non-scaling-stroke"/></defs>'+
-    lanes.map((_,i)=>'<use class="orbitTrack" href="#orbitGuide" opacity="'+(radii.length?alpha:[.4,.35,.24,.14][i])+'"/>').join('')+
+   const lanes=radii.length?[]:[.86,1.2,1.59,outer];
+   wires.style.setProperty('--line-alpha',Math.max(.32,Math.min(1,12/(radii.length||4))));
+   wires.innerHTML=(lanes.length?'<defs><path id="orbitGuide" vector-effect="non-scaling-stroke"/></defs>':'')+
+    lanes.map((r,i)=>'<use class="orbitTrack" href="#orbitGuide" transform="scale('+r+')" opacity="'+[.4,.35,.24,.14][i]+'"/>').join('')+
     '<g class="orbitBonds"></g><path class="sunLink"/><path class="outerLink"/><path class="bestLink"/>';
-   wires.tracks=wires.querySelectorAll('use');
    wires.peers=wires.querySelector('.orbitBonds');
    wires.sun=wires.querySelector('.sunLink');
    wires.outer=wires.querySelector('.outerLink');
    wires.gold=wires.querySelector('.bestLink');
   }
-  if(wires.spread!==spread){
-   wires.spread=spread;
-   wires.tracks.forEach((guide,i)=>guide.setAttribute('transform','scale('+orbitLane(wires.lanes[i],spread)+')'));
-  }
+  if(radii.length)return;
   const points=[];
   for(let i=0;i<32;i++)points.push(orbitProject(i*Math.PI/16,1,rx,ry,projection));
   const mid=(a,b)=>((a.x+b.x)/2).toFixed(1)+' '+((a.y+b.y)/2).toFixed(1);
@@ -449,9 +450,7 @@ const myOrbit=(()=>{
  const coordinatePair=p=>p.x.toFixed(1)+' '+p.y.toFixed(1);
  function drawBonds(wires,slots,projection,rx,ry,count){
   if(wires.focusIndex!==highlight){
-   wires.tracks[wires.focusIndex]?.classList.remove('lit');
    wires.focusIndex=highlight;
-   wires.tracks[highlight]?.classList.add('lit');
    wires.classList.toggle('inspecting',highlight>=0);
    const pairs=highlight<0?bonds:orbitBonds(groups,highlight);
    wires.peers.replaceChildren();
@@ -496,6 +495,7 @@ const myOrbit=(()=>{
   const far=zoom<=.8;
   const songs=kind==='songs'&&groups.length>0;
   const unfold=songs?orbitReveal(zoom,.91,.74):0;
+  if(songs)orbitAtmosphere(sky,planets,zoom,motion);
   if(songs&&!links)loadSystems(groups.slice(0,orbitWindowSize).map((_,i)=>i));
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
   const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
@@ -520,7 +520,7 @@ const myOrbit=(()=>{
   const slots=[],desired=new Set(),mounted=new Map([...planets.querySelectorAll(':scope > button')].map(el=>[+el.dataset.point,el]));
   const origin={x:0,y:0},wires=$('orbitWires');
   let added=false;
-  if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,spread,outer);
+  if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,outer);
   const lights=motion.limited?0:motion.lightweight?2:4;
   let sunLinks='',outerLinks='';
   const expansion=orbitReveal(zoom,.76,.39);

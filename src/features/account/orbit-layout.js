@@ -17,7 +17,7 @@ function satellitePoint(plane,radius,theta){
 }
 
 // Dar más espacio a los sistemas interiores sin arrastrar los de los
-// bordes fuera de la pantalla. Las guías y las portadas usan el mismo radio.
+// bordes fuera de la pantalla.
 function orbitLane(radius,spread){
  return radius+spread*Math.max(0,1.6-radius)*2.3;
 }
@@ -67,6 +67,9 @@ function orbitArms(systems,total){
    const offset=Math.max(0,band.length/systems.size-1)/2;
    slot.angle=2*Math.PI*(i-offset)/band.length+.28+layer*.32;
    slot.jitter=layer?.065*Math.sin(2.4*i+layer):0;
+   // Selección estable de hasta seis miniaturas por franja exterior.
+   // No cambia durante el giro ni alcanza la estrella de cada canción.
+   slot.soft=layer>=3&&i%Math.ceil(band.length/6)===0;
   }
  }
  return arms;
@@ -75,4 +78,56 @@ function orbitArms(systems,total){
 function orbitReveal(zoom,start,end){
  const t=Math.max(0,Math.min(1,(start-zoom)/(start-end)));
  return t*t*(3-2*t);
+}
+
+// Una textura compartida en coordenadas normalizadas, sin bucles de
+// animación propios ni escalado por la densidad de píxeles de la pantalla.
+function orbitDust(compact,limited){
+ const sheet=document.createElement(limited?'div':'canvas');
+ sheet.className='orbitDust';
+ sheet.setAttribute('aria-hidden','true');
+ sheet.limited=limited;
+ if(limited)return sheet;
+ const side=sheet.width=sheet.height=compact?448:704;
+ const ctx=sheet.getContext('2d');
+ if(!ctx)return sheet;
+ let seed=2145;
+ const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const colors=['#b3d6ff','#d7c9ff','#ffe4b9'];
+ for(let i=0;i<(compact?1050:2100);i++){
+  const r=.06+.44*random();
+  const a=i%5*2*Math.PI/5+4.8*r+.95*(random()+random()-1);
+  const x=.5+r*Math.cos(a),y=.5+r*Math.sin(a);
+  const size=.65+random()**3*1.15;
+  ctx.globalAlpha=(.18+random()*.62)*Math.min(1,(.5-r)*10);
+  ctx.fillStyle=colors[i%3];
+  ctx.fillRect(x*side,y*side,size,size);
+ }
+ return sheet;
+}
+
+// Cada escena conserva una sola textura. El giro no modifica la capa y
+// volver a acercarse la retira del dibujo sin tener que generarla de nuevo.
+function orbitAtmosphere(sky,planets,zoom,motion){
+ const level=Math.round(16*orbitReveal(zoom,.91,.36));
+ const limited=motion.limited;
+ const focus=limited||level<5?0:level<12?1:2;
+ if(planets.focusLevel!==focus){
+  planets.focusLevel=focus;
+  planets.dataset.distance=focus;
+ }
+ if(!level){
+  if(sky.dust?.parentNode)sky.dust.remove();
+  return;
+ }
+ if(sky.dust?.limited!==limited){
+  sky.dust?.remove();
+  sky.dust=orbitDust(motion.lightweight,limited);
+ }
+ const dust=sky.dust;
+ if(!dust.parentNode)sky.prepend(dust);
+ if(dust.level!==level){
+  dust.level=level;
+  dust.style.opacity=level/16;
+ }
 }

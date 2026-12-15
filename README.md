@@ -103,7 +103,7 @@ Con la sesión iniciada, una canción también entra automáticamente al comenza
 
 También puedes marcar canciones desde el buscador. Al pasar el puntero sobre un resultado, la nota musical cambia a un corazón. En pantallas táctiles el corazón está siempre visible. Pulsa el corazón para añadir o quitar el Me gusta sin abrir la canción ni cerrar los resultados.
 
-El sol te representa. Cada canción sigue una órbita propia. Cuanto mayor sea tu puntuación personal para esa canción, más cerca girará del sol. Si varias empatan, se distribuyen en el orden de la lista. Los lazos azules conectan canciones que guardaste o marcaste con Me gusta y que comparten rasgos musicales. La vista general muestra hasta dos lazos por canción. Para destacar su órbita y ver todas sus conexiones, pasa el puntero por la portada, mantenla pulsada o enfócala con el teclado.
+El sol te representa. Cada canción sigue una órbita propia. Cuanto mayor sea tu puntuación personal para esa canción, más cerca girará del sol. Si varias empatan, se distribuyen en el orden de la lista. Los lazos azules conectan canciones que guardaste o marcaste con Me gusta y que comparten rasgos musicales. La vista general muestra hasta dos lazos por canción. Para ver todas sus conexiones, pasa el puntero por la portada, mantenla pulsada o enfócala con el teclado.
 
 **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. La cola incluye solo tus canciones.
 
@@ -111,7 +111,7 @@ En **Canciones**, las lunas giran en elipses alrededor de cada canción desde la
 
 La estrella dorada identifica la sugerencia más afín de cada grupo. Si la evidencia musical es limitada, la estrella aparece delineada. Pulsa una luna para ver la canción de origen y el porcentaje de afinidad. Puedes escucharla, marcarla con Me gusta o abrir su mapa.
 
-Aléjate o pulsa **Descubrir** para desplegar los brazos de la galaxia con hasta 120 canciones adicionales. Las estrellas siguen conectadas a sus canciones de origen por líneas doradas. En colecciones grandes la cámara prioriza hasta 24 grupos a la vez. Desplaza el mapa o enfoca otra canción para explorar otras zonas. Las pestañas Álbumes, Géneros y Artistas mantienen sus propias sugerencias.
+Aléjate o pulsa **Descubrir** para desplegar los brazos de la galaxia con hasta 120 canciones adicionales. El polvo estelar aparece poco a poco y algunas portadas lejanas se desenfocan. Las estrellas permanecen nítidas y conectadas a sus canciones de origen por líneas doradas. En colecciones grandes la cámara prioriza hasta 24 grupos a la vez. Desplaza el mapa o enfoca otra canción para explorar otras zonas. Las pestañas Álbumes, Géneros y Artistas mantienen sus propias sugerencias.
 
 Mi Órbita usa los mismos gestos y controles de cámara que los demás mapas. En el teléfono, abre **Más → Vista** para cambiar entre 2D y 3D, girar, acercar o centrar el mapa. Para desplazar el mapa, arrastra con **Girar** desactivado, desliza dos dedos en la pantalla o usa las flechas del teclado. **Descubrir** conserva el encuadre al cambiar el zoom. Toca el sol o pulsa **0** para volver al centro. Tras cinco segundos de inactividad, las portadas empiezan a girar suavemente si tienes activado el movimiento. Al salir vuelves al encuadre del mapa anterior.
 
