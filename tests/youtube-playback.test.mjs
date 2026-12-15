@@ -173,7 +173,7 @@ test('Una búsqueda fallida o un identificador malformado no cargan el reproduct
  }
 });
 
-test('La búsqueda y la API empiezan juntas y Play usa el video inicial sin otra carga',async()=>{
+test('La búsqueda y la API empiezan juntas. Un toque inicia UNSTARTED aunque ya muestre la URL',async()=>{
  let finish;
  const {api,callbacks,window,requests,players,scriptsAdded,timers,events}=setup({
   youtubeSearch:true,fetch:()=>new Promise(resolve=>finish=resolve)
@@ -189,12 +189,12 @@ test('La búsqueda y la API empiezan juntas y Play usa el video inicial sin otra
  p.getVideoUrl=()=>watch(custom);
  p.getPlayerState=()=>-1;
  p.unMute=()=>p.calls.push('sound');
- p.loadVideoById=()=>p.calls.push('load');
+ p.loadVideoById=id=>p.calls.push(['load',id]);
  p.state(3);p.state(2);p.events.onAutoplayBlocked();
  assert.deepEqual(events,[]);
  p.ready();
  api.resumeAudio();
- assert.deepEqual(p.calls,['sound','play']);
+ assert.deepEqual(p.calls,['sound',['load',custom]]);
  assert.equal(requests.length,1);assert.equal(players.length,1);
  p.state(1);api.stop();assert.equal(timers.size,0);
 });

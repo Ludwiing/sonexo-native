@@ -593,16 +593,18 @@ const youtubePlayback=(()=>{
     if(!alive()||!run.ready)return;
     clearTimeout(run.kick);clearStall(run);
     const state=playerState(run.player);
-    // Un video ya cargado puede usar el toque directamente para playVideo.
-    const restart=!run.started&&(state===-1||state==null&&(run.blocked||run.paused))&&
-     loadedId(run.player)!==id;
+    // En UNSTARTED el visor ya puede devolver la URL y mostrar la portada
+    // sin tener el video preparado. Iniciarlo en el mismo iframe y gesto.
+    const restart=!run.started&&(state===-1||state==null&&(run.blocked||run.paused));
     const audible=unmute||!run.started||run.blocked;
     run.blocked=run.paused=false;
     if(audible&&(!run.intentionalMute||unmute))soundOn(run.player);
+    if(restart&&run.player.loadVideoById){
+     try{run.player.loadVideoById(selection)}catch{run.player.playVideo()}
+    }else run.player.playVideo();
+    if(!alive()||run.blocked||run.paused)return;
     if(!run.started)buffering();
     run.monitor();
-    if(restart&&run.player.loadVideoById)run.player.loadVideoById(selection);
-    else run.player.playVideo();
     checkGesture();
    };
    // Un evento de carga o de pausa inicial no confirma reproducción.
