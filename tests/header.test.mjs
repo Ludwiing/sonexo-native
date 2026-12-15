@@ -215,6 +215,20 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal(view.timeout,null);
 });
 
+test('En móvil Mi Órbita, las pestañas y la lupa comparten curva y la selección descuenta el borde y el margen',()=>{
+ const compact=read('features/mobile/compact.css'),orbit=read('features/account/orbit.css');
+ assert.match(compact,/--nav-radius: calc\(var\(--control\) \* \.42\)/);
+ assert.match(compact,/@supports \(corner-shape: superellipse\([^)]+\)\)[^{]*\{\s*header \{ --nav-radius: calc\(var\(--control\) \/ 2\)/);
+ assert.match(compact,/--tab-radius: calc\(var\(--nav-radius\) - var\(--nav-stroke\) - var\(--tab-inset\)\)/);
+ assert.match(compact,/\.segmented,\s*header:not\(\.finding\) #mobileSearch \{[^}]*border-radius: var\(--nav-radius\)/);
+ assert.match(orbit,/#saved \{[^}]*height: var\(--control\);[^}]*border-radius: var\(--nav-radius\)/);
+ for(const selector of ['.segmented::before','.segmented button:active::after']){
+  assert.ok(compact.split(selector+' {').some((block,i)=>i&&block.split('}')[0].includes('border-radius: var(--tab-radius)')));
+ }
+ assert.match(compact,/padding: 0 var\(--tab-inset\)/);
+ assert.match(compact,/width: calc\(\(100% - 2 \* var\(--tab-inset\)\) \/ 4\)/);
+});
+
 test('Las pestañas llenan el ancho útil junto a la lupa y se alinean con el reproductor',()=>{
  const compact=read('features/mobile/compact.css');
  assert.match(compact,/--mobile-edge: max\(8px, env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
