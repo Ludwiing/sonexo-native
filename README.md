@@ -121,7 +121,7 @@ En la vista previa de la galaxia, solo **Enlace** crea una URL pública para peg
 
 ### Mi Órbita
 
-Para abrir **Mi Órbita**, pulsa el icono dorado de una persona rodeada por una órbita. En el ordenador está a la derecha del cubo **3D**. En el teléfono está a la izquierda de los tres puntos. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato.
+Para abrir **Mi Órbita**, pulsa el icono dorado de una persona rodeada por una órbita. En el ordenador tiene su propio botón circular a la izquierda del cubo **3D**. En el teléfono está a la izquierda de los tres puntos. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato.
 
 Con la sesión iniciada, una canción también entra automáticamente al comenzar la **reproducción 21**, sin marcar el corazón ni añadirla a Guardados. Las búsquedas influyen en el orden de las canciones que ya están en tu órbita. Pausar y reanudar la misma reproducción cuenta como una sola escucha.
 

@@ -122,7 +122,6 @@ header #mix, [data-music="spotify"] header #mix {
   background: #1a1b248c;
 }
 header #mix:hover, [data-music="spotify"] header #mix:hover { color: white; background: #2a2c37eb }
-header #tune { height: 40px; width: 40px }
 header #restoreAffinity, header #musicAccount.connected { color: var(--accent) }
 header #savedText, header #languageCode { display: none }
 .languagePicker { position: relative; display: grid; place-items: center }
@@ -429,12 +428,21 @@ header .barStart :is(#compare,#history),header .barEnd :is(#mix,#lucky,#musicAcc
 header .barEnd #mobileMore { display: inline-flex }
 header .barEnd .nav { margin: 0 }
 header .barEnd,header .barStart { gap: 10px }
+/* Mantener los dos círculos a la altura del grupo aunque se oculten acciones. */
+header .barEnd { --tool-size: 46px }
+header .barEnd :is(#saved,#mobileMore,.side-tools) { height: var(--tool-size) }
+header .barEnd :is(#saved,#mobileMore) {
+  width: var(--tool-size);
+  flex-basis: var(--tool-size);
+}
 header .barEnd .side-tools, header .barStart .pager {
   gap: 0; background: #181922cd; padding: 2px;
   border: 1px solid #ffffff20; border-radius: 24px;
 }
+header .barEnd .side-tools { --button-size: calc(var(--tool-size) - 6px) }
+header .barStart .pager { --button-size: 35px }
 header :is(.barStart .pager,.barEnd .side-tools) button:not(.logo) {
-  width: 35px; height: 35px; flex-basis: 35px;
+  width: var(--button-size); height: var(--button-size); flex-basis: var(--button-size);
   background: transparent; border: 0;
 }
 header .barEnd .side-tools button[aria-pressed=true] { background: var(--fill); color: white }
@@ -444,8 +452,10 @@ header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
 header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
 body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity,#tune) { display:none }
 :where(body:has(main.orbitMode)) header .segmented { background-color: #171820f2 }
-@container toolbar (max-width: 749px) {
+@container toolbar (max-width: 779px) {
   header .wordmark { display: none }
+}
+@container toolbar (max-width: 749px) {
   header .barEnd { gap: 5px }
   header .barEnd #tune { display:none }
 }

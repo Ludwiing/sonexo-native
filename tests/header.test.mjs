@@ -62,15 +62,15 @@ function menu(visualViewport,phone=false,orbit=false,locale='en'){
   env.window.matchMedia=query=>query.includes('max-width')?media:{matches:true,addEventListener(){}};
   env.document.documentElement={classList:{toggle(){}}};
   env.document.querySelector=selector=>selector==='header'?bar:$(selector);
-  for(const id of ['.bottom','.barStart','.side-tools','.nav']){
+  for(const id of ['.bottom','.barStart','.barEnd','.side-tools','.nav']){
    const parent=$(id);
    parent.prepend=parent.append=(...children)=>{
     parent.lastMove=children;
     for(const child of children)child.parentElement=parent;
    };
   }
-  $('.side-tools').prepend($('explore3d'),$('saved'));
-  $('explore3d').after=child=>{child.parentElement=$('explore3d').parentElement};
+  $('.barEnd').prepend($('saved'),$('.side-tools'),$('.nav'));
+  $('.side-tools').prepend($('explore3d'));
   $('.barStart').prepend($('home'),$('pager'));
   $('.nav').append($('mobileMore'));
   view.resize=on=>{media.matches=on;media.change()};
@@ -135,8 +135,8 @@ test('En móvil las flechas siguen al logo y Más conserva el historial sin dupl
  assert.deepEqual(shortcuts(),['history']);
  view.resize(false);
  assert.equal(pager.parentElement,$('.barStart'));
- assert.equal($('saved').parentElement,$('.side-tools'));
- assert.equal($('saved').parentElement,$('explore3d').parentElement);
+ assert.equal($('saved').parentElement,$('.barEnd'));
+ assert.equal($('explore3d').parentElement,$('.side-tools'));
  $('mobileMore').onclick();
  assert.deepEqual(shortcuts(),['saved','prev','next','history']);
  assert.match(view.content,/data-action="saved">\[myOrbit\]/);
@@ -297,6 +297,12 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  $('document').events.keydown({key:'Escape'});
  assert.equal($('headerHint').hidden,true);
  assert.equal(view.timeout,null);
+});
+
+test('Mi Órbita y Más tienen el mismo diámetro que el alto del grupo de 3D',()=>{
+ const css=read('styles/header.css');
+ assert.match(css,/\.barEnd :is\(#saved,#mobileMore,\.side-tools\) \{ height: var\(--tool-size\)/);
+ assert.match(css,/\.barEnd :is\(#saved,#mobileMore\) \{[^}]*width: var\(--tool-size\);[^}]*flex-basis: var\(--tool-size\)/);
 });
 
 test('La barra móvil separa el botón circular de Buscar de la cápsula con las cuatro vistas',()=>{

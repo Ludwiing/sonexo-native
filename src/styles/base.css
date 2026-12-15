@@ -1400,12 +1400,6 @@ main {
 }
 
 /* Ajustes y metadatos de las conexiones */
-#tune {
-  border-radius: 50%;
-  width: 43px;
-  height: 43px;
-}
-
 #tune.adjusted {
   background: #391821;
   color: var(--accent);

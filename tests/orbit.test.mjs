@@ -353,15 +353,15 @@ test('El giro plano conserva las portadas enfrentadas y no cambia su tamaño',()
  assert.equal(a.gain,1);
  assert.equal(a.depth,0);
 });
-test('Mi Órbita tiene su acceso junto a 3D y deja Guardados en Más',()=>{
+test('Mi Órbita tiene su propio botón a la izquierda del grupo de 3D y deja Guardados en Más',()=>{
  const html=read('index.html');
  assert.match(html,/<title>sonexo — /);
  assert.equal(html.match(/id="saved"/g).length,1);
  assert.match(html,/id="saved"[^>]*aria-label="Mi Órbita"[^>]*aria-controls="orbit"/);
  assert.doesNotMatch(read('features/account/orbit.js'),/orbitSaved/);
  assert.doesNotMatch(html,/id="orbitHome"/);
- const tools=html.match(/<div class="barEnd">\s*<div class="side-tools">([^]*?)<\/div>/)[1];
- assert.match(tools,/id="explore3d"[^>]*><i data-ic="cube"><\/i><\/button>\s*<button [^>]*id="saved"[^>]*data-ic="myOrbit"/);
+ assert.match(html,/<div class="barEnd">\s*<button class="icon" id="saved"[^>]*data-ic="myOrbit"><\/button>\s*<div class="side-tools">/);
+ assert.match(html,/<div class="side-tools">\s*<button\s+[^>]*id="explore3d"[^>]*><i data-ic="cube">/);
  assert.match(read('shared/icons.js'),/myOrbit:\s*'<circle[^']*<path[^']*<circle/);
 });
 

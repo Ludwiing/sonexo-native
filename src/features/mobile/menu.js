@@ -50,7 +50,7 @@ const phoneTabs=window.matchMedia?.('(max-width: 680px), (pointer: coarse) and (
 if(phoneTabs){
  const touch=window.matchMedia('(any-pointer: coarse), (pointer: coarse)');
  const home=$('home'),pager=$('pager'),savedButton=$('saved'),more=$('mobileMore');
- const start=home.parentElement,nav=more.parentElement;
+ const start=home.parentElement,end=savedButton.parentElement,nav=more.parentElement;
  const row=document.querySelector('.bottom');
  function arrangeToolbar(){
   const phone=phoneTabs.matches;
@@ -61,7 +61,7 @@ if(phoneTabs){
    row.append(savedButton,more);
   }else{
    start.prepend(home,pager);
-   $('explore3d').after(savedButton);
+   end.prepend(savedButton);
    nav.append(more);
   }
  }
