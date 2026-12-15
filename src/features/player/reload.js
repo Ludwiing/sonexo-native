@@ -21,7 +21,10 @@ const playbackReload=(()=>{
    const state={path:path(),profile:profile(),data,song,source,fraction:playbackFraction,
     loop:loopOn&&root.id===currentSample.id,
     chart:topSong&&(root.id===topSong.id||currentSample.id===topSong.id)?chartKey(topChart):undefined};
-   if(state.loop)state.visited=[...loopVisited];
+   if(state.loop){
+    state.visited=[...loopVisited];
+    if(queuedNext)state.next=galaxies.encodeTrack(queuedNext);
+   }
    sessionStorage.setItem(key,JSON.stringify(state));
   }catch{} // El almacenamiento privado puede no estar disponible.
  }
@@ -46,10 +49,12 @@ const playbackReload=(()=>{
    const track=galaxies.decodeTrack(state.song);
    const fraction=Number.isFinite(state.fraction)&&state.fraction>0&&state.fraction<1?state.fraction:0;
    const visited=Array.isArray(state.visited)?state.visited.filter(k=>typeof k==='string'):[];
-   return {track,fraction,source:state.source,visited,loop:state.loop===true&&track.id===cur.id};
+   const loop=state.loop===true&&track.id===cur.id;
+   const next=loop&&galaxies.validTrack(state.next)?galaxies.decodeTrack(state.next):null;
+   return {track,fraction,source:state.source,visited,loop,next};
   }catch{}
  }
- async function resume({track,fraction,source,loop,visited=[]}){
+ async function resume({track,fraction,source,loop,visited=[],next}){
   const initial=renderId,request=sampleRequest;
   if(pendingService)await pendingService;
   if(initial!==renderId||request!==sampleRequest||currentSample)return;
@@ -60,6 +65,7 @@ const playbackReload=(()=>{
   queue=[track];queueId=loop?'loop':track.id;
   if(loop){
    loopOn=true;loopSeed=track;
+   if(next?.id&&next.id!==track.id)queuedNext=next;
    for(const key of visited)loopVisited.add(key);
    loopVisited.add(keyOf(track));
   }

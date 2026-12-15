@@ -299,10 +299,10 @@ test('En horizontal la navegación y el buscador ocupan ambas columnas incluso c
  assert.match(header,/header\.finding #searchZone \{ max-width: none \}/);
 });
 
-test('La app instalada compacta solo el margen inferior en vertical y el buscador sigue la misma barra',()=>{
+test('La navegación y el buscador respetan toda la franja del gesto de inicio también en la app instalada',()=>{
  const css=read('styles/header.css'),search=read('features/search/network-search.css');
  assert.match(css,/--nav-bottom: env\(safe-area-inset-bottom, 0px\)/);
- assert.match(css,/@media \(display-mode: standalone\) and \(max-width: 680px\) and \(orientation: portrait\) \{\s*header \{ --nav-bottom: min\(12px, env\(safe-area-inset-bottom, 0px\)\)/);
+ assert.doesNotMatch(css,/--nav-bottom:\s*min\(/);
  assert.match(css,/height: calc\(var\(--height\) \+ var\(--nav-bottom\)\);\s*padding-block: 0 var\(--nav-bottom\)/);
  assert.match(css,/header\.finding \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
  assert.match(search,/min\(var\(--keyboard, 0px\), var\(--nav-bottom\)\)/);

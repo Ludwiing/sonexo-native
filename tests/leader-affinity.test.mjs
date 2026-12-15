@@ -10,8 +10,8 @@ function setup(mobile=false){
  const view={},buttons={affinityDetail:{querySelector:()=>({focus(){}})}},visits=[],SEED=JSON.parse(read('data/catalog.json'));
  const env={SEED,matchMedia:()=>({matches:false}),phoneTabs:{matches:mobile},$:id=>buttons[id]??={},
   ic:()=>'',sampleButton:()=>'',picture:()=>'',cap:s=>s,esc:s=>s,
-  go:(...args)=>visits.push(args),loadArt(){},syncPlayer(){},
-  panel:{querySelector:()=>buttons.sample??={},querySelectorAll:()=>view.options},
+  go:(...args)=>visits.push(args),loadArt(){},syncPlayer(){},canQueueNext:()=>false,
+  panel:{querySelector:s=>s==='.sample'?(buttons.sample??={}):null,querySelectorAll:()=>view.options},
   showPanel(title,icon,body){
    view.title=title;view.body=body;
    view.options=Array.from(body.matchAll(/data-alternative="(\d+)"[^>]*>(.*?)<\/button>/g),
@@ -24,8 +24,8 @@ function setup(mobile=false){
   cur=root;graph={root,records,leader:0,...options.graph};active=options.active||records;
   mode=options.mode||'style';trail=[options.step||{}];loopOn=!!graph.guided;topMatch();
  }
- function phone(root,rows,h){
-  const net=chartRoot(phoneGeometry(390,h,rows.length),root,rows,390,h);
+ function phone(root,rows,h,queuedId){
+  const net=chartRoot(phoneGeometry(390,h,rows.length),root,rows,390,h,queuedId);
   initLayers(net);
   return net;
  }
@@ -36,6 +36,16 @@ function setup(mobile=false){
 }
 const direct=m=>({...m,parent:-1,depth:0});
 const byScore=(a,b)=>b.score-a.score;
+
+test('La ficha distingue el destino elegido de la mayor afinidad',()=>{
+ const {song,related,open,view}=setup();
+ const root=song('MERCURIO'),rows=related(root).map(direct).sort(byScore);
+ open(root,rows,{graph:{guided:true,manualNext:true,leader:rows.length-1}});
+ assert.equal(view.title,'Siguiente en cola');
+ assert.match(view.body,/Affinity Loop seguirá desde ella/);
+ assert.doesNotMatch(view.body,/mejor conexión disponible|estrella indica la mayor afinidad/);
+ assert(view.options.some(row=>row.html.includes(rows[0].v.title)));
+});
 
 test('MERCURIO muestra Cosa Guapa al 73 % y explica la estrella de contorno',()=>{
  const {song,related,phone,open,view,buttons,visits,locale,qualifies}=setup();
@@ -96,6 +106,15 @@ test('El mapa móvil puntúa todas las sugerencias antes de elegir dos o cuatro 
    for(const [i,row] of rows.entries())if(row.origin||row.planned)assert.equal(records[i].v,row.v);
   }
  }
+});
+
+test('Cuando el reproductor reduce el mapa se conservan el origen y la canción en cola',()=>{
+ const {song,related,phone}=setup();
+ const root=song('Yellow'),rows=related(root).map(direct),chosen=rows.at(-1).v;
+ rows[0].origin=true;
+ const {records}=phone(root,rows,230,chosen.id);
+ assert.deepEqual(records.map(row=>row.v),[rows[0].v,chosen]);
+ assert.equal(rows.at(-1).v,chosen);
 });
 
 test('El detalle mantiene los motivos, muestra el porcentaje real y ordena las cinco siguientes opciones',()=>{

@@ -91,7 +91,7 @@ const syncMapGestures=(()=>{
   describeBranch(i,node.querySelector('.coverlink'),true);
  }
  window.addEventListener('pointerdown',ev=>{
-  if(touchBranch&&!stage.contains(ev.target))dismissBranch();
+  if(touchBranch&&!stage.contains(ev.target)&&!$('trace').contains(ev.target))dismissBranch();
  },true);
  window.addEventListener('pointerover',ev=>{
   if(ev.pointerType==='mouse')dismissBranch();
@@ -203,6 +203,9 @@ const syncMapGestures=(()=>{
   // En Girar, distinguir una pulsación de un arrastre sobre la portada
   // con el mismo umbral de 6 px para el puntero y el dedo.
   const song=touch&&cover?.t&&+node.dataset.i>=0&&!graph.records[+node.dataset.i].number?node:null;
+  // Una pista numerada conserva el toque para abrirla. Mantener pulsado
+  // permite consultar su ficha y encolarla también en el mapa del álbum.
+  const track=touch&&node&&graph.records[+node.dataset.i]?.number&&canQueueNext(graph.records[+node.dataset.i].v);
   const confirm=song&&song===touchBranch&&!$('trace').hidden;
   if(!confirm){
    dismissBranch();
@@ -215,11 +218,11 @@ const syncMapGestures=(()=>{
    ev.preventDefault();twist=0;startDrag();return;
   }
   if(song){cancelClick();ev.preventDefault()}
-  if(node&&!mouse&&(!spin||song)&&+node.dataset.i>=0){
+  if(node&&!mouse&&(!spin||song||track)&&+node.dataset.i>=0){
    held=setTimeout(()=>{
     if(!node.isConnected)return;
     cancelClick();blockedUntil=Infinity;
-    if(song){previewBranch(song);return}
+    if(song||track){previewBranch(node);return}
     const i=+node.dataset.i;
     lightPath(i);describeBranch(i,node.querySelector('button'));
    },420);
@@ -363,10 +366,15 @@ const mapSizeObserver=new ResizeObserver(()=>{
  // El video acoplado y los reproductores integrados se superponen al mapa.
  // En móvil la cuadrícula ya reserva su altura. Mantener la misma posición
  // relativa de la estrella en la parte visible sin tocar el zoom ni el giro.
- const dock=$('transportDock');
+ const dock=$('transportDock'),video=$('youtubeDock');
+ // Al separar el visor, WebKit puede conservar la altura de la barra.
+ // La posición y el tamaño de una ventana libre no cambian el área del mapa.
+ const docked=!video.hidden&&!video.classList.contains('detached')&&!video.classList.contains('floating')&&
+  dock.offsetHeight&&$('youtubeFrame').querySelector('iframe');
  const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
- const bar=dock.offsetHeight?dock:embedded?$('player'):null;
+ const bar=docked?dock:embedded?$('player'):null;
  const overlap=bar&&graph?limit(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top,0,h):0;
+ stage.classList.toggle('playerOverlap',overlap>0);
  stage.classList.toggle('compactFocus',overlap>0&&h-overlap<380);
  stage.classList.toggle('tinyFocus',overlap>0&&h-overlap<210);
  if(overlap)stage.style.setProperty('--player-shift',-Math.round(overlap*graph.center.y/h)+'px');

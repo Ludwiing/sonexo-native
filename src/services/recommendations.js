@@ -13,13 +13,13 @@ async function neighbors(v,dead){
  const url='https://labs.api.listenbrainz.org/similar-recordings/json?'+new URLSearchParams({algorithm:algo,recording_mbids:id});
  const rows=await cached(url,()=>jsonGet(url,9500));
  if(!Array.isArray(rows)||dead())return [];
- const found=[],seen=new Set([clean(v.artist)]),recordings=new Set([keyOf(v)]);
+ const found=[],seen=new Set([clean(v.artist)]),recordings=new Set([id]),titles=new Set([affinityKey(v)]);
  // Cuando faltan puntuaciones se conserva el orden que entregó ListenBrainz.
  for(const r of rows.slice().sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0))){
   const name=r.artist_credit_name, t=r.recording_name;
   if(!name||!t||!uuid(r.recording_mbid)||!r.release_name||!uuid(r.release_mbid)||seen.has(clean(name)))continue;
-  const key=recordingKey({artist:name,title:t,t});
-  if(recordings.has(key))continue;
+  const key=affinityKey({artist:name,t});
+  if(recordings.has(r.recording_mbid)||titles.has(key))continue;
   if(r.reference_mbid&&id!==r.reference_mbid)continue;
   const cover=uuid(r.caa_release_mbid)&&r.caa_id?'https://coverartarchive.org/release/'+r.caa_release_mbid+'/'+r.caa_id+'-250.jpg':'';
   const a=albumFromMB({artist:name,title:r.release_name,release:r.release_mbid,cover,origin:'lb'});
@@ -28,7 +28,7 @@ async function neighbors(v,dead){
   (a.ids||={})[clean(t)]=r.recording_mbid;
   const candidate=item(a,t);
   if(!allowsSong(v,candidate))continue;
-  recordings.add(key);
+  recordings.add(r.recording_mbid);titles.add(key);
   found.push({v:candidate,score:Number(r.score)||0,reasons:['escuchas en común','ListenBrainz']});seen.add(clean(name));if(found.length===12)break;
  }
  if(!found.some(m=>m.score>0))found.forEach((m,i)=>m.score=found.length-i);

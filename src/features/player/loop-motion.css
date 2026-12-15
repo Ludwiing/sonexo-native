@@ -1,3 +1,22 @@
+/* El título completo también está en el botón Siguiente del reproductor. */
+#queuedNext {
+  grid-area: 5 / 2;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 4px 10px;
+  background: #ffcc6017;
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 12px;
+}
+#queuedNext:is(:hover,:focus-visible) { background: #ffcc6030 }
+#queuedNext i { display: flex }
+#queuedNext .ic { width: 14px; height: 14px }
+#queuedTitle { flex: 1; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+
 /* La portada entrante conserva su botón y todas las conexiones del mapa. */
 #plane .node.loopIncoming {
   will-change: translate;

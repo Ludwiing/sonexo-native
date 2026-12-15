@@ -2,19 +2,19 @@
 // pistas individuales para poder descubrir más de una canción de cada álbum.
 function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  if(!seed?.t||!(limit>0))return [];
- const excluded=new Set([keyOf(seed)]),visible=new Set(),candidates=new Map();
+ const excluded=new Set([affinityKey(seed)]),visible=new Map(),candidates=new Map();
  for(const row of current){
-  const key=keyOf(row.v);
+  const key=affinityKey(row.v);
   if(row.origin)excluded.add(key);
-  else visible.add(key);
+  else visible.set(key,keyOf(row.v));
  }
  function consider(v){
   if(!v?.t||/^(intro|skit|outro)\b/i.test(v.t)||v.a.id===seed.a.id)return;
-  const key=keyOf(v);
-  if(excluded.has(key)||!allowsSong(seed,v))return;
+  const title=affinityKey(v);
+  if(excluded.has(title)||!allowsSong(seed,v))return;
   const score=linkedScore(seed,v);
-  if(score>0&&score>(candidates.get(key)?.score??0))
-   candidates.set(key,{v,key,score,artist:clean(v.artist)});
+  if(score>0&&score>(candidates.get(title)?.score??0))
+   candidates.set(title,{v,key:keyOf(v),title,score,artist:clean(v.artist)});
  }
  // Las filas externas aportan grabaciones, no puntuaciones de otra escala.
  for(const row of extra)consider(row.v);
@@ -32,7 +32,7 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  for(let i=albums.length-1;i>=SEED.length&&budget>0;i--)budget-=1+scan(albums[i],budget);
 
  const strongest=(a,b)=>b.score-a.score;
- const choices=[...candidates.values()].filter(c=>!visible.has(c.key)).sort(strongest);
+ const choices=[...candidates.values()].filter(c=>!visible.has(c.title)).sort(strongest);
  if(!choices.length)return [];
  // La referencia es el último puesto de la primera tanda, no una única
  // coincidencia excepcional. Mantener la mezcla entre vecinos comparables.
@@ -62,8 +62,8 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  }
  // Si solo hay unas pocas alternativas, conservar parte de la vista evita
  // dejar una sola rama en el mapa. El origen se añade fuera de esta función.
- if(selected.length<limit)pick([...candidates.values()].filter(c=>visible.has(c.key)));
- for(const key of visible)seen.add(key);
+ if(selected.length<limit)pick([...candidates.values()].filter(c=>visible.has(c.title)));
+ for(const key of visible.values())seen.add(key);
  for(const c of selected)seen.add(c.key);
  return selected.sort(strongest).map(c=>match(seed,c.v));
 }

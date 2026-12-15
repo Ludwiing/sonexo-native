@@ -274,24 +274,27 @@
   }
   #playerTools {
     position: relative;
-    justify-content: center;
-    flex-wrap: nowrap;
-    /* El espacio sobrante separa los botones sin estirar el círculo activo. */
-    --action-size: min(42px, 16cqi);
-    --action-gap: clamp(0px, (100cqi - 6 * var(--action-size)) / 6, 18px);
-    gap: var(--action-gap);
+    /* Las columnas se ajustan al espacio real al sustituir la portada.
+       WebKit puede conservar el ancho anterior al calcularlo con cqi. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0,1fr);
+    justify-items: center;
+    gap: 0;
+    max-width: 360px;
+    margin-inline: auto;
   }
   #player #playerTools #sourcePicker, #player #playerTools #songActions .icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 var(--action-size);
-    width: var(--action-size);
-    max-width: none;
-    height: var(--action-size);
+    width: 100%;
+    max-width: 42px;
+    height: auto;
+    aspect-ratio: 1;
     border-radius: 50%;
   }
-  #playerTools #songActions { flex: 0 0 auto; gap: var(--action-gap); max-width: none }
+  #playerTools #songActions { display: contents }
   #playerTools #sourcePicker { background: transparent; border: none }
   #playerTools #sourcePicker[aria-expanded=true] { background: #ffffff18 }
   #sourcePicker .ic { width: 22px; height: 22px }
@@ -370,7 +373,7 @@
   #player.withSong #playerMain #listenMore { max-width: 42px; padding: 2px }
   #player.withSong #playerMain #storeLink { width: 26px }
   #player.servicesOnly:not(.withSong) { width: 56px; padding: 1px 5px }
-  #player.servicesOnly:not(.withSong) #sourcePicker { --action-size: 44px }
+  #player.servicesOnly:not(.withSong) #sourcePicker { width: 44px; max-width: none; height: 44px }
   #player.servicesOnly:not(.withSong) #musicServices { width: min(220px, 90vw) }
   #player.servicesOnly.withSong #playerMain { flex-wrap: nowrap; gap: 8px }
   #player.servicesOnly.withSong :is(#volumeButton,#closeAudio,#seek) { display: none }

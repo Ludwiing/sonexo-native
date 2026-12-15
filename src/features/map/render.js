@@ -82,20 +82,52 @@ function branchPosition(rect,area,width,height,controls=[]){
  }
  return valid[0]||[x,limit(top>area.height/2?choices[0][1]:choices[1][1],pad,area.height-height-pad)];
 }
+function queueNextButton(v){
+ if(!canQueueNext(v))return '';
+ const remove=queuedNext?.id===v.id;
+ const label=remove?tr('Quitar de la cola','Remove from queue'):
+  loopOn?tr('Siguiente en cola','Play next'):tr('Siguiente en Affinity Loop','Play next in Affinity Loop');
+ return '<button type="button" class="queueSong" aria-label="'+esc(label+' · '+v.title+' · '+v.artist)+'">'+
+  ic(remove?'x':'mix')+label+'</button>';
+}
+// El ratón puede atravesar el espacio entre una portada y su ficha.
+let traceTimer;
+function leaveTrace(){
+ const trace=$('trace');
+ if(!trace.classList.contains('withQueue')){trace.hidden=true;return}
+ clearTimeout(traceTimer);
+ traceTimer=setTimeout(()=>{trace.hidden=true},350);
+}
 function describeBranch(i,btn,touch=false){
  const p=graph.records[i],trace=$('trace');
  const {affinity,album,context,reference}=branchDetails(graph,i);
  const hint=touch&&(!graph.atlas||graph.artistTree)?tr('Toca otra vez para centrar la canción','Tap again to center this song'):'';
+ const action=queueNextButton(p.v);
+ clearTimeout(traceTimer);
+ trace.classList.toggle('withQueue',!!action);
+ trace.setAttribute('aria-hidden',String(!action));
  trace.classList.toggle('bestTrace',graph.leader===i);
  trace.innerHTML='<strong>'+esc(p.v.title)+'</strong><span>'+esc(p.v.artist)+'</span>'+
   (album?'<span>'+esc(album)+'</span>':'')+'<small><b>'+esc(reference||affinity)+'</b>'+
   (reference?'<span>'+esc(affinity)+tr(' en esta rama',' on this branch')+'</span>':'')+
-  (context?'<span>'+esc(context)+'</span>':'')+(hint?'<span>'+hint+'</span>':'')+'</small>';
- btn.setAttribute('aria-description',[album,reference,affinity,context].filter(Boolean).join(' · '));
+  (context?'<span>'+esc(context)+'</span>':'')+(hint?'<span>'+hint+'</span>':'')+'</small>'+action;
+ const shortcut=action&&!touch?tr('Mayús + Intro para cambiar la cola','Shift + Enter to edit the queue'):'';
+ btn.setAttribute('aria-description',[album,reference,affinity,context,shortcut].filter(Boolean).join(' · '));
+ if(action){
+  const button=trace.querySelector('.queueSong');
+  button.onclick=()=>{
+   if(!btn.isConnected||graph.records[i]!==p)return;
+   cancelClick();trace.hidden=true;
+   p.el?.classList.remove('on');lightPath(-1);
+   toggleQueuedNext(p.v);
+  };
+  trace.onpointerenter=()=>clearTimeout(traceTimer);
+  trace.onpointerleave=e=>{if(e.pointerType==='mouse')trace.hidden=true};
+ }
  trace.hidden=false;
  const area=app.getBoundingClientRect(),controls=[...(graph.controls||[])];
- if(touch){
-  $('live').textContent=[p.v.title,p.v.artist,album,reference,affinity,context,hint].filter(Boolean).join('. ');
+ if(touch)$('live').textContent=[p.v.title,p.v.artist,album,reference,affinity,context,hint].filter(Boolean).join('. ');
+ if(touch||action){
   for(const el of [app.querySelector('.focus-actions'),$('player'),$('youtubeDock')]){
    if(!el||el.hidden)continue;
    const r=el.getBoundingClientRect();
@@ -109,11 +141,11 @@ function describeBranch(i,btn,touch=false){
   trace.style.left=x+'px';trace.style.top=y+'px';
  }
  place(area);
- graph.followTrace=touch?null:()=>{
+ graph.followTrace=touch&&!action?null:()=>{
   if(!btn.isConnected){
    trace.hidden=true;graph.followTrace=null;return;
   }
-  place(app.getBoundingClientRect());
+  if(!touch&&(!action||btn.matches(':hover,:focus-visible')))place(app.getBoundingClientRect());
  };
 }
 function addBranch(depth,indices,animate=true){
@@ -159,15 +191,19 @@ function addBranch(depth,indices,animate=true){
    node.classList.toggle('on',on);
    lightPath(on?+node.dataset.i:-1);
    if(on)describeBranch(+node.dataset.i,btn);
-   else $('trace').hidden=true;
+   else leaveTrace();
   };
   node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)highlight(true)};
   // El dedo sale del nodo al levantarse, incluso tras una pulsación válida.
   node.onpointerleave=e=>{if(e.pointerType!=='touch')highlight(false)};
   btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(true)};
-  btn.onblur=()=>highlight(false);
+  btn.onblur=e=>{if(!$('trace').contains(e.relatedTarget))highlight(false)};
   btn.onkeydown=e=>{
-   if(e.key==='Escape'&&!$('trace').hidden){e.stopPropagation();highlight(false)}
+   if(e.key==='Escape'&&!$('trace').hidden){e.stopPropagation();highlight(false);$('trace').hidden=true}
+   if(e.shiftKey&&e.key==='Enter'&&canQueueNext(record.v)){
+    e.preventDefault();cancelClick();highlight(false);$('trace').hidden=true;
+    if(!e.repeat)toggleQueuedNext(record.v);
+   }
   };
  }
 }
@@ -225,20 +261,20 @@ function overviewLabels(level,first,depth){
 }
 // La estrella siempre responde a la referencia elegida. Si la primera
 // capa ya no está montada, conservar una miniatura junto al centro.
-function showLeader(depth){
+function showLeader(depth,force=false){
  const guided=graph.loopIndex!==undefined&&!graph.atlas;
+ const manual=guided&&graph.manualNext;
  const next=graph.records[graph.loopIndex];
- // El bucle marca el destino real, incluso si solo hay una coincidencia
- // relativa. Nunca presentar como próxima una pista agotada o de origen.
- const i=guided?(next&&!next.origin&&(qualifies(next)||directSongMatch(next))?graph.loopIndex:-1)
+ // Una elección explícita puede ser el origen u otra rama ya escuchada.
+ const i=manual?graph.loopIndex:guided?(next&&!next.origin&&(qualifies(next)||directSongMatch(next))?graph.loopIndex:-1)
   :(graph.leaders[graph.artistTree&&depth?1:0]??-1);
  const p=graph.records[i],old=graph.records[graph.leader];
  const badge=$('bestMatch');
  const pin=graph.centerEl?.querySelector?.('.bestPin');
- if(pin&&old===p&&!p?.el&&graph.guided===guided)return;
+ if(!force&&pin&&old===p&&!p?.el&&graph.guided===guided)return;
  pin?.remove();
  if(old?.el?.classList.contains("best")){
-  if(old===p&&graph.guided===guided)return;
+  if(!force&&old===p&&graph.guided===guided)return;
   old.el.classList.remove('best');
   old.el.querySelector('.winner')?.remove();
   const btn=old.el.querySelector('.coverlink');
@@ -247,13 +283,13 @@ function showLeader(depth){
  $('wires').querySelector('.wire.best')?.classList.remove('best');
  graph.guided=guided;graph.leader=i;
  badge.hidden=!p;
- const relative=!!p&&!qualifies(p);
+ const relative=!!p&&!manual&&!qualifies(p);
  badge.classList?.toggle('relativeMatch',relative);
  if(!p){
   if(typeof watchLeader==='function')watchLeader(null);
   return;
  }
- const label=guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):
+ const label=manual?tr('Siguiente en cola','Up next'):guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):
   relative?tr('Mayor afinidad disponible','Best available match'):tr('Mayor afinidad','Best match');
  const star='<span aria-hidden="true" class="winner'+(relative?' relativeMatch':'')+'">'+ic('star')+'</span>';
  if(p.el){
@@ -270,11 +306,11 @@ function showLeader(depth){
   b.setAttribute('aria-label',label+' · '+p.v.title);
   b.onclick=()=>{ $('trace').hidden=true;topMatch() };
   b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)describeBranch(i,b)};
-  b.onpointerleave=b.onblur=()=>{$('trace').hidden=true};
+  b.onpointerleave=b.onblur=leaveTrace;
   b.onfocus=()=>{if(b.matches(':focus-visible'))describeBranch(i,b)};
   graph.centerEl.append(b);loadArt(b);
  }
- if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
+ if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=manual?label:guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
  if(typeof watchLeader==='function')watchLeader(graph.root?.t&&p.v.t?p.el:null);
@@ -368,6 +404,9 @@ function showBranches(continuous=false,automatic=false){
    }
   }
   visibleDepth=depth;
+  if(graph.manualNext&&graph.loopIndex===-1&&queuedNext){
+   graph.loopIndex=graph.records.findIndex(p=>p.v.id===queuedNext.id);
+  }
   showLeader(depth);
   if(quickMap){
    graph.deferredMotion=true;
@@ -458,7 +497,8 @@ function draw(animate=true,depth=-1,stored=null){
   suggestionCache??=songBranches(active,cur.a);
   graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
  }else{
-  g=geometry(w,h,active.length);graph=chartRoot(g,cur,active,w,h);
+  g=geometry(w,h,active.length);
+  graph=chartRoot(g,cur,active,w,h,cur.id===currentSample?.id?queuedNext?.id:null);
  }
  graph.g=g;visibleDepth=-1;
  if(carryOrbit)graph.carryOrbit=true;

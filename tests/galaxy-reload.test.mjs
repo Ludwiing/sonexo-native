@@ -28,11 +28,12 @@ function setup(storage=new Map(),type='reload',user=''){
   visits
  };
  const api=spanishModule(...Object.keys(env),`
- let cur=item(byId.get('a'),'Luz'),currentSample=null,streaming=null,queue=[],queueId,loopOn=false,loopSeed;
+ let cur=item(byId.get('a'),'Luz'),currentSample=null,streaming=null,queue=[],queueId,loopOn=false,loopSeed,queuedNext;
  function go(v,p,start,d,via,reset,edges){cur=v;visits.push({v,edges})}
  `+code+`
  return {galaxies,...playbackReload,get queue(){return queue},
   mode:(v,provider,loop=false)=>{currentSample=v;streaming=provider;loopOn=loop},
+  get next(){return queuedNext},set next(song){queuedNext=song},
   get loop(){return loopOn}};`)(...Object.values(env));
  return {...env,visits,plays,saves,events,api};
 }
@@ -84,10 +85,12 @@ test('Pausar, detener, cambiar de perfil o abrir un enlace nuevo conserva el ini
 test('El bucle activo se conserva y datos de sesión dañados no impiden el arranque',async()=>{
  const storage=new Map(),first=setup(storage);
  first.loopVisited.add(sea.id);
+ first.api.next=sun;
  first.api.mode(light,first.youtubePlayback,true);first.events.pagehide();
  const next=setup(storage);
  await next.api.resume(next.api.restore());
  assert(next.api.loop);
+ assert.deepEqual(next.api.next,sun);
  assert.deepEqual([...next.loopVisited],[sea.id,light.id]);
  storage.set('sonexo.reload.v1','{');
  assert.equal(setup(storage).api.restore(),undefined);

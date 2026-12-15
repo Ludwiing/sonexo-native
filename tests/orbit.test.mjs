@@ -150,6 +150,50 @@ test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afini
   assert.ok(extra.every(row=>groups[row.parent]===row.from));
  }
 });
+test('Las lunas conservan el índice del corazón aunque haya canciones más escuchadas',()=>{
+ const profile={};
+ applyOrbit(profile,event(0));
+ for(let i=1;i<=8;i++)for(let n=0;n<10;n++)applyOrbit(profile,event(i,'play'));
+ const ranked=orbitRanking(profile.orbit,[songs[9]]);
+ const groups=env.orbitGroups('songs',ranked);
+ assert.equal(groups[8].liked,true);
+ const moons=env.orbitDiscover('songs',groups);
+ assert.ok(moons.length>0);
+ for(const row of moons){
+  assert.equal(row.parent,8);
+  assert.equal(row.from,groups[8]);
+  assert.ok(!groups.some(g=>keyOf(g.v)===row.key));
+  assert.ok(env.related(row.from.v,14).some(c=>c.v===row.v&&c.linked));
+ }
+ assert.equal(ranked.length,10);
+});
+test('Descubrir reparte las lunas entre corazones y sigue disponible sin Me gusta',()=>{
+ const profile={};
+ for(const i of [0,1,2,3,4])applyOrbit(profile,event(i));
+ const groups=env.orbitGroups('songs',orbitRanking(profile.orbit));
+ for(const cap of [4,8]){
+  const moons=env.orbitDiscover('songs',groups,cap);
+  assert.equal(moons.length,cap);
+  assert.equal(new Set(moons.map(r=>r.key)).size,cap);
+  assert.equal(new Set(moons.map(r=>r.parent)).size,Math.min(cap,groups.length));
+ }
+ const saved=env.orbitGroups('songs',orbitRanking([],[songs[0],songs[4]]));
+ const extra=env.orbitDiscover('songs',saved);
+ assert.ok(extra.length>0);
+ assert.ok(extra.every(row=>!row.from.liked&&row.from===saved[row.parent]));
+});
+test('Dar Me gusta a una luna la incorpora una sola vez sin sumar búsquedas ni escuchas',()=>{
+ const profile={};
+ applyOrbit(profile,event(0));
+ const planets=()=>env.orbitGroups('songs',orbitRanking(profile.orbit));
+ const [moon]=env.orbitDiscover('songs',planets());
+ assert.ok(applyOrbit(profile,{id:randomUUID(),kind:'like',liked:true,key:keyOf(moon.v),track:galaxies.encodeTrack(moon.v)}));
+ const groups=planets();
+ assert.equal(groups.length,2);
+ const [song]=groups.filter(g=>g.key===moon.key);
+ assert.deepEqual([song.liked,song.searches,song.plays],[true,0,0]);
+ assert.ok(env.orbitDiscover('songs',groups).every(row=>row.key!==moon.key));
+});
 test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
  const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,yaw,pitch);
  const front=project(0,.8),back=project(Math.PI,.8);

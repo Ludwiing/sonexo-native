@@ -116,21 +116,31 @@ function orbitGroups(kind,ranked,bookmarks=[]){
 }
 
 function orbitDiscover(kind,groups,cap=8){
- const seen=new Set(groups.map(r=>r.key)),extra=[];
+ const seen=new Set(),extra=[];
  const entities=kind==='genres'||kind==='artists';
  const net=entities&&musicNetwork(kind);
- for(const [parent,g] of groups.slice(0,8).entries()){
+ // Con corazones, las sugerencias nacen de esas canciones. Conservar los
+ // índices del mapa aunque una pista muy escuchada preceda a un Me gusta.
+ const likes=kind==='songs'&&groups.some(g=>g.liked),sources=[];
+ for(const [parent,g] of groups.entries()){
+  seen.add(g.key);
+  if(kind==='songs')seen.add(keyOf(g.v));
+  if(sources.length<8&&(!likes||g.liked))sources.push(parent);
+ }
+ for(const [i,parent] of sources.entries()){
+  const g=groups[parent];
   const choices=entities?net.neighbors(g.entity):related(g.v,14);
+  const quota=likes?Math.ceil((cap-extra.length)/(sources.length-i)):Math.ceil(cap/sources.length);
   let count=0;
   for(const choice of choices){
    const {node,v}=choice;
    if(!node&&(!choice.linked||!!v.t!==(kind==='songs')))continue;
    const key=node?node.key:keyOf(v);
-   if(seen.has(key)||kind==='songs'&&groups.some(r=>keyOf(r.v)===key))continue;
+   if(seen.has(key))continue;
    seen.add(key);
    extra.push({key,kind,entity:node,v:node?node.tracks[0]:v,name:node?node.name:v.title,from:g,parent});
    if(extra.length>=cap)return extra;
-   if(++count>=Math.ceil(cap/Math.min(groups.length,8)))break;
+   if(++count>=quota)break;
   }
  }
  return extra;

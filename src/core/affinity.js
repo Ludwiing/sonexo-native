@@ -63,11 +63,17 @@ function genreProfile(a){
 function genreCompatible(v,w){
  return weights.genre<70||!v?.a||!w?.a||genreProfile(v.a)===genreProfile(w.a);
 }
+// El catálogo de Apple y el árbol de géneros usan nombres distintos
+// para la misma familia. Conservar la etiqueta original en la ficha.
+function affinityGenre(label){
+ const key=clean(label);
+ return key==='urbano latino'||key==='latin urban'?'musica urbana':key;
+}
 function traits(v){
  if(v.features)return v.features;
- const genre=musicalGenres(v.a).map(clean);
+ const genre=unique(musicalGenres(v.a).map(affinityGenre));
  const themes=lyricalThemes(v.a,v.t);
- const tags=v.a.tags.filter(t=>t&&t!=='otros'&&!genre.includes(clean(t)));
+ const tags=v.a.tags.filter(t=>t&&t!=='otros'&&!genre.includes(affinityGenre(t)));
  return v.features={genre,themes,tags,who:clean(v.artist)};
 }
 function dice(a,b,common){
@@ -90,7 +96,7 @@ function linkedScore(v,w){
  return evaluateMatch(v,w,false,null,true);
 }
 function evaluateMatch(v,w,details,words,scoreOnly){
- if(!details&&v.t&&w.t&&keyOf(v)===keyOf(w))return scoreOnly?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
+ if(!details&&v.t&&w.t&&affinityKey(v)===affinityKey(w))return scoreOnly?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
  const a=traits(v),b=traits(w),same=a.who===b.who;
  const tags=scoreOnly?null:[],specific=scoreOnly?null:[];
  const styles=dice(a.tags,b.tags,tags),instrument=dice(v.profile,w.profile,specific);
@@ -137,7 +143,7 @@ function evaluateMatch(v,w,details,words,scoreOnly){
  const aligned=genreCompatible(v,w)&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch||lyricsMatch||tempoMatch
   ||weights.style&&same&&style!=null||eraMatch&&!(weights.style||weights.lyrics||weights.genre));
  if(scoreOnly)return score>0&&aligned?score:0;
- const displayGenre=()=>musicalGenres(v.a).filter(tag=>genre.includes(clean(tag)));
+ const displayGenre=()=>musicalGenres(v.a).filter(tag=>genre.includes(affinityGenre(tag)));
  // Contar una sola vez cada control activo. Ni el artista ni los nombres
  // de proveedores son pruebas adicionales de similitud musical.
  const criteria=[];
@@ -189,11 +195,11 @@ function related(v,max=8){
  // Las pistas de un álbum externo se pueden completar tras su primera vista.
  if(albums.length>100||!v.t&&affinityLanguage!=='any')return rankNeighbors(v,max);
  if(neighborsCache.size>500)neighborsCache.clear();
- if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,albums.length));
+ if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,Math.max(8,albums.length)));
  return neighborsCache.get(k).slice(0,max);
 }
 function rankNeighbors(v,max){
- const choices=[];
+ const choices=[],reserve=[];
  // Elegir antes de recortar por álbum, para que una coincidencia con menos
  // datos no esconda a otra canción del mismo disco que sí cumple la regla.
  const bestFirst=(a,b)=>Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
@@ -205,25 +211,44 @@ function rankNeighbors(v,max){
   }
   else{
    const tracks=a.tracks.filter(t=>!/^(intro|skit|outro)\b/i.test(t))
-    .map(t=>item(a,t)).filter(u=>allowsSong(v,u)).map(u=>match(v,u));
+    .map(t=>item(a,t)).filter(u=>allowsSong(v,u)).map(u=>match(v,u)).filter(m=>m.linked);
    tracks.sort(bestFirst);
    if(tracks.length)choices.push(tracks[0]);
+   if(tracks.length>1)reserve.push(tracks);
   }
  }
  const sorted=choices.filter(m=>m.linked).sort(bestFirst),seen=new Set(),r=[],rest=[];
+ const seenTitles=new Set([affinityKey(v)]);
  for(const m of sorted){
-  let artist=clean(m.v.a.artist);
+  const key=affinityKey(m.v);
+  if(seenTitles.has(key))continue;
+  seenTitles.add(key);
+  const artist=clean(m.v.a.artist);
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
- if(v.t&&(v.a.i==null||genreProfile(v.a))&&r.length<4){
-  const siblings=v.a.tracks.map(t=>item(v.a,t)).filter(u=>keyOf(u)!==keyOf(v)&&allowsSong(v,u)).slice(0,3).map(u=>({...match(v,u),reasons:['mismo álbum']}));
-  rest.push(...siblings.filter(m=>m.linked));
- }
- const seenTitles=new Set([keyOf(v)]);
- return r.concat(rest).filter(({v:other})=>{
-  const key=keyOf(other);
+ const result=r.concat(rest);
+ function append(row){
+  const key=affinityKey(row.v);
   if(seenTitles.has(key))return false;
-  seenTitles.add(key);return true;
- }).slice(0,max);
+  seenTitles.add(key);result.push(row);return true;
+ }
+ // Si hay pocos discos distintos, completar la primera órbita por rondas
+ // con otras pistas que ya pasaron los mismos filtros y la misma puntuación.
+ const target=Math.min(8,max);
+ for(let i=1;result.length<target&&reserve.length;i++){
+  const round=reserve.map(tracks=>tracks[i]).filter(Boolean);
+  if(!round.length)break;
+  for(const m of round.sort(bestFirst))if(append(m)&&result.length>=target)break;
+ }
+ if(v.t&&(v.a.i==null||genreProfile(v.a))&&r.length<4&&result.length<target){
+  let count=0;
+  for(const t of v.a.tracks){
+   const u=item(v.a,t);
+   if(!allowsSong(v,u))continue;
+   const m=match(v,u);
+   if(m.linked&&append({...m,reasons:['mismo álbum']})&&++count===3)break;
+  }
+ }
+ return result.slice(0,max);
 }

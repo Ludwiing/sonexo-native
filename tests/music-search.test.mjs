@@ -13,6 +13,7 @@ const song=(trackName,artistName,trackId=1)=>({
 
 function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
  const elements={},selected=[],requests=[],scripts=[],timers=new Set();
+ const likes=new Set(),searches=[];
  const noop=()=>{};
  const $=id=>elements[id]??={
   value:'',hidden:false,blur:noop,setAttribute:noop,removeAttribute:noop,scrollIntoView:noop,
@@ -22,6 +23,11 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
  };
  let time=0;
  const env={
+  myOrbit:{
+   liked:v=>likes.has(v.id),
+   toggle(v){if(likes.has(v.id))likes.delete(v.id);else likes.add(v.id)},
+   record:v=>searches.push(v)
+  },
   streamSources:JSON.parse(read('data/stream-reports.json')),musicalGenres:()=>[],
   enterNetwork:(kind,key)=>selected.push([kind,key]),
   $,SEED:JSON.parse(seed),graph:{},recent:[],rememberSample:noop,neighborsCache:new Map(),
@@ -48,8 +54,53 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'}){
   timers.delete(fn);
   return fn();
  }
- return {$,api,find,enter,run,requests,scripts,selected,document:env.document};
+ return {$,api,find,enter,run,requests,scripts,selected,document:env.document,likes,searches};
 }
+
+test('El corazón guarda y quita una canción sin elegirla, borrar la consulta ni cerrar el teclado',()=>{
+ const {$,api,find,document,likes,searches,selected}=setup();
+ find('ICEMAN Drake');
+ assert.equal(api.options[0].t,'');
+ assert.doesNotMatch($('matches').innerHTML,/data-search-like="0"/);
+ find('Drake');
+ const list=$('matches'),options=api.options;
+ assert.ok(options[0].networkKind);
+ assert.deepEqual([...list.innerHTML.matchAll(/data-search-like="(\d+)"/g)].map(m=>+m[1]),
+  options.flatMap((v,i)=>v.t?[i]:[]));
+ assert.match(list.innerHTML,/aria-label="Me gusta · One Dance · Drake"/);
+ const button={dataset:{searchLike:'1'},setAttribute(k,v){this[k]=v}};
+ list.querySelectorAll=()=>[button];
+ list.scrollTop=95;
+ document.activeElement=$('query');
+ let prevented=false;
+ const ev={target:{closest:()=>button},preventDefault(){prevented=true}};
+ list.pointerdown(ev);
+ assert.ok(prevented);
+ list.click(ev);
+ assert.equal(button['aria-pressed'],'true');
+ assert.ok(likes.has(options[1].id));
+ assert.equal(list.scrollTop,95);
+ assert.equal($('query').value,'Drake');
+ assert.equal($('results').hidden,false);
+ find('Drake');
+ assert.match(list.innerHTML,/data-search-like="1"[^>]*aria-pressed="true"/);
+ list.click(ev);
+ assert.equal(button['aria-pressed'],'false');
+ assert.equal(likes.size,0);
+ assert.deepEqual(searches,[]);
+ assert.deepEqual(selected,[]);
+});
+
+test('Marcar Me gusta cancela un Enter pendiente al llegar el catálogo',async()=>{
+ const {$,find,enter,run,selected}=setup(()=>({results:[song('Arkan','Siroco')]}));
+ find('Arkan');enter();
+ const heart={dataset:{searchLike:'0'},setAttribute(){}};
+ $('matches').querySelectorAll=()=>[heart];
+ $('matches').click({target:{closest:()=>heart}});
+ await run();
+ assert.deepEqual(selected,[]);
+ assert.equal($('results').hidden,false);
+});
 
 test('El teclado no desplaza Mi Órbita durante el toque y el buscador se cierra al pulsarla',()=>{
  const {$,document,find}=setup();
@@ -155,6 +206,7 @@ test('Ver más añade páginas sin duplicar filas ni volver a pedir el catálogo
  $('moreResults').onclick();
  assert.deepEqual(api.options.map(v=>v.title),rows.map(r=>r.trackName));
  assert.equal(($('matches').innerHTML.match(/role="option"/g)||[]).length,45);
+ assert.match($('matches').innerHTML,/data-search-like="44"[^>]*Nebulario 44 · Siroco/);
  assert.equal(requests.length,1);
 });
 

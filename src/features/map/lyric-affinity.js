@@ -9,7 +9,7 @@ const scheduleLyricAffinity=(()=>{
    if(offscreen())return;
    pending=null;
    if(id!==renderId||view!==active||revision===lyricRevision()||graph.atlas||mode!=='style')return;
-   if(busy===view||quickMap||mapFrame||stage.classList.contains('drag')||!$('trace').hidden||duringMix()||
+   if(busy===view||quickMap||mapFrame||floatingVideo.interacting||stage.classList.contains('drag')||!$('trace').hidden||duringMix()||
      !results.hidden||!overlay.hidden||nodes.contains(document.activeElement)){
     pending=update;
     refresh=setTimeout(update,650);return;

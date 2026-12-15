@@ -1,9 +1,9 @@
 // Las pistas de la lista son referencias musicales. Los archivos de audio no se guardan.
 function makeMix(seed,initial=[],max=15){
- const included=new Set([keyOf(seed)]),tracks=[];
- if(!seed.t)for(const title of seed.a.tracks)included.add(keyOf(item(seed.a,title)));
+ const included=new Set([affinityKey(seed)]),tracks=[];
+ if(!seed.t)for(const title of seed.a.tracks)included.add(affinityKey(item(seed.a,title)));
  const include=m=>{
-  const v=m.v,key=keyOf(v);
+  const v=m.v,key=affinityKey(v);
   if(tracks.length>=max||!v.t||v.a.id===seed.a.id||m.linked===false||included.has(key)||!allowsSong(seed,v))return;
   included.add(key);tracks.push(v);
  };
@@ -31,7 +31,7 @@ function makeMix(seed,initial=[],max=15){
   for(const m of extra.sort(byScore)){
    if(tracks.length===max)break;
    const n=counts.get(m.v.artist)||0;
-   if(n>=2||included.has(keyOf(m.v)))continue;
+   if(n>=2||included.has(affinityKey(m.v)))continue;
    include(m);counts.set(m.v.artist,n+1);
   }
  }

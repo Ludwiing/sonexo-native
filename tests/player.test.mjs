@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
 
-const source=['previews','next-in-loop','affinity-loop','loop-motion','music-services','player'].map(name=>
+const source=readFileSync(new URL('../src/core/versions.js',import.meta.url),'utf8')+'\n'+
+ ['previews','next-in-loop','affinity-loop','loop-motion','music-services','player'].map(name=>
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
@@ -87,7 +88,8 @@ function setup({auto,idleOrbit,connected=true,fail=false,mobile=false,fixedVolum
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playAt,loopMotion,playQueue,playSample,followServiceSelection,samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
+ return {playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
+  samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
@@ -244,6 +246,26 @@ test('Desactivar el loop cancela la preparación sin detener el video',async()=>
  assert.equal(prepared.length,1);assert.equal(cancelled.length,1);assert.ok(isRunning());
 });
 
+test('Elegir otra canción cambia la precarga de YouTube y el loop continúa desde esa canción',async()=>{
+ const {tracks,graph,$,playSample,toggleQueuedNext,prepared,cancelled,videos,moves,isRunning}=setup({connected:false,auto:true});
+ const [one,two,three]=tracks;
+ const four={...three,id:'disc:cuatro',t:'Cuatro',title:'Cuatro'};
+ graph.records=[{v:three,depth:0,parent:-1,score:9}];
+ await playSample(one);$('playerLoop').onclick();
+ const cb=videos[0].cb;
+ cb.progress(.6,180);
+ toggleQueuedNext(two);
+ cb.progress(.7,180);
+ assert.deepEqual(prepared,[three.id,two.id]);assert.equal(cancelled.length,1);
+ assert.equal(videos.length,1);assert(isRunning());assert.deepEqual(moves,[]);
+ cb.ended();await flush();
+ assert.equal(videos[1].v,two);assert($('queuedNext').hidden);
+ graph.records=[{v:four,depth:0,parent:-1,score:8}];
+ videos[1].cb.ended();await flush();
+ assert.equal(videos[2].v,four);
+ assert.deepEqual(moves,[[two.id,one.id],[four.id,two.id]]);
+});
+
 test('El botón del álbum controla la sesión, el progreso y el avance de la cola',async()=>{
  const {startAlbum,$,calls,tracks,current,isRunning,seek}=setup();
  startAlbum();await flush();
@@ -286,6 +308,33 @@ test('Affinity Loop continúa por la rama de mayor afinidad y mueve el mapa una 
  assert.match($('by').textContent,/Affinity Loop/);
  $('closeAudio').onclick();calls[1].cb.ended();
  assert.equal(current(),null);assert.equal(calls.length,2);
+});
+
+test('Encolar desde una pista en pausa conserva el progreso y permite cambiar o quitar la elección',async()=>{
+ const {playSample,tracks,graph,calls,current,$,isRunning,toggleQueuedNext,loopCandidate}=setup();
+ const [one,two,three]=tracks;
+ graph.records=[{v:two,depth:0,parent:-1,score:9}];
+ await playSample(one);calls[0].cb.progress(.45,180);$('toggleAudio').onclick();
+ toggleQueuedNext(three);
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'true');
+ assert.equal(loopCandidate(),three);assert(!$('queuedNext').hidden);
+ toggleQueuedNext(two);assert.equal(loopCandidate(),two);
+ assert.match($('queuedTitle').textContent,/Dos/);
+ toggleQueuedNext(three);$('queuedNext').onclick();
+ assert.equal(loopCandidate(),two);assert($('queuedNext').hidden);
+ assert.equal(current(),one);assert.equal(calls.length,1);assert(!isRunning());
+ assert.equal($('seek').value,45);
+ $('nextAudio').onclick();assert.equal(current(),two);
+ $('prevAudio').onclick();toggleQueuedNext(three);$('nextAudio').onclick();
+ assert.equal(current(),three);
+});
+
+test('Al reproducir un álbum se conserva el orden de las pistas aunque se intente encolar otra',async()=>{
+ const {startAlbum,tracks,toggleQueuedNext,$,calls,current}=setup();
+ startAlbum();await flush();toggleQueuedNext(tracks[2]);
+ assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+ calls[0].cb.ended();await flush();
+ assert.equal(current().id,tracks[1].id);
 });
 
 for(const mode of ['sin sesión','rechazo al iniciar','fallo durante la canción']){
@@ -460,6 +509,31 @@ async function crossfade(){
  tick(audio,25);
  return player;
 }
+
+test('Al cambiar de destino durante el fundido solo se entrega la nueva muestra',async()=>{
+ const {audio,decks,tracks,toggleQueuedNext,current,activeDeck,loopCandidate}=await crossfade();
+ tick(audio,27);tick(audio,28.5);
+ assert.equal(decks[1].src,'https://audio.example/Dos');assert(!decks[1].paused);
+ toggleQueuedNext(tracks[2]);
+ assert.equal(current(),tracks[0]);assert.equal(audio.currentTime,28.5);assert(!audio.paused);
+ tick(audio,29);tick(audio,29.5);
+ assert.equal(decks[1].src,'https://audio.example/Tres');assert(!decks[1].paused);
+ closeTo(audio.volume**2+decks[1].volume**2,.6**2);
+ finish(audio);await flush();
+ assert.equal(current(),tracks[2]);assert.equal(activeDeck(),decks[1]);
+ assert.equal(loopCandidate(),tracks[1]);
+});
+
+test('Si falla la pista elegida, el mapa y el audio continúan desde la última canción escuchada',async t=>{
+ const {audio,tracks,tap,graph,toggleQueuedNext,current,moves}=mobilePlayer();
+ const [one,two,three]=tracks;
+ graph.records=[{v:two,depth:0,parent:-1,score:9}];
+ tap(one);toggleQueuedNext(three);
+ t.mock.method(audio,'play',async()=>{throw new DOMException('Audio','NotSupportedError')},{times:1});
+ audio.onended();await flush();
+ assert.equal(current(),two);assert(!audio.paused);
+ assert.deepEqual(moves,[[two.id,one.id]]);
+});
 
 test('Se solapan las muestras sin reiniciar la entrante ni consumir otra plaza de la cola',async()=>{
  const {audio,decks,$,current,activeDeck,tracks,moves}=await crossfade();

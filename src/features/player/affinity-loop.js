@@ -16,9 +16,11 @@ function rememberRecording(v){
  keys.delete(key);keys.add(key);
  save('heardKeys',[...keys].slice(-500));
 }
-let loopPlan=null;
+// Una elección manual tiene prioridad sobre el plan del mapa. No pertenece
+// al historial ni cuenta como escuchada hasta que se solicita el salto.
+let loopPlan=null,queuedNext=null;
 function resetLoop(){
- loopOn=false;loopSeed=null;consecutiveMisses=0;loopPlan=null;
+ loopOn=false;loopSeed=null;consecutiveMisses=0;loopPlan=queuedNext=null;
  loopVisited.clear();loopUnavailable.clear();
 }
 function confirmLoopPlayback(v){
@@ -33,6 +35,7 @@ function loopDirect(seed){
 function loopCandidate(){
  if(!loopOn||!loopSeed)return;
  if(consecutiveMisses>=10)return;
+ if(queuedNext)return queuedNext;
  const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size;
  // El indicador del mapa, la animación y el reproductor comparten el destino.
  // Al cambiar de mapa o al omitir un fallo hay que volver a elegir.
@@ -44,6 +47,32 @@ function loopCandidate(){
  return next;
 }
 
+function startLoop(v,center=false){
+ resetLoop();loopOn=true;loopSeed=v;
+ for(const key of recentRecordings())loopVisited.add(key);
+ loopVisited.add(keyOf(v));
+ queue=[v];position=0;queueId='loop';
+ if(center&&cur.id!==v.id)go(v);
+ for(const row of loopDirect(v))if(row.origin)loopVisited.add(keyOf(row.v));
+}
+function canQueueNext(v){
+ return !!(v?.t&&currentSample?.t&&v.id!==currentSample.id&&(loopOn||queue.length===1));
+}
+function toggleQueuedNext(v){
+ if(!canQueueNext(v))return;
+ // Al escuchar una pista suelta podemos iniciar el recorrido sin reiniciar
+ // el medio, cambiar el centro del mapa ni reanudar una pausa.
+ if(!loopOn){startLoop(currentSample);credit(currentSample)}
+ queuedNext=queuedNext?.id===v.id?null:v;
+ const next=loopCandidate();
+ if(previewPlan&&previewPlan.id!==next?.id)cancelPreviewPlan();
+ if(preparedVideo&&preparedVideo!==next?.id)cancelVideoPlan();
+ syncPlayer();
+ if(streaming)planNextVideo(playbackFraction,loopMotion.duration);
+ $('toast').hidden=true;
+ $('live').textContent=queuedNext?tr('Siguiente en cola · ','Up next · ')+v.title+' · '+v.artist:
+  tr('Affinity Loop vuelve a elegir la siguiente canción.','Affinity Loop will choose the next song again.');
+}
 function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
   const on=loopOn&&(b.id==='playerLoop'||cur.id===currentSample?.id);
@@ -53,6 +82,14 @@ function syncLoop(){
  }
  $('nextAudio').hidden=queue.length<2&&!loopOn;
  $('nextAudio').disabled=!loopOn&&position>=queue.length-1;
+ const pending=$('queuedNext');
+ pending.hidden=!queuedNext;
+ if(queuedNext){
+  const song=queuedNext.title+' · '+queuedNext.artist;
+  $('queuedTitle').textContent=tr('Siguiente · ','Next · ')+song;
+  pending.title=tr('Quitar de la cola · ','Remove from queue · ')+song;
+  pending.setAttribute('aria-label',pending.title);
+ }
 }
 function toggleLoop(v){
  if(!v?.t)return;
@@ -63,12 +100,7 @@ function toggleLoop(v){
  }
  const keep=currentSample?.id===v.id;
  if(!keep)stopSample();
- resetLoop();loopOn=true;loopSeed=v;
- for(const key of recentRecordings())loopVisited.add(key);
- loopVisited.add(keyOf(v));
- queue=[v];position=0;queueId='loop';
- if(cur.id!==v.id)go(v);
- for(const row of loopDirect(v))if(row.origin)loopVisited.add(keyOf(row.v));
+ startLoop(v,true);
  if(!keep)playAt(0);
  else{
   credit(v);syncPlayer();
@@ -79,11 +111,12 @@ function toggleLoop(v){
 function advanceAudio(manual=false){
  if(!loopOn){playAt(position+1);return}
  // Solo el botón Siguiente puede volver a recorrer la cola tras usar Anterior.
- if(manual&&position<queue.length-1){playAt(position+1);return}
+ if(manual&&!queuedNext&&position<queue.length-1){playAt(position+1);return}
  const next=loopCandidate();
  if(!next){
   stopSample();notify(tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.'));return;
  }
+ queuedNext=null;
  queue.length=position+1;
  // Reservar al programar también evita repetir una pista saltada durante la carga.
  loopVisited.add(keyOf(next));

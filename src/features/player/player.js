@@ -272,6 +272,8 @@ function showPlayer(title,album){
 }
 async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,directProvider=null,startFraction=null){
  if(!queue[index])return stopSample();
+ // También se puede llegar a la canción reservada al navegar a mano.
+ if(queuedNext?.id===queue[index].id)queuedNext=null;
  fullProblem='';previewIssue=issue;
  if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
  if(!directProvider&&!previewOnly&&autoVideoOn())video=true;
@@ -477,6 +479,7 @@ function followPlayback(restored=false){
  loopMotion.sync();
 };
 $('playerLoop').onclick=()=>toggleLoop(currentSample||cur);
+$('queuedNext').onclick=()=>toggleQueuedNext(queuedNext);
 function playbackEnded(){
  loopMotion.finish();
  if(typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);

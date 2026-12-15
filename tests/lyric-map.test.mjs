@@ -10,7 +10,7 @@ function fixture(lyrics=20){
   document:{hidden:false},navigator:{},nodes:{contains:()=>false},overlay:{hidden:true},results:{hidden:true},
   cur:{id:9,t:'Root'},active:rows,graph:{},mode:'style',weights:{lyrics},affinityLanguage:'any',
   setTimeout:f=>{timers.add(f);return f},clearTimeout:f=>timers.delete(f),renderId:0,
-  quickMap:false,mapFrame:0,stage:{classList:{contains:()=>false}},$:()=>({hidden:true}),duringMix:()=>false,
+  quickMap:false,mapFrame:0,floatingVideo:{interacting:false},stage:{classList:{contains:()=>false}},$:()=>({hidden:true}),duringMix:()=>false,
   visibleDepth:3,mapSelection:()=>null,trail:[],at:0,keepOrigin:(_,x)=>x,related:()=>[...rows].reverse(),
   lyricRevision:()=>revision,allowsSong:()=>true,
   getLyrics:async(v,dead)=>{assert(!dead());calls.push(v.id);revision++;return {instrumental:false}},
@@ -34,6 +34,17 @@ test('Cambiar de canción, ahorro de datos o desactivar letra evitan trabajo de 
  const f=fixture();f.schedule();f.env.renderId++;await f.tick();assert.deepEqual(f.calls,[]);
  const g=fixture();g.env.navigator.connection={saveData:true};g.schedule();assert(!g.timers.size);
  const h=fixture(0);h.schedule();assert(!h.timers.size);
+});
+test('La letra recibida durante un arrastre actualiza el mapa una sola vez al soltar la ventana',async()=>{
+ const {schedule,env,tick,draws,timers}=fixture();
+ env.floatingVideo.interacting=true;
+ schedule.changed(env.cur);
+ await tick();await tick();
+ assert.equal(draws.length,0);
+ env.floatingVideo.interacting=false;
+ await tick();
+ assert.deepEqual(draws,[[false,3]]);
+ assert.equal(timers.size,0);
 });
 test('La afinidad no sondea la vista oculta y al volver solo actualiza la selección vigente',async()=>{
  const f=fixture();

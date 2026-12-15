@@ -4,6 +4,7 @@
 
 /* Antes de reproducir y con el video separado, la portada abarca las dos filas. */
 #player.servicesOnly.withSong:not(.minimized),
+#mediaDock:has(> #youtubeDock[hidden]) + #player.withSong:not(.servicesOnly):has(#playYouTube[aria-current=true]),
 #mediaDock:has(> #youtubeDock.detached:not([hidden])) + #player.withSong:not(.servicesOnly) {
   --cover-size: 100px;
   padding-left: calc(8px + var(--cover-size) + 12px);
@@ -26,7 +27,9 @@
 }
 
 @media (min-width:681px) and (min-height:501px) {
-#transportDock:has(#youtubeDock:not([hidden],.floating,.detached) #youtubeFrame iframe) {
+/* Separar las condiciones para que WebKit quite la cuadrícula al desacoplar
+   el video, aunque el iframe siga montado en el mismo lugar. */
+#transportDock:has(#youtubeDock:not([hidden],.floating,.detached)):has(#youtubeFrame iframe) {
   display: grid;
   container: transport / inline-size;
   position: fixed;
@@ -49,12 +52,32 @@
     display: contents;
     container-type: normal;
   }
+  & #mediaDock #lyricDock.freeLyrics { position: absolute }
   & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
   & #youtubeFrame iframe { width: 200px; height: 200px }
   & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
-  & #youtubeDock .videoTools { grid-area: 1 / 2; height: 38px; padding: 0; gap: 6px }
-  & #youtubeDock .videoTools #youtubeSize { color: var(--accent); width: 36px; height: 36px; background: #ffffff0e }
-  & #youtubeOptions { grid-area: 2 / 2; padding: 0; border: none }
+  & #youtubeDock .videoTools {
+    grid-area: 1 / 2; height: auto; min-height: 36px; padding: 0; gap: 4px;
+    & #youtubeOpen { padding-inline: 10px; font-variant-numeric: tabular-nums }
+    & #youtubeSound { flex: 0 1 auto; padding-inline: 14px }
+    & #youtubeReplace { padding: 0 12px; font-size: 12px; font-weight: 600 }
+    & :is(#youtubePip,#youtubeSize) { width: 36px; color: #c6c6cf }
+    & :is(#youtubeOpen,#youtubeReplace,#youtubePip,#youtubeSize) {
+      height: 36px; border-radius: 18px;
+      &:is(:hover,:focus-visible) { background: #ffffff14 }
+    }
+  }
+  & #youtubeOptions {
+    grid-area: 2 / 2; padding: 0; border: none; gap: 0;
+    border-radius: 18px; background: #ffffff0a;
+    & :is(.youtubeBackground,.videoPicker) {
+      flex: 1; max-width: none; margin: 0; border: none; border-radius: inherit; background: transparent;
+      &:is(:hover,:focus-within) { background: #ffffff10; color: var(--ink) }
+    }
+    & .videoPicker::before {
+      content: ""; position: absolute; left: 0; width: 1px; height: 18px; background: #ffffff24;
+    }
+  }
   & #playerMain { grid-area: 3 / 2 }
   & #playerTools { grid-area: 4 / 2 }
   & #playerTools #songActions { flex: 0 1 216px }
@@ -87,9 +110,6 @@
   height: clamp(170px,100dvh - 330px,510px);
   box-shadow: 0 12px 42px #0006;
   border-radius: 17px;
-}
-#transportDock:has(#youtubeDock:not([hidden],.floating,.detached) iframe) #mediaDock #lyricDock.freeLyrics {
-  position: absolute;
 }
 }
 /* En móvil, el video y su botón ocupan juntos el cuadrado de la portada.

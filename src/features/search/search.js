@@ -20,6 +20,14 @@ function choose(v){
   else enterNetwork(v.networkKind,v.node.key);
  }else go(v);
 }
+function searchOption(v,i){
+ if(v.networkKind)return networkOption(v,i);
+ const option=row(v,i,true);
+ if(!v.t)return option;
+ const name=tr('Me gusta','Like')+' · '+v.title+' · '+v.artist;
+ return '<div class="searchSong">'+option+'<button type="button" class="icon heart" data-search-like="'+i+
+  '" aria-label="'+esc(name)+'" aria-pressed="'+myOrbit.liked(v)+'">'+ic('heart')+'</button></div>';
+}
 function display(vs,caption,info='',extra='',network=false){
  const refresh=displayedJob===job;
  displayedJob=job;
@@ -31,7 +39,7 @@ function display(vs,caption,info='',extra='',network=false){
  }
  const count=network?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
  options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
- matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map((v,i)=>v.networkKind?networkOption(v,i):row(v,i,true)).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map(searchOption).join(''):'<div class="empty">'+esc(caption)+'</div>');
  matches.scrollTop=scroll;
  // Con el teclado horizontal se desplaza el panel entero, incluido el pie.
  if(!refresh)results.scrollTop=0;
@@ -41,7 +49,7 @@ function display(vs,caption,info='',extra='',network=false){
  if(more)$('moreResults').onclick=()=>{
   const start=options.length,rows=all.slice(start,start+searchPageSize);
   options.push(...rows);
-  matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>row(v,start+i,true)).join(''));
+  matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>searchOption(v,start+i)).join(''));
   loadArt(matches);
   $('opt'+start).scrollIntoView({block:'start'});
   const remaining=all.length-options.length;
@@ -114,8 +122,21 @@ function search(force=''){
  }
  later=setTimeout(run,force?0:420);
 }
+// Conservar el teclado y el desplazamiento al marcar varias canciones.
+matches.addEventListener('pointerdown',ev=>{
+ if(ev.target.closest('[data-search-like]')&&document.activeElement===query)ev.preventDefault();
+});
 matches.addEventListener('click',ev=>{
- const el=ev.target.closest('[data-num]');if(!el)return;
+ const el=ev.target.closest('[data-num],[data-search-like]');if(!el)return;
+ if(el.dataset.searchLike!=null){
+  cancelClick();enterAfterSearch=false;
+  myOrbit.toggle(options[+el.dataset.searchLike]);
+  // Distintas ediciones de una grabación pueden compartir el corazón.
+  if(!results.hidden)for(const button of matches.querySelectorAll('[data-search-like]')){
+   button.setAttribute('aria-pressed',String(myOrbit.liked(options[+button.dataset.searchLike])));
+  }
+  return;
+ }
  const v=options[+el.dataset.num];
  if(v?.networkKind)choose(v);
  else chooseRow(ev,v,()=>choose(v));

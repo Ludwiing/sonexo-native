@@ -203,7 +203,7 @@ const loopMotion=(()=>{
  }
  function canMove(){
   return loopOn && graph?.loopIndex>=0 && cur.id===loopSeed?.id &&
-   graph.records[graph.loopIndex]?.el && motion.enabled;
+   graph.records[graph.loopIndex]?.el && graph.records[graph.loopIndex].parent===-1 && motion.enabled;
  }
  function bind(){
   const i=graph.loopIndex,point=graph.records[i],el=point.el;
@@ -385,18 +385,23 @@ const loopMotion=(()=>{
   if(!graph?.mounted){project(now);return}
   if(offscreen()){deferred=true;project(now);return}
   const following=!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
-  const next=following?loopCandidate():null;
-  const index=following?(next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1):undefined;
+  const next=following?loopCandidate():queuedNext;
+  // Una elección manual identifica la edición exacta, incluso en una rama
+  // exterior. Solo las conexiones directas pueden viajar por el enlace al centro.
+  const manual=!!(following&&queuedNext);
+  let index;
+  if(manual)index=graph.records.findIndex(p=>p.v.id===next.id);
+  else if(following)index=next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1;
   const tip=next?tr('Siguiente · ','Next · ')+next.title+' · '+next.artist:loopOn?tr('Siguiente','Next'):streaming?tr('Canción siguiente','Next song'):tr('Fragmento siguiente','Next preview');
   $('nextAudio').title=tip;$('nextAudio').setAttribute('aria-label',tip);
-  if(graph.loopIndex!==index){
-   graph.loopIndex=index;
-   if(visibleDepth>=0){showLeader(visibleDepth);refreshMotion()}
+  if(graph.loopIndex!==index||!!graph.manualNext!==manual){
+   graph.loopIndex=index;graph.manualNext=manual;
+   if(visibleDepth>=0){showLeader(visibleDepth,true);refreshMotion()}
   }
   // Si las ramas visibles ya se escucharon se incorpora la nueva candidata
   // a la primera capa. Mantener el origen como enlace de regreso.
   if(branchFrame){cancelAnimationFrame(branchFrame);branchFrame=0}
-  if(next&&index===-1){
+  if(next&&index===-1&&!manual){
    const net=graph;
    branchFrame=requestAnimationFrame(()=>{
     branchFrame=0;

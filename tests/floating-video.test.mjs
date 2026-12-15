@@ -40,23 +40,74 @@ function setup(expanded=false,bar=null,desktop=false){
  if(expanded)Object.assign(window,{innerWidth:1152,innerHeight:900});else api.set(true);
  const point=(clientX,clientY,pointerId=1)=>({button:0,isPrimary:true,clientX,clientY,pointerId});
  const where=()=>dock.getBoundingClientRect();
- return {api,nodes,group:nodes.mediaDock,captured,classes,events,frames,dock,handle,where,point,window};
+ const paint=()=>{for(const fn of [...frames]){frames.delete(fn);fn()}};
+ return {api,nodes,group:nodes.mediaDock,captured,classes,events,frames,dock,handle,where,point,window,paint};
 }
 
 test('Arrastrar permite una posición libre, respeta las zonas seguras e ignora el segundo dedo',()=>{
- const {captured,classes,handle,where,point}=setup();
+ const {captured,classes,handle,where,point,paint}=setup();
  const {left,top}=where();
  handle.onpointerdown(point(left+20,top+12));
  assert(classes.has('dragging')&&captured.has(1));
- handle.onpointermove(point(70,470));
+ handle.onpointermove(point(70,470));paint();
  assert.deepEqual(where(),{left:50,top:458});
- handle.onpointermove(point(10,10,2));
+ handle.onpointermove(point(10,10,2));paint();
  assert.deepEqual(where(),{left:50,top:458});
- handle.onpointermove(point(-100,-100));
+ handle.onpointermove(point(-100,-100));paint();
  assert.deepEqual(where(),{left:4,top:44});
  handle.onpointerup(point(1000,1000));
  assert.deepEqual(where(),{left:184,top:570});
  assert(!classes.has('dragging')&&!captured.has(1));
+});
+
+test('Un ajuste pendiente no interrumpe el arrastre del video o de la letra ni toca el mapa',()=>{
+ for(const mode of ['video','lyrics','paired']){
+  const {api,nodes,group,captured,handle,point,frames,paint}=setup(true,null,true);
+  Object.defineProperty(nodes.stage,'style',{get:()=>assert.fail('El visor no debe mover el mapa')});
+  nodes.lyricDock.hidden=mode==='video';
+  api.bindLyrics(nodes.lyricDrag);paint();
+  if(mode!=='lyrics'){
+   api.set(true);
+   group.style.transform='translate3d(600px,200px,0)';
+  }
+  const grip=mode==='video'?handle:nodes.lyricDrag;
+  const el=mode==='lyrics'?nodes.lyricDock:group;
+  const {left,top}=el.getBoundingClientRect();
+  api.resize();
+  grip.onpointerdown(point(left+10,top+10));
+  grip.onpointermove(point(420,120));paint();
+  assert(captured.has(1)&&api.interacting);
+  assert.deepEqual(el.getBoundingClientRect(),{left:410,top:110});
+  el.getBoundingClientRect=()=>assert.fail('No se mide de nuevo durante el arrastre');
+  for(let i=0;i<80;i++)grip.onpointermove(point(420+i,120+i));
+  assert.equal(frames.size,1);
+  assert.equal(el.style.transform,'translate3d(410px,110px,0)');
+  paint();
+  assert.equal(el.style.transform,'translate3d(489px,189px,0)');
+  grip.onpointermove(point(380,170));
+  grip.onpointerup(point(350,160));
+  assert.equal(captured.size,0);
+  assert(!api.interacting);
+  assert.equal(frames.size,1);
+  paint();
+  assert.equal(el.style.transform,'translate3d(340px,150px,0)');
+  assert.equal(frames.size,0);
+ }
+});
+
+test('Soltar o cancelar el visor descarta cuadros pendientes sin volver a medir la ventana',()=>{
+ const {api,group,handle,point,frames,paint}=setup(true,null,true);
+ api.set(true);
+ group.style.transform='translate3d(600px,200px,0)';
+ handle.onpointerdown(point(610,210));
+ handle.onpointermove(point(460,160));
+ handle.onpointerup(point(420,145));
+ assert.equal(frames.size,0);
+ handle.onpointerdown(point(420,145));
+ handle.onpointermove(point(300,200));
+ handle.onpointercancel(point(300,200));
+ assert.equal(frames.size,0);paint();
+ assert.deepEqual(group.getBoundingClientRect(),{left:410,top:135});
 });
 
 test('La miniatura conserva la posición al restaurarla y al girar la pantalla',()=>{
@@ -114,6 +165,7 @@ test('Letra y video guardan dimensiones independientes, limitadas a la pantalla'
  api.bindLyrics(nodes.lyricDrag);flush();
  assert.equal(reader.classList.freeLyrics,true);
  corner.onpointerdown(point(770,490));
+ assert(api.interacting);
  corner.onpointermove(point(670,550));
  corner.onpointermove(point(650,560));
  assert.equal(frames.size,1);
@@ -121,6 +173,7 @@ test('Letra y video guardan dimensiones independientes, limitadas a la pantalla'
  assert.equal(reader.style.width,'480px');
  assert.equal(reader.style.height,'480px');
  corner.onpointerup(point(650,560));flush();
+ assert(!api.interacting);
  assert.equal(captured.size,0);
  api.set(true);
  assert.equal(reader.style.width,undefined);

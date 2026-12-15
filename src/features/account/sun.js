@@ -32,9 +32,10 @@ function paintSun(host){
   surface.putImageData(image,0,0);
   flame.translate(256,256);
   flame.globalCompositeOperation='lighter';
+  // El tope de 253 px deja margen para el trazo dentro de la textura.
   for(let i=0;i<4800;i++){
    const angle=random()*Math.PI*2;
-   const height=145+random()**3*(7+36*noise(Math.cos(angle)*18,Math.sin(angle)*18));
+   const height=145+random()**3*(18+90*noise(Math.cos(angle)*18,Math.sin(angle)*18));
    flame.save();flame.rotate(angle);
    flame.strokeStyle='rgba(255,116,15,'+(.05+random()*.15)+')';
    flame.lineWidth=.6+random()*2;

@@ -338,6 +338,8 @@ test('Acoplar, redimensionar y separar el video conserva el giro, el zoom y el p
   });
   const dock=$('transportDock'),shift=()=>stage.style['--player-shift'];
   assert.deepEqual(observed,new Set([app,dock,$('player')]));
+  $('youtubeDock').hidden=false;
+  $('youtubeFrame').querySelector=()=>({});
   dock.getBoundingClientRect=()=>({top:982-14-dock.offsetHeight});
   resize(1512,924);
   assert.equal(shift(),undefined);
@@ -359,12 +361,47 @@ test('Acoplar, redimensionar y separar el video conserva el giro, el zoom y el p
  }
 });
 
+test('Una altura residual del visor flotante no reserva espacio ni anima el centro',()=>{
+ const {resize,stage,$,renders}=setup(true,true,ctx=>{
+  ctx.app.getBoundingClientRect=()=>({bottom:600});
+  ctx.net.center={y:270};
+ });
+ const video=$('youtubeDock'),dock=$('transportDock');
+ video.hidden=false;
+ $('youtubeFrame').querySelector=()=>({});
+ dock.offsetHeight=250;
+ dock.getBoundingClientRect=()=>({top:350});
+ resize(1024,600);
+ assert.equal(stage.style['--player-shift'],'-113px');
+ assert(stage.classList.contains('compactFocus'));
+ assert(stage.classList.contains('playerOverlap'));
+ dock.getBoundingClientRect=()=>assert.fail('La ventana flotante no participa en el centrado');
+ for(const mode of ['detached','floating']){
+  video.classList.add(mode);
+  for(const height of [27,218,400]){
+   dock.offsetHeight=height;
+   resize(1024,600);
+   assert.equal(stage.style['--player-shift'],undefined);
+   for(const name of ['compactFocus','tinyFocus','playerOverlap'])assert(!stage.classList.contains(name));
+  }
+  video.classList.remove(mode);
+ }
+ video.hidden=true;
+ resize(1024,600);
+ video.hidden=false;
+ $('youtubeFrame').querySelector=()=>null;
+ resize(1024,600);
+ assert.deepEqual(renders,[]);
+});
+
 test('La altura libre determina si el título necesita una sola fila junto al video',()=>{
  const {resize,stage,$}=setup(true,true,ctx=>{
   ctx.app.getBoundingClientRect=()=>({top:58,bottom:550});
   ctx.net.center={y:492*.421};
  });
  const dock=$('transportDock');
+ $('youtubeDock').hidden=false;
+ $('youtubeFrame').querySelector=()=>({});
  dock.getBoundingClientRect=()=>({top:550-14-dock.offsetHeight});
  for(const [height,compact,tiny] of [[218,true,false],[280,true,true],[0,false,false]]){
   dock.offsetHeight=height;
@@ -394,12 +431,12 @@ test('Solo se descuenta la parte de un reproductor integrado que cubre el mapa',
 
 // La misma portada emite pointerup, pointerleave y después un clic de
 // compatibilidad. En iOS este último puede llegar sin pointerType.
-function listeningMap(enabled=true,moving=false){
+function listeningMap(enabled=true,moving=false,loopOn=false){
  const map=setup(enabled,false,(ctx,element)=>{
   const {$,nodes,graph,document,app}=ctx;
   const song=(id,title)=>({id,title,t:title,artist:'Grupo '+id,a:{title:'Disco '+id}});
   const current=song('A','Origen'),first=song('B','Amanecer'),second=song('C','Ocaso');
-  const visits=[],playback=[current];
+  const visits=[],playback=[current],queued=[];
   const covers=[first,second].map((v,i)=>{
    const node=Object.assign(element(),{isConnected:true,inside:true,dataset:{i:String(i)}});
    const art=Object.assign(element(),{inside:true});
@@ -418,10 +455,12 @@ function listeningMap(enabled=true,moving=false){
   app.querySelector=()=>null;
   document.createElement=()=>({...element(),dataset:{},children:covers.map(c=>c.node)});
   $('wires').insertAdjacentHTML=()=>{};
-  Object.assign($('trace'),{offsetWidth:150,offsetHeight:110});
+  const action=Object.assign(element(),{closest:()=>null});
+  Object.assign($('trace'),{offsetWidth:150,offsetHeight:110,querySelector:()=>action,contains:el=>el===action});
   $('player').hidden=false;
   $('player').getBoundingClientRect=()=>({left:0,top:571,width:390,height:72,right:390,bottom:643});
   Object.assign(ctx,{idleOrbit:{moving,activity(){}},cur:current,currentSample:current,isRunning:()=>true,
+   canQueueNext:v=>loopOn&&v!==current,loopOn,queuedNext:null,toggleQueuedNext:v=>queued.push(v),ic:()=>'',
    playSample:v=>playback.push(v),stopSample:()=>assert.fail('No debe interrumpir el audio'),
    go:v=>visits.push(v),picture:()=>'',sampleButton:()=>'',routes:()=>'',loadArt(){},
    quickMap:false,esc:s=>s,cap:s=>s,criterionLabels:{tempo:'Ritmo',genre:'Género'},
@@ -429,7 +468,7 @@ function listeningMap(enabled=true,moving=false){
   // Se montan los manejadores de las portadas y la delegación de reproducción reales.
   const player=mapSource('../player/player');
   const script=mapSource('render')+'\naddBranch(0,[0,1],false);\n'+player.slice(player.indexOf("document.addEventListener('click'"));
-  return {script,graph,app,visits,playback,current,covers,trace:$('trace')};
+  return {script,graph,app,visits,playback,current,covers,trace:$('trace'),action,queued};
  });
  const {send,fire,wait}=map;
  function tap(cover,{kind='touch',id=1,clickType=kind,delay=40}={}){
@@ -514,6 +553,30 @@ test('El botón de una canción afín se reproduce al primer toque sin centrarla
  assert.deepEqual(playback,[current,a.v]);assert.deepEqual(visits,[]);
 });
 
+test('La ficha permite encolar sin centrar ni reproducir, con ratón, teclado o pantalla táctil',()=>{
+ for(const space of [true,false]){
+  const {tap,fire,covers:[a,b],trace,action,queued,current,playback,visits,wait}=listeningMap(space,true,true);
+  a.btn.isConnected=b.btn.isConnected=true;
+  tap(a);
+  assert.match(trace.innerHTML,/Siguiente en cola/);
+  assert.equal(trace['aria-hidden'],'false');
+  fire('pointerdown',120,200,2,'touch',0,action);
+  assert.equal(trace.hidden,false);
+  action.onclick();
+  assert.deepEqual(queued,[a.v]);assert(trace.hidden);
+  b.node.onpointerenter({pointerType:'mouse',buttons:0});
+  b.node.onpointerleave({pointerType:'mouse'});
+  wait(150);trace.onpointerenter();wait(500);
+  assert.equal(trace.hidden,false);
+  action.onclick();
+  let prevented=false;
+  a.btn.onkeydown({key:'Enter',shiftKey:true,preventDefault(){prevented=true}});
+  assert(prevented);
+  assert.deepEqual(queued,[a.v,b.v,a.v]);
+  assert.deepEqual(visits,[]);assert.deepEqual(playback,[current]);
+ }
+});
+
 test('La pulsación larga sigue mostrando datos y una portada retirada no confirma otra canción',()=>{
  const {tap,fire,send,wait,covers:[a,b],graph,trace,visits}=listeningMap();
  tap(a,{delay:620});wait(600);
@@ -538,6 +601,17 @@ test('Las pistas numeradas del álbum se abren con un toque y sus sugerencias re
  tap(b);wait(600);assert.equal(trace.hidden,false);
  assert.deepEqual(visits,[a.v]);assert.match(trace.innerHTML,/Amanecer/);
  tap(b);assert.deepEqual(visits,[a.v,b.v]);
+});
+
+test('Mantener pulsado el número de pista permite encolarla sin abrir la canción',()=>{
+ const {tap,covers:[a],graph,trace,visits,action,queued}=listeningMap(true,false,true);
+ graph.disc=true;graph.records[0].number=1;
+ a.btn.isConnected=true;
+ a.node.querySelector=s=>s==='.art'?null:a.btn;
+ tap(a.btn,{delay:550});
+ assert(!trace.hidden);assert.match(trace.innerHTML,/Siguiente en cola/);
+ action.onclick();
+ assert.deepEqual(queued,[a.v]);assert.deepEqual(visits,[]);
 });
 
 test('El ratón conserva la ficha al pasar y centra con un clic. El teclado responde sin espera',()=>{

@@ -1,6 +1,6 @@
 // Identidad para recomendaciones. No modifica los títulos, las ediciones ni los
 // identificadores que el reproductor necesita para abrir la grabación exacta.
-const recordingKey = (() => {
+const {recordingKey, affinityKey} = (() => {
   const cache = new WeakMap();
   const fold = text => String(text || '').normalize('NFKD').toLowerCase()
     .replace(/[\u0300-\u036f'’]/g, '').replace(/\s+/g, ' ').trim();
@@ -13,7 +13,8 @@ const recordingKey = (() => {
   const mix = /(?:^| )(?:re ?mix|mezcla|mix|edit|version|edition|remaster(?:ed)?|dub|demo|unplugged|acoustic|acustic[oa])(?: \d{4})?$/;
   const modifier = value => {
     const tag = words(value);
-    return live.test(tag) || edition.test(tag) || session.test(tag) || mix.test(tag);
+    return live.test(tag) || edition.test(tag) || session.test(tag) || mix.test(tag) ||
+      /^(?:karaoke|cover|originally (?:performed|recorded) by|in the style of|al estilo de)\b/.test(tag);
   };
 
   function baseTitle(title, guests) {
@@ -48,19 +49,28 @@ const recordingKey = (() => {
     return words(lead);
   }
 
-  return function recordingKey(v) {
-    if (!v || typeof v !== 'object' || v.t === '') return '';
+  function identity(v) {
+    if (!v || typeof v !== 'object' || v.t === '') return;
     const title = v.t || v.title, artist = v.artist || v.a?.artist, albumArtist = v.a?.artist;
-    if (!title || !artist) return '';
+    if (!title || !artist) return;
     const prior = cache.get(v);
     if (prior && prior.title === title && prior.artist === artist && prior.albumArtist === albumArtist)
-      return prior.key;
+      return prior;
     const guests = [];
     const name = baseTitle(fold(title), guests);
     const who = leadArtist(fold(artist), fold(albumArtist), guests);
     const key = who && name ? who + '|' + name : '';
-    cache.set(v, {title, artist, albumArtist, key});
-    return key;
+    const entry = {title, artist, albumArtist, key, name};
+    cache.set(v, entry);
+    return entry;
+  }
+
+  // En una lista de afinidad reservar un solo lugar por título base. Los
+  // créditos pueden cambiar entre un sencillo, una recopilación y el álbum.
+  // La identidad de la grabación sigue distinguiendo a los intérpretes.
+  return {
+    recordingKey: v => identity(v)?.key || '',
+    affinityKey: v => (v.t && identity(v)?.name) || keyOf(v)
   };
 })();
 

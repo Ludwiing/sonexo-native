@@ -1,3 +1,22 @@
+.searchSong { position: relative; --show-heart: 0 }
+.searchSong:is(:hover,:focus-within,:has(.hi,[aria-pressed=true])) { --show-heart: 1 }
+@media (hover: none), (any-pointer: coarse) {
+  .searchSong { --show-heart: 1 }
+}
+.searchSong .result > .ic { opacity: calc(1 - var(--show-heart)) }
+#matches .searchSong .heart {
+  position: absolute;
+  inset: 0 0 0 auto;
+  margin-block: auto;
+  width: 44px;
+  height: 44px;
+  touch-action: manipulation;
+  opacity: var(--show-heart);
+  transition: background .16s, color .16s;
+}
+#matches .searchSong .heart:is(:hover,:focus-visible) { color: #ff557a; background: #ff557a18 }
+.searchSong:has(.heart:is(:hover,:focus-visible)) .result { background: #ffffff0c }
+
 .networkOption .art,
 .networkGlyph {
   flex: none;

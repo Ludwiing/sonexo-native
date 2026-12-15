@@ -165,10 +165,14 @@ const floatingVideo=(()=>{
  }
  function resize(){
   if(sizing||layoutFrame||dock.hidden&&reader?.hidden&&!free)return;
+  if(drag){drag.resizePending=true;return}
   layoutFrame=requestAnimationFrame(()=>{
    layoutFrame=0;
    if(sizing)return;
-   cancel();layout();
+   // El aviso de tamaño puede preceder al primer movimiento del puntero.
+   // Aplazarlo hasta soltar el asa conserva la captura y los límites del gesto.
+   if(drag){drag.resizePending=true;return}
+   layout();
    if(inPlayer||dock.hidden&&!free)return;
    positionSurface();
   });
@@ -181,10 +185,12 @@ const floatingVideo=(()=>{
    if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
   }
   if(!drag)return;
-  const {id,handle}=drag;
+  const {id,handle,frame,resizePending}=drag;
   drag=null;
+  if(frame)cancelAnimationFrame(frame);
   if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
   dock.classList.remove('dragging');
+  if(resizePending)resize();
  }
  function currentPoint(){
   const area=bounds(),rect=area.el.getBoundingClientRect();
@@ -206,21 +212,27 @@ const floatingVideo=(()=>{
    drag={handle,id:e.pointerId,area,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top};
    dock.classList.add('dragging');
   };
-  function slide(e){
-   if(!drag||drag.id!==e.pointerId)return;
-   const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
-   if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-   drag.moved=true;
-   move(drag.area,drag.left+dx,drag.top+dy);
+  function slide(e,final=false){
+   const state=drag;
+   if(!state||state.id!==e.pointerId)return;
+   const dx=e.clientX-state.startX,dy=e.clientY-state.startY;
+   if(!state.moved&&Math.hypot(dx,dy)<4)return;
+   if(!state.frame&&dx===state.dx&&dy===state.dy)return;
+   state.moved=true;
+   state.dx=dx;state.dy=dy;
+   if(final)move(state.area,state.left+dx,state.top+dy);
+   else if(!state.frame)state.frame=requestAnimationFrame(()=>{
+    state.frame=0;
+    move(state.area,state.left+state.dx,state.top+state.dy);
+   });
   }
   handle.onpointermove=slide;
   handle.onpointerup=e=>{
    if(!drag||drag.id!==e.pointerId)return;
-   slide(e);
+   slide(e,true);
    const tap=!drag.moved;
    cancel();
    if(tap)shiftCorner();
-   else if(active)resize();
   };
   handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancel()};
   handle.onclick=e=>{if(!e.detail)shiftCorner()};
@@ -287,5 +299,5 @@ const floatingVideo=(()=>{
   }
  }
  return {show,set,switchSide,bindLyrics,resize,labels,
-  get active(){return active},get inPlayer(){return inPlayer}};
+  get active(){return active},get inPlayer(){return inPlayer},get interacting(){return !!(drag||sizing)}};
 })();

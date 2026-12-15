@@ -9,7 +9,7 @@ const keyOf=v=>v.key??=(v.t?(recordingKey(v)||v.id):'album|'+clean(v.artist)+'|'
 function directSongMatch(p){
  return !!p?.v?.t&&p.parent===-1&&!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0;
 }
-function chartRoot(g,root,direct,w,h){
+function chartRoot(g,root,direct,w,h,queuedId){
  // Las posiciones ya reservan sitio para el texto y los controles. Se
  // reparten por distancia real en pantalla, sin reordenar el índice de
  // reproducción, las claves del historial ni el caché de recomendaciones.
@@ -30,11 +30,13 @@ function chartRoot(g,root,direct,w,h){
   // Un visor abierto puede dejar sitio para solo dos portadas. Resolver
   // primero la ganadora de la lista completa, sin modificar la cola.
   if(root.t&&slots.length){
-   let best;
-   for(const p of records)if(directSongMatch(p)&&(!best||compareGroupMatches(p,best)<0))best=p;
+   // Al reducirse el mapa, conservar la portada que se puso en cola.
+   const chosen=queuedId&&records.find(p=>p.v.id===queuedId);
+   let best=chosen;
+   if(!chosen)for(const p of records)if(directSongMatch(p)&&(!best||compareGroupMatches(p,best)<0))best=p;
    if(best&&records.indexOf(best)>=slots.length){
     let replace=slots.length-1;
-    while(replace>=0&&(records[replace].origin||records[replace].planned))replace--;
+    while(replace>=0&&(records[replace].origin||!chosen&&records[replace].planned))replace--;
     if(replace>=0)records[replace]=best;
    }
   }
@@ -147,9 +149,10 @@ function branchItem(a,t){
 // títulos inéditos y enlaces distintos a los recorridos, incluso sin red.
 function expandPool(net,depth){
  const pool={songs:[],discs:[]},seen=new Set(),songsOnly=net.root.t||net.disc||net.artistTree;
+ const center=net.root.t&&affinityKey(net.root);
  const add=(a,t='')=>{
   const v=branchItem(a,t),key=keyOf(v),last=net.shown.get(key);
-  if(last>=depth-retained-2||seen.has(key))return;
+  if(last>=depth-retained-2||seen.has(key)||center&&affinityKey(v)===center)return;
   seen.add(key);
   (t?pool.songs:pool.discs).push({v,key,last});
  };

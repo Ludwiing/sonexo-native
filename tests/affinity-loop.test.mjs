@@ -13,7 +13,7 @@ function session(storage=new Map()){
  const catalog=JSON.parse(read('data/catalog.json'));
  return spanishModule('SEED','matchMedia','localStorage',source+`
   let cur=item(SEED[0],SEED[0].tracks[0]),graph,currentSample=null,queue=[],queueId='',position=-1;
-  const alerts=[];
+  const alerts=[],previewPlan=null,preparedVideo='',streaming=null,$=()=>({});
   function notify(text){alerts.push(text)}
   function syncPlayer(){}
   function credit(){}
@@ -37,11 +37,48 @@ function session(storage=new Map()){
   go(cur);
   return {
    seed:cur, related, keyOf, rememberRecording, recentRecordings, confirm, missing, alerts, show, advanceAudio, loopCandidate,
-   start:()=>toggleLoop(cur), previous:()=>playAt(position-1),
+   start:()=>toggleLoop(cur), previous:()=>playAt(position-1), toggleQueuedNext, canQueueNext,
+   visited:v=>loopVisited.has(keyOf(v)), seedNow:()=>loopSeed,
    now:()=>currentSample, queueSize:()=>queue.length
   };
  `)(catalog,()=>({matches:true}),{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)});
 }
+
+test('La elección manual sobrevive al redibujo y cambia el origen solo al confirmar la escucha',()=>{
+ const loop=session(),[first,second,third]=loop.related(loop.seed);
+ assert(!loop.canQueueNext(second.v));
+ loop.start();loop.confirm();
+ assert(!loop.canQueueNext(loop.seed));
+ assert(!loop.canQueueNext({id:'album',t:''}));
+ loop.toggleQueuedNext(second.v);
+ loop.toggleQueuedNext(third.v);
+ loop.show([first]);
+ assert.equal(loop.loopCandidate(),third.v);
+ assert.equal(loop.now(),loop.seed);assert.equal(loop.queueSize(),1);
+ assert(!loop.visited(second.v)&&!loop.visited(third.v));
+ loop.advanceAudio();
+ assert.equal(loop.now(),third.v);assert.equal(loop.queueSize(),2);
+ assert.equal(loop.seedNow(),loop.seed);
+ loop.confirm();
+ assert.equal(loop.seedNow(),third.v);
+ assert(loop.visited(third.v)&&!loop.visited(second.v));
+ const next=loop.loopCandidate();
+ assert(next&&next!==third.v&&next!==loop.seed);
+ loop.advanceAudio();assert.equal(loop.now(),next);
+});
+
+test('Quitar la selección o apagar el loop descarta la reserva sin marcar la pista',()=>{
+ const loop=session();
+ loop.start();loop.confirm();
+ const initial=loop.loopCandidate(),other=loop.related(loop.seed).find(m=>m.v.id!==initial.id).v;
+ loop.toggleQueuedNext(other);loop.toggleQueuedNext(other);
+ assert.equal(loop.loopCandidate(),initial);
+ assert(!loop.visited(other));
+ loop.toggleQueuedNext(other);loop.start();
+ assert.equal(loop.loopCandidate(),undefined);
+ loop.start();
+ assert.equal(loop.loopCandidate(),initial);
+});
 
 test('Una sesión real supera las 80 entradas de navegación sin repetir títulos y se detiene',()=>{
  const loop=session(),heard=new Set();

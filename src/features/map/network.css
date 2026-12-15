@@ -50,6 +50,25 @@
   border-color: #ffcc6066;
 }
 
+#trace.withQueue {
+  pointer-events: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.queueSong {
+  border-radius: 20px;
+  border: 1px solid #ffcc6055;
+  color: var(--gold);
+  background: #ffcc6012;
+  font-size: .875rem;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 6px 14px;
+}
+.queueSong:is(:hover,:focus-visible) { background: #ffcc6028 }
+#trace .queueSong { margin-top: 10px; width: 100% }
+#trace .queueSong .ic { width: 18px; height: 18px }
+
 #trace small {
   display: block;
   color: var(--trace-color);

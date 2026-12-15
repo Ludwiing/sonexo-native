@@ -211,7 +211,7 @@
 @media (min-width:681px) and (min-height:501px) {
   /* Desplazar las portadas, los lazos y las órbitas como un solo conjunto. */
   #stage { translate: 0 var(--player-shift, 0px) }
-  main.flowing:not(.sleeping) #stage { transition: translate .72s cubic-bezier(.35,0,.2,1) }
+  main.flowing:not(.sleeping) #stage.playerOverlap { transition: translate .72s cubic-bezier(.35,0,.2,1) }
   /* Reservar los botones bajo la estrella cuando el reproductor deja poca altura. */
   #stage.compactFocus #plane:not(.discMap,.closeSong) .node.center:not(.entity) {
     & .label { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin-top: 6px }

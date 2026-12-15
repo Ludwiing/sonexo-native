@@ -419,11 +419,6 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   }
 }
 
-/* El selector flotante deja sitio para el gesto de inicio de iOS. */
-@media (display-mode: standalone) and (max-width: 680px) and (orientation: portrait) {
-  header { --nav-bottom: min(12px, env(safe-area-inset-bottom, 0px)) }
-}
-
 /* Navegación anterior, colección y búsqueda en torno al selector.
    Las herramientas visibles se agrupan por función, el resto pasa a Más. */
 header:not(.finding) {

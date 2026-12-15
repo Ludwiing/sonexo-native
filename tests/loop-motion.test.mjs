@@ -133,6 +133,8 @@ test('La estrella sigue el destino real del bucle, distingue la afinidad relativ
  next.score=8;graph.leaders[0]=1;check(undefined,1,true);
  assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
  graph.leaders[0]=0;check(undefined,0);
+ graph.manualNext=true;check(0,0);
+ assert.match(badge.title,/Siguiente en cola · Origen/);
 });
 
 test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',()=>{
@@ -160,7 +162,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  };
  let now=10,frame,running=true;
  const env={
-  graph,plane,loopOn:true,loopSeed:seed,cur:seed,currentSample:seed,idleOrbit:{moving:true},
+  graph,plane,loopOn:true,loopSeed:seed,queuedNext:null,cur:seed,currentSample:seed,idleOrbit:{moving:true},
   $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
   motion:{enabled:true},explorer3d:{enabled:false},document:{hidden:false},
   zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
