@@ -307,18 +307,37 @@ test('La barra móvil separa el botón circular de Buscar de la cápsula con las
  assert.match(bar,/class="segmented" role="group"[^]*?<\/div>\s*<button class="icon" id="mobileSearch"/);
  assert.match(read('styles/header.css'),/\.mapSwitcher \{ display: contents \}/);
  const nav=compact.slice(0,compact.indexOf('main .bottom'));
- assert.doesNotMatch(nav,/superellipse|corner-shape/);
  const row=nav.match(/\.mapSwitcher \{([^}]+)\}/)[1];
  assert.match(row,/grid-template-columns: minmax\(0,1fr\) var\(--control\);[^]*gap: 8px;[^]*height: var\(--control\)/);
  assert.doesNotMatch(row,/background|border|box-shadow/);
  assert.match(nav,/\.segmented,\s*header:not\(\.finding\) #mobileSearch \{[^}]*height: 100%;[^}]*margin: 0;[^}]*background: var\(--player-glass\)/);
  assert.match(nav,/#mobileSearch \{[^}]*width: 100%;[^}]*border-radius: 50%/);
- assert.match(nav,/\.segmented \{[^}]*repeat\(4, minmax\(0,1fr\)\)[^}]*padding: var\(--tab-inset\);[^}]*border-radius: 999px/);
- assert.match(nav,/\.segmented::before \{[^}]*width: calc\(\(100% - 2 \* var\(--tab-inset\)\) \/ 4\);[^}]*border-radius: 999px/);
+ for(const block of nav.matchAll(/#mobileSearch \{([^}]+)\}/g))assert.doesNotMatch(block[1],/corner-shape/);
+ assert.match(nav,/\.segmented \{[^}]*repeat\(4, minmax\(0,1fr\)\)[^}]*padding: var\(--tab-inset\)/);
+ assert.match(nav,/\.segmented::before \{[^}]*width: calc\(\(100% - 2 \* var\(--tab-inset\)\) \/ 4\)/);
  for(const [i,id] of ['songs','genres','artists'].entries()){
   assert.ok(nav.includes(`#${id}[aria-pressed=true])::before { transform: translateX(${100*(i+1)}%) }`));
  }
  assert.match(compact,/\.bottom :is\(#saved,#mobileMore\) \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/);
+});
+
+test('La barra y el reproductor comparten curva y descuentan el espacio interior de la selección y la portada',()=>{
+ const compact=read('features/mobile/compact.css'),dock=read('features/player/transport-dock.css');
+ assert.match(compact,/--mobile-curve: superellipse\(1\.\d+\)/);
+ assert.match(compact,/--control: calc\(2 \* var\(--mobile-radius\)\)/);
+ assert.match(compact,/--tab-radius: calc\(var\(--mobile-radius\) - 1px - var\(--tab-inset\)\)/);
+ assert.match(compact,/\.segmented \{[^}]*border-radius: var\(--mobile-radius\);\s*corner-shape: var\(--mobile-curve\)/);
+ assert.match(compact,/\.segmented button,\s*header \.segmented::before \{\s*border-radius: var\(--tab-radius\);\s*corner-shape: inherit/);
+ assert.match(read('features/player/music-services.css'),/#player\.withSong, #player\.servicesOnly\.withSong \{[^}]*border-radius: var\(--mobile-radius,20px\);\s*corner-shape: var\(--mobile-curve,round\)/);
+ assert.match(dock,/--cover-radius: calc\(var\(--mobile-radius,22px\) - var\(--cover-inset\)\)/);
+ for(const selector of ['#playerArt .art','#youtubeDock.floating']){
+  assert.ok(dock.split(selector+' {').slice(1).some(block=>block.split('}')[0].includes('border-radius: var(--cover-radius)')));
+ }
+});
+
+test('El video y la letra se unen sin redondear la separación entre ambos',()=>{
+ assert.match(read('features/player/lyric-dock.css'),/#youtubeDock:not\(\.floating\):has\(~ #lyricDock:not\(\[hidden\]\)\) \{\s*border-radius: var\(--mobile-radius\) var\(--mobile-radius\) 0 0/);
+ assert.match(read('features/player/floating-video.css'),/~ #lyricDock \{[^}]*border-radius: 0 0 var\(--mobile-radius\) var\(--mobile-radius\)/);
 });
 
 test('El reproductor, los paneles, la letra y el video siguen los márgenes de navegación en vertical',()=>{

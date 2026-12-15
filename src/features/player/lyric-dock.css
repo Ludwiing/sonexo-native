@@ -28,7 +28,7 @@
   body:has(#lyricDock:not([hidden])):has(#youtubeDock:is([hidden],.floating)) { --reader-height: 31dvh }
   #mediaDock > #lyricDock { width: var(--player-width) }
   #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
-    border-radius: 17px 17px 0 0;
+    border-radius: var(--mobile-radius) var(--mobile-radius) 0 0;
     /* Si la pantalla es casi cuadrada, dejar sitio al mapa al ampliar el video con la letra. */
     & #youtubeFrame iframe { max-height: 25dvh }
   }
@@ -43,12 +43,12 @@
   #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
     align-self: start;
     margin-top: 4px;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--mobile-radius,16px) var(--mobile-radius,16px) 0 0;
   }
   #youtubeDock:not([hidden],.floating) ~ #lyricDock {
     /* 42 px de barra, 200 px de video y dos bordes. */
     margin-top: 248px;
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--mobile-radius,16px) var(--mobile-radius,16px);
   }
   body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
   /* En pantallas bajas no caben las líneas bajo el visor ampliado. */
@@ -57,13 +57,13 @@
       grid-area: map;
       width: var(--player-width, calc(100% - 12px));
       margin: var(--map-top) 0 4px;
-      border-radius: 16px;
+      border-radius: var(--mobile-radius,16px);
       background: #14151d;
     }
     #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
       align-self: center;
       margin-top: 0;
-      border-radius: 16px;
+      border-radius: var(--mobile-radius,16px);
     }
   }
 }

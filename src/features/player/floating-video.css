@@ -199,7 +199,7 @@
   #mediaDock > #youtubeDock:not([hidden],.floating) ~ #lyricDock { width: 100% }
   #mediaDock > #youtubeDock:not([hidden],.floating) ~ #lyricDock {
     height: var(--reader-height);
-    border-radius: 0 0 17px 17px;
+    border-radius: 0 0 var(--mobile-radius) var(--mobile-radius);
   }
   #mediaDock:has(> #youtubeDock:not([hidden],.floating)) + #player #volumePanel {
     bottom: 3px; right: 4px; width: calc(100% - 8px); padding-block: 2px;

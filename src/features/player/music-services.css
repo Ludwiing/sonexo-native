@@ -371,7 +371,8 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
   #player.withSong, #player.servicesOnly.withSong {
     padding: 10px 12px 8px;
     row-gap: 8px;
-    border-radius: 20px;
+    border-radius: var(--mobile-radius,20px);
+    corner-shape: var(--mobile-curve,round);
   }
   @media (max-height: 700px), (max-width: 360px) {
     #player.withSong, #player.servicesOnly.withSong {
@@ -386,7 +387,9 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
     margin: 0 6px 0 0;
   }
   #player.withSong #playerArt .art {
-    width: 100%; aspect-ratio: 1; border-radius: 9px; box-shadow: none;
+    width: 100%; aspect-ratio: 1; box-shadow: none;
+    border-radius: calc(var(--mobile-radius,18px) / 2);
+    corner-shape: var(--mobile-curve,round);
   }
   #player.withSong #playerMain .playing {
     order: -1; flex: 1 1 0; min-width: 0; padding-inline: 2px 4px;
