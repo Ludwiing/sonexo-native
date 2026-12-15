@@ -228,7 +228,7 @@ const myOrbit=(()=>{
    button('orbitShuffle','shuffle',tr('Reproducir una ruta aleatoria entre canciones afines','Shuffle through similar songs'),tr('Ruta afín','Affinity path'))+
    button('orbitLoop','infinity','Affinity Loop · '+title())+'</div>':'')+
    (total?button('orbitList','list',tr('Ver lista','View list')+' · '+tabName())+
-    button('orbitStory','share',tr('Compartir Mi Órbita en Instagram','Share My Orbit to Instagram')):'')+
+    button('orbitStory','share',tr('Compartir Mi Órbita en redes','Share My Orbit on social media')):'')+
    button('orbitClose','x',tr('Volver al mapa','Back to map'))+'</div>'+
    '<div id="orbitSky"><div id="orbitWorld"><svg id="orbitWires" aria-hidden="true"></svg>'+
    '<button id="orbitSun" aria-label="'+tr('Tu sol · Centrar','Your sun · Center')+'"><span></span><b>'+tr('Tú','You')+'</b></button>'+
@@ -248,7 +248,7 @@ const myOrbit=(()=>{
   if(total){
    $('orbitList').onclick=()=>kind==='songs'?list():groupList();
    $('orbitStory').setAttribute('aria-haspopup','dialog');
-   $('orbitStory').onclick=()=>storyShare.open(storyData.orbit(kind,groups,ranked,links?.systems));
+   $('orbitStory').onclick=()=>storyShare.open(storyData.orbit(kind,groups,ranked,links?.systems,bonds,currentSample));
   }else if(profileSession.name)$('orbitSearch').onclick=()=>{close();openMusicSearch()};
   else $('orbitLogin').onclick=()=>profilePanel();
   gestures($('orbitSky'));measure();sync();

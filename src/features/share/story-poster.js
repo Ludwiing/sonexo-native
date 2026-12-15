@@ -1,5 +1,5 @@
-// La historia es una composición vertical del mapa musical. Solo se
-// dibuja al abrir o cambiar el color, nunca en el bucle de animación del mapa.
+// Composición vertical compartida por el JPG y el video. Se dibuja a
+// petición del usuario, fuera del bucle de animación del mapa.
 const storyPoster=(()=>{
  const tau=2*Math.PI,cx=540,cy=854,gold='#ffd383';
  const themes=[
@@ -32,7 +32,7 @@ const storyPoster=(()=>{
   });
  }
  async function prepare(model){
-  const outer=new Set(model.outer||[]);
+  const outer=new Set((model.branches||[]).flat());
   const tracks=[model.center,...model.items,...outer].filter(Boolean);
   const branding=Promise.all(['sonexo-header','sonexo-wordmark'].map(name=>load('/assets/'+name+'.svg',2000)));
   let seeds;
@@ -54,21 +54,21 @@ const storyPoster=(()=>{
   }));
   const brand=await branding;
   const key=tracks.map(p=>p.title+p.artist).join('|');
-  return async index=>{
+  async function render(index){
    const canvas=document.createElement('canvas');
    canvas.width=1080;canvas.height=1920;
+   const scene=render.scene(index);
    try{
     const ctx=canvas.getContext('2d',{alpha:false});
-    const theme=themes[index];
-    sky(ctx,theme,randomSource(key));
-    constellation(ctx,model,covers,theme);
-    lettering(ctx,model,brand,covers,theme);
+    scene.draw(ctx,0,false);
     return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/jpeg',.94));
    }finally{
     // Liberar la memoria del lienzo aunque falle la codificación.
-    canvas.width=canvas.height=0;
+    scene.dispose();canvas.width=canvas.height=0;
    }
-  };
+  }
+  render.scene=index=>makeScene(model,covers,brand,key,themes[index]);
+  return render;
  }
  function glow(ctx,x,y,r,color){
   const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
@@ -125,11 +125,11 @@ const storyPoster=(()=>{
     const streak=Math.sin(phase+.34+.12*cloud);
     const veil=1/(1+streak*streak*85);
     const depth=fade*clamp(1-r/1040);
-    const density=depth*(.68+cloud*.7);
+    const density=depth*(.29+cloud*.39);
     const edge=density*(.2+arm*.42+veil*.36);
     const fire=density*(.15+arm*arm*1.04)*clamp(1.85-r/465);
     const core=depth*clamp(1-r/405)**2;
-    const glow=core*1.55+fire*.38+veil*density*.16;
+    const glow=core*.25+fire*.22+veil*density*.12;
     for(let c=0;c<3;c++)pixels[k++]=base[c]+edge*cool[c]+fire*accent[c]+glow*light[c];
     pixels[k++]=255;
    }
@@ -151,7 +151,7 @@ const storyPoster=(()=>{
    const arm=phase+(i%5===0?-.34:0)+(rand()+rand()+rand()-1.5)*(.09+.59*rand());
    const x=Math.cos(arm)*r,y=Math.sin(arm)*r;
    const d=rand()**6*2.4+.85;
-   ctx.globalAlpha=(.2+.78*rand())*clamp(1.28-r/700);
+   ctx.globalAlpha=(.04+.37*rand())*clamp(1.28-r/700);
    ctx.fillStyle=colors[i%5];ctx.fillRect(x,y,d,1.25*d);
   }
   ctx.restore();
@@ -203,109 +203,153 @@ const storyPoster=(()=>{
   }
   ctx.restore();
  }
- function planet(ctx,p,image,x,y,r,color,core=false){
-  const strong=core||p.lead;
-  glow(ctx,x,y,r*1.8,color+(strong?'9a':'4a'));
-  circle(ctx,x,y,r+5);
-  ctx.fillStyle='#0c091c';ctx.fill();
-  ctx.lineWidth=strong?5:2.2;ctx.strokeStyle=color;ctx.stroke();
-  artwork(ctx,p,image,x,y,r);
-  circle(ctx,x,y,r-1);ctx.strokeStyle='#ffffff66';ctx.lineWidth=2;ctx.stroke();
-  if(strong)star(ctx,x+.8*(r+5),y-.6*(r+5),core?29:18,color);
+ function badge(ctx,x,y,r){
+  circle(ctx,x,y,r);
+  ctx.fillStyle=gold;ctx.fill();
+  ctx.strokeStyle='#351d23';ctx.lineWidth=2.2;ctx.stroke();
+  ctx.beginPath();
+  for(let i=0;i<10;i++){
+   const angle=i*tau/10-Math.PI/2,d=r*(i%2?.37:.73);
+   ctx[i?'lineTo':'moveTo'](x+d*Math.cos(angle),y+d*Math.sin(angle));
+  }
+  ctx.fillStyle='#261b29';ctx.fill();
  }
- // Posiciones relativas al centro, ordenadas por protagonismo. El disco
- // principal queda libre incluso con ocho portadas y dos líneas de título.
- const innerPlaces=[
-  [242,-209,97],[-253,184,80],[142,278,75],[-192,-267,64],
-  [368,56,63],[-366,-73,59],[28,-353,52],[-91,353,50]
- ];
- const distantPlaces=[
-  [-410,181,46],[366,-291,45],[347,270,40],[-338,-315,35],
-  [148,-366,35],[-236,349,39],[463,-97,35],[-462,28,31],
-  [-454,-210,47],[465,179,54],[-105,-388,30],[65,389,29],
-  [281,-385,40],[-378,370,42],[-523,362,86],[535,-331,74]
- ];
- function outskirts(ctx,model,covers,theme){
-  if(!model.outer?.length)return;
-  // En mapas pequeños, dejar también sugerencias entre las órbitas vacías.
-  const vacant=innerPlaces.slice(model.items.length).map(([x,y])=>[x,y,44]);
-  const places=vacant.concat(distantPlaces);
-  const tile=document.createElement('canvas');
-  tile.width=tile.height=128;
-  const layer=tile.getContext('2d');
-  // El filtro trabaja sobre una miniatura, nunca sobre los dos millones
-  // de píxeles de la historia. Reutilizar ambos lienzos para toda la corona.
-  const sample=document.createElement('canvas');
-  sample.width=sample.height=128;
-  const soft=sample.getContext('2d');
-  for(let i=model.outer.length-1;i>=0;i--){
-   const p=model.outer[i],[dx,dy,r]=places[i];
-   const x=cx+dx,y=cy+dy;
-   const depth=clamp((Math.hypot(dx,dy)-340)/285);
-   const blur=1.6+depth**1.6*15;
-   const opacity=.84-.57*depth;
-   layer.clearRect(0,0,128,128);
-   artwork(layer,p,covers.get(p),64,64,32);
-   circle(layer,64,64,32);layer.strokeStyle=theme.light+'b8';layer.lineWidth=1.7;layer.stroke();
-   ctx.save();
-   ctx.globalAlpha=opacity;
-   glow(ctx,x,y,r*1.75,theme.light+'32');
-   if('filter' in soft){
-    soft.clearRect(0,0,128,128);
-    soft.filter='blur('+(blur*32/r).toFixed(1)+'px)';
-   }else{
-    // En WebKit sin filtros se pierde detalle al reducir la resolución
-    // de cada portada antes de ampliarla con interpolación.
-    const side=Math.round(4*r/(2*blur));
-    sample.width=sample.height=side;
-    soft.imageSmoothingQuality=ctx.imageSmoothingQuality='high';
+ // Preparar una sola vez los recortes, el polvo y los textos. El mapa
+ // recalcula posiciones y curvas en cada fotograma, sin girar las carátulas.
+ function makeScene(model,covers,brand,key,theme){
+  const sheets=[];
+  function sheet(w,h=w){
+   const canvas=document.createElement('canvas');
+   canvas.width=w;canvas.height=h;sheets.push(canvas);
+   return canvas;
+  }
+  function sprite(p,r,color,blur=0){
+   const side=2*r+16,canvas=sheet(side),ctx=canvas.getContext('2d');
+   artwork(ctx,p,covers.get(p),side/2,side/2,r);
+   circle(ctx,side/2,side/2,r+1.5);
+   ctx.lineWidth=r>32?4:2;ctx.strokeStyle=color;ctx.stroke();
+   if(blur<.1)return canvas;
+   // Difuminar solo la miniatura. WebKit sin filtros usa dos escalas.
+   const tile=sheet(side),soft=tile.getContext('2d');
+   if('filter' in soft)soft.filter='blur('+blur.toFixed(1)+'px)';
+   else{
+    tile.width=tile.height=Math.round(side/Math.max(1,2*blur));
+    soft.imageSmoothingQuality='high';
    }
-   soft.drawImage(tile,0,0,sample.width,sample.height);
-   ctx.drawImage(sample,x-2*r,y-2*r,4*r,4*r);
+   soft.drawImage(canvas,0,0,tile.width,tile.height);
+   canvas.width=canvas.height=0;
+   return tile;
+  }
+  const bg=sheet(1080,1920),base=bg.getContext('2d',{alpha:false});
+  const orbit=model.kind==='orbit',n=model.items.length;
+  const centerSize=n?106:190;
+  const center=orbit?null:sprite(model.center,centerSize,theme.accent);
+  sky(base,theme,randomSource(key));
+  glow(base,cx,cy,298,orbit?'#ed80134d':theme.accent+'42');
+  lettering(base,model,brand,covers,theme);
+  const palette=orbit?'#ff879d':theme.light;
+  const main=model.items.map((p,i)=>{
+   const leader=p.lead,rad=leader?57:orbit?36:44;
+   const children=(model.branches?.[i]||[]).map((q,j)=>{
+    const r=q.lead?43:Math.round(23+4*Math.sin(4*i+j*2));
+    return {lead:q.lead,r,tile:sprite(q,r,q.lead?gold:'#bed3ffa6',q.lead?0:Math.max(0,j-3)*.55)};
+   });
+   return {p,r:rad,tile:sprite(p,rad,leader?gold:palette),children};
+  });
+  const origin={x:cx,y:cy};
+  const band=15/Math.max(1,model.highlights.length);
+  function draw(ctx,t=0,animate=true){
+   ctx.save();
+   ctx.drawImage(bg,0,0);
+   const phase=-Math.PI/2+.2+t*.097;
+   const spin=1+.046*Math.sin(t*tau/15);
+   const point=(angle,radius)=>{
+    const d=radius*spin;
+    return {x:cx+d*1.05*Math.cos(angle),y:cy+d*.92*Math.sin(angle)};
+   };
+   const index=Math.floor(t/band)%Math.max(1,model.highlights.length);
+   const selected=animate&&model.highlights[index];
+   const pulse=.5+.5*Math.sin(t*3.2);
+   const planets=main.map(({p,r,tile,children},i)=>{
+    const angle=phase+i*tau/n+.045*Math.sin(i*2+t*.47);
+    const radius=197+46*i/Math.max(1,n-1)+6*Math.sin(t*.69+i);
+    const parent={...point(angle,radius),p,r,tile,lead:p.lead,alpha:1,children:[]};
+    // Cada grupo se abre en un abanico conectado a su propia canción.
+    // Las franjas se desplazan de manera independiente, como en Descubrir.
+    const width=Math.min(1.45,tau/n);
+    for(const [j,child] of children.entries()){
+     const rank=j-(children[0].lead?1:0);
+     const layer=child.lead?0:1+Math.floor(rank/3);
+     const offset=child.lead?0:((rank%3)-1)*width*.28;
+     const turn=.24+layer*.20+offset+.038*Math.sin(1.76*j+t*.6+i);
+     const distance=child.lead?348:351+layer*76+11*Math.sin(j*2.35+i);
+     const pos=point(angle+turn,distance);
+     const alpha=clamp((422-Math.abs(pos.y-cy))/64)*clamp((602-Math.abs(pos.x-cx))/88);
+     if(alpha>0)parent.children.push({...pos,...child,alpha:alpha*(child.lead?1:1-layer*.125)});
+    }
+    return parent;
+   });
+   function wire(a,b,bend,color,width,signal){
+    const x=(a.x+b.x)/2-bend*(b.y-a.y),y=(a.y+b.y)/2+bend*(b.x-a.x);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+    if(signal!=null){
+     const u=(t*.42+signal)%1,v=1-u;
+     const px=v*v*a.x+2*u*v*x+u*u*b.x,py=v*v*a.y+2*u*v*y+u*u*b.y;
+     star(ctx,px,py,7+3*pulse,theme.light);
+    }
+   }
+   for(const [i,p] of planets.entries()){
+    if(p.p.linked)wire(origin,p,.13,p.lead?gold:orbit?'#ffbd6580':theme.light+'ad',p.lead?5:2.6,
+     p.lead||p.p===selected?i*.32:null);
+    for(const child of p.children){
+     ctx.globalAlpha=child.alpha;
+     wire(p,child,-.24,child.lead?'#ffda88ef':'#91b7f888',child.lead?3.7:2.5,child.lead?i*.317:null);
+    }
+    ctx.globalAlpha=1;
+   }
+   for(const {i,j} of model.bonds||[])wire(planets[i],planets[j],.08,'#adcfffcc',3.4);
+   function stamp(p){
+    const {x,y,r,tile,alpha,lead}=p;
+    ctx.globalAlpha=alpha;
+    if(lead||p.p===selected){
+     glow(ctx,x,y,r*1.85,gold+'4d');
+     if(p.p===selected){
+      circle(ctx,x,y,r+10+4*pulse);ctx.lineWidth=3;ctx.strokeStyle=gold;ctx.stroke();
+     }
+    }
+    ctx.drawImage(tile,x-r-8,y-r-8,2*r+16,2*r+16);
+    if(lead)badge(ctx,x+.76*r,y-.76*r,22);
+   }
+   for(const p of planets)for(const child of p.children)stamp(child);
+   for(const p of planets)stamp(p);
+   ctx.globalAlpha=1;
+   if(orbit){
+    const r=137+4*pulse;
+    glow(ctx,cx,cy,170,'#ff9a11cf');
+    for(const layer of [solarLayers[0],solarLayers.at(-1)])ctx.drawImage(layer,cx-r,cy-r,2*r,2*r);
+    text(ctx,tr('Tú','You'),cx,cy+119,34,136,'#fff6d7',700);
+   }else{
+    const r=centerSize+8;
+    ctx.drawImage(center,cx-r,cy-r,r*2,r*2);
+    circle(ctx,cx,cy,r+4+4*pulse);
+    ctx.strokeStyle=theme.light+'85';ctx.lineWidth=2.5;ctx.stroke();
+   }
+   if(selected){
+    const top=1320+(3-model.highlights.length)*45;
+    const y=top+80+index*98;
+    ctx.fillStyle=gold;ctx.fillRect(67,y-28,4,56);
+    circle(ctx,202,y,41);ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.arc(202,y,46,-tau/4,tau*((t/band)%1-.25));
+    ctx.lineWidth=2;ctx.strokeStyle=theme.light;ctx.stroke();
+   }
    ctx.restore();
   }
-  tile.width=tile.height=sample.width=sample.height=0;
- }
- function constellation(ctx,model,covers,theme){
-  const orbit=model.kind==='orbit',n=model.items.length;
-  const points=model.items.map((p,i)=>{
-   const [dx,dy,r]=innerPlaces[i];
-   return {p,x:cx+dx,y:cy+dy,r:r+(n<3?9:0)};
-  });
-  // Las órbitas se pierden entre el polvo y vuelven a aparecer en los bordes.
-  const haze=ctx.createLinearGradient(0,410,0,1300);
-  for(const [stop,color] of [[0,'#ffffff00'],[.2,'#ffffff56'],[.5,'#ffffff13'],[.8,'#ffffff56'],[1,'#ffffff00']])
-   haze.addColorStop(stop,color);
-  ctx.save();
-  for(const scale of [.82,1,1.24,1.55]){
-   ctx.beginPath();ctx.ellipse(cx,cy,434*scale,291*scale,tilt,0,tau);
-   ctx.lineWidth=scale===1?2.4:1.45;ctx.strokeStyle=haze;ctx.stroke();
+  function dispose(){
+   for(const canvas of sheets)canvas.width=canvas.height=0;
+   sheets.length=0;
   }
-  ctx.setLineDash([2,11]);
-  ctx.beginPath();ctx.ellipse(cx,cy,455,307,tilt,0,tau);
-  ctx.lineWidth=2.5;ctx.strokeStyle=haze;ctx.stroke();
-  ctx.restore();
-  outskirts(ctx,model,covers,theme);
-  for(const {p,x,y} of points){
-   if(!p.linked)continue;
-   const color=p.lead?gold:orbit?'#ffe7af':theme.light;
-   const dx=x-cx,dy=y-cy,bend=orbit?.30:.21;
-   ctx.beginPath();ctx.moveTo(cx,cy);
-   ctx.quadraticCurveTo(cx+.5*dx-bend*dy,cy+.5*dy+bend*dx,x,y);
-   ctx.strokeStyle=color+(orbit?'14':'2b');ctx.lineWidth=p.lead?14:8;ctx.stroke();
-   ctx.strokeStyle=p.lead?gold:color+(orbit?'75':'af');ctx.lineWidth=p.lead?5:2.5;ctx.stroke();
-   if(!orbit)star(ctx,cx+.64*dx-.46*bend*dy,cy+.64*dy+.46*bend*dx,p.lead?13:6,color);
-  }
-  if(orbit){
-   // Compartir las texturas de la vista activa sin mover sus canvas.
-   glow(ctx,cx,cy,333,'#ff8c12d4');
-   glow(ctx,cx,cy,196,'#fff898');
-   for(const layer of [solarLayers[0],solarLayers.at(-1)])
-    ctx.drawImage(layer,cx-242,cy-242,484,484);
-  }else{
-   planet(ctx,model.center,covers.get(model.center),cx,cy,n?181:229,theme.accent,true);
-  }
-  for(const {p,x,y,r} of points)planet(ctx,p,covers.get(p),x,y,r,p.lead?gold:'#eeeaff');
+  return {draw,dispose};
  }
  const font=(weight,px)=>weight+' '+px+'px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
  function text(ctx,value,x,y,size,width,color,weight=500,align='center',spacing=0){

@@ -9,12 +9,12 @@ const galaxy={kind:'galaxy',title:'Luz',subtitle:'Grupo',highlights:[],stats:[]}
 const orbit={...galaxy,kind:'orbit',title:'Mi Órbita'};
 const jpeg=new Blob([Uint8Array.of(255,216,255,217)],{type:'image/jpeg'});
 
-function setup({canShare=()=>true,error,prepare=async()=>async()=>jpeg}={}){
+function setup({canShare=()=>true,error,supported=true,record,prepare=async()=>Object.assign(async()=>jpeg,{scene:()=>({draw(){},dispose(){}})})}={}){
  const calls=[],downloads=[],urls=new Map();
  let nodes={},created=0;
  const $=id=>nodes[id];
  const env={
-  $,ic:()=>'',storyPoster:{prepare},
+  $,ic:()=>'',storyPoster:{prepare},storyVideo:{supported:()=>supported,record},
   navigator:{canShare,async share(payload){calls.push(payload);if(error)throw error}},
   URL:{
    createObjectURL(blob){const url='blob:story-'+ ++created;urls.set(url,blob);return url},
@@ -25,6 +25,13 @@ function setup({canShare=()=>true,error,prepare=async()=>async()=>jpeg}={}){
    nodes={storyPreview:{},storyShare:{hidden:true,disabled:true},storyStatus:{},storyRetry:{},storyLink:{},storyBack:{},
     storyUrl:{focus(){this.focused=true},select(){this.selected=true}},
     storyStyles:{querySelectorAll:()=>styles},storyDownload:{hidden:true,click(){downloads.push(this.href)}}};
+   const node=()=>({setAttribute(k,v){this[k]=String(v)},pause(){},load(){},removeAttribute(k){delete this[k]},
+    append(){},replaceChildren(){},files:[],value:0});
+   for(const id of ['storyPhotoMode','storyVideoMode','storyMovie','storyStage','storyCreate','storyEdit','storyCancel',
+    'storyProgress','storySound','storyAudioFile','storyListen','storyStart','storyAudition','storyChoose','storyRemove',
+    'storyTrim','storyFileName','storyTime','storySong'])nodes[id]=node();
+   const choices=Array.from({length:5},node);
+   nodes.storyDestinations={querySelectorAll:()=>choices};
   }
  };
  const api=spanishModule(...Object.keys(env),'let panelCleanup;\n'+source+
@@ -143,4 +150,81 @@ test('El enlace del sticker solo se crea al pedirlo y se puede copiar manualment
  const field=$('storyUrl');
  assert(!field.hidden&&field.focused&&field.selected);
  assert.equal(field.value,manual);
+});
+
+test('El video usa el fragmento local elegido y los cinco destinos reciben solo el archivo final',async()=>{
+ for(const ext of ['mp4','webm']){
+  const blob=new Blob(['video de prueba'],{type:'video/'+ext});
+  const audio=new File(['prueba'],'clip.wav',{type:'audio/wav'});
+  let options;
+  const {open,close,$,calls,urls}=setup({record:async opts=>{options=opts;return blob}});
+  await open({...galaxy,center:{title:'Helios',artist:'Sonexo'}});
+  $('storyVideoMode').onclick();
+  assert($('storyDownload').hidden&&$('storyShare').hidden&&!$('storyCreate').hidden);
+  $('storyAudioFile').files=[audio];
+  $('storyAudioFile').onchange();
+  $('storyListen').duration=27;
+  $('storyListen').onloadedmetadata();
+  assert.equal($('storyStart').max,'12');
+  $('storyStart').value='4';
+  $('storyStart').oninput();
+  assert.equal($('storyTime').textContent,'0:04 – 0:19');
+  await $('storyCreate').onclick();
+  assert.equal(options.audioFile,audio);
+  assert.equal(options.startSeconds,4);
+  assert.equal(calls.length,0);
+  const movie=$('storyMovie').src;
+  assert.equal(urls.get(movie),blob);
+  assert.equal($('storyDownload').href,movie);
+  assert.equal($('storyDownload').download,'sonexo-galaxy.'+ext);
+  const targets=$('storyDestinations').querySelectorAll('button');
+  assert.equal(targets.length,5);
+  for(const button of targets)await button.onclick();
+  assert.equal(calls.length,5);
+  for(const entry of calls){
+   assert.deepEqual(Object.keys(entry),['files']);
+   assert.equal(entry.files.length,1);
+   assert.equal(entry.files[0].type,blob.type);
+   assert.equal(await entry.files[0].text(),await blob.text());
+  }
+  $('storyPhotoMode').onclick();
+  assert.equal($('storyDownload').href,$('storyPreview').src);
+  $('storyVideoMode').onclick();
+  $('storyEdit').onclick();
+  assert(!urls.has(movie)&&!$('storyCreate').hidden);
+  close();
+  assert.equal(urls.size,0);
+ }
+});
+
+test('Cancelar y cerrar interrumpen la grabación sin publicar un video incompleto',async()=>{
+ for(const cancel of [true,false]){
+  let signal;
+  const {open,close,$,calls,urls}=setup({record:opts=>new Promise((resolve,reject)=>{
+   signal=opts.signal;
+   signal.addEventListener('abort',()=>reject(new DOMException('','AbortError')));
+  })});
+  await open(orbit);
+  $('storyVideoMode').onclick();
+  const pending=$('storyCreate').onclick();
+  assert(!$('storyCancel').hidden&&$('storyPhotoMode').disabled);
+  if(cancel)$('storyCancel').onclick();else close();
+  await pending;
+  assert(signal.aborted);
+  if(cancel){
+   assert(!$('storyCreate').hidden&&$('storyDownload').hidden&&$('storyCancel').hidden);
+   close();
+  }
+  assert.equal(urls.size,0);
+  assert.deepEqual(calls,[]);
+ }
+});
+
+test('Un navegador sin grabación mantiene la imagen y explica cómo crear video',async()=>{
+ const {open,$}=setup({supported:false});
+ await open(galaxy);
+ $('storyVideoMode').onclick();
+ assert.match($('storyStatus').textContent,/navegador/);
+ assert(!$('storyDownload').hidden&&$('storyCreate').hidden);
+ assert.equal($('storyDownload').download,'sonexo-galaxy.jpg');
 });

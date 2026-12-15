@@ -132,8 +132,8 @@ const galaxies=(()=>{
    '<small>'+esc(song.title+' · '+song.artist)+'</small></span>'+ic('bookmark')+'</button>':'';
   const preview=galaxyCards.preview({data,layout});
   const shareTools=song?'':'<div class="galaxySong">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div>'+
-   preview+'<button id="galaxyStory" class="chip" aria-haspopup="dialog">'+ic('instagram')+
-   tr('Historia de Instagram','Instagram Story')+ic('next')+'</button>'+
+   preview+'<button id="galaxyStory" class="chip" aria-haspopup="dialog">'+ic('film')+
+   tr('Imagen o video para redes','Social image or video')+ic('next')+'</button>'+
    '<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
    share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+

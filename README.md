@@ -95,15 +95,19 @@ Cada enlace público usa una ruta corta como `sonexo.app/g…`. [El servidor](se
 
 En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta de Sonexo con usuario y contraseña. Guarda la contraseña en un gestor, ya que no hay recuperación por correo. Desde la biblioteca puedes abrir o quitar mapas y playlists y eliminar tu cuenta. Elige 5, 10, 20 o 50 canciones para crear una playlist con las últimas escuchas distintas, en orden de reproducción.
 
-### Historias de Instagram
+### Compartir imágenes y videos en redes
 
-En **Compartir → Historia de Instagram**, la canción central aparece rodeada de hasta ocho portadas principales. Entre los brazos de polvo estelar se ven hasta 16 portadas adicionales, más difusas y tenues cuanto más lejos están del centro. Los totales describen las conexiones directas. La imagen destaca hasta tres de ellas con sus porcentajes de afinidad cuando hay datos.
+En el reproductor, pulsa **Compartir → Imagen o video para redes**. Para compartir **Mi Órbita**, abre la pestaña que prefieras y pulsa el icono de compartir junto a la lista. Escoge **Coral**, **Aurora** o **Solar**.
 
-En **Mi Órbita**, el botón de compartir junto a la lista usa la pestaña activa. Muestra el sol, los totales de la colección y una selección de canciones, álbumes, artistas o géneros. En Canciones, el fondo combina más favoritas con las lunas de tu mapa. Las sugerencias no se suman al total de tu colección. La imagen omite el nombre de cuenta y los contadores individuales de escuchas y búsquedas.
+La galaxia conserva la canción central y muestra hasta ocho conexiones directas. De ellas salen ramas con hasta 64 canciones relacionadas en total. Las estrellas doradas marcan las afinidades destacadas de cada rama. La lista inferior muestra hasta tres títulos, artistas y sus porcentajes cuando hay datos. En **Mi Órbita** se mantienen el sol, las conexiones entre favoritas y los totales de la colección. Las sugerencias quedan fuera de esos totales. El nombre de cuenta y los contadores personales de actividad se omiten.
 
-Elige **Coral**, **Aurora** o **Solar**. Sonexo prepara un JPG de 1080 × 1920 en el dispositivo. Si una portada impide la exportación, aparece un planeta con iniciales. Con **Compartir** elige Instagram en el menú del sistema. Si no aparece, usa **Descargar** y selecciona la imagen al crear la historia. La publicación se confirma en Instagram.
+- **Imagen** genera un JPG vertical de 1080 × 1920. Cuando una portada no está disponible para la exportación, aparece un planeta con iniciales.
+- **Video · 15 s** anima las órbitas y va destacando las canciones de la lista. Con **Añadir audio** puedes elegir un archivo propio o autorizado, ajustar el inicio y escuchar el fragmento antes de grabar. El archivo se procesa en tu dispositivo. Los avances de los servicios de música quedan fuera de la grabación. También puedes usar **Copiar título**, crear el video en silencio y buscar la canción en la biblioteca de la red social.
+- Pulsa **Crear video de 15 s** y mantén Sonexo en primer plano hasta que termine. Puedes cancelar, ver el resultado y volver a editar. La grabación requiere un navegador compatible con MediaRecorder y captura de canvas. El video se genera en MP4 o WebM según el navegador, a 720 × 1280 en móviles o equipos con pocos recursos y a 1080 × 1920 en los demás.
 
-Para que otras personas puedan abrir la galaxia, pulsa **Enlace** y pega la URL en el sticker de enlace de Instagram. Solo esta acción crea un enlace público desde la vista previa. Mi Órbita se comparte únicamente como imagen.
+Elige **Instagram**, **WhatsApp**, **X**, **Facebook** o **TikTok** y confirma la aplicación en el menú del dispositivo. Si la aplicación no aparece o el navegador no permite compartir archivos, usa **Descargar** y carga el archivo desde la aplicación si admite su formato. Tú confirmas la publicación.
+
+En la vista previa de la galaxia, solo **Enlace** crea una URL pública para pegar en una publicación o historia. **Mi Órbita** se comparte como imagen o video, sin generar un enlace público a tu colección.
 
 ### Mi Órbita
 

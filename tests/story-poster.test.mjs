@@ -7,7 +7,7 @@ const source=['shared/ui','shared/artwork','features/share/story-poster'].map(na
  readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8')).join('\n');
 
 function setup(filters=true){
- const requests=[],texts=[],images=[],exports=[],surfaces=[],depths=[];
+ const requests=[],texts=[],images=[],exports=[],surfaces=[],blurs=[];
  class Image{
   set src(url){
    this.url=url;
@@ -18,34 +18,57 @@ function setup(filters=true){
   }
   removeAttribute(){}
  }
- const context={
-  ...(filters?{filter:'none'}:{}),
-  createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},clearRect(){},
-  save(){},restore(){},beginPath(){},arc(){},ellipse(){},setLineDash(){},clip(){},
-  stroke(){},fill(){},scale(){},translate(){},rotate(){},moveTo(){},quadraticCurveTo(){},fillRect(){},
-  createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),
-  measureText:value=>({width:value.length*25}),fillText:text=>texts.push(text),
-  drawImage(image,x,y,width){
-   images.push(image.url);
-   if(this.canvas.width===1080&&image.context&&image.width<=128){
-    const r=width/4;
-    depths.push({r,distance:Math.hypot(x+2*r-540,y+2*r-854),opacity:this.globalAlpha,
-     blur:filters?Number.parseFloat(image.context.filter.slice(5))*r/32:2*r/image.width});
+ // Registrar las portadas y los caminos de un fotograma sin depender de un
+ // motor gráfico. Las miniaturas conservan la identidad de la imagen fuente.
+ function context(canvas){
+  const frame={tiles:new Map(),curves:[],badges:[],stars:[],rings:[]};
+  let from,curve,arc,segments;
+  return {
+   canvas,frame,globalAlpha:1,...(filters?{filter:'none'}:{}),
+   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},clearRect(){},
+   save(){},restore(){},ellipse(){},setLineDash(){},clip(){},scale(){},translate(){},rotate(){},fillRect(){},
+   beginPath(){from=curve=arc=null;segments=0},
+   moveTo(x,y){from=[x,y]},lineTo(){segments++},
+   quadraticCurveTo(a,b,x,y){curve={from,control:[a,b],to:[x,y]}},
+   arc(x,y,r){arc={x,y,r}},
+   stroke(){
+    if(curve)frame.curves.push({...curve,color:this.strokeStyle});
+    if(arc)frame.rings.push({...arc,color:this.strokeStyle});
+   },
+   fill(){
+    if(arc)frame.badges.push({...arc,color:this.fillStyle});
+    if(segments===9)frame.stars.push(from);
+   },
+   createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),
+   measureText:value=>({width:value.length*25}),fillText:text=>texts.push(text),
+   drawImage(image,x,y,w,h){
+    if(image.url){images.push(image.url);this.url=image.url}
+    else if(image.context&&canvas.width<1080){
+     this.url=image.context.url;
+     blurs.push({url:this.url,filter:this.filter,ratio:image.width/canvas.width});
+    }else if(image.context?.url&&w&&h){
+     frame.tiles.set(image.context.url,{x:x+w/2,y:y+h/2,opacity:this.globalAlpha});
+    }
    }
-  }
- };
+  };
+ }
  const document={createElement(tag){
   assert.equal(tag,'canvas');
   const canvas={getContext(){return this.context},toBlob(done,type){
    exports.push([this.width,this.height,type]);done(new Blob([],{type}));
   }};
-  canvas.context={...context,canvas};
+  canvas.context=context(canvas);
   surfaces.push(canvas);
   return canvas;
  }};
  const api=spanishModule('Image','document','unique','solarLayers',source+'\nreturn storyPoster')(
   Image,document,arr=>[...new Set(arr)],[{url:'corona'},{url:'sun'}]);
- return {api,requests,texts,images,exports,surfaces,depths};
+ function frame(scene,t,animate=true){
+  const ctx=context({width:1080,height:1920});
+  scene.draw(ctx,t,animate);
+  return ctx.frame;
+ }
+ return {api,requests,texts,images,exports,surfaces,blurs,frame};
 }
 
 const track={title:'Luz azul',artist:'Grupo',art:['https://example.org/denied.jpg'],percent:null,linked:true};
@@ -53,6 +76,10 @@ const cover='https://is1-ssl.mzstatic.com/image/thumb/ex/400x400bb.jpg';
 const planet={...track,title:'Río',art:[cover],percent:75,lead:true};
 const galaxy={kind:'galaxy',title:track.title,subtitle:track.artist,stats:['1 conexión'],heading:'Afinidad musical',
  center:track,items:[planet],highlights:[planet]};
+const moon=i=>({...track,title:'Luna '+i,art:[cover.replace('/ex/','/luna'+i+'/')],lead:i===0});
+const point=tile=>[tile.x,tile.y];
+const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
+const link=(frame,a,b)=>frame.curves.find(c=>near(c.from,point(a))&&near(c.to,point(b)));
 
 test('La historia exporta un JPG vertical con iniciales al bloquearse una portada, sin recargar al cambiar color',async()=>{
  const {api,requests,texts,images,exports,surfaces}=setup();
@@ -79,20 +106,67 @@ test('Mi Órbita dibuja el sol propio y admite una sola canción sin inventar po
  assert(!texts.some(t=>t.includes('%')||t==='02'));
 });
 
-for(const filters of [true,false])test('La corona exterior pierde nitidez y opacidad con la distancia '+(filters?'con filtro':'sin filtro'),async()=>{
- const {api,depths,requests,surfaces,exports}=setup(filters);
- const outer=Array.from({length:16},(_,i)=>({...planet,art:[cover.replace('/ex/','/extra'+i+'/')]}));
- const render=await api.prepare({...galaxy,items:Array(8).fill(planet),outer});
- await render(0);
- assert.equal(requests.filter(r=>r.url.endsWith('160x160bb.jpg')).length,16);
- assert.equal(depths.length,16);
- depths.sort((a,b)=>a.distance-b.distance);
- for(const [i,d] of depths.entries()){
-  assert.ok(d.blur>0&&d.opacity>0&&d.opacity<1);
-  if(i)assert.ok(d.opacity<=depths[i-1].opacity);
+test('La imagen conecta cada luna a su planeta, conserva los lazos y distingue la estrella dorada',async()=>{
+ const {api,frame,surfaces}=setup();
+ const a={...planet,lead:false},b={...a,title:'Mar',art:[cover.replace('/ex/','/mar/')]};
+ const render=await api.prepare({...galaxy,kind:'orbit',center:null,items:[a,b],highlights:[a,b],
+  branches:[[moon(0),moon(1)],[moon(2)]],bonds:[{i:0,j:1}]});
+ const scene=render.scene(1);
+ const still=frame(scene,0,false);
+ const get=(p,size)=>still.tiles.get(p.art[0].replace('400x400',size+'x'+size));
+ const first=get(a,256),second=get(b,256),best=get(moon(0),160),other=get(moon(1),160),last=get(moon(2),160);
+ assert(link(still,first,second));
+ assert(link(still,second,last));
+ assert(!link(still,first,last));
+ const gold=link(still,first,best),blue=link(still,first,other);
+ assert.ok(gold&&blue&&gold.color!==blue.color);
+ assert.notDeepEqual(gold.control,[(first.x+best.x)/2,(first.y+best.y)/2]);
+ assert.equal(still.stars.length,1);
+ assert.equal(still.badges.length,1);
+ assert.equal(still.badges[0].color,'#ffd383');
+ assert.ok(Math.hypot(still.badges[0].x-best.x,still.badges[0].y-best.y)<55);
+ scene.dispose();
+ assert.ok(surfaces.every(c=>!c.width&&!c.height));
+});
+
+test('El video mueve las ramas durante 15 s, destaca tres canciones y reutiliza las miniaturas',async()=>{
+ const {api,requests,frame,surfaces}=setup();
+ const items=[planet,moon(1),moon(2)];
+ const render=await api.prepare({...galaxy,items,highlights:items,branches:[[moon(0)],[],[]]});
+ const scene=render.scene(0),before=surfaces.length,requestsBefore=requests.length;
+ const sample=t=>{
+  const f=frame(scene,t);
+  const parent=f.tiles.get(planet.art[0].replace('400x400','256x256'));
+  const child=f.tiles.get(moon(0).art[0].replace('400x400','160x160'));
+  assert.ok(link(f,parent,child));
+  const selected=f.rings.filter(c=>c.color==='#ffd383'&&c.y>1200);
+  assert.equal(selected.length,1);
+  return {parent,child,y:selected[0].y};
+ };
+ const samples=[0,7.5,14.99].map(sample);
+ assert.ok(samples[0].y<samples[1].y&&samples[1].y<samples[2].y);
+ for(let i=1;i<samples.length;i++)for(const key of ['parent','child']){
+  assert.ok(!near(point(samples[i-1][key]),point(samples[i][key])));
  }
- assert.ok(depths.at(-1).distance>600);
- assert.ok(depths.at(-1).blur>4*depths[0].blur);
+ assert.deepEqual(sample(0),samples[0]);
+ assert.equal(requests.length,requestsBefore);
+ assert.equal(surfaces.length,before);
+ scene.dispose();
+ assert.ok(surfaces.every(c=>!c.width&&!c.height));
+});
+
+for(const filters of [true,false])test('Solo las lunas exteriores pierden nitidez '+(filters?'con filtro':'sin filtro'),async()=>{
+ const {api,blurs,requests,surfaces,exports}=setup(filters);
+ const moons=Array.from({length:9},(_,i)=>moon(i));
+ const render=await api.prepare({...galaxy,branches:[moons]});
+ await render(0);
+ assert.equal(requests.filter(r=>r.url.endsWith('160x160bb.jpg')).length,9);
+ assert.equal(blurs.length,5);
+ const levels=blurs.map(({url,ratio,filter},i)=>{
+  assert.equal(url,moons[i+4].art[0].replace('400x400','160x160'));
+  return filters?Number.parseFloat(filter.slice(5)):ratio;
+ });
+ assert.ok(levels[0]>0&&levels.every((v,i)=>!i||v>levels[i-1]));
  assert.ok(surfaces.every(canvas=>canvas.width===0&&canvas.height===0));
  assert.deepEqual(exports,[[1080,1920,'image/jpeg']]);
 });
