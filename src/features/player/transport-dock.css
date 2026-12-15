@@ -104,8 +104,9 @@
   }
   & #playerMain { grid-area: 3 / 2 }
   & #playerTools { grid-area: 4 / 2 }
-  & #playerTools #songActions { flex: 0 1 216px }
-  & #playerTools #songActions .icon { flex: 0 1 40px; min-width: 0 }
+  /* Tomar el ancho de cada control, incluido Explorar cuando lleva texto. */
+  & #playerTools #songActions { flex: 0 1 auto }
+  & #playerTools #songActions .icon { flex: 0 1 auto; min-width: 0 }
   @media (min-width:1280px) {
     width: min(784px, 100vw - 658px);
   }

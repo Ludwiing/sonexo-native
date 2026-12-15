@@ -337,6 +337,23 @@ test('Mi Órbita comparte con el mapa la zona de gestos que alcanza los bordes d
  assert.match(css,/#stage::before, #orbitSky::before\s*\{[^}]*100dvh[^}]*100vw/);
  assert.doesNotMatch(read('features/account/orbit.css'),/#orbitSky\s*\{[^}]*overflow:\s*(clip|hidden)/);
 });
+test('Explorar sigue la grabación del reproductor al entrar y salir de Mi Órbita',()=>{
+ const source=read('features/account/orbit.js');
+ const button={hidden:true,dataset:{},setAttribute(key,value){this[key]=value}};
+ const sync=spanishModule('playerExplore','currentSample','cur','graph','active','keyOf',
+  source.slice(source.indexOf('function syncExplore()'),source.indexOf('function sync(){'))+'\nsyncExplore()');
+ const [playing,other]=songs;
+ const update=(sample,center,personal=false,atlas=false)=>sync(button,sample,center,{atlas},()=>personal,keyOf);
+ update(null,other);assert(button.hidden);
+ update(playing,other);
+ assert(!button.hidden);
+ assert.equal(button['aria-label'],'Explorar · '+playing.title);
+ update(playing,playing);assert(button.hidden);
+ update(playing,playing,true);assert(!button.hidden);
+ update(playing,playing,false,true);assert(!button.hidden);
+ update(playing,{...playing,id:'misma-grabación'});assert(button.hidden);
+ update(other,playing);assert.equal(button.title,'Explorar · '+other.title);
+});
 test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
  const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,env.orbitDisk(800,600,yaw,pitch));
  const front=project(0,.8),back=project(Math.PI,.8);

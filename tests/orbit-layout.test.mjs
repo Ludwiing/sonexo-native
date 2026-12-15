@@ -3,8 +3,44 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/account/orbit-layout.js',import.meta.url),'utf8');
-const {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}=
- new Function(source+'\nreturn {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}')();
+const {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemLayers,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}=
+ new Function(source+'\nreturn {orbitSounding,satellitePlane,satellitePoint,orbitSystemFrame,orbitSystemLayers,orbitSystemProgress,orbitLane,orbitBearing,orbitWindow,orbitArms,orbitReveal}')();
+
+test('El sol de regreso queda fuera del sistema y conserva su posición al descubrir nuevas lunas',()=>{
+ for(const [w,h] of [[320,305],[393,560],[852,170],[820,810],[1366,566],[1600,900]]){
+  const {backX,backY,sun,span}=orbitSystemFrame(w,h);
+  assert(backX>0&&backX+49<=w/2);
+  assert(backY-sun/2>=-h/2&&backY+sun/2+25<=h/2);
+  const edge=Math.hypot(backX-49,Math.max(0,-backY-sun/2-25));
+  assert(edge>span*1.2);
+  for(const scale of [.73,.53,.39]){
+   const next=orbitSystemFrame(w,h,scale);
+   assert.deepEqual([next.backX,next.backY,next.sun],[backX,backY,sun]);
+  }
+ }
+});
+
+test('El zoom de un planeta revela capas de afinidades sucesivas dentro de su propio encuadre',()=>{
+ for(const span of [78,151,224]){
+  assert.deepEqual(orbitSystemLayers(0,span,1),[]);
+  assert.equal(orbitSystemLayers(3,span,.73)[0].end,3);
+  let count=0;
+  for(let i=0;i<=3;i++){
+   const scale=.73**i,layers=orbitSystemLayers(48,span,scale);
+   const visible=layers.filter(l=>l.opacity>0);
+   assert.equal(visible.length,i);
+   let last=0,inner=span*scale;
+   for(const layer of visible){
+    assert.equal(layer.start,last);
+    assert.equal(layer.opacity,1);
+    assert(layer.radius>inner&&layer.radius<=1.06*span);
+    inner=layer.radius;last=layer.end;
+   }
+   if(i)assert(last>count&&last<=48);
+   count=last;
+  }
+ }
+});
 
 test('El encuadre mantiene hasta ocho lunas dentro del espacio libre sobre el reproductor',()=>{
  for(const [w,h] of [[320,305],[393,560],[852,170],[1366,566],[1600,900]]){

@@ -22,8 +22,33 @@ function orbitSystemFrame(w,h,scale=1){
  const side=h<300&&w>=500;
  const compact=!side&&h<320;
  const room=side?h/2:Math.max(h*.22,h/2-(compact?52:84));
- const radius=Math.min(260,w*(side?.21:.385),room/1.07)*scale;
- return {radius,size:radius*.70,moon:radius*.32,side,compact};
+ let span=Math.min(260,w*(side?.21:.385),room/1.07);
+ const lateral=w/2-span*1.26>=116||side;
+ const sun=Math.min(lateral?96:68,Math.max(36,Math.min(w*.16,h*.135)));
+ // Al lado en escritorio, en la esquina del mismo lado en un teléfono.
+ // Reservar el espacio incluso al acercar o alejar las lunas.
+ const backX=lateral?Math.min(w/2-64,span*1.24+sun+32):w/2-54;
+ const backY=lateral?0:Math.max(-h/2+sun/2+12,-span-sun-12);
+ const clearance=Math.hypot(Math.max(0,backX-49),Math.max(0,-backY-sun/2-25));
+ span=Math.min(span,clearance/1.23);
+ const radius=span*scale;
+ return {radius,span,size:radius*.70,moon:radius*.32,side,compact,sun,backX,backY};
+}
+
+// Las sugerencias de una sola canción ocupan a lo sumo tres elipses
+// adicionales. Cada capa aparece cuando la anterior deja sitio.
+function orbitSystemLayers(count,span,scale){
+ const capacities=span<105?[6,9,12]:span<165?[9,14,18]:[10,16,22];
+ const layers=[];
+ for(let i=0,start=0;i<capacities.length&&start<count;i++){
+  const end=Math.min(start+capacities[i],count);
+  const target=.73**(i+1);
+  const opacity=orbitReveal(scale,[.92,.67,.49][i],target);
+  const radius=span*Math.min(1.06,scale+(i+1)*(.105+.31*scale));
+  layers.push({start,end,target,opacity,radius,level:i+1});
+  start=end;
+ }
+ return layers;
 }
 
 // Recorrer la misma curva en los dos sentidos, incluso al volver antes
