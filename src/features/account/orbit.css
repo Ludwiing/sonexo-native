@@ -301,14 +301,22 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
 #orbitSystem .systemCover {
   width: var(--planet); box-shadow: 0 0 0 2px #ffdb98,0 0 28px #ffae5370;
 }
-#orbitSystem #systemPlay {
-  /* Mantener el control sobre la portada activa incluso al enfocarlo. */
+#orbitSystem :is(#systemExplore,#systemPlay) {
+  /* Separar los controles incluso al alejar el planeta con el zoom. */
+  --offset: max(19px,calc(var(--planet) * .35));
   z-index: 83 !important;
-  top: calc(var(--planet) * .35); left: calc(var(--planet) * .35);
-  width: clamp(32px,calc(var(--planet) * .25),46px);
+  top: var(--offset);
+  width: clamp(32px,calc(var(--planet) * .36),46px);
+}
+#orbitSystem #systemExplore {
+  left: calc(-1 * var(--offset));
+  color: var(--gold); background: #292118; box-shadow: 0 0 0 1px var(--gold),0 4px 12px #0006;
+}
+#orbitSystem #systemPlay {
+  left: var(--offset);
   background: var(--accent); box-shadow: 0 0 0 1px #ffabbc,0 4px 12px #0006;
 }
-#orbitSystem :is(.systemCover,#systemPlay):is(:hover,:focus-visible) { filter: brightness(1.18) }
+#orbitSystem :is(.systemCover,#systemExplore,#systemPlay):is(:hover,:focus-visible) { filter: brightness(1.18) }
 .systemInfo {
   position: absolute; top: calc(var(--ry) + var(--planet) * .33 + 12px); transform: translateX(-50%);
   width: min(440px,90vw); display: grid; gap: 4px; text-align: center; text-shadow: 0 2px 6px #000;

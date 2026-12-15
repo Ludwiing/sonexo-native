@@ -84,8 +84,9 @@ test('Al alejarse cada luna conserva su elipse relativa al centro de su sistema'
 
 test('Al abrir un planeta el lazo une los dos centros y deja espacio al botón de regreso y a las lunas',()=>{
  const layout=new Function(source+'\nreturn orbitSystemLayout')();
- for(const [w,height] of [[1440,720],[1024,460],[600,300],[667,148],[844,215],[390,540],[320,280]]){
+ for(const [w,height] of [[1440,720],[1024,460],[600,300],[667,148],[568,97],[844,215],[390,540],[320,280]]){
   const {stacked,compact,h,sun,rx,ry,size,x,y,sx,sy,path}=layout(w,height);
+  if(w===568)assert.ok(compact&&Math.abs(y)+size/2<height/2);
   const [dx,dy,cx,cy,ex,ey]=path.slice(1).split(/[Q ]/).map(Number);
   assert.deepEqual([dx,dy],[sx-x,sy-y]);
   assert.deepEqual([ex,ey],[0,0]);

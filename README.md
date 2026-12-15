@@ -144,7 +144,7 @@ En **Canciones**, las lunas giran en elipses alrededor de cada canción desde la
 
 La estrella dorada identifica la sugerencia más afín de cada grupo. Si la evidencia musical es limitada, la estrella aparece delineada. Pulsa una luna para ver la canción de origen y el porcentaje de afinidad. Puedes escucharla, marcarla con Me gusta o abrir su mapa.
 
-Toca una canción para ampliar su sistema. Pulsa **Descubrir** para ver más afinidades de esa canción y toca el sol de **Mi Órbita** para volver. Para abrir el mapa de la canción que suena, pulsa **Explorar**, el icono dorado a la izquierda del corazón en el reproductor. Si vienes de Mi Órbita, pulsa **Volver a Mi Órbita** debajo de las pestañas para recuperar tu encuadre sin interrumpir la reproducción.
+Toca una canción para ampliar su sistema. En el borde inferior de la portada, **Explorar** abre el mapa de esa canción y **Reproducir** inicia la escucha. Pulsa **Descubrir** para ver más afinidades y toca el sol de **Mi Órbita** para volver. Para explorar la canción que está sonando, usa el icono dorado a la izquierda del corazón en el reproductor. Si vienes de Mi Órbita, pulsa **Volver a Mi Órbita** debajo de las pestañas para recuperar tu encuadre sin interrumpir la reproducción.
 
 En la vista general, aléjate o pulsa **Descubrir**. Tus canciones conservan sus lunas y estrellas. De cada **Me gusta** nacen canciones afines con sus propias lunas. Cada generación se calcula a partir de la canción anterior. Si todavía no has marcado ningún corazón, las ramas nacen de las demás canciones de tu órbita. Según las coincidencias disponibles, la nebulosa puede mostrar hasta cinco generaciones y 120 canciones adicionales en total.
 

@@ -448,9 +448,12 @@ const myOrbit=(()=>{
   view.id='orbitSystem';
   view.innerHTML='<svg aria-hidden="true"><path/></svg><div class="orbitEllipse"></div>'+
    '<button class="systemCover" aria-label="'+esc(v.title+' · '+v.artist)+'">'+picture(v.a)+'</button>'+
+   button('systemExplore','map',tr('Explorar canción','Explore song')+' · '+v.title)+
    '<button id="systemPlay"></button>'+
    '<div class="systemInfo"><b>'+esc(v.title)+'</b><span>'+esc(v.artist)+'</span><small>'+counts(row.plays,row.searches)+'</small></div>';
-  view.querySelector('.systemCover').onclick=()=>detail(row);
+  const cover=view.querySelector('.systemCover');
+  cover.onclick=()=>detail(row);
+  view.querySelector('#systemExplore').onclick=()=>exploreSong(v,cover.getBoundingClientRect());
   view.querySelector('#systemPlay').onclick=()=>playSample(v);
   const slots=moons.map((moon,i)=>moonSlot({row:moon,local:true},i));
   view.append(...slots);
@@ -577,6 +580,8 @@ const myOrbit=(()=>{
   }
   for(const ring of rings.splice(visible))ring.remove();
   for(const animation of animations.splice(count))animation.cancel();
+  // En horizontal, abrir con el planeta y sus controles dentro del área visible.
+  if(resized&&compact&&h<shape.h)$('orbitSky').scrollTop=(shape.h-h)/2;
   idleOrbit.sync();
  }
  function measure(){

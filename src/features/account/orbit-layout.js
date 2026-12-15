@@ -99,8 +99,8 @@ function orbitMoonFrames(rx,ry,angle){
 // Coordenadas relativas al centro del cielo. En vertical, reservar la
 // primera fila al sol y su botón para aprovechar todo el ancho de la elipse.
 function orbitSystemLayout(w,height){
- const stacked=w<600;
- const compact=!stacked&&height<300;
+ const compact=w>=520&&height<300;
+ const stacked=w<600&&!compact;
  const h=Math.max(height,stacked?294:138);
  const sun=stacked?Math.min(88,h*.16):Math.min(136,w*.115,Math.max(56,h*.22));
  const head=stacked?sun+32:0,foot=compact?0:Math.min(92,h*.21);
