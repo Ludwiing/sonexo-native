@@ -31,6 +31,14 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
 .orbitMode .bottom :is(.zoom,#rotateMap,#full) { background-color: var(--neon-surface,#201f22) }
 .orbitMode .bottom :is(#rotateMap,#full):hover { background-color: #292a2f }
 .orbitMode .bottom #pager { background-color: #181920 }
+#orbitReturn {
+  position: absolute; z-index: 4; top: 7px; left: 50%; transform: translateX(-50%);
+  height: 44px; padding: 0 18px 0 11px; gap: 4px; white-space: nowrap;
+  background: #241f19; color: #ffd883; border: 1px solid #ffcb6052;
+  font-size: 14px; font-weight: 600; box-shadow: 0 4px 15px #0004;
+}
+#orbitReturn:is(:hover,:focus-visible) { background: #3e311d; border-color: currentColor }
+#orbitReturn .ic { width: 20px; height: 20px }
 #orbitDiscover {
   height: 42px; gap: 8px; padding: 0 16px; border-radius: 24px; font-size: 14px; font-weight: 600;
   color: var(--gold); background: #211d17; border: 1px solid #ffcb603d;

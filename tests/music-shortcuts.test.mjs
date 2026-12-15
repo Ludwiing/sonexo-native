@@ -108,7 +108,7 @@ function setupPlayerTools(){
  const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn},
   matchMedia:()=>({addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
-  streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,go:v=>opened.push(v),openRecord:v=>opened.push(v),
+  streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,myOrbit:{exploreSong:v=>opened.push(v)},openRecord:v=>opened.push(v),
   names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
   isSaved:()=>false,showPlayer(){},setPlayerNote(){},ic:id=>id};
  const app=localizedModule({language:'es'},...Object.keys(env),code+
@@ -146,6 +146,35 @@ test('El selector móvil refleja la fuente, se cierra y evita duplicar las accio
  picker.onclick();events.change();assert.equal(picker['aria-expanded'],'false');
  app.browse({...track,id:'otra'},track);
  assert.equal(player.classList.matchesCenter,false);
+});
+
+test('Explorar permite volver al encuadre anterior o a Canciones si la pista ya pertenece a la órbita',()=>{
+ const code=readFileSync(new URL('../src/features/account/orbit.js',import.meta.url),'utf8');
+ const view={kind:'artists',zoom:1.6,panX:124,panY:-10};
+ const back={hidden:true,focus(){}},home={},opened=[];
+ let inside=true;
+ const env={
+  $:id=>{assert.equal(id,'orbitReturn');return back},home,
+  active:()=>inside,snapshot:()=>{assert(inside);return view},
+  go:(v,push,start,disc,via,reset)=>{assert(push&&reset);inside=false},
+  open:(...args)=>opened.push(args),profileSession:{orbit:[]},saved:[track],
+  orbitRanking:(_,saved)=>saved.map(v=>({v})),keyOf:v=>v.t
+ };
+ const explore=Function(...Object.keys(env),
+  code.slice(code.indexOf(" const back=$('orbitReturn')"),code.indexOf(' function open(preferred,view)'))+
+  '\nreturn exploreSong');
+ const fromOrbit=explore(...Object.values(env));
+ fromOrbit(track);
+ assert.equal(back.hidden,false);
+ back.onclick();
+ assert.deepEqual(opened.pop(),['artists',view]);
+ const fromPlayer=explore(...Object.values(env));
+ fromPlayer({...track,id:'otra-edición'});
+ assert.equal(back.hidden,false);
+ back.onclick();
+ assert.deepEqual(opened.pop(),['songs',undefined]);
+ fromPlayer({...track,t:'Otra canción'});
+ assert.equal(back.hidden,true);
 });
 
 test('Explorar canciones abre la galaxia de la pista activa solo si no está centrada',()=>{

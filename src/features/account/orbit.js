@@ -242,12 +242,30 @@ const myOrbit=(()=>{
   }
  }
  heart.onclick=()=>toggle(playingTrack());
- home.onclick=()=>active()?close():open();
+ const back=$('orbitReturn');
+ let originView;
+ function exploreSong(v,start=null){
+  if(!v?.t)return;
+  // Capturar la cámara antes de que go cierre la órbita. El regreso
+  // muestra el mapa sin volver a abrir la ficha que inició la visita.
+  if(active())originView=snapshot();
+  const canReturn=!!originView||orbitRanking(profileSession.orbit,saved).some(row=>keyOf(row.v)===keyOf(v));
+  go(v,true,start,false,null,true);
+  back.hidden=!canReturn;
+  if(canReturn)back.focus({preventScroll:true});
+ }
+ back.onclick=home.onclick=()=>{
+  if(active())return close();
+  if(back.hidden)return open();
+  open(originView?.kind||'songs',originView);
+ };
  function open(preferred,view){
   if(active())return dismiss();
+  originView=null;
+  back.hidden=true;
   kind=orbitTabs.includes(preferred)?preferred:orbitTabs.find(id=>$(id).getAttribute('aria-pressed')==='true')||'songs';
   dismiss();closeSearch(true);query.blur();
-  previousFocus=document.activeElement;
+  previousFocus=document.activeElement===back?home:document.activeElement;
   root.hidden=false;app.classList.add('orbitMode');
   home.setAttribute('aria-expanded','true');
   $('stage').inert=true;
@@ -407,7 +425,7 @@ const myOrbit=(()=>{
   $('orbitLike').classList.add('heart');
   $('orbitLike').setAttribute('aria-pressed',String(liked(v)));
   $('orbitLike').onclick=()=>{dismiss();toggle(v)};
-  $('orbitMap').onclick=()=>go(v,true,null,false,null,true);
+  $('orbitMap').onclick=()=>exploreSong(v);
  }
  const moonPeriod=28000;
  function systemPosition(){
@@ -1344,5 +1362,5 @@ const myOrbit=(()=>{
   else return;
   activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,close,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
+ return {open,close,exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

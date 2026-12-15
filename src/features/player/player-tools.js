@@ -7,7 +7,7 @@ const playerTools=(()=>{
  explore.onclick=()=>{
   if(!currentSample?.t)return;
   const rect=$('playerArt').getBoundingClientRect();
-  go(currentSample,true,rect.width?rect:null,false,null,true);
+  myOrbit.exploreSong(currentSample,rect.width?rect:null);
  };
  function syncExplore(){
   const v=currentSample;
