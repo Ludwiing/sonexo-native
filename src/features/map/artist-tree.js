@@ -1,4 +1,4 @@
-// La clasificación se lee de arriba abajo, de izquierda a derecha. Los
+// El árbol se lee de arriba abajo, de izquierda a derecha. Los
 // enlaces del árbol solo indican posición. Las afinidades empiezan fuera.
 function artistTreeMap(atlas,w,h){
  const {node,step}=atlas,hits=step.hits.slice(0,10);
@@ -15,13 +15,13 @@ function artistTreeMap(atlas,w,h){
  const base=limit(Math.round(Math.min(span*.125,gap*.55,h*.102)),25,86);
  // La última fila se reparte entre los cuatro padres para reducir cruces
  // al añadir la primera sugerencia de cada canción.
- const records=hits.map(({v,streams,source,date},i)=>{
+ const records=hits.map(({v,streams,source,date,released},i)=>{
   const row=i<2?0:i<6?1:2;
   const col=i-[0,2,6][row],count=Math.min(row?4:2,hits.length-[0,2,6][row]);
   const fraction=(col+.5)/count-.5;
   const x=cx+span*fraction*(row===0?1.07:row===1?.96:.85);
   const s=Math.round(base*(row===0?1.1:row===1?1:.88));
-  return {v,streams,source,date,rank:i+1,x,y:top+gap*row,s,l:Math.min(230,span/count-9),
+  return {v,streams,source,date,released,rank:i+1,x,y:top+gap*row,s,l:Math.min(230,span/count-9),
    parent:row===0?-1:row===1?Math.floor(col/2):2+Math.floor((col+.5)*4/count),
    depth:0,linked:false,reasons:[]};
  });
@@ -50,9 +50,18 @@ function extendArtistTree(view){
  view.frontier=indices;view.bands.push(indices);view.depth=1;
  return indices;
 }
+function artistTreeLabel(hits){
+ const ranked=hits.filter(hit=>hit.streams).length;
+ if(ranked===hits.length)return 'Top '+ranked+' · Spotify';
+ if(ranked)return 'Top '+ranked+tr(' · Más recientes',' · Latest songs');
+ return tr('Canciones recientes','Recent songs');
+}
 function artistRankDetail(p){
  const fmt=tr('es-DO','en-US');
- const date=new Date(p.date+'T12:00:00Z').toLocaleDateString(fmt,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+ const format=date=>new Date(date+'T12:00:00Z').toLocaleDateString(fmt,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+ if(!p.streams)return {affinity:p.released?tr('Lanzamiento','Released'):tr('Del catálogo','From the catalog'),
+  context:p.released?.length===10?format(p.released):p.released||'',album:p.v.a.title||''};
+ const date=format(p.date);
  return {affinity:'#'+p.rank+' · '+p.streams.toLocaleString(fmt)+tr(' reproducciones',' streams'),
   context:'Spotify · Kworb · '+date,album:p.v.a.title||''};
 }
@@ -61,11 +70,11 @@ function loadArtistTree(atlas){
  if(step.checked)return;
  step.checked=true;
  const dead=()=>trail[at]?.atlas!==step;
- refreshArtistHits(node,dead).then(hits=>{
+ refreshArtistHits(node,dead).then(()=>{
   if(dead())return;
+  const hits=artistTreeSongs(node);
   if(!hits.length){
-   if(!step.hits.length)notify(tr('Sin cifras verificadas para este artista. Puedes ver sus canciones en la lista.',
-    'No verified counts for this artist. You can still open their songs.'),4000);
+   if(!step.hits.length)notify(tr('No encontramos canciones de este artista.','No songs found for this artist.'),4000);
    return;
   }
   // Nunca mover un objetivo durante un gesto o sustituir una rama abierta.

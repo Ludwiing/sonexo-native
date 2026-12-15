@@ -15,7 +15,7 @@ function setup({store=[],report=null,sources=saved,hostname='localhost'}={}){
  const calls=[],env={streamSources:sources,SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),
   rememberSample(){},location:{hostname},jsonGet:async u=>{calls.push(u);return report},
   apple:async(path,query)=>{calls.push([path,query]);return store}};
- const api=spanishModule(...Object.keys(env),src+'\nreturn {artistHits,refreshArtistHits,addAlbum,item,albums,recordingKey}')(...Object.values(env));
+ const api=spanishModule(...Object.keys(env),src+'\nreturn {artistHits,artistTreeSongs,refreshArtistHits,addAlbum,item,albums,recordingKey,fromStore}')(...Object.values(env));
  const known=api.addAlbum({artist:'La banda',id:'1',title:'Vuelta',tracks:['Rock'],tags:['pop','piano'],storeArtist:100,profileGenres:['rock']});
  const album=api.addAlbum({artist:'La banda',id:'2',title:'Ida',tracks:['No es un éxito'],tags:['pop','ritmo'],profileGenres:['rock','pop']});
  const local=api.item(known,'Rock');
@@ -101,4 +101,49 @@ test('Cada artista del archivo ofrece hasta diez canciones únicas en orden mund
   assert.equal(new Set(hits.map(row=>recordingKey(row.v))).size,hits.length);
   assert(hits.every((row,i)=>!i||hits[i-1].streams>=row.streams));
  }
+});
+
+function single(i,extra={}){
+ return {kind:'song',trackName:'Tema '+i,artistName:'La banda',artistId:100,trackId:200+i,
+  collectionName:'Disco '+i,collectionId:300+i,releaseDate:'2025-04-'+String(i).padStart(2,'0')+'T12:00:00Z',...extra};
+}
+test('Sin estadísticas selecciona diez lanzamientos por fecha, sin versiones repetidas, homónimos ni estrenos futuros',async()=>{
+ const store=Array.from({length:13},(_,i)=>single(i+1));
+ store.unshift(single(14,{trackName:'Tema 13 (Live)'}),single(15,{artistId:999}),single(16,{artistName:'Otra banda'}),
+  single(17,{releaseDate:'2099-12-01'}),single(18,{releaseDate:'2025-02-31'}),single(19,{kind:'music-video'}));
+ const {node,artistTreeSongs,artistHits,refreshArtistHits,albums,recordingKey}=setup({store,sources:{}});
+ const before=albums.length;
+ await refreshArtistHits(node);
+ const picks=artistTreeSongs(node);
+ assert.equal(picks.length,10);
+ assert.equal(new Set(picks.map(({v})=>recordingKey(v))).size,10);
+ assert.deepEqual(picks.map(({released})=>released),[14,12,11,10,9,8,7,6,5,4].map(i=>single(i).releaseDate.slice(0,10)));
+ assert(picks.every(({v,streams,source})=>v.artist===node.name&&v.a.storeArtist===100&&!streams&&!source));
+ assert.equal(albums.length-before,10);
+ assert.deepEqual(artistHits(node),[]);
+});
+
+test('Las cifras parciales preceden a los estrenos y una lista completa de recientes no suplanta al ranking',async()=>{
+ const store=Array.from({length:12},(_,i)=>single(i+1));
+ const report={date:'2025-06-01',source:globalURL,tracks:[{artist:'La banda',title:'Tema 12',streams:12},
+  {artist:'La banda',title:'Tema 1',streams:46}]};
+ const {node,artistTreeSongs,artistHits,refreshArtistHits,fromStore,item}=setup({report,store,sources:{}});
+ node.tracks=store.map(x=>item(fromStore(x),x.trackName));
+ assert.deepEqual(artistTreeSongs(node).map(r=>r.v.title),store.slice(2).reverse().map(x=>x.trackName));
+ await refreshArtistHits(node);
+ const rows=artistTreeSongs(node);
+ assert.deepEqual(rows.map(r=>r.v.title),[1,12,11,10,9,8,7,6,5,4].map(i=>'Tema '+i));
+ assert.deepEqual(artistHits(node).map(r=>r.streams),[46,12]);
+ assert(rows.slice(2).every(r=>!r.streams&&r.released));
+});
+
+test('Sin conexión usa los discos disponibles, incluso con menos de diez canciones y fechas incompletas',async()=>{
+ const {node,local,artistTreeSongs,refreshArtistHits}=setup({sources:{},store:null});
+ local.a.year=2024;
+ node.tracks.push(local,{...local,artist:'Otro artista',t:'Ajena'});
+ const result=artistTreeSongs(node);
+ assert.deepEqual(result.map(row=>row.released),['2024','']);
+ assert.equal(result[0].v,local);
+ await refreshArtistHits(node);
+ assert.deepEqual(artistTreeSongs(node),result);
 });

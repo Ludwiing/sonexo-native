@@ -1,6 +1,6 @@
 function box(v,j,x,y,size,width,reasons=[],via=''){
  if(graph.atlas&&(!graph.artistTree||j<0))return networkBox(j,x,y,size,width);
- const rank=j>=0&&graph.records[j].rank;
+ const rank=j>=0&&graph.records[j].streams&&graph.records[j].rank;
  const badge=rank?'<span class="hitRank">#'+rank+'</span>':'';
  const center=j<0,txt=(rank?'#'+rank+' · ':'')+v.title+' · '+v.artist;
  const shownTempo=center&&mode==='sound'?active[0]?.seedBpm:v.bpm;
@@ -401,8 +401,10 @@ function showBranches(continuous=false,automatic=false){
  if(graph.atlas){
   const {kind,node}=graph.atlas;
   if(graph.artistTree){
-   $('hint').textContent='Spotify · Kworb · '+(depth?tr('Canciones afines','Related songs'):tr('Aléjate para ver canciones afines','Zoom out for related songs'));
-   $('live').textContent=node.name+' · Top '+graph.first.length;
+   const hits=graph.atlas.step.hits;
+   const source=hits.every(hit=>hit.streams)?'Spotify · Kworb · ':'';
+   $('hint').textContent=source+(depth?tr('Canciones afines','Related songs'):tr('Aléjate para ver canciones afines','Zoom out for related songs'));
+   $('live').textContent=node.name+' · '+artistTreeLabel(hits);
    return;
   }
   $('hint').innerHTML=ic(kind)+records.length+' '+groupTitle(kind).toLowerCase()+' · '+tr('Selecciona una rama para explorar','Select a branch to explore');

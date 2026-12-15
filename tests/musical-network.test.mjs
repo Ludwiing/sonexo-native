@@ -153,7 +153,7 @@ test('La canción elegida mantiene su edición, intérprete y género fuera de l
 
 test('Las pestañas parten del tema, conservan la selección y permiten volver al árbol y a Billboard',()=>{
  const actions={};
- const env={artistHits:()=>[],SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),innerHeight:830,
+ const env={artistTreeSongs:()=>[],SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),innerHeight:830,
   $:k=>actions[k]??={},limit:(x,a,b)=>Math.max(a,Math.min(b,x)),duringMix:()=>false,query:{blur(){}},
   cancelClick(){},dismiss(){},closeSearch(){},loopMotion:{release(){}},networkTrackCount:String,
   location:{hostname:'localhost'},fetch:async()=>({ok:false})};

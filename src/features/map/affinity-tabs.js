@@ -141,7 +141,7 @@ function buildNetwork(step,w,h){
  }
  if(!node)node={key:'',name:groupTitle(kind),tracks:[...new Set(net.roots.flatMap(n=>n.tracks))]};
  if(kind==='artists'&&step.expand){
-  step.hits??=artistHits(node);
+  step.hits??=artistTreeSongs(node);
   if(step.hits.length)return artistTreeMap({kind,net,node,step,more:[]},w,h);
  }
  const children=node.key?net.neighbors(node):net.roots.map(n=>({node:n,score:20,label:tr('Familia','Family')}));
@@ -201,7 +201,7 @@ function networkArt(kind,v){
 }
 function networkBox(i,x,y,size,width){
  const center=i<0,p=graph.records[i],v=center?graph.root:p.v,{kind,step}=graph.atlas;
- const subtitle=graph.artistTree?'Top '+step.hits.length+' · Spotify':v.artist;
+ const subtitle=graph.artistTree?artistTreeLabel(step.hits):v.artist;
  const label=center?subtitle:kind==='artists'?Math.round(p.score*100/24)+tr('% de afinidad','% affinity'):p.relation;
  const badge=center&&step.week?'<a id="artistWeek" class="chartBadge" href="'+artistListURL+'" target="_blank" rel="noopener noreferrer">'+esc(weekLabel(step))+'</a>':'';
  const more=step.week?'<button class="icon" id="nextChartArtist" aria-label="'+tr('Siguiente del top 3','Next top 3 artist')+'">'+ic('next')+'</button>':'';
@@ -214,7 +214,7 @@ function networkBox(i,x,y,size,width){
 function bindNetworkActions(atlas){
  const {step,node,kind}=atlas;
  if(kind==='artists'){
-  $('showArtistTree').onclick=()=>enterNetwork(kind,node.key,0,!graph.artistTree);
+  $('showArtistTree').onclick=()=>enterNetwork(kind,node.key,0,!graph.artistTree,step.reference);
   if(step.expand)loadArtistTree(atlas);
  }
  $('openEntityTracks').onclick=openNetworkTracks;

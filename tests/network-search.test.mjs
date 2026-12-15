@@ -193,3 +193,13 @@ test('La lista del artista incluye su top, usa las actualizaciones del árbol y 
  list.onclick({target:{closest:()=>({dataset:{networkTrack:'0'}})}});
  assert.equal(selected[0],fresh);
 });
+
+test('El panel reproduce los lanzamientos del árbol sin inventar recuentos ni enlaces de Spotify',async()=>{
+ const {api,graph,$,song,other}=setup('artists');
+ graph.atlas.step={hits:[{v:other,released:'2025-05-02'},{v:song,released:'2025-01-02'}]};
+ await api.openNetworkTracks();
+ const list=$('networkTracks').innerHTML;
+ assert.match(list,/Mar.*Árbol/);
+ assert.doesNotMatch(list,/streamCount|streamDate|NaN|undefined|Invalid Date/);
+ assert.equal($('networkCount').textContent,'2 canciones');
+});

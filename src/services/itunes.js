@@ -26,6 +26,9 @@ function fromStore(x){
  if (id==='1775741745' && x.trackId===1775741899) x={...x,trackName:'Last Christmas'};
  rememberSample(a,x);
  if(!a.storeArtist && Number.isSafeInteger(x.artistId))a.storeArtist=x.artistId;
+ if(x.kind==='song'&&x.trackName&&x.releaseDate){
+  (a.releaseDates??=Object.create(null))[clean(x.trackName)]=x.releaseDate;
+ }
  if(a.i==null&&a.origin==='apple'&&x.trackName&&x.kind==='song'){
   if(a.complete&&!a.tracks.includes(x.trackName))return a;
   if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}

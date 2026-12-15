@@ -169,8 +169,9 @@ function openNetworkTracks(){
  // La lista comparte las mismas grabaciones, sin incorporarlas como discos.
  const hits=kind==='artists'?(atlas.step?.hits?.length?atlas.step.hits:artistHits(node)):[];
  const identity=v=>recordingKey({artist:node.name,t:v.t});
- const top=new Map(hits.map(hit=>[identity(hit.v),hit]));
- const tracks=top.size?[...hits.map(hit=>hit.v),...node.tracks.filter(v=>!top.has(identity(v)))]:node.tracks;
+ const featured=new Set(hits.map(hit=>identity(hit.v)));
+ const top=new Map(hits.filter(hit=>hit.streams).map(hit=>[identity(hit.v),hit]));
+ const tracks=featured.size?[...hits.map(hit=>hit.v),...node.tracks.filter(v=>!featured.has(identity(v)))]:node.tracks;
  if(!tracks.length){
   const related=net.neighbors(node).filter(r=>r.node.tracks.length).map(r=>r.node);
   const alternatives=related.length?related:net.roots.filter(r=>r.tracks.length);

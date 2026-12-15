@@ -1,6 +1,6 @@
-// En el árbol de artista solo entran canciones con un recuento publicado.
-// El orden de iTunes sirve para buscar ediciones, nunca para asignar puestos.
-const {artistHits,refreshArtistHits}=(()=>{
+// Los puestos verificados y las canciones por fecha se mantienen separados.
+// Así, una lista de diez lanzamientos nunca desplaza un informe de Spotify.
+const {artistHits,artistTreeSongs,refreshArtistHits}=(()=>{
  const saved=new WeakMap();
  const source=id=>id?'https://kworb.net/spotify/artist/'+id+'_songs.html':genreStreamsSource;
  function reportFor(name){
@@ -52,11 +52,57 @@ const {artistHits,refreshArtistHits}=(()=>{
  function artistHits(node){
   if(!node?.name)return [];
   const prior=saved.get(node);
-  if(prior)return prior;
+  if(prior)return prior.hits;
   const report=reportFor(node.name);
   if(!Array.isArray(report?.top))return [];
   const rows=report.top.map(pair=>({artist:node.name,title:pair?.[0],streams:pair?.[1]}));
   return ranked(node,rows,report.topDate||report.date,source(report.id));
+ }
+ function storeTrack(x,name){
+  const album=fromStore(x);
+  if(!album)return;
+  const key=streamIdentity(name,x.trackName);
+  const title=album.tracks.find(t=>streamIdentity(name,t)===key);
+  if(!title)return;
+  const v=item(album,title);
+  if(!credits(name,v.artist,title))return;
+  if(!album.cover&&x.artworkUrl100)album.cover=artUrl(x);
+  return v;
+ }
+ function artistTreeSongs(node){
+  const hits=artistHits(node);
+  if(hits.length===10)return hits;
+  const identity=t=>recordingKey({artist:node.name,t});
+  const seen=new Set(hits.map(row=>identity(row.v.t)));
+  const candidates=[],today=new Date().toISOString().slice(0,10);
+  function offer(t,date,v,x){
+   if(!t?.trim()||/^(intro|skit|outro)\b/i.test(t))return;
+   const key=identity(t);
+   if(!key||seen.has(key))return;
+   const day=String(date||'').slice(0,10);
+   const released=(streamDate(day)||/^\d{4}$/.test(day))?day:'';
+   if(released>today)return;
+   candidates.push({key,released,v,x});
+  }
+  for(const v of node.tracks){
+   if(v.t&&v.a.origin!=='kworb'&&credits(node.name,v.artist,v.t))
+    offer(v.t,v.a.releaseDates?.[clean(v.t)]||v.a.year,v);
+  }
+  for(const x of saved.get(node)?.catalog||[])offer(x.trackName,x.releaseDate,null,x);
+  // Importar solo las ediciones elegidas, sin llenar el mapa de resultados
+  // de búsqueda ni repetir un tema en directo o en otra edición.
+  candidates.sort((a,b)=>b.released.localeCompare(a.released));
+  const rows=hits.slice();
+  for(const candidate of candidates){
+   const {key,released}=candidate;
+   if(seen.has(key))continue;
+   const v=candidate.v||storeTrack(candidate.x,node.name);
+   if(!v)continue;
+   rows.push({v,released});
+   seen.add(key);
+   if(rows.length===10)break;
+  }
+  return rows;
  }
  async function refreshArtistHits(node,dead=()=>false){
   if(dead()||!node?.name)return [];
@@ -73,11 +119,12 @@ const {artistHits,refreshArtistHits}=(()=>{
    ranked(node,data.tracks,data.date,data.source):[];
   // Un informe parcial o inválido no desplaza un top completo guardado.
   const hits=fresh.length>=previous.length?fresh:previous;
-  const editions=new Map();
+  const editions=new Map(),catalog=[];
   const knownIds=new Set(node.tracks.filter(v=>clean(v.a.artist)===clean(node.name)&&v.a.storeArtist).map(v=>v.a.storeArtist));
   for(const x of results){
    if(x?.kind!=='song'||typeof x.trackName!=='string'||!x.collectionName||!credits(node.name,x.artistName,x.trackName))continue;
    if(knownIds.size&&x.artistId&&clean(x.artistName)===clean(node.name)&&!knownIds.has(x.artistId))continue;
+   if(hits.length<10)catalog.push(x);
    const key=streamIdentity(node.name,x.trackName);
    if(!editions.has(key)||!editions.get(key).artworkUrl100&&x.artworkUrl100)editions.set(key,x);
   }
@@ -87,15 +134,11 @@ const {artistHits,refreshArtistHits}=(()=>{
    const x=editions.get(streamIdentity(node.name,v.t));
    if(!x)return row;
    if(v.a.origin!=='kworb'&&clean(v.a.title)!==clean(x.collectionName))return row;
-   const album=fromStore(x);
-   if(!album)return row;
-   const title=album.tracks.find(t=>streamIdentity(node.name,t)===streamIdentity(node.name,x.trackName));
-   if(!title)return row;
-   if(!album.cover&&x.artworkUrl100)album.cover=artUrl(x);
-   return {...row,v:item(album,title)};
+   const track=storeTrack(x,node.name);
+   return track?{...row,v:track}:row;
   });
-  if(rows.length)saved.set(node,rows);
+  saved.set(node,{hits:rows,catalog});
   return rows;
  }
- return {artistHits,refreshArtistHits};
+ return {artistHits,artistTreeSongs,refreshArtistHits};
 })();
