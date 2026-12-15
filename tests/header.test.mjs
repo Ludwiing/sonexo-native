@@ -215,11 +215,28 @@ test('El clic que abre un panel permite leer el nombre y el aviso se cierra con 
  assert.equal(view.timeout,null);
 });
 
+test('Las pestañas llenan el ancho útil junto a la lupa y se alinean con el reproductor',()=>{
+ const compact=read('features/mobile/compact.css');
+ assert.match(compact,/--mobile-edge: max\(8px, env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
+ assert.match(compact,/header \{[^}]*padding-inline: var\(--mobile-edge\)/);
+ assert.match(compact,/header:not\(\.finding\) \.segmented \{[^}]*flex: 1 1 0;[^}]*repeat\(4, minmax\(0,1fr\)\)/);
+ assert.match(compact,/header:not\(\.finding\) #mobileSearch \{[^}]*width: var\(--control\);[^}]*flex: none/);
+ assert.match(compact,/--player-width: calc\(100% - 2 \* var\(--mobile-edge\)\)/);
+});
+
+test('En horizontal la navegación y el buscador ocupan ambas columnas incluso con la letra abierta',()=>{
+ const header=read('styles/header.css'),lyrics=read('features/player/lyric-dock.css');
+ assert.match(header,/grid-template-areas: "map video" "player video" "bar bar"/);
+ assert.doesNotMatch(lyrics,/grid-template-areas:[^;]*"(bar video|video bar)"/);
+ assert.match(header,/header\.finding #searchZone \{ max-width: none \}/);
+});
+
 test('La app instalada compacta solo el margen inferior en vertical y el buscador sigue la misma barra',()=>{
  const css=read('styles/header.css'),search=read('features/search/network-search.css');
  assert.match(css,/--nav-bottom: env\(safe-area-inset-bottom, 0px\)/);
  assert.match(css,/@media \(display-mode: standalone\) and \(max-width: 680px\) and \(orientation: portrait\) \{\s*header \{ --nav-bottom: min\(12px, env\(safe-area-inset-bottom, 0px\)\)/);
  assert.match(css,/height: calc\(var\(--height\) \+ var\(--nav-bottom\)\);\s*padding-block: 0 var\(--nav-bottom\)/);
+ assert.match(css,/header\.finding \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
  assert.match(search,/min\(var\(--keyboard, 0px\), var\(--nav-bottom\)\)/);
  assert.match(search,/max\(0px, var\(--nav-bottom\) - var\(--keyboard, 0px\)\)/);
 });

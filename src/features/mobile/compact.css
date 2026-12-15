@@ -2,18 +2,18 @@
 .touchNav .bottom .mapNav .zoom :is(#out,#zoomVal,#in,i) { display: none }
 .touchNav .bottom .mapNav .zoom { display: contents }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  /* En horizontal el body ya descuenta los recortes laterales. */
+  body { --mobile-edge: 8px }
   header {
     --height: 68px;
     --control: 54px;
-    --space: clamp(10px, 3.5vw, 16px);
-    padding-inline: 14px;
+    padding-inline: var(--mobile-edge);
     border: 0;
     background: transparent;
   }
   header:not(.finding) {
     display: flex;
-    justify-content: center;
-    gap: var(--space);
+    gap: 8px;
   }
   header:not(.finding) :is(.barStart, .barEnd, #mobileMap) { display: none }
   header:not(.finding) .segmented,
@@ -27,9 +27,10 @@
   }
   header:not(.finding) .segmented {
     display: grid;
-    width: min(282px, 100% - var(--control) - var(--space));
+    flex: 1 1 0;
+    min-width: 0;
     grid-template-columns: repeat(4, minmax(0,1fr));
-    padding: 4px;
+    padding: 0 4px;
     gap: 0;
     isolation: isolate;
     position: relative;
@@ -132,8 +133,11 @@
     border-top: 1px solid #ffffff14;
   }
 
-  /* Dos superficies separadas con el mismo ancho. */
-  body { --player-width: min(402px, 100% - 16px) }
+  /* Alinear el reproductor, el visor y la navegación con el mismo margen. */
+  body {
+    --mobile-edge: max(8px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --player-width: calc(100% - 2 * var(--mobile-edge));
+  }
   #youtubeMove { display: none }
   #youtubeDock, #youtubeDock.opposite {
     width: var(--player-width);
@@ -146,9 +150,6 @@
   #youtubeOptions :is(button,a) { height: 36px }
   #player { margin-bottom: 4px; box-shadow: none }
   #player #seek:disabled { opacity: .45 }
-  @media (max-height: 800px) {
-    body { --player-width: min(358px, 100% - 16px) }
-  }
   @media (max-height: 620px) {
     header { --height: 54px }
     #youtubeOptions { padding-block: 2px }

@@ -321,9 +321,12 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   }
   header[inert] + #headerHint { display: none }
   header.finding {
+    /* El campo se estrecha al aparecer Borrar sin empujar Cancelar fuera de la pantalla. */
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
     transform: translateY(calc(0px - var(--keyboard,0px)));
   }
+  header.finding #searchZone { max-width: none }
   header #results {
     position: absolute;
     top: auto;
