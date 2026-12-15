@@ -93,6 +93,14 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
  assert(surface.track(light,d));
  surface.paint(paths,0,0);
  assert.deepEqual(strokes.at(-1),['M0 0L1 1',3.5,.25]);
+ // El lienzo combina la salida de pista con la entrada de los anillos.
+ env.graph.mounted.set(1,{alpha:.5});
+ surface.paint(paths,0,0);
+ assert.deepEqual(strokes.slice(-4).map(s=>s[2]),[.19*.25,.25,.19*.125,.125]);
+ env.graph.mounted.get(1).alpha=0;
+ const previous=strokes.length;
+ surface.paint(paths,0,0);
+ assert.equal(strokes.length-previous,2);
  assert.equal(sheets.length,1);
  surface.clear();
  assert.equal(light.style.offsetPath,'path("'+d+'")');

@@ -325,9 +325,10 @@ function cameraDepth(){
   const depth=graph.orbitLens.depth;
   // Al regresar desde una vista lejana, retirar los anillos que ya no caben.
   if(graph.orbitLens.returning&&target<depth)return target;
-  // Durante el vaivén móvil conservar las ramas que eligió el usuario.
-  // El pellizco manual sigue abriendo todos los niveles del mapa.
-  return motion.saving||motion.lightweight?depth:Math.max(depth,Math.min(depth+1,target));
+  // A mitad de pista el móvil llega al 50 % y caben dos anillos nuevos.
+  // El ahorro de datos evita descargar portadas durante el recorrido.
+  const extra=motion.saving?0:graph.w<681&&!motion.limited?2:1;
+  return Math.max(depth,Math.min(depth+extra,target));
  }
  if(Math.abs(tx)<graph.w*.035&&Math.abs(ty)<graph.h*.035)return target;
  const previous=Math.max(visibleDepth,target,graph.restoreDepth??-1);
@@ -335,6 +336,21 @@ function cameraDepth(){
  const radius=Math.hypot(tx/(graph.w*.44),ty/(graph.h*.36));
  const ring=distance=>Math.floor(level-levelFor(distance)+.56);
  return Math.max(target,ring(radius+.66),Math.min(previous,ring(radius+1.8)));
+}
+// Fundir los nuevos planetas y enlaces con el zoom, incluso al rebobinar.
+// La opacidad se aplica a cada nodo para conservar el orden 3D entre anillos.
+function revealOrbitBand(band,d,base){
+ const mobile=graph.w<681&&graph.orbitLens&&d>graph.orbitLens.depth;
+ const t=mobile?limit((base-d+.56)/.56,0,1):1;
+ const alpha=Math.round(100*t*t*(3-2*t))/100;
+ if((band.alpha??1)===alpha)return;
+ band.alpha=alpha;
+ band.lines.style.opacity=alpha===1?'':alpha;
+ for(const i of graph.bands[d]){
+  const node=graph.records[i].el;
+  node.style.opacity=alpha===1?'':alpha;
+  node.style.visibility=alpha<.05?'hidden':'';
+ }
 }
 function showBranches(continuous=false,automatic=false){
  let depth=Math.min(cameraDepth(),graph.orbitLens?.limit??Infinity);
@@ -420,6 +436,7 @@ function showBranches(continuous=false,automatic=false){
   refreshMotion();
  }
  const base=Math.max(0,level);
+ for(const [d,band] of graph.mounted)if(d)revealOrbitBand(band,d,base);
  if(reproject&&(!quickMap||!explorer3d.enabled))for(const [d,{group,lines}] of graph.mounted){
   const z=layerScale(d,base);
   // La franja interior acumula más cruces. Atenuar por capa, sin

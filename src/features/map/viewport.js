@@ -104,8 +104,8 @@ function orbitZoom(ms,amount,returning=false,duration=0,direct=false){
  const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,target:0};
  let nextLevel=level;
  if(amount!=null){
-  // En móvil ampliamos el campo visible sin abrir ramas. Mantener
-  // la misma reducción relativa. Un gesto inicia un tramo en su escala.
+  // La escala determina qué anillos entran en pantalla. Un gesto
+  // inicia un tramo desde el encuadre elegido por el usuario.
   const peak=lens.peak??=Math.max(0,lens.base)+levelFor(graph.w<681 ? .50 : .65);
   // Al arrastrar, la posición absoluta sustituye tanto el tramo iniciado
   // por un gesto anterior como cualquier interpolación aún en curso.

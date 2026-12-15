@@ -200,7 +200,8 @@ const motion=(()=>{
    if(surface?.active)continue;
    const f=light.elapsed/period;
    light.style.offsetDistance=(f*100).toFixed(2)+'%';
-   light.style.opacity=(.25+.73*Math.min(1,f*10,(1-f)*10)).toFixed(2);
+   const alpha=graph.mounted.get(graph.records[+light.dataset.routeIndex]?.depth)?.alpha??1;
+   light.style.opacity=(alpha*(.25+.73*Math.min(1,f*10,(1-f)*10))).toFixed(2);
   }
  }
  function scheduleLights(){

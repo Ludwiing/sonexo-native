@@ -145,18 +145,51 @@ test('Al adelantar o repetir una canción la apertura se interpola y la pausa co
  c.orbitZoom(16,0,true);
  assert.equal(c.state().zoom,1);
 });
-test('El zoom automático móvil mantiene las capas actuales y el pellizco sigue abriendo ramas',()=>{
+function mobileOrbit(graph,motion={lightweight:true}){
  const render=read('render');
- const depth=Function('motion','graph','level','tx','ty',
-  render.slice(render.indexOf('function cameraDepth('),render.indexOf('function showBranches('))+';return cameraDepth()');
- const graph={w:390,h:844,orbitLens:{depth:1}};
- assert.equal(depth({lightweight:true},graph,2.2,0,0),1);
- assert.equal(depth({saving:true},graph,2.2,0,0),1);
- assert.equal(depth({lightweight:false},graph,2.2,0,0),2);
+ return Function('motion','graph','limit',`
+  let level=0,tx=0,ty=0;
+  ${render.slice(render.indexOf('function cameraDepth('),render.indexOf('function showBranches('))}
+  return {depth(n){level=n;return cameraDepth()},revealOrbitBand}
+ `)(motion,graph,(x,a,b)=>Math.min(b,Math.max(a,x)));
+}
+test('La cámara móvil incorpora dos anillos de canciones al alejarse y los retira al volver',()=>{
+ const graph={w:430,h:560,orbitLens:{depth:0}};
+ const {depth}=mobileOrbit(graph);
+ const phases=[0,.125,.25,.375,.5,.625,.75,.875,1];
+ assert.deepEqual(phases.map(f=>{
+  graph.orbitLens.returning=f>=.5;
+  const amount=.5-.5*Math.cos(2*Math.PI*f);
+  return depth(amount*Math.log(.5)/Math.log(.73));
+ }),[0,0,1,2,2,2,1,0,0]);
+ assert.equal(depth(5),2);
+ assert.equal(mobileOrbit(graph,{lightweight:true,limited:true}).depth(2.2),1);
+ assert.equal(mobileOrbit(graph,{saving:true}).depth(2.2),0);
+ assert.equal(mobileOrbit({...graph,w:1100},{lightweight:false}).depth(2.2),1);
+ graph.orbitLens={depth:1};
+ assert.equal(depth(3.2),3);
+ assert.equal(depth(.01),1);
  graph.orbitLens.returning=true;
- assert.equal(depth({lightweight:true},graph,.01,0,0),0);
+ assert.equal(depth(.01),0);
  delete graph.orbitLens;
- assert.equal(depth({lightweight:true},graph,2.2,0,0),2);
+ assert.equal(depth(5),5);
+});
+test('El fundido de una capa sigue al zoom, respeta la profundidad y se cancela al tomar el control',()=>{
+ const nodes=[{style:{}},{style:{}}],band={lines:{style:{}}};
+ const graph={w:390,orbitLens:{depth:0},bands:[[],[0,1]],records:nodes.map(el=>({el}))};
+ const {revealOrbitBand}=mobileOrbit(graph);
+ for(const [level,alpha] of [[.44,0],[.72,.5],[1,1],[2,1],[.72,.5],[.44,0]]){
+  revealOrbitBand(band,1,level);
+  assert.equal(band.alpha,alpha);
+  for(const node of nodes){
+   assert.equal(node.style.opacity,band.lines.style.opacity);
+   assert.equal(node.style.visibility,alpha?'':'hidden');
+  }
+ }
+ delete graph.orbitLens;
+ revealOrbitBand(band,1,.44);
+ assert.equal(band.lines.style.opacity,'');
+ assert(nodes.every(n=>n.style.opacity===''&&n.style.visibility===''));
 });
 test('La carátula vuela desde el punto pulsado hasta el primer plano incluso con el zoom mínimo',()=>{
  for(const space of [false,true])for(const level of [-1,0,2.5,8.1]){

@@ -124,10 +124,12 @@ function orbitSurface(stars,cloud,mist){
   const red=neon?'#44d9ff':spotify?'#1ed760':'#fa2848';
   const side=neon?'#b8a7ff':spotify?'#a8d4b8':'#cba7ae';
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
-  fade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
+  const sceneFade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
   ctx.translate(tx,ty);
   ctx.lineCap='round';
   for(const [depth,band] of graph.mounted){
+   fade=sceneFade*(band.alpha??1);
+   if(!fade)continue;
    const {guide,items,batch}=paths(band.lines);
    const falloff=depth?(.74+.26*.5**depth)*(.93+.07*zoom):1.35-.35*light;
    const color=depth&&neon?'#a79aff':red;
@@ -154,7 +156,9 @@ function orbitSurface(stars,cloud,mist){
   }
   for(const [light,d] of beams){
    if(!light.isConnected){beams.delete(light);continue}
-   glint(light,d,Number(light.dataset.routeIndex)===graph.leader?'#ffba40':red);
+   const i=Number(light.dataset.routeIndex);
+   fade=sceneFade*(graph.mounted.get(graph.records?.[i]?.depth)?.alpha??1);
+   if(fade)glint(light,d,i===graph.leader?'#ffba40':red);
   }
   if(!app.classList.contains('orbitSurface'))app.classList.add('orbitSurface');
  }
