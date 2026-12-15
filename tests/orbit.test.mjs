@@ -201,10 +201,12 @@ test('La cámara proyecta el movimiento delante y detrás del sol al girar o inc
  assert.ok(project(0,-.8).depth<0);
  assert.ok(project(-Math.PI/2,0).x>130);
 });
-test('Un solo sol reúne Mi Órbita y Guardados al lado de las pestañas',()=>{
+test('Mi Órbita y Guardados comparten un botón de perfil junto a 3D en la barra derecha',()=>{
  const html=read('index.html');
  assert.match(html,/<title>sonexo — /);
  assert.equal(html.match(/id="saved"/g).length,1);
  assert.doesNotMatch(html,/id="orbitHome"/);
- assert.match(html,/id="saved"[^>]*data-ic="sun"><\/button>\s*<div class="segmented"/);
+ const tools=html.match(/<div class="barEnd">\s*<div class="side-tools">([^]*?)<\/div>/)[1];
+ assert.match(tools,/id="explore3d"[^>]*><i data-ic="cube"><\/i><\/button>\s*<button [^>]*id="saved"[^>]*data-ic="myOrbit"/);
+ assert.match(read('shared/icons.js'),/myOrbit:\s*'<circle[^']*<path[^']*<circle/);
 });

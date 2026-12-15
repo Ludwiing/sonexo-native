@@ -158,7 +158,7 @@ function libraryPanel(){
   '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
   '<button class="chip" type="submit">'+tr('Eliminar mi cuenta y mis datos','Delete my account and data')+'</button></form></details><small id="authMsg" role="status"></small>':'';
  showPanel(tr('Mi biblioteca','My library'),'bookmark','<div class="libraryPanel">'+account+
-  (user?'<button class="profileEntry orbitEntry" id="openOrbit">'+ic('sun')+'<span><b>'+tr('Mi Órbita','My Orbit')+'</b><small>'+
+  (user?'<button class="profileEntry orbitEntry" id="openOrbit">'+ic('myOrbit')+'<span><b>'+tr('Mi Órbita','My Orbit')+'</b><small>'+
    tr('Tus Me gusta y tus canciones frecuentes','Likes and frequently played or searched songs')+'</small></span>'+ic('next')+'</button>'+
    '<details><summary>'+tr('Actividad de Mi Órbita','My Orbit activity')+'</summary><p>'+
    tr('Cada canción entra con un Me gusta o al sumar tres búsquedas y reproducciones. Borrar los recuentos conserva los Me gusta.',

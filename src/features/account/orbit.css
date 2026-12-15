@@ -177,15 +177,11 @@
 }
 
 /* Acceso común a las dos colecciones personales. */
-header #saved {
-  display: flex; width: 40px; height: 40px; padding: 0; flex: none;
-  margin-inline-end: 10px; border-radius: 50%;
-}
-#saved {
-  color: #ffd47c;
+.bottom #saved {
   border: 1px solid #f6c97950; background: #322518bb;
 }
-#saved .ic { width: 21px; height: 21px }
+#saved { color: #ffd47c }
+#saved .ic { width: 22px; height: 22px }
 #saved[aria-expanded=true] { color: #2d1903; background: #ffd47c }
 @media (hover: hover) {
   #saved:hover { color: #2d1903; background: #ffd47c }

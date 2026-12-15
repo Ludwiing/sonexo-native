@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
  heart:'<path d="M12 21 3.6 12.5C-1.2 7.3 6.1-.1 12 6.1 17.9-.1 25.2 7.3 20.4 12.5Z"/>',
- sun:'<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/>',
+ myOrbit:'<circle cx="11.5" cy="7.3" r="3.4"/><path d="M5.7 16.8c.3-2.6 2.7-4.3 5.8-4.3 2.2 0 3.9.7 5 2.2"/><path d="M5.2 11.1c-2.9 2.8-4.2 5.8-3 7.8 1.7 2.8 7.3 2.2 13-1.2S23.4 10 22 7.6c-.7-1.1-2.4-1.5-4.1-1.4" stroke-width="1.5"/><circle cx="20.4" cy="13.4" r="1.95" stroke="none" fill="currentColor"/>',
  detach:'<rect x="2" y="7" width="15" height="14" rx="2"/><path d="M13 3h8v8M21 3 10 14"/>',
  soundcloud:'<path stroke-width="1.6" d="M1 14v2m2.7-4v5m2.7-7v7.5M9 8v9.5"/><path stroke="none" fill="currentColor" d="M11 18V6.4A6.2 6.2 0 0 1 20 11a3.55 3.55 0 1 1 0 7Z"/>',
  edit:'<path d="m4 15-1 6 6-1L21 8l-5-5L4 15zm9-9 5 5"/>',

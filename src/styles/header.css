@@ -181,6 +181,8 @@ header:not(.finding) #mobileSearch { margin-inline-start: 10px }
 header .segmented {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
+  /* Compensar los 40 px de la lupa y los 10 px que la separan de las pestañas. */
+  margin-inline-start: 50px;
   width: clamp(448px, 31cqi, 500px);
   gap: 2px;
   padding: 3px;
@@ -211,7 +213,7 @@ header .segmented [data-ic] { display: inline-flex }
 }
 @container toolbar (max-width: 1169px) {
   .barStart,.barEnd { --separation: 4px }
-  header :is(.languagePicker,#saved,#compare) { display: none }
+  header :is(.languagePicker,#compare) { display: none }
   header .nav { margin-left: 2px }
 }
 @container toolbar (max-width: 999px) {
@@ -419,11 +421,7 @@ header #results { width: 100%; left: 0; max-height: min(64dvh,560px) }
   }
 }
 
-/* Navegación anterior, colección y búsqueda en torno al selector.
-   Las herramientas visibles se agrupan por función, el resto pasa a Más. */
-header:not(.finding) {
-  grid-template-columns: minmax(max-content,1fr) auto auto auto minmax(max-content,1fr);
-}
+/* Las herramientas visibles se agrupan por función, el resto pasa a Más. */
 header .barStart :is(#compare,#history),header .barEnd :is(#mix,#lucky,#musicAccount,#help,.languagePicker) { display: none }
 header .barEnd #mobileMore { display: inline-flex }
 header .barEnd .nav { margin: 0 }

@@ -61,7 +61,7 @@ if(phoneTabs){
    row.append(savedButton,more);
   }else{
    start.prepend(home,pager);
-   start.after(savedButton);
+   $('explore3d').after(savedButton);
    nav.append(more);
   }
  }
@@ -186,7 +186,7 @@ $('mobileMore').onclick=()=>{
  ]:[['explore3d','cube']];
  const items=[
   ...group(tr('Tu música','Your music'),[
-   ...(!phone?[['saved','sun']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
+   ...(!phone?[['saved','myOrbit']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
   ...group(tr('Explorar','Explore'),[
    ...(phone||$('pager').hidden?[]:[['prev','prev'],['next','next']]),['history','history'],

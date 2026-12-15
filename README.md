@@ -97,7 +97,7 @@ En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta
 
 ### Mi Órbita
 
-Pulsa el sol dorado para entrar en **Mi Órbita** o acceder a **Guardados**. En el teléfono está a la izquierda de los tres puntos. En el ordenador está junto a las pestañas. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato. También entra cuando sumas tres escuchas o selecciones de esa canción en el buscador. Al pausar y reanudar se conserva la misma escucha.
+Para abrir **Mi Órbita** y acceder a **Guardados**, pulsa el icono dorado de una persona rodeada por una órbita. En el ordenador está a la derecha del cubo **3D**. En el teléfono está a la izquierda de los tres puntos. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato. También entra cuando sumas tres escuchas o selecciones de esa canción en el buscador. Al pausar y reanudar se conserva la misma escucha.
 
 También puedes marcar canciones desde el buscador. Al pasar el puntero sobre un resultado, la nota musical cambia a un corazón. En pantallas táctiles el corazón está siempre visible. Pulsa el corazón para añadir o quitar el Me gusta sin abrir la canción ni cerrar los resultados.
 

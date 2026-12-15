@@ -208,7 +208,7 @@ const myOrbit=(()=>{
   const rows=groups.map((g,i)=>'<div class="libraryRow"><button data-group="'+i+'">'+
     (g.entity?ic(kind):picture(g.v.a))+'<span><b>'+esc(g.name)+'</b><small>'+
     (kind==='albums'?esc(g.v.artist):mixCount(g.members.length))+'</small></span>'+ic('next')+'</button></div>').join('');
-  showPanel(title()+' · '+tabName(),'sun','<div class="libraryPanel orbitList">'+rows+'</div>');
+  showPanel(title()+' · '+tabName(),'myOrbit','<div class="libraryPanel orbitList">'+rows+'</div>');
   const snapshot=groups;
   for(const el of panel.querySelectorAll('[data-group]'))el.onclick=()=>explore(snapshot[+el.dataset.group]);
  }
@@ -224,7 +224,7 @@ const myOrbit=(()=>{
    '<div class="libraryRow"><button data-orbit-play="'+i+'">'+picture(v.a)+'<span><b>'+(i+1)+'. '+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small>'+
    (bookmark?tr('Guardada · ','Saved · '):'')+counts(plays,searches)+'</small></span>'+ic('play')+'</button>'+
    '<button class="icon heart" data-orbit-like="'+i+'" aria-label="'+esc(label(v)+' · '+v.title)+'" aria-pressed="'+liked+'">'+ic('heart')+'</button></div>').join('');
-  showPanel(title(),'sun','<div class="libraryPanel orbitList">'+rows+'</div>');
+  showPanel(title(),'myOrbit','<div class="libraryPanel orbitList">'+rows+'</div>');
   const snapshot=ranked;
   for(const el of panel.querySelectorAll('[data-orbit-play]'))el.onclick=()=>{
    dismiss();playQueue(snapshot.map(r=>r.v),'orbit:list:'+crypto.randomUUID(),+el.dataset.orbitPlay);
@@ -238,7 +238,7 @@ const myOrbit=(()=>{
  }
  function detail(row){
   const {v,plays,searches}=row;
-  showPanel(title(),'sun','<div class="libraryPanel"><div class="galaxySong">'+picture(v.a)+
+  showPanel(title(),'myOrbit','<div class="libraryPanel"><div class="galaxySong">'+picture(v.a)+
    '<span><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div><p>'+
    (row.from?tr('Afín a ','Similar to ')+esc(row.from.name):counts(plays,searches))+'</p>'+
    button('orbitSingle','play',tr('Reproducir','Play'),tr('Reproducir','Play'))+

@@ -59,14 +59,15 @@ function menu(visualViewport,phone=false){
   env.window.matchMedia=query=>query.includes('max-width')?media:{matches:true,addEventListener(){}};
   env.document.documentElement={classList:{toggle(){}}};
   env.document.querySelector=selector=>selector==='header'?bar:$(selector);
-  for(const id of ['.bottom','.barStart','.nav']){
+  for(const id of ['.bottom','.barStart','.side-tools','.nav']){
    const parent=$(id);
    parent.prepend=parent.append=(...children)=>{
     parent.lastMove=children;
     for(const child of children)child.parentElement=parent;
    };
   }
-  $('.barStart').after=child=>{child.parentElement=bar};
+  $('.side-tools').prepend($('explore3d'),$('saved'));
+  $('explore3d').after=child=>{child.parentElement=$('explore3d').parentElement};
   $('.barStart').prepend($('home'),$('pager'));
   $('.nav').append($('mobileMore'));
   view.resize=on=>{media.matches=on;media.change()};
@@ -117,9 +118,14 @@ test('En móvil las flechas siguen al logo y Más conserva el historial sin dupl
  assert.deepEqual(shortcuts(),['history']);
  view.resize(false);
  assert.equal(pager.parentElement,$('.barStart'));
- assert.equal($('saved').parentElement,$('header'));
+ assert.equal($('saved').parentElement,$('.side-tools'));
+ assert.equal($('saved').parentElement,$('explore3d').parentElement);
  $('mobileMore').onclick();
  assert.deepEqual(shortcuts(),['saved','prev','next','history']);
+ assert.match(view.content,/data-action="saved">\[myOrbit\]/);
+ $('saved').visible=true;
+ $('mobileMore').onclick();
+ assert.deepEqual(shortcuts(),['prev','next','history']);
  view.resize(true);
  assert.equal(pager.parentElement,$('.bottom'));
  assert.equal($('saved').parentElement,$('.bottom'));
