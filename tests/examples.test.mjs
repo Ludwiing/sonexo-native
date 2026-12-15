@@ -19,7 +19,8 @@ function start(path){
   openMusicSearch:()=>events.push(['search',query.value]),
   restoreService:()=>{events.push('account');location.search=''},
   resumeTransfer:()=>events.push('transfer'),
-  automaticVideo:{start:()=>events.push('ready')}
+  profileSession:{},
+  automaticVideo:{start:()=>events.push('ready'),playHome:()=>events.push('autoplay')}
  };
  Function(...Object.keys(env),read('main.js'))(...Object.values(env));
  return events;
@@ -53,6 +54,6 @@ test('La portada, los retornos OAuth y los fragmentos ajenos a las guías no ini
  for(const path of ['/','/?code=abc&state=sx-play-123#ejemplo=aventura',
   '/?error=access_denied&state=sonexo_123#ejemplo=bachata','/#access_token=abc',
   '/#ejemplo=desconocido','/#ejemplo=obsesion&otro=valor','/#ejemplo=constructor']){
-  assert.deepEqual(start(path),['chart',...after],path);
+  assert.deepEqual(start(path),path==='/'?['chart',...after,'autoplay']:['chart',...after],path);
  }
 });

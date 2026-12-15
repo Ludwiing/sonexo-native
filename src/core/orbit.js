@@ -77,12 +77,13 @@ function orbitRadii(rows){
 
 // Los lazos azules miden el parecido musical, independientemente del
 // puesto personal. En la vista general se priorizan los más fuertes.
+const minOrbitAffinity=3.2;
 function orbitBonds(rows,focus=-1){
  const saved=rows.map((row,i)=>row.liked||row.bookmark?i:-1).filter(i=>i>=0);
  const candidates=[];
  function compare(i,j){
   const score=linkedScore(rows[i].v,rows[j].v);
-  if(score>=3.2)candidates.push({i,j,score});
+  if(score>=minOrbitAffinity)candidates.push({i,j,score});
  }
  if(focus>=0){
   if(saved.includes(focus))for(const i of saved)if(i!==focus)compare(Math.min(i,focus),Math.max(i,focus));
@@ -156,26 +157,100 @@ function orbitGroups(kind,ranked,bookmarks=[]){
  return [...groups.values()].sort((a,b)=>b.score-a.score);
 }
 
+// Una órbita por canción, también para marcadores y escuchas sin corazón.
+// El mapa puede pedir solo los centros cercanos a la cámara. Excluir siempre
+// la colección completa, incluidas otras ediciones de cada título.
+function orbitSongSystems(groups,indices=groups.keys()){
+ const systems=new Map(),sources=[];
+ if(!groups.length)return systems;
+ const personal=new Set(groups.map(g=>g.key)),seen=new Set(groups.map(g=>affinityKey(g.v)));
+ const pool=[];
+ function scan(a,limit){
+  for(let i=0;i<Math.min(limit,a.tracks.length);i++){
+   const t=a.tracks[i];
+   if(!t||/^(intro|skit|outro)\b/i.test(t))continue;
+   const v=branchItem(a,t),title=affinityKey(v),key=keyOf(v);
+   if(!seen.has(title)&&!personal.has(key))pool.push({v,title,key});
+  }
+ }
+ // El mismo presupuesto de catálogo reciente que las redes de géneros.
+ for(const a of SEED)scan(a,a.tracks.length);
+ let budget=1600;
+ for(let i=albums.length-1;i>=SEED.length&&budget>0;i--){
+  scan(albums[i],budget);
+  budget-=1+albums[i].tracks.length;
+ }
+ for(const parent of indices){
+  const from=groups[parent],near=[],outer=[],options=[];
+  systems.set(parent,{near,outer});
+  for(const song of pool){
+   if(seen.has(song.title)||!allowsSong(from.v,song.v))continue;
+   const score=linkedScore(from.v,song.v);
+   if(score>=minOrbitAffinity)options.push({song,score});
+  }
+  // Intercalar discos antes de repetir una portada. En empate, favorecer
+  // otra publicación frente a otra pista del propio álbum.
+  const sameAlbum=o=>o.song.v.a.id===from.v.a.id;
+  options.sort((a,b)=>b.score-a.score||sameAlbum(a)-sameAlbum(b));
+  const covers=new Set(),first=[],rest=[];
+  const cutoff=(options[0]?.score||0)*.4;
+  for(const o of options){
+   const album=o.song.v.a.id;
+   (covers.has(album)||o.score<cutoff?rest:first).push(o);
+   covers.add(album);
+  }
+  const source={parent,from,near,outer,choices:first.concat(rest),next:0};
+  sources.push(source);
+  take(source,near);
+ }
+ // Repartir por rondas evita que una canción agote las afinidades de otro
+ // centro del mismo estilo antes de que este reciba su primera sugerencia.
+ function take(source,target){
+  const {choices,parent,from}=source;
+  while(source.next<choices.length){
+   const {song:{v,title,key},score}=choices[source.next++];
+   if(seen.has(title))continue;
+   seen.add(title);
+   const row={key,kind:'songs',v,name:v.title,from,parent,score};
+   if(target===source.near&&!target.length){
+    const {starEligible,criteria}=match(from.v,v);
+    Object.assign(row,{best:true,starEligible,criteria});
+   }
+   target.push(row);
+   return true;
+  }
+ }
+ // Hasta tres planetas adicionales por escuchas o por un vínculo del 80 %.
+ for(let round=1;round<8;round++)for(const source of sources){
+  const {near,from}=source;
+  const count=5+(from.plays>=5)+(from.plays>=21)+(near[0]?.score>=24*.8);
+  if(round<count)take(source,near);
+ }
+ // Redistribuir el espacio que deje un género con pocos candidatos.
+ let remaining=120;
+ for(let round=0;round<48&&remaining;round++){
+  const before=remaining;
+  for(const source of sources){
+   if(take(source,source.outer))remaining--;
+   if(!remaining)break;
+  }
+  if(before===remaining)break;
+ }
+ return systems;
+}
+
 function orbitDiscover(kind,groups,cap=8){
- const seen=new Set(),extra=[];
+ const seen=new Set(groups.map(g=>g.key)),extra=[];
  const entities=kind==='genres'||kind==='artists';
  const net=entities&&musicNetwork(kind);
- // Con corazones, las sugerencias nacen de esas canciones. Conservar los
- // índices del mapa aunque una pista muy escuchada preceda a un Me gusta.
- const likes=kind==='songs'&&groups.some(g=>g.liked),sources=[];
- for(const [parent,g] of groups.entries()){
-  seen.add(g.key);
-  if(kind==='songs')seen.add(keyOf(g.v));
-  if(sources.length<8&&(!likes||g.liked))sources.push(parent);
- }
- for(const [i,parent] of sources.entries()){
-  const g=groups[parent];
+ const sources=groups.slice(0,8);
+ for(const [parent,g] of sources.entries()){
   const choices=entities?net.neighbors(g.entity):related(g.v,14);
-  const quota=likes?Math.ceil((cap-extra.length)/(sources.length-i)):Math.ceil(cap/sources.length);
+  const quota=Math.ceil(cap/sources.length);
   let count=0;
   for(const choice of choices){
    const {node,v}=choice;
-   if(!node&&(!choice.linked||!!v.t!==(kind==='songs')))continue;
+   if(!node&&(!choice.linked||v.t))continue;
    const key=node?node.key:keyOf(v);
    if(seen.has(key))continue;
    seen.add(key);

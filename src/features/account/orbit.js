@@ -2,7 +2,7 @@ const myOrbit=(()=>{
  const root=$('orbit'),home=$('saved'),heart=$('playerHeart');
  let kind,ranked=[],groups=[],links=null,yaw=0,pitch=0,zoom=1,panX=0,panY=0,frame=0,lastPlay,previousFocus;
  let time=0,shear=0,width=0,height=0,hovered=null;
- let radii=[],bonds=[],highlight=-1;
+ let radii=[],bonds=[],highlight=-1,visibleSongs=0,windowTimer;
  const tiltState={},pointers=new Map();
  const discover=$('orbitDiscover');
  const active=()=>!root.hidden;
@@ -121,7 +121,7 @@ const myOrbit=(()=>{
   const now=currentSample?.t&&(entry(currentSample)?.key||keyOf(currentSample));
   for(const node of root.querySelectorAll('[data-point]')){
    const row=node.orbitItem;
-   node.classList.toggle('sounding',!!now&&(row.key===now||row.members?.some(r=>r.key===now)));
+   node.classList.toggle('sounding',orbitSounding(row,now));
   }
   for(const [id,mode] of [['orbitPlay','rank'],['orbitShuffle','path']]){
    const el=$(id);
@@ -153,7 +153,7 @@ const myOrbit=(()=>{
  }
  function close(){
   if(!active())return;
-  observer.disconnect();cancelAnimationFrame(frame);frame=0;pointers.clear();hovered=null;
+  observer.disconnect();clearTimeout(windowTimer);cancelAnimationFrame(frame);frame=0;pointers.clear();hovered=null;
   root.hidden=true;root.replaceChildren();app.classList.remove('orbitMode','orbitSideControls');
   app.style.removeProperty('--orbit-floor');
   discover.hidden=true;$('out').disabled=false;syncMapZoom();
@@ -189,7 +189,7 @@ const myOrbit=(()=>{
    button('orbitClose','x',tr('Volver al mapa','Back to map'))+'</div>'+
    '<div id="orbitSky"><div id="orbitWorld"><svg id="orbitWires" aria-hidden="true"></svg>'+
    '<button id="orbitSun" aria-label="'+tr('Tu sol · Centrar','Your sun · Center')+'"><span></span><b>'+tr('Tú','You')+'</b></button>'+
-   '<div id="orbitPlanets"></div></div></div>'+
+   '<div id="orbitPlanets" data-depth="1"></div></div></div>'+
    (total?'':
     '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta y tus canciones más escuchadas.','Sign in to build your orbit from your likes and most played songs.'))+
     '</p><div>'+(profileSession.name?button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music')):login)+'</div></div>');
@@ -209,7 +209,7 @@ const myOrbit=(()=>{
   if(focus)$(focus)?.focus({preventScroll:true});
  }
  discover.onclick=()=>{
-  scale(zoom<=.8?1:Math.min(.6,1.48/outerRadius()));
+  scale(zoom<=.8?1:kind==='songs'?Math.min(.36,1.42/outerRadius()):Math.min(.6,1.48/outerRadius()));
  };
  function groupList(){
   const rows=groups.map((g,i)=>'<div class="libraryRow"><button data-group="'+i+'">'+
@@ -247,7 +247,7 @@ const myOrbit=(()=>{
   const {v,plays,searches}=row;
   showPanel(title(),'myOrbit','<div class="libraryPanel"><div class="galaxySong">'+picture(v.a)+
    '<span><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div><p>'+
-   (row.from?tr('Afín a ','Similar to ')+esc(row.from.name):counts(plays,searches))+'</p>'+
+   (row.from?esc(connectionLabel(row))+' · '+Math.round(100*row.score/24)+'%':counts(plays,searches))+'</p>'+
    button('orbitSingle','play',tr('Reproducir','Play'),tr('Reproducir','Play'))+
    button('orbitLike','heart',label(v),label(v))+button('orbitMap','map',tr('Explorar canción','Explore song'),tr('Explorar canción','Explore song'))+'</div>');
   for(const el of panel.querySelectorAll('.libraryPanel button'))el.className='chip';
@@ -278,63 +278,144 @@ const myOrbit=(()=>{
   layout();
  }
  const observer=new ResizeObserver(measure);
- function discoveries(compact){
-  const moons=new Map(),cap=compact?4:8;
-  // El anillo exterior mantiene el mismo orden al cambiar de orientación.
-  const likes=kind==='songs'&&groups.some(g=>g.liked);
-  const rows=orbitDiscover(kind,groups,likes?cap:8);
-  if(!likes)return {compact,moons,outer:rows.slice(0,cap)};
-  for(const row of rows){
-   if(!moons.has(row.parent))moons.set(row.parent,[]);
-   moons.get(row.parent).push(row);
-  }
-  return {compact,moons,outer:[]};
+ function songLinks(indices){
+  const systems=orbitSongSystems(groups,indices);
+  return {arms:orbitArms(systems,groups.length),systems};
+ }
+ function loadSystems(indices){
+  const snapshot=links=songLinks(indices);
+  const dead=()=>!active()||links!==snapshot;
+  expandOrbitCatalog(groups,snapshot.systems,dead).then(changed=>{
+   if(!changed||dead())return;
+   links=songLinks(indices);
+   schedule();
+  });
+ }
+ function updateWindow(slots){
+  // El arrastre mueve las portadas existentes. Recalcular recomendaciones
+  // solo al terminar el gesto, no por cada fotograma del giro automático.
+  const snapshot=links;
+  clearTimeout(windowTimer);
+  windowTimer=setTimeout(()=>{
+   if(!active()||snapshot!==links||pointers.size)return;
+   const indices=orbitWindow(slots,panX,panY,width,height,highlight);
+   if(indices.some(i=>!links.systems.has(i))){
+    loadSystems(indices);schedule();
+   }
+  },160);
+ }
+ function connectionLabel(row){
+  return (row.best?tr('Mayor afinidad con ','Best match for '):tr('Afín a ','Similar to '))+row.from.name;
  }
  function pointButton(row,i,extra=''){
   const el=document.createElement('button');
   el.dataset.point=i;
   el.title=row.name+' · '+(row.entity?tabName():row.v.artist);
-  el.setAttribute('aria-label',el.title+(row.from&&kind==='songs'?tr(' · Afín a ',' · Similar to ')+row.from.name:''));
+  el.setAttribute('aria-label',el.title+(row.from&&kind==='songs'?' · '+connectionLabel(row):''));
   el.className=(row.entity?'orbitEntity '+kind:'orbitSong')+extra;
   const artist=!row.entity&&!row.from?'<small>'+esc(row.v.artist)+'</small>':'';
   el.innerHTML=(row.entity?ic(kind):picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>';
+  if(row.best){
+   el.classList.add('best');
+   el.insertAdjacentHTML('beforeend','<span class="winner'+(row.starEligible?'':' relativeMatch')+'" aria-hidden="true">'+ic('star')+'</span>');
+  }
   el.orbitItem=row;
   el.onclick=()=>explore(row);
   return el;
  }
- // La cámara mueve el centro una sola vez por grupo. Las lunas comparten
- // periodo y mantienen su separación incluso al pausar la animación.
- function moonRing(rows,parent){
-  const ring=document.createElement('div');
-  ring.className='orbitMoons';ring.rows=rows;
-  ring.style.setProperty('--period',42+parent%5*5+'s');
-  for(const [i,row] of rows.entries()){
-   const slot=document.createElement('div');
-   slot.className='moonSlot';
-   slot.style.setProperty('--phase',(i/rows.length+.09+parent*.382)+'turn');
-   const moon=pointButton(row,parent+'-'+i,' orbitMoon quietLabel');
-   const like=document.createElement('button');
-   like.className='heart moonHeart';
-   like.innerHTML=ic('heart');
-   like.setAttribute('aria-label',label(row.v)+' · '+moon.title);
-   like.onclick=e=>{
-    e.stopPropagation();cancelClick();toggle(row.v);
-    if(!e.detail&&!like.isConnected){
-     const key=entry(row.v)?.key,index=groups.findIndex(g=>g.key===key);
-     (root.querySelector('[data-point="'+index+'"]')||$('orbitDiscover'))?.focus({preventScroll:true});
-    }
-   };
-   // Elegir el lado libre al detener la luna, nunca en cada fotograma.
-   const placeHeart=()=>{
-    const box=slot.getBoundingClientRect(),sky=$('orbitSky').getBoundingClientRect();
-    slot.classList.toggle('heartLeft',box.right+40>sky.right||box.left>sky.left+40&&box.right<ring.getBoundingClientRect().left);
-   };
-   slot.onpointerenter=placeHeart;
-   slot.addEventListener('focusin',placeHeart);
-   slot.append(moon,like);
-   ring.append(slot);
+ function moonSlot(row,i){
+  const slot=document.createElement('div');
+  slot.className='moonSlot';
+  const moon=pointButton(row,row.parent+'-'+i,' orbitMoon quietLabel');
+  const like=document.createElement('button');
+  like.className='heart moonHeart';
+  like.innerHTML=ic('heart');
+  like.setAttribute('aria-label',label(row.v)+' · '+moon.title);
+  like.onclick=e=>{
+   e.stopPropagation();cancelClick();toggle(row.v);
+   if(!e.detail&&!like.isConnected){
+    const key=entry(row.v)?.key,index=groups.findIndex(g=>g.key===key);
+    (root.querySelector('[data-point="'+index+'"]')||$('orbitDiscover'))?.focus({preventScroll:true});
+   }
+  };
+  const placeHeart=()=>{
+   const box=slot.getBoundingClientRect(),sky=$('orbitSky').getBoundingClientRect();
+   slot.classList.toggle('heartLeft',box.right+40>sky.right);
+  };
+  slot.onpointerenter=placeHeart;
+  slot.addEventListener('focusin',placeHeart);
+  slot.append(moon,like);
+  return slot;
+ }
+ // Compartir el reloj de la cámara para pausar el grupo completo al
+ // inspeccionar una portada, ocultar la app o reducir el movimiento.
+ function drawSystem(el,arm,point,size,scene){
+  const {parent}=arm[0].row;
+  const {view,projection,rx,ry,phase,unfold,small,compact}=scene;
+  const near=links.systems.get(parent).near.length;
+  const plane=satellitePlane(parent,point.angle+yaw,pitch);
+  const radius=size*(groups.length<=3?1.31:1.13);
+  const diameter=limit(size*.46,compact?10:groups.length>8?11:14,52);
+  let ring=el.moons;
+  if(!ring){
+   ring=el.moons=document.createElement('div');
+   ring.className='orbitMoons';
+   ring.guide=document.createElement('span');
+   ring.guide.className='orbitEllipse';
+   ring.append(ring.guide);
+   ring.arm=arm;
+   ring.slots=new Map();
+   el.after(ring);
   }
-  return ring;
+  const z=+el.style.zIndex;
+  ring.guide.style.opacity=1-unfold;
+  if(unfold<1){
+   ring.guide.style.inset=-radius+'px';
+   ring.guide.style.transform='translate('+point.x+'px,'+point.y+'px) rotate('+plane.angle+'rad) scaleY('+plane.ratio+')';
+  }
+  const extent=radius*Math.hypot(plane.sin,plane.ratio*plane.cos);
+  el.style.setProperty('--label-gap',Math.max(7,Math.round(extent+(diameter-size)/2+8))+'px');
+  const turn=time*(.39+.04*(parent%4))+.8+parent*2.4;
+  for(const [i,spot] of arm.entries()){
+   const {row,local,layer}=spot;
+   const opacity=local?1:Math.min(unfold,orbitReveal(zoom,1.12-layer*.12,1.02-layer*.12));
+   let slot=ring.slots.get(i);
+   if(!opacity){
+    if(slot){slot.remove();ring.slots.delete(i)}
+    continue;
+   }
+   const orbit=local&&unfold<1?satellitePoint(plane,radius,turn+i*2*Math.PI/near):null;
+   let x=point.x+(orbit?.x||0),y=point.y+(orbit?.y||0),depth=orbit?.z||0;
+   let gain=(row.best?1.15:1)*(1+.21*depth);
+   if(unfold){
+    const mix=local?unfold:1;
+    const angle=row.best&&groups.length<=8?point.angle+.28:phase+spot.angle+time*.21+.08*Math.sin(time*.16+layer);
+    const distance=scene.inner+scene.step*layer+spot.jitter;
+    const target=orbitProject(angle,distance,rx,ry,projection,layer+1);
+    x+=(target.x-x)*mix;y+=(target.y-y)*mix;
+    depth+=(target.depth-depth)*mix;
+    const edge=(row.best?1.12:Math.max(.47,.83-layer*.065))*scene.unit*zoom*target.gain*.58;
+    const minSize=(compact?7:small?11:14)*(row.best?1.5:1);
+    gain+=(Math.max(minSize,edge)/diameter-gain)*mix;
+    // Durante la transición el enlace sigue a la portada interpolada.
+    const path=mix<1?connection(point,{x,y},null,view):connection(point,target,projection,view);
+    if(row.best)scene.gold+=path;
+    else scene.blue+=path;
+   }
+   if(x<view.left-36||x>view.right+36||y<view.top-36||y>view.bottom+36){
+    if(slot){slot.remove();ring.slots.delete(i)}
+    continue;
+   }
+   if(!slot){
+    slot=moonSlot(row,i);ring.slots.set(i,slot);
+    ring.append(slot);scene.added=true;
+   }
+   visibleSongs++;
+   slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%)';
+   slot.style.setProperty('--moon-size',(diameter*gain).toFixed(1)+'px');
+   slot.style.opacity=(opacity*(1+Math.min(0,depth)*.34)).toFixed(2);
+   slot.style.zIndex=String(row.best?72:unfold>.5?10+Math.round(8*depth):z+(depth>=0?1:-1));
+  }
  }
  // Una sola curva proyectada por cuadro. Cada canción reutiliza la misma
  // geometría a su propia escala, incluso al inclinar el disco.
@@ -347,15 +428,16 @@ const myOrbit=(()=>{
    wires.style.setProperty('--line-alpha',Math.max(.32,Math.min(1,12/lanes.length)));
    wires.innerHTML='<defs><path id="orbitGuide" vector-effect="non-scaling-stroke"/></defs>'+
     lanes.map((_,i)=>'<use class="orbitTrack" href="#orbitGuide" opacity="'+(radii.length?alpha:[.4,.35,.24,.14][i])+'"/>').join('')+
-    '<g class="orbitBonds"></g><path class="sunLink"/><path class="outerLink"/>';
+    '<g class="orbitBonds"></g><path class="sunLink"/><path class="outerLink"/><path class="bestLink"/>';
    wires.tracks=wires.querySelectorAll('use');
    wires.peers=wires.querySelector('.orbitBonds');
    wires.sun=wires.querySelector('.sunLink');
    wires.outer=wires.querySelector('.outerLink');
+   wires.gold=wires.querySelector('.bestLink');
   }
   if(wires.spread!==spread){
    wires.spread=spread;
-   wires.tracks.forEach((guide,i)=>guide.setAttribute('transform','scale('+(wires.lanes[i]+spread)+')'));
+   wires.tracks.forEach((guide,i)=>guide.setAttribute('transform','scale('+orbitLane(wires.lanes[i],spread)+')'));
   }
   const points=[];
   for(let i=0;i<32;i++)points.push(orbitProject(i*Math.PI/16,1,rx,ry,projection));
@@ -392,11 +474,11 @@ const myOrbit=(()=>{
   }
  }
  function connection(a,b,projection,view){
-  const controls=projection.curve?projection.curve(a,b,{}).map(coordinatePair).join(' '):
+  const controls=projection?.curve?projection.curve(a,b,{}).map(coordinatePair).join(' '):
    flatArc(view,a,b,false).map(n=>n.toFixed(1)).join(' ');
   return 'M'+coordinatePair(a)+' C'+controls+' '+coordinatePair(b);
  }
- function layout(){
+ function layout(automatic=false){
   frame=0;
   if(!active())return;
   const sky=$('orbitSky'),world=$('orbitWorld'),planets=$('orbitPlanets');
@@ -412,19 +494,19 @@ const myOrbit=(()=>{
   const compact=h<270,density=limit(Math.sqrt(8/(radii.length||1)),.76,1);
   const unit=limit(Math.min(w,h)*.185,compact?40:50,142)*density;
   const far=zoom<=.8;
-  if(far&&groups.length&&links?.compact!==compact)links=discoveries(compact);
-  const extra=far&&links?links.outer:[],lunar=far&&links?.moons.size>0;
+  const songs=kind==='songs'&&groups.length>0;
+  const unfold=songs?orbitReveal(zoom,.91,.74):0;
+  if(songs&&!links)loadSystems(groups.slice(0,orbitWindowSize).map((_,i)=>i));
+  if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
+  const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
   const rows=extra.length?groups.concat(extra):groups,space=explorer3d.enabled;
   const count=Math.min(8,groups.length);
-  const widePair=w>h*1.25&&count<=2&&kind==='songs'&&groups.some(g=>g.liked);
-  const phase=widePair?(compact?0:-.17):-Math.PI/2+.23;
-  // Reservar sitio para las lunas sin apartar los planetas del sol al
-  // alejar la cámara. En el siguiente tramo todo vuelve a reducirse.
-  const spread=lunar?Math.min(.55,1.6*(.8/zoom-1)):0;
-  // Reservar sitio para el segundo anillo sin cambiar la escala del gesto.
+  const widePair=w>h*1.25&&count<=2&&songs;
+  const phase=widePair?(compact?0:-.17):-Math.PI/2+(songs&&count>2?.04:.23);
+  const spread=songs?(groups.length>8?.09:.16)*(1-unfold):0;
   const fit=groups.length>8?Math.max(.72,1.31/outerPoint(groups.length-1)):1;
-  const rx=w*(small?.28:.32)*fit;
-  const ry=compact?Math.min(h*.29,Math.max(4,h/2-(lunar?40:25))):h*(h<400?.255:.29)*fit;
+  const rx=w*(songs?(widePair?.258:small?.267:.28):small?.28:.32)*fit;
+  const ry=compact?Math.min(h*.29,Math.max(4,h/2-25)):h*(songs?.294:h<400?.255:.29)*fit;
   const outer=outerRadius(),projection=space?orbitDisk(w,h,yaw,pitch,shear):flatOrbitMatrix(w,h,orbitPhase(time));
   if(motion.enabled){
    motion.move(panX,panY);
@@ -441,13 +523,20 @@ const myOrbit=(()=>{
   if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,spread,outer);
   const lights=motion.limited?0:motion.lightweight?2:4;
   let sunLinks='',outerLinks='';
+  const expansion=orbitReveal(zoom,.76,.39);
+  const inner=1.68+expansion*.14+limit((groups.length-8)/24,0,1)*.65;
+  const step=(3.34+expansion*1.08-inner)/5;
+  const scene={view,projection,rx:rx*zoom/fit,ry:ry*zoom/fit,phase,unfold,unit,small,compact,inner,step,added:false,gold:'',blue:''};
+  visibleSongs=0;
+  planets.classList.toggle('galactic',!!songs&&far);
   const withArtists=!far&&w>=720&&h>=410&&groups.length<=8;
   planets.classList.toggle('withArtists',withArtists);
   rows.forEach((row,i)=>{
    const remote=i>=groups.length;
-   const angle=phase+(remote?((i-groups.length+.38)*2*Math.PI/extra.length):i<count?i*2*Math.PI/count:i*2.399963);
+   const angle=phase+(remote?(i-groups.length+.38)*2*Math.PI/extra.length:
+    songs?orbitBearing(i,groups.length):i<count?i*2*Math.PI/count:i*2.399963);
    const ring=radii[i]??(i<count ? .85+.35*i/Math.max(1,count-1):outerPoint(i));
-   const radius=remote?outer:spread+ring;
+   const radius=remote?outer:orbitLane(ring,spread);
    const depth=remote?1:Math.floor(Math.sqrt(i/8));
    const movement=planetMotion(time,i,depth,remote?extra.length:count);
    const onTrack=i<radii.length;
@@ -460,8 +549,8 @@ const myOrbit=(()=>{
    if(remote)outerLinks+=path;
    else sunLinks+=path;
    const px=point.x,py=point.y;
-   const moons=lunar&&links.moons.get(i);
-   const margin=moons?200:140;
+   const arm=songs&&links.arms.get(i);
+   const margin=arm?.length?Math.max(220,Math.max(scene.rx,scene.ry)*5*unfold):140;
    if(px<view.left-margin||px>view.right+margin||py<view.top-margin||py>view.bottom+margin)return;
    desired.add(i);
    let el=mounted.get(i);
@@ -479,7 +568,10 @@ const myOrbit=(()=>{
     }
     el.light.style.offsetPath='path("'+path+'")';
    }else if(el.light){el.light.remove();el.light=null}
-   const size=limit(unit*(remote ? .57:.65-.15*Math.min(1,i/8))*zoom*point.gain,compact&&far?22:small?29:32,136);
+   const factor=songs?(groups.length<=3?.58:.49-.055*Math.min(1,i/8)):remote?.57:.65-.15*Math.min(1,i/8);
+   const baseSize=compact?21:groups.length>8?25:31;
+   const minSize=songs?baseSize*(1-.40*unfold):compact&&far?22:small?29:32;
+   const size=limit(unit*factor*zoom*point.gain,minSize,136);
    const position='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px)';
    el.style.setProperty('--orbit-size',size.toFixed(1)+'px');
    const blur=space?coverDefocus(point.depth,px,py,(unit*zoom+size)/2):(zoom<.5 ? .4:0);
@@ -487,35 +579,26 @@ const myOrbit=(()=>{
    el.style.transform=position+' translate(-50%,-50%)';
    el.style.zIndex=String(Math.round(40+30*point.depth));
    el.style.opacity=String(1+.38*Math.min(0,point.depth));
-   if(el.moons&&el.moons.rows!==moons){el.moons.remove();el.moons=null;el.style.removeProperty('--label-gap')}
-   if(moons){
-    if(!el.moons){
-     el.moons=moonRing(moons,i);
-     el.after(el.moons);added=true;
-    }
-    const diameter=Math.max(compact?11:14,size*.44);
-    const radius=size*(groups.length<=3||moons.length>4?1.46:1.12);
-    el.moons.style.transform=position;
-    el.moons.style.zIndex=el.style.zIndex;
-    el.moons.style.setProperty('--moon-size',diameter.toFixed(1)+'px');
-    el.moons.style.setProperty('--radius',radius.toFixed(1)+'px');
-    focusCover(el.moons,el.moons.paint??={},blur);
-    el.style.setProperty('--label-gap',Math.round(radius+(diameter-size)/2+7)+'px');
-   }
+   if(el.moons&&el.moons.arm!==arm){el.moons.remove();el.moons=null;el.style.removeProperty('--label-gap')}
+   if(arm?.length)drawSystem(el,arm,point,size,scene);
    // Acercar el título al área libre cuando la portada pasa por debajo
    // de la barra o el reproductor, sin mover la portada de su trayectoria.
    const pad=Math.min(78,w/8)+6,y=py+panY;
    el.style.setProperty('--label-shift',Math.round(limit(limit(0,view.left+pad-px,view.right-pad-px),-pad,pad))+'px');
-   const hideTitle=far?!remote&&(!moons||compact||groups.length>4):!row.entity&&(size<34||i>=8&&zoom<1.1);
+   const hideTitle=far?songs||!remote:!row.entity&&(size<(songs?28:34)||i>=8&&zoom<1.1);
    const outside=px<view.left||px>view.right||py<view.top||py>view.bottom;
    el.classList.toggle('quietLabel',hideTitle||outside);
    const room=h/2-size/2-(withArtists?50:28);
-   const above=Math.abs(y)>room?y>0:py<0&&(moons||compact||Math.abs(px)<rx*zoom*.75);
+   const above=Math.abs(y)>room?y>0:py<0&&(arm||compact||Math.abs(px)<rx*zoom*.75);
    el.classList.toggle('above',above);
   });
+  if(songs&&groups.length>orbitWindowSize&&!pointers.size&&!automatic)updateWindow(slots);
   if(groups.length){
    wires.sun.setAttribute('d',sunLinks);
-   wires.outer.setAttribute('d',outerLinks);
+   wires.outer.setAttribute('d',outerLinks+scene.blue);
+   wires.gold.setAttribute('d',scene.gold);
+   wires.outer.style.opacity=songs?unfold*(groups.length>8?.25:.42):'';
+   wires.gold.style.opacity=unfold;
    if(radii.length)drawBonds(wires,slots,projection,rx*zoom,ry*zoom,count);
   }
   for(const [i,el] of mounted)if(!desired.has(i)){el.light?.remove();el.moons?.remove();el.remove()}
@@ -529,12 +612,12 @@ const myOrbit=(()=>{
   const max=zoom>=maxMagnification()-1e-5,min=zoom<=minimum()+1e-5;
   if($('in').disabled!==max)$('in').disabled=max;
   if($('out').disabled!==min)$('out').disabled=min;
-  if(added){loadArt(planets);sync()}
+  if(added||scene.added){loadArt(planets);sync()}
  }
  function outerPoint(i){return 1.58+.36*Math.max(0,Math.sqrt(i)-Math.sqrt(8))}
  function outerRadius(){return outerPoint(groups.length)+.68}
  function rotating(){return explorer3d.enabled&&$('rotateMap').getAttribute('aria-pressed')==='true'}
- function schedule(){if(!frame&&active())frame=requestAnimationFrame(layout)}
+ function schedule(){if(!frame&&active())frame=requestAnimationFrame(()=>layout())}
  function minimum(){return Math.min(.33,2/Math.sqrt(groups.length||1))}
  function scale(next,x=0,y=0){
   if(!Number.isFinite(next))return;
@@ -551,7 +634,7 @@ const myOrbit=(()=>{
  // El reloj del mapa se ocupa de la rampa, el tempo y el presupuesto de
  // dibujo. Esta cámara conserva su fase sin tocar la red que quedó detrás.
  const camera={
-  get count(){return groups.length},
+  get count(){return groups.length+visibleSongs},
   get area(){return width*height},
   get playing(){return !!currentSample&&isRunning()},
   get canMove(){
@@ -568,11 +651,11 @@ const myOrbit=(()=>{
    pitch=advanceTilt(tiltState,base+pitch,seconds)-base;
    shear=limit(shear+slope,-.22,.22);
   },
-  draw(){if(!frame)layout()}
+  draw(){if(!frame)layout(true)}
  };
  function activity(){if(active())idleOrbit.activity()}
  function inspect(point){
-  const i=Number(point?.dataset.point);
+  const i=point?.orbitItem?.parent??Number(point?.dataset.point);
   const next=i>=0&&i<radii.length?i:-1;
   if(highlight!==next){highlight=next;schedule()}
  }
@@ -680,7 +763,7 @@ const myOrbit=(()=>{
   function release(e){
    if(!pointers.delete(e.pointerId))return;
    if(e.pointerType!=='mouse')inspect(null);
-   if(!pointers.size){rect=null;if(gesture?.pointer)gesture=null;activity()}
+   if(!pointers.size){rect=null;if(gesture?.pointer)gesture=null;activity();if(groups.length>orbitWindowSize)schedule()}
   }
   sky.onpointerup=sky.onpointercancel=release;
   sky.onpointerleave=e=>{holdPoint(null);if(!sky.hasPointerCapture(e.pointerId))release(e)};

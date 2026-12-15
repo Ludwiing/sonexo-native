@@ -12,7 +12,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -215,7 +215,7 @@ test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afini
  const ranked=orbitRanking(profile.orbit,[songs[0],songs[4]]);
  for(const kind of ['songs','albums','genres','artists']){
   const groups=env.orbitGroups(kind,ranked);
-  const extra=env.orbitDiscover(kind,groups);
+  const extra=kind==='songs'?[...env.orbitSongSystems(groups).values()].flatMap(({near,outer})=>near.concat(outer)):env.orbitDiscover(kind,groups);
   assert.ok(groups.length>0,kind);
   assert.ok(extra.length>0,kind);
   const rows=[...groups,...extra];
@@ -229,49 +229,96 @@ test('Mi Órbita mantiene el tipo seleccionado en el centro y al descubrir afini
   assert.ok(extra.every(row=>groups[row.parent]===row.from));
  }
 });
-test('Las lunas conservan el índice del corazón aunque haya canciones más escuchadas',()=>{
+test('Cada canción, incluso después de la octava, conserva sus propios planetas y una estrella',()=>{
  const profile={};
  applyOrbit(profile,event(0));
  for(let i=1;i<=8;i++)for(let n=0;n<21;n++)applyOrbit(profile,event(i,'play'));
  const ranked=orbitRanking(profile.orbit,[songs[9]]);
  const groups=env.orbitGroups('songs',ranked);
  assert.equal(groups[8].liked,true);
- const moons=env.orbitDiscover('songs',groups);
- assert.ok(moons.length>0);
- for(const row of moons){
-  assert.equal(row.parent,8);
-  assert.equal(row.from,groups[8]);
-  assert.ok(!groups.some(g=>keyOf(g.v)===row.key));
-  assert.ok(env.related(row.from.v,14).some(c=>c.v===row.v&&c.linked));
+ assert.equal(groups[9].bookmark,songs[9]);
+ const systems=env.orbitSongSystems(groups);
+ const seen=new Set(groups.map(g=>env.affinityKey(g.v)));
+ assert.equal(systems.size,10);
+ for(const [parent,{near,outer}] of systems){
+  const group=groups[parent],rows=near.concat(outer);
+  assert.ok(near.length>=(group.plays>=21?7:5)&&near.length<=8);
+  assert.ok(outer.length>=12);
+  assert.deepEqual(rows.filter(r=>r.best),[near[0]]);
+  assert.equal(near[0].score,Math.max(...rows.map(r=>r.score)));
+  const expected=env.match(group.v,near[0].v);
+  assert.equal(near[0].starEligible,expected.starEligible);
+  assert.deepEqual(near[0].criteria,expected.criteria);
+  for(const row of rows){
+   assert.equal(row.parent,parent);
+   assert.equal(row.from,group);
+   assert.equal(row.key,keyOf(row.v));
+   assert.equal(row.score,env.linkedScore(group.v,row.v));
+   assert.ok(row.score>0);
+   const title=env.affinityKey(row.v);
+   assert.ok(!seen.has(title));
+   seen.add(title);
+  }
  }
  assert.equal(ranked.length,10);
 });
-test('Descubrir reparte las lunas entre corazones y sigue disponible sin Me gusta',()=>{
- const profile={};
- for(const i of [0,1,2,3,4])applyOrbit(profile,event(i));
- const groups=env.orbitGroups('songs',orbitRanking(profile.orbit));
- for(const cap of [4,8]){
-  const moons=env.orbitDiscover('songs',groups,cap);
-  assert.equal(moons.length,cap);
-  assert.equal(new Set(moons.map(r=>r.key)).size,cap);
-  assert.equal(new Set(moons.map(r=>r.parent)).size,Math.min(cap,groups.length));
+
+test('Las escuchas y la afinidad fuerte amplían el anillo y al alejar el zoom hay más descubrimientos',()=>{
+ const groups=env.orbitGroups('songs',orbitRanking([],[songs[0],songs[4]]));
+ const systems=env.orbitSongSystems(groups);
+ for(const [i,{near,outer}] of systems){
+  assert.equal(near.length,5+Number(near[0].score>=24*.8));
+  assert.ok(outer.length>=30);
+  assert.ok(near.every(row=>!row.from.liked&&row.from===groups[i]));
  }
- const saved=env.orbitGroups('songs',orbitRanking([],[songs[0],songs[4]]));
- const extra=env.orbitDiscover('songs',saved);
- assert.ok(extra.length>0);
- assert.ok(extra.every(row=>!row.from.liked&&row.from===saved[row.parent]));
+ assert.ok([...systems.values()].some(({near})=>near.length>5));
+ for(const plays of [5,21]){
+  const more=env.orbitSongSystems(groups.map(row=>({...row,plays})));
+  for(const [i,{near}] of more){
+   assert.equal(near[0].key,systems.get(i).near[0].key);
+   assert.equal(near.length,systems.get(i).near.length+(plays===5?1:2));
+  }
+ }
 });
+
+test('Acotar la vista conserva el índice real y nunca sugiere otra edición de una canción guardada',()=>{
+ const [anchor]=env.orbitGroups('songs',orbitRanking([],[songs[0]]));
+ const [{v}]=env.orbitSongSystems([anchor]).get(0).near;
+ const live={...v,key:undefined,artist:'Otro crédito',t:v.t+' (Live)',title:v.t+' (Live)'};
+ assert.notEqual(keyOf(live),keyOf(v));
+ assert.equal(env.affinityKey(live),env.affinityKey(v));
+ const systems=env.orbitSongSystems([{v:live,key:keyOf(live)},anchor],[1]);
+ assert.deepEqual([...systems.keys()],[1]);
+ const {near,outer}=systems.get(1);
+ assert.ok(near.length>=5);
+ assert.ok(near.concat(outer).every(row=>row.parent===1&&row.from===anchor&&row.key!==keyOf(v)));
+ assert.equal(env.orbitSongSystems([]).size,0);
+});
+
+test('Un catálogo escaso se reparte por rondas sin repetir títulos ni inventar una estrella',()=>{
+ const all=env.allSongs();
+ const available=all.filter(v=>v.a===songs[0].a&&v!==songs[0]&&v!==songs[1]&&
+  env.linkedScore(songs[0],v)>=3.2&&env.linkedScore(songs[1],v)>=3.2).slice(0,3);
+ assert.equal(available.length,3);
+ const rows=[songs[0],songs[1],...all.filter(v=>v!==songs[0]&&v!==songs[1]&&!available.includes(v))];
+ const groups=rows.map(v=>({v,key:keyOf(v),name:v.title}));
+ const systems=env.orbitSongSystems(groups,[0,1]);
+ assert.deepEqual([...systems.values()].map(({near,outer})=>[near.length,outer.length]),[[2,0],[1,0]]);
+ const full=groups.concat(available.map(v=>({v,key:keyOf(v)})));
+ assert.deepEqual(env.orbitSongSystems(full,[0]).get(0),{near:[],outer:[]});
+});
+
 test('Dar Me gusta a una luna la incorpora una sola vez sin sumar búsquedas ni escuchas',()=>{
  const profile={};
  applyOrbit(profile,event(0));
  const planets=()=>env.orbitGroups('songs',orbitRanking(profile.orbit));
- const [moon]=env.orbitDiscover('songs',planets());
+ const [moon]=env.orbitSongSystems(planets()).get(0).near;
  assert.ok(applyOrbit(profile,{id:randomUUID(),kind:'like',liked:true,key:keyOf(moon.v),track:galaxies.encodeTrack(moon.v)}));
  const groups=planets();
  assert.equal(groups.length,2);
  const [song]=groups.filter(g=>g.key===moon.key);
  assert.deepEqual([song.liked,song.searches,song.plays],[true,0,0]);
- assert.ok(env.orbitDiscover('songs',groups).every(row=>row.key!==moon.key));
+ for(const {near,outer} of env.orbitSongSystems(groups).values())assert.ok(near.concat(outer).every(row=>row.key!==moon.key));
 });
 test('El zoom conserva el centro libre y dibuja hasta los bordes de la ventana al desplazar el mapa',()=>{
  const sky={left:0,top:117,width:1440,height:566};

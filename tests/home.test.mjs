@@ -155,7 +155,7 @@ test('La portada global conserva fecha, etiquetas y afinidad al recuperar edicio
 });
 
 function openMetrics(url='https://www.sonexo.app/',navigator={},window={},profileSession={}){
- const source=read('main.js').split('function countVisit()')[1];
+ const source=read('main.js').split('function countVisit()')[1].split('\n}')[0]+'\n}';
  const scripts=[],location=new URL(url);
  const document={createElement:()=>({dataset:{}}),head:{append:s=>scripts.push(s)}};
  Function('window','document','location','navigator','profileSession','function countVisit()'+source+';countVisit();countVisit()')(

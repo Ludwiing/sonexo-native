@@ -107,7 +107,11 @@ El sol te representa. Cada canción sigue una órbita propia. Cuanto mayor sea t
 
 **Por afinidad** sigue ese orden. **Ruta afín** elige un inicio entre tus tres primeras canciones y luego sortea cada salto entre las tres pistas pendientes con mejor afinidad musical. Si no hay conexiones, vuelve a las preferencias personales. Los sorteos ponderan las puntuaciones al cuadrado. La cola incluye solo tus canciones.
 
-Usa las pestañas para ver solo álbumes, canciones, géneros o artistas. Al alejarte o pulsar **Descubrir** aparecen sugerencias del mismo tipo. En **Canciones**, las sugerencias giran como pequeñas lunas alrededor de las canciones que marcaste con Me gusta. Al pasar el puntero sobre una luna, su grupo se detiene y aparece un corazón. Púlsalo para añadir la canción a tu órbita o toca la portada para ver su ficha y descubrir con cuál se relaciona.
+En **Canciones**, las lunas giran en elipses alrededor de cada canción desde la vista inicial. Cada grupo muestra cinco sugerencias cuando hay suficientes coincidencias. Gana una luna al llegar a cinco escuchas, otra al llegar a 21 y una más si la mejor afinidad alcanza el 80 %. Sonexo descarta las canciones personales y las versiones repetidas. Si faltan opciones, busca más música de los artistas relacionados cuando hay conexión y el ahorro de datos está desactivado.
+
+La estrella dorada identifica la sugerencia más afín de cada grupo. Si la evidencia musical es limitada, la estrella aparece delineada. Pulsa una luna para ver la canción de origen y el porcentaje de afinidad. Puedes escucharla, marcarla con Me gusta o abrir su mapa.
+
+Aléjate o pulsa **Descubrir** para desplegar los brazos de la galaxia con hasta 120 canciones adicionales. Las estrellas siguen conectadas a sus canciones de origen por líneas doradas. En colecciones grandes la cámara prioriza hasta 24 grupos a la vez. Desplaza el mapa o enfoca otra canción para explorar otras zonas. Las pestañas Álbumes, Géneros y Artistas mantienen sus propias sugerencias.
 
 Mi Órbita usa los mismos gestos y controles de cámara que los demás mapas. En el teléfono, abre **Más → Vista** para cambiar entre 2D y 3D, girar, acercar o centrar el mapa. Para desplazar el mapa, arrastra con **Girar** desactivado, desliza dos dedos en la pantalla o usa las flechas del teclado. **Descubrir** conserva el encuadre al cambiar el zoom. Toca el sol o pulsa **0** para volver al centro. Tras cinco segundos de inactividad, las portadas empiezan a girar suavemente si tienes activado el movimiento. Al salir vuelves al encuadre del mapa anterior.
 

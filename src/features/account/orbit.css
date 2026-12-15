@@ -105,33 +105,40 @@
 #orbitPlanets button:is(:hover,:active,:focus-visible),#orbitPlanets button.sounding {
   z-index: 80 !important; opacity: 1 !important; box-shadow: 0 0 0 3px var(--gold),0 0 23px #ff923f9a;
 }
-#orbitPlanets button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
+#orbitPlanets > button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
 #orbitPlanets .art { position: absolute; width: 100%; height: 100%; border-radius: 50%; inset: 0; box-shadow: none }
 #orbitPlanets > button { width: var(--orbit-size) }
-#orbitPlanets > .outOfFocus:not(:hover,:active,:focus-visible,.sounding) > :is(.art,.ic),
-#orbitPlanets .orbitMoons.outOfFocus .moonSlot:not(:hover,:focus-within) .art {
-  filter: blur(calc(var(--defocus) * min(3.25px,var(--moon-size,var(--orbit-size)) * .07)));
+#orbitPlanets > .outOfFocus:not(:hover,:active,:focus-visible,.sounding) > :is(.art,.ic) {
+  filter: blur(calc(var(--defocus) * min(3.25px,var(--orbit-size) * .07)));
 }
 @media (prefers-reduced-motion:no-preference) and (pointer:fine) {
   .drifting #orbitPlanets .art { transition: filter .2s ease }
 }
+#orbitWires .bestLink { stroke: #ffcf74d9; stroke-width: 1.3 }
+#orbitPlanets.galactic > .orbitSong { box-shadow: 0 0 0 1.75px #ff8997,0 0 9px #ff687b55 }
+#orbitPlanets.galactic .orbitMoon { box-shadow: 0 0 0 1px #a9d6ff74,0 0 6px #7fbfff40 }
+#orbitPlanets .orbitMoon.best { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
+#orbitPlanets .orbitMoon:is(:hover,:active,:focus-visible,.sounding) { box-shadow: 0 0 0 2px #e3fbff,0 0 11px #82eaff }
+#orbitPlanets .orbitMoon .winner {
+  width: clamp(12px,calc(var(--moon-size) * .64),22px);
+  top: -31%; right: -31%; border-width: 1px; pointer-events: none;
+}
+#orbitPlanets .orbitMoon .winner .ic { width: 78%; height: 78% }
 #orbitPlanets .outerSong { box-shadow: 0 0 0 1px #a7deff99,0 0 15px #5b98ff70 }
 #orbitPlanets .orbitMoons { position: absolute; top: 0; left: 0; width: 0; height: 0 }
-.orbitMoons::before {
-  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
-  inset: calc(-1 * var(--radius)); border: 1px solid #9bd4ff38;
+.orbitEllipse {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  border: 1.2px solid #a7d8ff62;
 }
 .moonSlot {
   position: absolute; left: 0; top: 0; width: var(--moon-size); aspect-ratio: 1;
   --label-gap: max(7px,20px - var(--moon-size) / 2);
-  --start-orbit: translate(-50%,-50%) rotate(var(--phase)) translateX(var(--radius)) rotate(calc(0turn - var(--phase)));
-  transform: var(--start-orbit);
 }
 #orbitPlanets .orbitMoon {
   left: 50%; top: 50%; width: 100%; box-shadow: 0 0 0 1px #ace0ffb5,0 0 9px #659ffb70;
 }
 #orbitPlanets .orbitMoon::after {
-  content: ""; position: absolute; width: max(30px,100%); aspect-ratio: 1; border-radius: 50%;
+  content: ""; position: absolute; width: max(100%,min(28px,calc(var(--moon-size) * 1.35))); aspect-ratio: 1; border-radius: 50%;
 }
 #orbitPlanets .orbitMoon .orbitLabel { color: #e0f0ff; background: #0d1325ed; border-radius: 8px; padding: 3px 7px }
 #orbitPlanets .moonHeart {
@@ -143,23 +150,12 @@
 .moonHeart::before { content: ""; position: absolute; inset: 0 0 0 -6px }
 #orbitPlanets .heartLeft .moonHeart { left: auto; right: calc(100% + 5px) }
 .heartLeft .moonHeart::before { inset: 0 -6px 0 0 }
-.moonSlot:is(:hover,:has(:focus-visible)) { z-index: 1 }
+.moonSlot:is(:hover,:has(:focus-visible)) { z-index: 81 !important; opacity: 1 !important }
 #orbitPlanets .moonSlot:is(:hover,:has(:focus-visible)) .orbitLabel { display: block }
 #orbitPlanets .moonSlot:is(:hover,:has(:focus-visible)) .moonHeart { opacity: 1; pointer-events: auto }
 #orbitPlanets .moonHeart:is(:hover,:focus-visible) {
   color: #fff; background: #e7355d; box-shadow: 0 0 0 1px #ff9aaa,0 0 14px #ff557a77;
 }
-@media (prefers-reduced-motion:no-preference) {
-  .flowing #orbitPlanets .moonSlot { animation: moonOrbit var(--period) linear infinite }
-  /* WebKit necesita el inicio explícito. El segundo giro mantiene la portada derecha. */
-  @keyframes moonOrbit {
-    from { transform: var(--start-orbit) }
-    to { transform: translate(-50%,-50%) rotate(calc(var(--phase) + 1turn)) translateX(var(--radius)) rotate(calc(-1turn - var(--phase))) }
-  }
-  main:is(.sleeping,.backgrounded) #orbitPlanets .moonSlot,
-  #orbitPlanets .orbitMoons:is(:hover,:has(:focus-visible)) .moonSlot { animation-play-state: paused }
-}
-#orbitPlanets .orbitMoons:is(:hover,:has(:focus-visible)) { z-index: 81 !important }
 #orbitPlanets .orbitEntity { color: #adccff; box-shadow: 0 0 0 1px #a6beff80 }
 #orbitPlanets .genres { color: #e6aeff; box-shadow: 0 0 0 1px #cb89ff99 }
 .orbitLabel {
@@ -171,7 +167,6 @@
 .withArtists .orbitLabel { font-size: 14px }
 .withArtists .orbitLabel small { display: block }
 .above .orbitLabel { top: auto; bottom: calc(100% + var(--label-gap,7px)) }
-.orbitEntity .orbitLabel { transform: translateX(var(--label-shift,0)) }
 .quietLabel:not(:hover,:active,:focus-visible,.sounding) .orbitLabel { display: none }
 .orbitList .art { flex: none; width: 44px; border-radius: 50% }
 .orbitList .libraryRow button:first-child { text-align: left }

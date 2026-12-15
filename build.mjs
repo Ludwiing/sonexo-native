@@ -105,6 +105,8 @@ const scripts = [
   'features/library/galaxies.js',
   'features/library/galaxy-cards.js',
   'features/account/profile.js',
+  'features/account/orbit-catalog.js',
+  'features/account/orbit-layout.js',
   'features/account/orbit.js',
   'features/account/sun.js',
   'features/player/player-tools.js',
