@@ -154,14 +154,28 @@ test('La portada global conserva fecha, etiquetas y afinidad al recuperar edicio
  assert.equal(b.chartBadge(b.first.v),'');
 });
 
-function openMetrics(url='https://www.sonexo.app/',navigator={},window={}){
+function openMetrics(url='https://www.sonexo.app/',navigator={},window={},profileSession={}){
  const source=read('main.js').split('function countVisit()')[1];
  const scripts=[],location=new URL(url);
  const document={createElement:()=>({dataset:{}}),head:{append:s=>scripts.push(s)}};
- Function('window','document','location','navigator','function countVisit()'+source+';countVisit();countVisit()')(
-  window,document,location,navigator);
+ Function('window','document','location','navigator','profileSession','function countVisit()'+source+';countVisit();countVisit()')(
+  window,document,location,navigator,profileSession);
  return {scripts,location,window,analytics:window.vaq?.[0]?.[1],speed:window.siq?.[0]?.[1]};
 }
+
+test('La limpieza de #signin al iniciar la sesión no convierte el retorno en una visita',async()=>{
+ const init=Function('location','history','window','document','localStorage','sessionStorage','fetch',
+  'return (async()=>{'+read('features/account/session.js')+';return profileSession})()');
+ const events={addEventListener(){}},storage={getItem(){},setItem(){},removeItem(){}};
+ for(const outcome of ['ok','deleted','error','linked','conflict']){
+  const location=new URL('https://www.sonexo.app/#signin='+outcome);
+  const history={replaceState(state,title,path){location.href=new URL(path,location).href}};
+  const session=await init(location,history,events,events,storage,storage,async()=>Response.json({}));
+  assert.equal(location.href,'https://www.sonexo.app/');
+  assert.equal(session.signIn,outcome);
+  assert.equal(openMetrics(location.href,{},{},session).scripts.length,0);
+ }
+});
 
 test('Las métricas excluyen OAuth, galaxias, guías, desarrollo, vistas previas y navegadores que piden privacidad',()=>{
  for(const url of ['http://localhost:3000/','https://sonexo.vercel.app/','https://sonexo.app.ejemplo.org/',

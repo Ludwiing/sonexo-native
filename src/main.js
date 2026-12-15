@@ -56,6 +56,8 @@ function openGuideExample(){
 // o antes de que Speed Insights envíe las métricas al salir de la pestaña.
 function countVisit() {
  if (!['https://www.sonexo.app','https://sonexo.app'].includes(location.origin)) return;
+ // La sesión ya retiró #signin de la dirección antes de arrancar el mapa.
+ if(profileSession.signIn)return;
  const home=location.origin+'/';
  const allowed=()=>location.pathname==='/' && !location.search && !location.hash &&
   !navigator.globalPrivacyControl && navigator.doNotTrack!=='1' && window.doNotTrack!=='1';
