@@ -202,6 +202,7 @@ $('mobileMore').onclick=()=>{
    ...camera,...(!orbit?[['tune','tune']]:[]),['in','plus'],['out','minus'],
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
+  ['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()],
   ...group(tr('Ajustes','Settings'),[['help','help',$('help').title]])
  ];
  toolbarMenu(tr('Más opciones','More options'),'more',items,offscreen('language'));

@@ -100,6 +100,7 @@ const scripts = [
   'features/search/network-search.js',
   'features/search/artist-hits.js',
   'features/search/search.js',
+  'features/map/display.js',
   'features/mobile/menu.js',
   'features/motion/idle-orbit.js',
   'features/library/galaxies.js',
@@ -149,6 +150,7 @@ const styles = [
   'features/player/lyric-dock.css',
   'features/player/transport-dock.css',
   'features/account/orbit.css',
+  'features/map/display.css',
   'features/share/story.css',
 ];
 

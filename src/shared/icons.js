@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
+ cast:'<path d="M3 8V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-6M3 11a9 9 0 0 1 9 9M3 15a5 5 0 0 1 5 5"/><circle cx="3.5" cy="19.5" r="1.3" fill="currentColor" stroke="none"/>',
  film:'<rect x="2.2" y="4" width="19.6" height="16" rx="4"/><path d="m10 8.6 5.5 3.4-5.5 3.4Z" stroke="none" fill="currentColor"/>',
  whatsapp:'<path d="M4.1 17.2 2.7 22l5-1.4a9.6 9.6 0 1 0-3.6-3.4Z"/><path stroke="none" fill="currentColor" d="M8.5 6.8c-.6 0-1.7 1.2-1.7 2.4 0 2.4 3.8 7.6 8 7.8 1.2 0 2.6-.9 2.6-2.1 0-.4-2.8-1.8-3-1.6l-1.2 1.2c-1.9-.9-3-2-3.9-3.6l1-1.4-.9-2.4Z"/>',
  socialX:'<path d="M3 3h5.3L21 21h-5.3ZM3 21l7.2-8.3M13.7 8.9 19.7 3"/>',

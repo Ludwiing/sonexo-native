@@ -96,18 +96,18 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','saved','musicAccount','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','saved','musicAccount','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','mix','history','compare','shuffleAffinity','lucky','tune','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','mix','history','compare','shuffleAffinity','lucky','tune','in','out','displayMode','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','history','in','out','help']);
+ assert.deepEqual(actions(),['bookmarks','history','in','out','displayMode','help']);
 });
 
 test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{
