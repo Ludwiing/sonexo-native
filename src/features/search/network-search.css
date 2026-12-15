@@ -52,6 +52,7 @@
 
 #networkTracks .result { flex: 1; min-width: 0; padding-inline: 6px }
 #networkTracks .sample { flex: none; width: 42px; height: 42px; margin-right: 4px }
+#genreSources,
 #networkStreams {
   font-size: .8rem;
   line-height: 1.45;

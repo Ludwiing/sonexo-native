@@ -1,3 +1,4 @@
+import {genreCatalog} from '../server/genre-catalog.js';
 // Catálogo móvil y respaldo si el navegador no puede consultar iTunes directamente.
 const cache = new Map();
 const validText = s => typeof s === 'string' && s.length <= 512 && s.trim() && !/[\x00-\x1f\x7f\ufffd]/.test(s);
@@ -8,6 +9,8 @@ function query(url) {
   const params = new URL(url, 'http://localhost').searchParams;
   if (params.size !== 1) return;
   const [[key, raw]] = params;
+  if (key === 'genre' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} &'.+/-]{0,63}$/u.test(raw))
+    return {genre: raw.trim().replace(/ +/g, ' ').toLowerCase()};
   if (key === 'id' || key === 'artistId') {
     if (/^[1-9]\d{0,14}$/.test(raw)) return {[key]: raw};
     return;
@@ -97,6 +100,16 @@ export default async function handler(req, res) {
   let input;
   try { input = query(req.url); } catch {}
   if (!input) return send(400, {error: 'invalid_request'});
+  if (input.genre) {
+    let data;
+    try { data = await genreCatalog(input.genre, metadata); }
+    catch { return send(502, {error: 'upstream_error'}); }
+    if (!data.partial && data.results.length) {
+      res.setHeader('Cache-Control', 'public, max-age=120');
+      res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=900');
+    }
+    return send(200, data);
+  }
   const entities = input.term ? ['song', 'album'] : [input.artistId ? 'album' : 'song'];
   const replies = await Promise.allSettled(entities.map(entity => catalog(input, entity)));
   const ok = replies.filter(r => r.status === 'fulfilled');

@@ -217,7 +217,7 @@ function bindNetworkActions(atlas){
  if(kind==='artists'){
   $('showArtistTree').onclick=()=>enterNetwork(kind,node.key,0,!graph.artistTree,step.reference);
   if(step.expand)loadArtistTree(atlas);
- }else if(node.key&&!node.tracks.length){
+ }else if(node.key){
   lookupGenre(atlas);
  }
  $('openEntityTracks').onclick=openNetworkTracks;

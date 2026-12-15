@@ -10,15 +10,20 @@ const source=[...engineFiles,'shared/ui.js','services/itunes.js','services/catal
 const recording=(title,tag='post-rock')=>({title,tags:[{name:tag,count:2}],
  'artist-credit':[{name:'Las luces'}],releases:[{title:'Cielo',id:'12345678-1234-1234-1234-123456789abc'}]});
 
-function setup(reply,language='es'){
- const elements={},queries=[],graph={},panel={},noop=()=>{};
+function setup(reply,language='es',directory=()=>[]){
+ const elements={},queries=[],genres=[],graph={},panel={},noop=()=>{};
  const $=id=>elements[id]??={value:'',querySelectorAll:()=>[]};
  let time=0;
  const env={$,graph,panel,SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),
-  innerHeight:800,navigator:{onLine:true},location:{hostname:'localhost'},loadArt:noop,syncPlayer:noop,
+  innerHeight:800,navigator:{onLine:true},location:{hostname:'localhost'},loadArt:noop,syncPlayer:noop,rememberSample:noop,
   ic:()=>'',picture:()=>'',sampleButton:()=>'',Date:class extends Date{static now(){return time+=2000}},
   async fetch(path){
    if(path==='./api/streams')return Response.json({});
+   if(path.startsWith('./api/search?')){
+    const tag=new URL(path,'https://sonexo.app/').searchParams.get('genre');
+    genres.push(tag);
+    return Response.json({tag,results:await directory(tag)});
+   }
    const url=new URL(path);
    queries.push([url.hostname,url.pathname,url.searchParams.get('query')]);
    const data=await reply();
@@ -37,7 +42,7 @@ function setup(reply,language='es'){
   return {select:key=>draw({kind:'genres',key},1280),resize:()=>draw(graph.atlas.step,390),
    close(){panelVersion++;panel.innerHTML=''}};
  `)(...Object.values(env));
- return {...api,graph,panel,$,queries,open:()=>$('openEntityTracks').onclick()};
+ return {...api,graph,panel,$,queries,genres,open:()=>$('openEntityTracks').onclick()};
 }
 
 test('El género vacío busca al seleccionarlo y comparte la consulta con el panel y el mapa móvil',async()=>{
@@ -83,14 +88,13 @@ test('Una respuesta tardía actualiza el centro sin reabrir el panel cerrado ni 
   let send;
   const {select,open,close,graph,panel,queries}=setup(()=>new Promise(resolve=>{send=resolve}),'en');
   select('');
-  select('rock');
   await Promise.resolve();
   assert.equal(queries.length,0);
   select('post rock');
   const done=open();
   await Promise.resolve();
   close();
-  if(switchGenre)select('rock');
+  if(switchGenre)select('');
   const before=graph.root.artist;
   send({recordings:[recording('Sol')]});
   await done;
@@ -113,11 +117,57 @@ test('Se distinguen las etiquetas vacías de un fallo y el reintento renueva la 
  assert.equal($('genreLookup').hidden,false);
  assert.equal($('genreAlternatives').hidden,false);
  await $('genreLookup').onclick();
- assert.match($('.networkNote').textContent,/no está disponible/);
+ assert.match($('.networkNote').textContent,/consultar todos/);
  assert.equal($('genreLookup').hidden,false);
  await $('genreLookup').onclick();
  assert.equal(queries.length,3);
  assert(queries.every(q=>q[2]==='tag:"Latin jazz"'));
  assert.equal(graph.root.artist,'1 canción');
  assert.match($('networkTracks').innerHTML,/Noche/);
+});
+
+const remote=[
+ {source:'apple',kind:'song',artistName:'Las luces',collectionName:'Día',collectionId:42,
+  trackId:53,trackName:'Sol (Live)',primaryGenreName:'Rock'},
+ {source:'lb',id:'45b67b38-b89d-476d-a89c-d4191bc6e500',title:'Norte',artist:'Trío Celeste',
+  album:'Mar azul',release:'cbe81753-511b-4436-b9f0-b72c040e5eea'}
+];
+test('Amplía un género con catálogo local, conserva el filtro y elimina ediciones entre fuentes',async()=>{
+ let send;
+ const pending=new Promise(resolve=>{send=resolve});
+ const {select,open,graph,queries,genres,$,resize}=setup(()=>({recordings:[recording('Sol','rock')]}),'es',()=>pending);
+ select('rock');
+ const local=graph.atlas.node.tracks.length;
+ assert(local>0);
+ const done=open();
+ const field=$('.networkFilter input');
+ field.value='trío';field.oninput();
+ await graph.atlas.step.genre.first;
+ resize();
+ send(remote);
+ await done;
+ assert.deepEqual(genres,['rock']);
+ assert.equal(queries.length,1);
+ assert.equal(graph.root.artist,(local+2)+' canciones');
+ assert.equal($('networkCount').textContent,'1 canción');
+ assert.match($('networkTracks').innerHTML,/Norte/);
+ assert.doesNotMatch($('networkTracks').innerHTML,/Las luces/);
+ assert.match($('genreSources').textContent,/ListenBrainz/);
+ field.value='';field.oninput();
+ assert.equal($('networkCount').textContent,graph.root.artist);
+});
+
+test('Las listas externas se pueden abrir aunque MusicBrainz siga pendiente y después falle',async()=>{
+ let send;
+ const pending=new Promise(resolve=>{send=resolve});
+ const {select,open,graph,$}=setup(()=>pending,'es',()=>remote);
+ select('jazz');
+ const done=open();
+ await graph.atlas.step.genre.first;
+ assert.equal(graph.root.artist,'2 canciones');
+ assert.match($('networkTracks').innerHTML,/Norte/);
+ send(new Response(null,{status:429}));
+ await done;
+ assert.equal($('networkCount').textContent,'2 canciones');
+ assert.match($('genreSources').textContent,/iTunes · ListenBrainz/);
 });
