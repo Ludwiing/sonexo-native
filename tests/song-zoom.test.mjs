@@ -24,8 +24,8 @@ test('Al salir se descarta el fotograma del gesto y al volver se aplica solo el 
  mapVisibility(false);
  assert.equal(draws,1);
 });
-function camera(space,lightweight=false){
- const app={clientWidth:430,clientHeight:856};
+function camera(space,lightweight=false,width=lightweight?430:1024){
+ const app={clientWidth:width,clientHeight:856};
  const root={id:1,t:'First',a:{i:1}},other={id:2,t:'Second',a:{i:2}};
  const labels=new Map(),picked=new Set();
  let frame;
@@ -107,7 +107,7 @@ test('La pista se aleja hasta la mitad y vuelve al 100 % justo al terminar, incl
    c.orbitZoom(100,amount,i>=100);
    const {zoom,caption}=c.state();
    assert(i<=100?zoom<before:zoom>before);
-   if(i===100)assert(Math.abs(zoom-.65*Math.min(1,.73**start))<1e-8);
+   if(i===100)assert(Math.abs(zoom-(mobile ? .5 : .65)*Math.min(1,.73**start))<1e-8);
    if(i>=100&&i<200)assert.notEqual(caption,'100%');
    before=zoom;
   }
@@ -150,13 +150,13 @@ test('El zoom automático móvil mantiene las capas actuales y el pellizco sigue
  const depth=Function('motion','graph','level','tx','ty',
   render.slice(render.indexOf('function cameraDepth('),render.indexOf('function showBranches('))+';return cameraDepth()');
  const graph={w:390,h:844,orbitLens:{depth:1}};
- assert.equal(depth({lightweight:true},graph,1.8,0,0),1);
- assert.equal(depth({saving:true},graph,1.8,0,0),1);
- assert.equal(depth({lightweight:false},graph,1.8,0,0),2);
+ assert.equal(depth({lightweight:true},graph,2.2,0,0),1);
+ assert.equal(depth({saving:true},graph,2.2,0,0),1);
+ assert.equal(depth({lightweight:false},graph,2.2,0,0),2);
  graph.orbitLens.returning=true;
  assert.equal(depth({lightweight:true},graph,.01,0,0),0);
  delete graph.orbitLens;
- assert.equal(depth({lightweight:true},graph,1.8,0,0),2);
+ assert.equal(depth({lightweight:true},graph,2.2,0,0),2);
 });
 test('La carátula vuela desde el punto pulsado hasta el primer plano incluso con el zoom mínimo',()=>{
  for(const space of [false,true])for(const level of [-1,0,2.5,8.1]){
@@ -177,7 +177,7 @@ test('Un clip corto en un móvil lento sigue el reloj de audio sin confundir cua
  for(let i=0;i<=70;i++){
   const amount=.5-.5*Math.cos(2*Math.PI*i/70);
   c.orbitZoom(100,amount,i>=35,7);
-  assert(Math.abs(c.state().zoom-.65**amount)<1e-8);
+  assert(Math.abs(c.state().zoom-.5**amount)<1e-8);
  }
  assert.equal(c.state().zoom,1);
 });
@@ -191,7 +191,7 @@ test('Mover el mapa a media canción reanuda el recorrido desde el zoom visible'
   c.orbitZoom(1700,.7,false,180);
   assert(c.state().zoom<manual);
   c.orbitZoom(100,1,true,180);
-  assert(Math.abs(c.state().zoom-manual*.65)<1e-8);
+  assert(Math.abs(c.state().zoom-manual*(mobile ? .5 : .65))<1e-8);
   c.travel(2);const far=c.state().zoom;
   c.orbitZoom(100,.6,true,180);
   assert.equal(c.state().zoom,far);
@@ -211,7 +211,7 @@ test('Arrastrar y rebobinar mueve la cámara sin interpolación ni espera aunque
   for(const f of [.75,.5,.1,0,.51,.49,.5,.87,.99,1,0,.4]){
    const amount=.5-.5*Math.cos(2*Math.PI*f);
    c.orbitZoom(0,amount,f>=.5,180,true);
-   const peak=Math.min(1,.73**base)*.65;
+   const peak=Math.min(1,.73**base)*(mobile ? .5 : .65);
    const expected=peak**amount*(f<.5?(.73**base)**(1-amount):1);
    assert(Math.abs(c.state().zoom-expected)<1e-9);
    const view=c.state();

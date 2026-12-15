@@ -74,7 +74,8 @@ function setTransform(continuous=false,automatic=false){
  const target=quickMap&&graph?graph.centerEl:plane;
  // La escala de lectura y del trazo se heredan en cientos de elementos.
  // El movimiento sigue siendo continuo entre cambios visibles de escala.
- const ratio=1/Math.max(.32,zoom),inverse=automatic?Math.round(ratio*200)/200:ratio;
+ const ratio=1/Math.max(.32,zoom),steps=automatic&&graph?.w<681?100:200;
+ const inverse=automatic?Math.round(ratio*steps)/steps:ratio;
  if(target!==inverseTarget||inverse!==inverseValue){
   if(inverseTarget&&inverseTarget!==target&&inverseTarget!==plane)inverseTarget.style.removeProperty('--inverse');
   target.style.setProperty('--inverse',inverse);
@@ -82,7 +83,7 @@ function setTransform(continuous=false,automatic=false){
  }
  if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
  if(graph){showBranches(continuous,automatic);explorer3d.render(automatic)}
- if(!automatic||lastWireZoom==null||Math.abs(lastWireZoom-zoom)>=.005)syncWireZoom();
+ if(!automatic||lastWireZoom==null||Math.abs(lastWireZoom-zoom)>=(graph?.w<681 ? .008 : .005))syncWireZoom();
  syncMapZoom();
 }
 function syncMapZoom(){
@@ -103,9 +104,9 @@ function orbitZoom(ms,amount,returning=false,duration=0,direct=false){
  const lens=graph.orbitLens??={base:level,depth:visibleDepth,offset:0,target:0};
  let nextLevel=level;
  if(amount!=null){
-  // Desde el 100 % llegamos al 65 %. Si ya estaba más lejos, aplicar
+  // En móvil ampliamos el campo visible sin abrir ramas. Mantener
   // la misma reducción relativa. Un gesto inicia un tramo en su escala.
-  const peak=lens.peak??=Math.max(0,lens.base)+levelFor(.65);
+  const peak=lens.peak??=Math.max(0,lens.base)+levelFor(graph.w<681 ? .50 : .65);
   // Al arrastrar, la posición absoluta sustituye tanto el tramo iniciado
   // por un gesto anterior como cualquier interpolación aún en curso.
   if(direct){lens.start=0;lens.resume=undefined}

@@ -455,7 +455,7 @@ test('Reloj de streaming, órbita y cámara completan una canción con avisos ca
   env.performance=sim.env.performance;
   sim.env.motion.lightweight=mobile;
   const camera=Function(...Object.keys(env),[read('map/viewport'),read('player/loop-motion'),`
-   graph={root:{id:'song'},w:390,h:844,center:{y:330}};
+   graph={root:{id:'song'},w:motion.lightweight?390:1024,h:844,center:{y:330}};
    visibleDepth=0;
    return {orbitZoom,loopMotion,zoom:()=>zoom,finish:()=>finishOrbitZoom(graph.root)};
   `].join('\n'))(...Object.values(env));
@@ -469,7 +469,7 @@ test('Reloj de streaming, órbita y cámara completan una canción con avisos ca
    sim.step(20);
    const zoom=camera.zoom();
    if(ms<5000)assert.equal(zoom,1);
-   if(ms===14980)assert(Math.abs(zoom-.65)<.0001,String(zoom));
+   if(ms===14980)assert(Math.abs(zoom-(mobile ? .5 : .65))<.0001,String(zoom));
    if(ms<15000)assert(zoom<=last);
    if(ms>=15040)assert(zoom>=last);
    if(ms>=15000&&ms<29980)assert(zoom<1);
