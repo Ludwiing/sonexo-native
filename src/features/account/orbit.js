@@ -261,11 +261,13 @@ const myOrbit=(()=>{
  function measure(){
   if(!active())return;
   const rect=app.getBoundingClientRect();
+  // Sin canciones, el aviso junto al sol no necesita una fila de zoom.
+  const minSpace=!groups.length&&innerWidth>=480&&innerHeight<=500?90:135;
   let floor=rect.bottom,margin=Infinity;
   for(const el of [$('player'),$('transportDock'),$('youtubeDock')]){
    if(el.hidden||el.classList.contains('detached')||el.classList.contains('floating'))continue;
    const r=el.getBoundingClientRect();
-   if(r.width&&r.left<rect.left+rect.width*.75&&r.bottom>=rect.bottom-90&&r.top>rect.top+135){
+   if(r.width&&r.left<rect.left+rect.width*.75&&r.bottom>=rect.bottom-90&&r.top>rect.top+minSpace){
     floor=Math.min(floor,r.top);
     margin=Math.min(margin,r.left-rect.left,rect.right-r.right);
    }
