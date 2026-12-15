@@ -107,8 +107,7 @@ function bindYouTubeTransfer(list,active,update){
    }
    // El enlace solo se abre al tocarlo. Una cola temporal no guarda una
    // playlist privada en la cuenta del oyente.
-   const url=ids.length===1?'https://www.youtube.com/watch?v='+ids[0]:
-    'https://www.youtube.com/watch_videos?video_ids='+ids.join(',');
+   const url=queueUrl(ids);
    queue.innerHTML='<a class="'+(direct?'chip':'primary')+'" href="'+safeUrl(url)+'" target="_blank" rel="noopener noreferrer">'+
     ic('youtube')+tr('Abrir en YouTube ↗','Open in YouTube ↗')+'</a>'+
     '<small>'+ids.length+' / '+list.tracks.length+tr(' en la cola temporal. No se guarda en tu cuenta.',
@@ -134,4 +133,47 @@ function bindYouTubeTransfer(list,active,update){
    youtubeExport.start(list,services.youtubeClientId,update,active);
   };
  });
+}
+
+function queueUrl(ids){
+ return ids.length===1?'https://www.youtube.com/watch?v='+ids[0]:
+  'https://www.youtube.com/watch_videos?video_ids='+ids.join(',');
+}
+async function shareAffinityQueue(seed,edges){
+ const button=$('shareYouTubeQueue'),status=$('shareQueueStatus');
+ if(!button||button.disabled)return;
+ const active=()=>button===$('shareYouTubeQueue');
+ button.disabled=true;
+ status.hidden=false;
+ status.textContent=tr('Preparando la cola…','Preparing queue…');
+ try{
+  // Buscar suplentes solo si faltan videos. Respetar el orden del mapa.
+  const {tracks}=makeMix(seed,edges,30);
+  const ids=new Set();
+  for(let i=0;i<tracks.length&&ids.size<20&&active();){
+   const batch=tracks.slice(i,i+20-ids.size);
+   const progress=n=>{
+    if(active())status.textContent=tr('Buscando videos · ','Finding videos · ')+(ids.size+n)+' / 20';
+   };
+   const result=await youtubeExport.queue(batch,progress,active);
+   if(!active())return;
+   for(const id of result.ids)ids.add(id);
+   i+=batch.length;
+  }
+  if(!ids.size){
+   status.textContent=tr('No encontramos videos afines. Prueba con otra canción.','No similar videos found. Try another song.');
+   return;
+  }
+  const link=document.createElement('a');
+  link.className='chip';
+  link.href=queueUrl([...ids]);
+  link.target='_blank';link.rel='noopener noreferrer';
+  link.innerHTML=ic('youtube')+tr('Abrir en YouTube ↗','Open in YouTube ↗');
+  status.textContent=ids.size+tr(' de 20 canciones disponibles. La cola es temporal.',' of 20 songs available. This queue is temporary.');
+  button.replaceWith(link);
+ }catch{
+  if(active())status.textContent=tr('No se pudo preparar la cola. Vuelve a intentarlo.','Could not prepare the queue. Try again.');
+ }finally{
+  if(active())button.disabled=false;
+ }
 }

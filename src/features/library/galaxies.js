@@ -134,6 +134,8 @@ const galaxies=(()=>{
    preview+'<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
    share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
+   '<button class="chip" id="shareYouTubeQueue">'+ic('youtube')+'YouTube Queue · '+tr('20 canciones afines','20 similar songs')+'</button>'+
+   '<small role="status" id="shareQueueStatus" hidden></small>'+
    '<input id="galaxyUrl" aria-label="URL" readonly hidden>';
   const mapHeader=song?'<div class="saveMapHeader">'+preview+'<span><b>'+tr('Galaxia','Galaxy')+'</b><small>'+esc(title)+'</small></span></div>':'';
   showPanel(heading,song?'bookmark':'share','<div class="libraryPanel">'+songButton+shareTools+
@@ -160,6 +162,7 @@ const galaxies=(()=>{
   if(song)$('saveOnlySong').onclick=()=>{
    dismiss();toggleSave(song);
   };
+  if(!song)$('shareYouTubeQueue').onclick=()=>shareAffinityQueue(v,onMap(v)?graph.records.filter(p=>!p.depth):[]);
   if(!song)$('copyGalaxy').onclick=async()=>{
    const ready=url();
    try{

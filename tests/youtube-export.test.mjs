@@ -185,3 +185,35 @@ test('Dos pulsaciones no duplican la autorización ni la escritura',async()=>{
  assert.equal(approvals.length,1);
  assert.equal(calls.filter(c=>c.method==='playlists').length,1);
 });
+
+const transfer=readFileSync(new URL('../src/features/playlist/transfer.js',import.meta.url),'utf8');
+function shareSetup(tracks){
+ const {api,approvals}=setup();
+ const ui={shareQueueStatus:{hidden:true},shareYouTubeQueue:{replaceWith(link){ui.link=link;delete ui.shareYouTubeQueue}}};
+ const share=Function('$','youtubeExport','makeMix','document','tr','ic',transfer+'\nreturn shareAffinityQueue')(
+  id=>ui[id],api,(_,edges,max)=>({tracks:tracks.slice(0,max)}),
+  {createElement:()=>({})},es=>es,()=> '');
+ return {ui,approvals,run:()=>share(song('Base'),[])};
+}
+test('Compartir completa 20 videos únicos en orden sin pedir acceso a Google',async()=>{
+ const tracks=Array.from({length:30},(_,i)=>song('Tema '+i,'V'+String(i).padStart(10,'0')));
+ const expected=tracks.slice(2,22).map(v=>v.id);
+ tracks[0].id='';tracks[1].id=tracks[2].id;
+ const {run,ui,approvals}=shareSetup(tracks);
+ await run();
+ assert.equal(ui.link.href,'https://www.youtube.com/watch_videos?video_ids='+expected.join(','));
+ assert.equal(approvals.length,0);
+});
+test('Compartir muestra la cantidad disponible, permite reintentar y descarta resultados al cerrar',async()=>{
+ const one=shareSetup([song('Uno',a)]);
+ await one.run();
+ assert.equal(one.ui.link.href,'https://www.youtube.com/watch?v='+a);
+ assert.match(one.ui.shareQueueStatus.textContent,/1 de 20/);
+ const none=shareSetup([]);
+ await none.run();
+ assert.equal(none.ui.shareYouTubeQueue.disabled,false);
+ const closed=shareSetup([song('Uno',a)]);
+ const pending=closed.run();delete closed.ui.shareYouTubeQueue;
+ await pending;
+ assert.equal(closed.ui.link,undefined);
+});
