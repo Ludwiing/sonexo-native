@@ -111,6 +111,7 @@ const scripts = [
   'features/account/sun.js',
   'features/share/story-data.js',
   'features/share/story-poster.js',
+  'features/share/story-audio.js',
   'features/share/story-video.js',
   'features/share/story-share.js',
   'features/player/player-tools.js',

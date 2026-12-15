@@ -7,15 +7,24 @@ import {localizedModule} from './localized-module.mjs';
 const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 function setup(language='es'){
  const source=[...engineFiles,'shared/ui.js','shared/artwork.js','features/playlist/mix.js',
-  'features/library/galaxies.js','features/share/story-data.js'].map(read).join('\n');
+  'features/library/galaxies.js','features/share/story-data.js','services/itunes.js','data/seasonal.js'].map(read).join('\n');
  return localizedModule({language},'SEED','matchMedia',[source,
   read('core/orbit.js').replace('export function','function'),
-  'return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,orbitBonds,albums,songs:SEED.map(a=>item(a,a.tracks[0]))}'
+  `function rememberSample(){}
+  function sleighRide(){
+   for(const a of seasonalTracks)addAlbum({...a,topicTrack:a.tracks[0]});
+   const row={kind:'song',trackName:'Sleigh Ride',artistName:'The Ronettes',collectionArtistName:'Various Artists',
+    collectionName:'A Christmas Gift For You From Phil Spector',collectionId:336036941,
+    primaryGenreName:'Christmas: Classic',releaseDate:'1963-11-22'};
+   return item(fromStore(row),row.trackName);
+  }
+  return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,orbitBonds,albums,
+   minOrbitAffinity,sleighRide,songs:SEED.map(a=>item(a,a.tracks[0]))}`
  ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
 }
 
 test('La historia conserva el centro y la estrella del mapa, sin alterar el orden de reproducción',()=>{
- const {storyData,related,songs,match,item,albums}=setup();
+ const {storyData,related,songs,match,item,albums,minOrbitAffinity}=setup();
  const root=songs[0],edges=related(root),original=edges.slice();
  const story=storyData.galaxy(root,edges,{lead:3});
  assert.equal(story.kind,'galaxy');
@@ -29,14 +38,22 @@ test('La historia conserva el centro y la estrella del mapa, sin alterar el orde
  assert.equal(story.highlights[0].percent,match(root,edges[2].v,true).percent);
  assert.equal(story.items.filter(p=>p.lead).length,1);
  assert.equal(story.stats[0],'8 conexiones');
- assert.deepEqual(story.bonds,[]);
+ const parents=story.items.map(p=>edges.find(row=>row.v.title===p.title).v);
+ const degree=parents.map(()=>0);
+ assert.ok(story.bonds.length>0);
+ for(const {i,j} of story.bonds){
+  assert.ok(i<j&&j<parents.length);
+  const link=match(parents[i],parents[j]);
+  assert.ok(link.linked&&link.score>=minOrbitAffinity);
+  assert.ok(++degree[i]<=2&&++degree[j]<=2);
+ }
  assert.equal(story.branches.length,story.items.length);
  const all=[story.center,...story.items,...story.branches.flat()];
  assert.equal(new Set(all.map(p=>p.title)).size,all.length);
- assert.equal(story.branches.flat().length,64);
+ assert.equal(story.branches.flat().length,96);
  for(const [i,branch] of story.branches.entries()){
-  const parent=edges.find(row=>row.v.title===story.items[i].title).v;
-  assert.equal(branch.length,8);
+  const parent=parents[i];
+  assert.equal(branch.length,12);
   assert.ok(branch[0].lead&&branch.slice(1).every(m=>!m.lead&&m.percent<=branch[0].percent));
   for(const moon of branch){
    const song=item(albums.find(a=>a.id===moon.seedId),moon.title);
@@ -46,6 +63,39 @@ test('La historia conserva el centro y la estrella del mapa, sin alterar el orde
  }
  assert.deepEqual(story.branches,storyData.galaxy(root,edges,{lead:3}).branches);
  assert.deepEqual(edges,original);
+});
+
+test('Sleigh Ride reparte 72 canciones afines entre sus seis ramas sin alterar los totales directos',()=>{
+ const {storyData,related,match,sleighRide,item,albums}=setup();
+ const root=sleighRide(),edges=related(root,6),story=storyData.galaxy(root,edges,{lead:1});
+ assert.deepEqual(story.stats,['6 conexiones','7 artistas']);
+ assert.deepEqual(story.branches.map(b=>b.length),[12,12,12,12,12,12]);
+ const all=[story.center,...story.items,...story.branches.flat()];
+ assert.equal(new Set(all.map(p=>p.title)).size,all.length);
+ for(const [i,branch] of story.branches.entries()){
+  const parent=edges.find(e=>e.v.title===story.items[i].title).v;
+  for(const moon of branch){
+   const v=item(albums.find(a=>a.tracks.includes(moon.title)),moon.title);
+   const comparison=match(parent,v,true);
+   assert.ok(comparison.linked);
+   assert.equal(moon.percent,comparison.percent);
+  }
+ }
+ assert.deepEqual(story.branches,storyData.galaxy(root,edges,{lead:1}).branches);
+});
+
+test('Las canciones de capas profundas se vuelven a comparar con el planeta que se dibuja',()=>{
+ const {storyData,item,match,songs:[root,parent]}=setup();
+ const edges=[{v:parent,depth:0,parent:-1,score:8,linked:true}];
+ const v=item(parent.a,'Órbita nueva'),local=match(parent,v,true);
+ assert.ok(local.linked);
+ const deep={v,depth:2,parent:1,score:.999,seedBpm:110,linked:true};
+ const records=[...edges,{v:item(parent.a,'Conector'),parent:0,depth:1,score:8,linked:true},deep,
+  {...deep,v:item({id:'a',title:'a',artist:'Otro',tracks:[],tags:[]},'Sin evidencia')},
+  {...deep,v:item(parent.a,'Rama rota'),parent:99}];
+ const [branch]=storyData.galaxy(root,edges,null,records).branches;
+ assert.equal(branch.find(m=>m.title===v.title)?.percent,local.percent);
+ assert.ok(!branch.some(m=>m.title==='Sin evidencia'||m.title==='Rama rota'));
 });
 
 test('Las ramas conservan su padre aunque la estrella cambie el orden. Otras canciones del mismo disco son válidas',()=>{
@@ -78,7 +128,7 @@ test('En una sesión larga la búsqueda de portadas se acota al catálogo local 
  const old={get tracks(){throw Error('se examinó un álbum fuera de la ventana')}};
  albums.push(...Array(100).fill(old),{tracks:Array(1600).fill('')});
  const {branches}=storyData.galaxy(root,edges);
- assert.ok(branches.flat().length>0&&branches.flat().length<=64);
+ assert.ok(branches.flat().length>0&&branches.flat().length<=96);
 });
 
 test('La afinidad usa la escala del proveedor y excluye versiones repetidas y orígenes sin vínculo',()=>{
@@ -119,6 +169,8 @@ test('Mi Órbita conserva el orden y el total completo sin divulgar registros de
  assert.equal(story.items.length,8);
  assert.deepEqual(story.highlights.map(p=>p.title),groups.slice(0,3).map(g=>g.name));
  assert.ok(story.items.every(p=>p.percent===null&&p.art.length<=2));
+ assert.ok(story.branches.every(branch=>branch.length>0));
+ assert.ok(!story.branches.flat().some(m=>groups.some(g=>g.name===m.title)));
  assert.doesNotMatch(JSON.stringify(story),/plays|searches|private|liked|bookmark|members|score/);
  assert.equal(storyData.orbit('songs',[],[]),null);
 });
@@ -134,7 +186,7 @@ test('Mi Órbita usa las lunas de cada planeta y solo los lazos de las canciones
  assert.ok(story.bonds.length>0);
  for(const [i,branch] of story.branches.entries()){
   const {near,outer}=systems.get(i);
-  assert.ok(branch.length>=1&&branch.length<=9);
+  assert.ok(branch.length>=1&&branch.length<=12);
   assert.equal(branch[0].title,near[0].v.title);
   assert.ok(branch[0].lead&&branch.slice(1).every(m=>!m.lead));
   for(const moon of branch){
@@ -142,7 +194,7 @@ test('Mi Órbita usa las lunas de cada planeta y solo los lazos de las canciones
    assert.equal(moon.percent,match(groups[i].v,row.v,true).percent);
   }
  }
- assert.ok(story.branches.flat().length<=64);
+ assert.equal(story.branches.flat().length,96);
  assert.equal(story.stats[0],'12 canciones');
  assert.equal(JSON.stringify([...systems]),before);
  assert.doesNotMatch(JSON.stringify(story),/plays|searches|liked|bookmark|members|score/);
@@ -153,7 +205,7 @@ test('La banda sonora personal usa una favorita o luna en reproducción y omite 
  const ranked=orbitRanking([],songs.slice(0,7)),groups=orbitGroups('songs',ranked);
  const systems=orbitSongSystems(groups),moon=systems.get(3).near[0].v;
  const sound=v=>storyData.orbit('songs',groups,ranked,systems,[],v).soundtrack;
- const data=({title,artist})=>({title,artist});
+ const data=({title,artist,a})=>({title,artist,album:a.title});
  assert.deepEqual(sound(songs[2]),data(songs[2]));
  assert.deepEqual(sound(moon),data(moon));
  assert.deepEqual(sound({...songs[0],key:'external',title:'No revelar'}),data(songs[0]));

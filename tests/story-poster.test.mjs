@@ -21,12 +21,12 @@ function setup(filters=true){
  // Registrar las portadas y los caminos de un fotograma sin depender de un
  // motor gráfico. Las miniaturas conservan la identidad de la imagen fuente.
  function context(canvas){
-  const frame={tiles:new Map(),curves:[],badges:[],stars:[],rings:[]};
+  const frame={tiles:new Map(),curves:[],badges:[],stars:[],rings:[],rotations:[],scale:[]};
   let from,curve,arc,segments;
   return {
    canvas,frame,globalAlpha:1,...(filters?{filter:'none'}:{}),
    createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},clearRect(){},
-   save(){},restore(){},ellipse(){},setLineDash(){},clip(){},scale(){},translate(){},rotate(){},fillRect(){},
+   save(){},restore(){},ellipse(){},setLineDash(){},clip(){},scale(x,y){frame.scale.push([x,y])},translate(){},rotate(a){frame.rotations.push(a)},fillRect(){},
    beginPath(){from=curve=arc=null;segments=0},
    moveTo(x,y){from=[x,y]},lineTo(){segments++},
    quadraticCurveTo(a,b,x,y){curve={from,control:[a,b],to:[x,y]}},
@@ -41,13 +41,17 @@ function setup(filters=true){
    },
    createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),
    measureText:value=>({width:value.length*25}),fillText:text=>texts.push(text),
-   drawImage(image,x,y,w,h){
+   drawImage(image,...args){
+    const [x,y,w,h]=args.slice(-4);
     if(image.url){images.push(image.url);this.url=image.url}
     else if(image.context&&canvas.width<1080){
      this.url=image.context.url;
      blurs.push({url:this.url,filter:this.filter,ratio:image.width/canvas.width});
     }else if(image.context?.url&&w&&h){
-     frame.tiles.set(image.context.url,{x:x+w/2,y:y+h/2,opacity:this.globalAlpha});
+     const prev=frame.tiles.get(image.context.url),opacity=this.globalAlpha;
+     const level=args.length===8?args[0]/args[2]:0;
+     frame.tiles.set(image.context.url,{x:x+w/2,y:y+h/2,r:w/2-8,opacity:opacity+(prev?.opacity||0)*(1-opacity),
+      focus:(prev?.focus||0)*(1-opacity)+level*opacity});
     }
    }
   };
@@ -155,18 +159,61 @@ test('El video mueve las ramas durante 15 s, destaca tres canciones y reutiliza 
  assert.ok(surfaces.every(c=>!c.width&&!c.height));
 });
 
-for(const filters of [true,false])test('Solo las lunas exteriores pierden nitidez '+(filters?'con filtro':'sin filtro'),async()=>{
- const {api,blurs,requests,surfaces,exports}=setup(filters);
- const moons=Array.from({length:9},(_,i)=>moon(i));
- const render=await api.prepare({...galaxy,branches:[moons]});
- await render(0);
- assert.equal(requests.filter(r=>r.url.endsWith('160x160bb.jpg')).length,9);
- assert.equal(blurs.length,5);
- const levels=blurs.map(({url,ratio,filter},i)=>{
-  assert.equal(url,moons[i+4].art[0].replace('400x400','160x160'));
-  return filters?Number.parseFloat(filter.slice(5)):ratio;
- });
- assert.ok(levels[0]>0&&levels.every((v,i)=>!i||v>levels[i-1]));
+const spriteUrl=(p,size)=>p.art[0].replace('400x400',size+'x'+size);
+const fullMap=()=>{
+ const items=Array.from({length:8},(_,i)=>({...moon(i+100),lead:i===0}));
+ const branches=items.map((_,i)=>Array.from({length:12},(_,j)=>({...moon(12*i+j),lead:j===0})));
+ return {...galaxy,items,branches,highlights:items.slice(0,3)};
+};
+
+test('El disco inclinado, sus canciones y sus ramas giran en el sentido de la espiral',async()=>{
+ const {api,frame}=setup();
+ const model=fullMap(),render=await api.prepare(model),scene=render.scene(2);
+ let last;
+ for(const t of [0,1,4,7.5,12,14.99]){
+  const f=frame(scene,t,t!==0);
+  const [tilt,phase]=f.rotations;
+  const flatten=f.scale[0][1];
+  assert(tilt<-.3&&tilt>-.8&&flatten>.5&&flatten<.8);
+  function polar(p,size){
+   const tile=f.tiles.get(spriteUrl(p,size));
+   const dx=tile.x-540,dy=tile.y-854;
+   const x=dx*Math.cos(tilt)+dy*Math.sin(tilt),y=(dy*Math.cos(tilt)-dx*Math.sin(tilt))/flatten;
+   return {angle:Math.atan2(y,x),r:Math.hypot(x,y)};
+  }
+  const parent=polar(model.items[0],256),child=polar(model.branches[0][0],160);
+  assert(parent.r>270&&parent.r<310&&child.r>400&&child.r<430);
+  assert(child.angle>parent.angle);
+  if(last){
+   assert(phase>last.phase&&parent.angle>last.parent.angle&&child.angle>last.child.angle);
+   assert(Math.abs((parent.angle-last.parent.angle)-(phase-last.phase))<.065);
+  }
+  last={parent,child,phase};
+  const visible=[...f.tiles.values()].filter(tile=>tile.opacity>.12&&tile.x>=0&&tile.x<=1080);
+  assert(visible.length>=84);
+  for(const tile of visible)assert(tile.y-tile.r>411&&tile.y+tile.r<1300);
+ }
+ scene.dispose();
+});
+
+for(const filters of [true,false])test('La profundidad de campo varía al girar '+(filters?'con filtro':'sin filtro'),async()=>{
+ const {api,frame,blurs,requests,surfaces}=setup(filters);
+ const model=fullMap(),render=await api.prepare(model),scene=render.scene(0);
+ const count=surfaces.length,prepared=blurs.length;
+ const first=frame(scene,0),last=frame(scene,13);
+ assert.equal(requests.filter(r=>r.url.endsWith('160x160bb.jpg')).length,96);
+ const focus=tile=>tile.focus/tile.opacity;
+ const primary=first.tiles.get(spriteUrl(model.items[0],256));
+ assert.equal(focus(primary),0);
+ assert.equal(primary.opacity,1);
+ const moons=model.branches.flat().map(p=>spriteUrl(p,160));
+ const samples=moons.filter(url=>first.tiles.has(url)&&last.tiles.has(url));
+ assert(samples.some(url=>focus(first.tiles.get(url))>1.5));
+ assert(samples.some(url=>Math.abs(focus(first.tiles.get(url))-focus(last.tiles.get(url)))>.6));
+ if(filters)assert.deepEqual([...new Set(blurs.map(b=>b.filter))].sort(),['blur(1.8px)','blur(4.6px)','none']);
+ else assert(blurs.some(b=>b.ratio>=7));
+ assert.equal(surfaces.length,count);
+ assert.equal(blurs.length,prepared);
+ scene.dispose();
  assert.ok(surfaces.every(canvas=>canvas.width===0&&canvas.height===0));
- assert.deepEqual(exports,[[1080,1920,'image/jpeg']]);
 });

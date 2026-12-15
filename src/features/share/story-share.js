@@ -21,7 +21,11 @@ const storyShare=(()=>{
   const orbit=model.kind==='orbit',name='sonexo-'+(orbit?'my-orbit':'galaxy');
   const song=orbit?model.soundtrack:model.center;
   const songName=song?song.title+' · '+song.artist:'';
+  const songKey=storyAudio.key(song);
   const styles=['Coral','Aurora','Solar'],videoOK=storyVideo.supported();
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+   navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  const mobile=ios||/Android/i.test(navigator.userAgent)||navigator.userAgentData?.mobile;
   const caption=[model.title,model.subtitle,...(orbit?[]:model.stats),...model.highlights.map(p=>p.title+' · '+p.artist+
    (p.percent==null?'':' · '+p.percent+'%'))].join(' — ');
   const linkTip=tr('Copiar enlace público de la galaxia','Copy public galaxy link');
@@ -45,14 +49,16 @@ const storyShare=(()=>{
      '<div id="storyTrim" hidden><audio id="storyListen" preload="metadata"></audio>'+
       '<button id="storyAudition" aria-label="'+tr('Escuchar fragmento','Play clip')+'">'+ic('play')+'</button>'+
       '<input id="storyStart" type="range" min="0" max="0" step=".1" value="0" aria-label="'+tr('Inicio del fragmento','Clip start')+'">'+
-      '<output for="storyStart" id="storyTime"></output></div></div>'+
+      '<output for="storyStart" id="storyTime"></output></div>'+
+     '<label id="storyRememberRow" hidden><input type="checkbox" checked id="storyRemember">'+
+      tr('Recordar este fragmento en este dispositivo','Remember this clip on this device')+'</label></div>'+
     '<div id="storyDestinations" hidden role="group" aria-label="'+tr('Compartir en','Share to')+'">'+
      networks.map(([network,icon],i)=>'<button data-network="'+i+'">'+ic(icon)+'<span>'+network+'</span></button>').join('')+'</div>'+
     '<div class="storyActions"><button hidden class="primary" id="storyCreate">'+ic('film')+tr('Crear video de 15 s','Create 15s video')+'</button>'+
      '<button hidden class="chip" id="storyCancel">'+tr('Cancelar','Cancel')+'</button>'+
      '<button hidden class="chip" id="storyEdit">'+ic('edit')+tr('Editar','Edit')+'</button>'+
-     '<button hidden disabled class="primary" id="storyShare">'+ic('share')+tr('Compartir','Share')+'</button>'+
-     '<a hidden class="chip" id="storyDownload">'+ic('download')+tr('Descargar','Download')+'</a>'+
+     '<button hidden disabled class="primary" id="storyShare"></button>'+
+     '<a hidden class="chip" id="storyDownload" title="'+tr('Descargar archivo','Download file')+'">'+ic('download')+tr('Descargar','Download')+'</a>'+
      '<button hidden class="chip" id="storyRetry">'+tr('Reintentar','Try again')+'</button></div>'+
     '<progress id="storyProgress" hidden value="0" max="1"></progress><small role="status" id="storyStatus"></small>'+
     (copyLink?'<input id="storyUrl" aria-label="URL" readonly hidden>':'')+'</div></div>');
@@ -62,8 +68,10 @@ const storyShare=(()=>{
   const photo=$('storyPhotoMode'),video=$('storyVideoMode'),movie=$('storyMovie'),stage=$('storyStage');
   const create=$('storyCreate'),edit=$('storyEdit'),cancel=$('storyCancel'),progress=$('storyProgress');
   const sound=$('storySound'),file=$('storyAudioFile'),listen=$('storyListen'),start=$('storyStart'),audition=$('storyAudition');
+  const remember=$('storyRemember'),rememberRow=$('storyRememberRow'),remove=$('storyRemove');
   const active=()=>preview===$('storyPreview');
-  let render,selected=orbit?1:0,recording,videoMode=false,image,clip,audioURL,data;
+  let audioSource,auto=false,stored=false,lookedUp=false,looking=false;
+  let render,selected=orbit?1:2,recording,videoMode=false,image,clip,audioURL,data,saveHint;
   // Escuchar el recorte o el resultado debe silenciar la sesión de fondo.
   const pausePlayer=()=>{if(isRunning())toggleAudio()};
   listen.onplay=movie.onplay=pausePlayer;
@@ -100,6 +108,17 @@ const storyShare=(()=>{
     status.textContent=tr('No se pudo crear el enlace. Vuelve a intentarlo.','Could not create the link. Try again.');
    }finally{link.disabled=false}
   };
+  // El sistema pide confirmar el guardado en Fotos. Web Share solo permite
+  // abrir el menú con el archivo, sin elegir ni comprobar el destino.
+  function galleryHint(ready){
+   if(!mobile||!data||ios&&ready.blob.type==='video/webm')return '';
+   if(!ios)return tr('Elige Galería o Fotos en el menú si está disponible.',
+    'Choose Gallery or Photos in the menu if available.');
+   return videoMode?tr('Elige «Guardar video» en el menú para añadirlo a Fotos.',
+    'Choose “Save Video” in the menu to add it to Photos.'):
+    tr('Elige «Guardar imagen» en el menú para añadirla a Fotos.',
+     'Choose “Save Image” in the menu to add it to Photos.');
+  }
   // La llamada nativa debe ocurrir en el mismo toque que elige el destino.
   async function share(destination){
    if(!active()||networksBox.hidden||data&&send.disabled)return;
@@ -108,22 +127,28 @@ const storyShare=(()=>{
     status.textContent=data?tr('Elige ','Choose ')+network+' → '+where()+
      tr(' en el menú del dispositivo.',' in your device’s share menu.'):
      tr('Descarga el archivo y abre ','Download the file and open ')+network+' → '+where()+'.';
-   }
+   }else if(saveHint)status.textContent=saveHint;
    if(!data)return;
    movie.pause();
    send.disabled=true;
    try{await navigator.share(data)}
    catch(error){
-    if(error.name!=='AbortError')status.textContent=tr('No se pudo compartir. Descarga el archivo y ábrelo en la app.',
-     'Could not share. Download the file and open it in the app.');
+    if(error.name!=='AbortError')status.textContent=saveHint&&!destination?
+     tr('No se pudo abrir el menú. Usa Descargar y guarda el archivo desde tu dispositivo.',
+      'Could not open the menu. Use Download and save the file on your device.'):
+     tr('No se pudo compartir. Descarga el archivo y ábrelo en la app.',
+      'Could not share. Download the file and open it in the app.');
    }finally{send.disabled=false}
   }
   send.onclick=()=>share();
   choices.forEach((button,i)=>button.onclick=()=>share(networks[i]));
-  const prompt=()=>file.files?.[0]?tr('Elige el inicio del fragmento. El audio se procesa en tu dispositivo.',
-   'Choose where to start the clip. Audio stays on your device.'):
-   tr('Usa audio propio o autorizado. También puedes crear el video sin sonido y añadir la canción en tu red social.',
-    'Use your own or licensed audio. You can also create a silent video and add the song in your social app.');
+  function prompt(){
+   if(looking)return tr('Buscando audio en este dispositivo…','Looking for audio on this device…');
+   if(auto)return tr('Audio añadido automáticamente. Pulsa × para olvidarlo.','Audio added automatically. Tap × to forget this clip.');
+   if(audioSource)return songName?tr('Audio para ','Audio for ')+songName:tr('Elige el inicio del fragmento.','Choose the clip start.');
+   return tr('Sin audio. Añade un archivo propio o autorizado, o usa la música de tu red social.',
+    'No audio. Add your own or licensed file, or use music in your social app.');
+  }
   function display(){
    const ready=videoMode?clip:image,editing=videoMode&&!clip&&!recording;
    photo.setAttribute('aria-pressed',String(!videoMode));
@@ -136,18 +161,27 @@ const storyShare=(()=>{
    stage.hidden=cancel.hidden=progress.hidden=!recording;
    movie.hidden=edit.hidden=!(videoMode&&clip);
    sound.hidden=create.hidden=!editing;
+   create.disabled=looking;
    networksBox.hidden=save.hidden=!ready;
    data=ready&&payload(ready.blob,ready.name);
    send.hidden=send.disabled=!data;
    if(ready){
     save.href=ready.url;save.download=ready.name;
+    saveHint=galleryHint(ready);
+    send.className=saveHint?'primary storySave':'primary';
+    send.innerHTML=ic('share')+(saveHint?
+     (ios?tr('Guardar en Fotos','Save to Photos'):tr('Guardar','Save')):tr('Compartir','Share'));
     for(const [i,button] of choices.entries()){
      const network=networks[i][0];
      button.title=(data?tr('Abrir menú para ','Open share menu for '):tr('Cómo publicar en ','How to post on '))+network;
     }
-    status.textContent=(videoMode?ready.name.split('.').pop().toUpperCase()+' · ':'')+(data?
-     tr('Elige la aplicación en el menú del dispositivo.','Choose the app in your device’s share menu.'):
-     tr('Descarga el archivo y súbelo desde la aplicación.','Download the file and upload it in your app.'));
+    const format=videoMode?ready.name.split('.').pop().toUpperCase()+' · ':'';
+    if(saveHint)saveHint=format+saveHint;
+    const hint=data?tr('Elige la aplicación en el menú del dispositivo.','Choose the app in your device’s share menu.'):
+     ios&&!videoMode?tr('Mantén pulsada la imagen para ver las opciones de guardado.',
+      'Touch and hold the image to see saving options.'):
+     tr('Descarga el archivo y súbelo desde la aplicación.','Download the file and upload it in your app.');
+    status.textContent=saveHint||format+hint;
    }else if(editing)status.textContent=prompt();
   }
   function mode(on){
@@ -158,27 +192,51 @@ const storyShare=(()=>{
     return;
    }
    stopListen();movie.pause();
-   videoMode=on;display();
+   videoMode=on;
+   if(on&&songKey&&!lookedUp){
+    lookedUp=looking=true;
+    display();
+    return storyAudio.get(songKey).then(blob=>{
+     if(!active()||!looking)return;
+     looking=false;
+     create.disabled=false;
+     if(blob){stored=true;audioChanged(blob,true)}
+     else if(videoMode)status.textContent=prompt();
+    });
+   }
+   display();
   }
   photo.onclick=()=>mode(false);
   video.onclick=()=>mode(true);
   edit.onclick=()=>{releaseMovie();display()};
-  function audioChanged(){
+  function audioChanged(track,automatic=false){
+   looking=false;create.disabled=false;
    releaseSound();
-   const track=file.files[0];
+   audioSource=track;auto=automatic;
    start.value=start.max='0';
    $('storyTrim').hidden=true;
-   $('storyFileName').textContent=track?.name||choose;
-   $('storyRemove').hidden=!track;
-   status.textContent=prompt();
+   $('storyFileName').textContent=auto?songName:track?.name||choose;
+   remove.hidden=!track;
+   remove.setAttribute('aria-label',auto?tr('Olvidar este fragmento','Forget this clip'):tr('Quitar audio','Remove audio'));
+   rememberRow.hidden=!track||!songKey||auto;
+   if(videoMode)status.textContent=prompt();
    if(!track)return;
    audioURL=URL.createObjectURL(track);
    listen.src=audioURL;
   }
   $('storyChoose').onclick=()=>file.click();
-  file.onchange=audioChanged;
-  $('storyRemove').onclick=()=>{file.value='';audioChanged()};
-  const seconds=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  file.onchange=()=>{if(file.files[0])audioChanged(file.files[0])};
+  remove.onclick=async()=>{
+   file.value='';audioChanged(null);
+   if(!stored)return;
+   stored=!await storyAudio.remove(songKey);
+   if(stored&&active()&&!audioSource)
+    status.textContent=tr('No se pudo borrar el fragmento guardado.','Could not remove the saved clip.');
+  };
+  function seconds(value){
+   const s=Math.round(value);
+   return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  }
   start.oninput=()=>{
    stopListen();
    $('storyTime').textContent=seconds(+start.value)+' – '+seconds(Math.min(+start.value+15,listen.duration));
@@ -203,17 +261,19 @@ const storyShare=(()=>{
   };
   cancel.onclick=()=>recording?.abort();
   create.onclick=async()=>{
-   if(!image||recording||!videoMode||clip)return;
+   if(!image||recording||!videoMode||clip||looking)return;
    stopListen();
    recording=new AbortController();
    progress.value=0;cancel.textContent=tr('Cancelar','Cancel');
    display();
    status.textContent=tr('Creando video… Mantén Sonexo abierto.','Creating video… Keep Sonexo open.');
-   let scene,message;
+   const saveAudio=audioSource&&songKey&&!auto&&remember.checked;
+   let scene,message,fragment;
    try{
     scene=render.scene(selected);
     const blob=await storyVideo.record({
-     signal:recording.signal,audioFile:file.files[0],startSeconds:+start.value,
+     signal:recording.signal,audioFile:audioSource,startSeconds:+start.value,
+     onDecoded:saveAudio?(buffer,offset)=>{fragment=storyAudio.cut(buffer,offset)}:undefined,
      draw(ctx,t){
       if(!stage.firstChild)stage.append(ctx.canvas);
       scene.draw(ctx,t);
@@ -224,6 +284,12 @@ const storyShare=(()=>{
     const ext=blob.type==='video/mp4'?'mp4':'webm';
     clip={blob,url:URL.createObjectURL(blob),name:name+'.'+ext};
     movie.poster=image.url;movie.src=clip.url;
+    if(saveAudio){
+     const saved=fragment&&await storyAudio.set(songKey,fragment);
+     if(saved)stored=true;
+     else message=tr('Video listo. No se pudo recordar el audio en este dispositivo.',
+      'Video ready. Could not remember the audio on this device.');
+    }
    }catch(error){
     if(error.name!=='AbortError')message=error.message||tr('No se pudo crear el video.','Could not create the video.');
    }finally{

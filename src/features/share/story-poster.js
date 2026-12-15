@@ -89,8 +89,14 @@ const storyPoster=(()=>{
  }
  // Dos brazos logarítmicos. La misma proyección coloca el polvo fino y las
  // nubes, sin hornear una imagen fija ni descargar una textura por color.
- const turn=r=>3.55*Math.log((r+100)/470)-.65;
- const tilt=-.52,flatten=.76;
+ const turn=r=>2.55*Math.log((r+100)/470)-.65;
+ const bands=[408,494,549,604],columns=[0,-1,1];
+ const tilt=-.52,flatten=.64,cos=Math.cos(tilt),sin=Math.sin(tilt);
+ const rise=Math.sqrt(1-flatten*flatten);
+ function project(angle,r){
+  const x=r*Math.cos(angle),y=r*Math.sin(angle);
+  return {x:cx+x*cos-y*flatten*sin,y:cy+x*sin+y*flatten*cos,z:y*rise};
+ }
  const clamp=x=>Math.min(1,Math.max(0,x));
  function cloudNoise(rand){
   const values=Float32Array.from({length:128*128},()=>rand()-.5);
@@ -102,21 +108,22 @@ const storyPoster=(()=>{
    return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v;
   };
  }
+ const discRadius=750;
  function nebula(ctx,theme,rand){
   const fog=document.createElement('canvas');
   // A un tercio de escala hay detalle suficiente para la nube difusa.
-  fog.width=360;fog.height=640;
+  fog.width=fog.height=2*discRadius/3;
   const mist=fog.getContext('2d',{alpha:false});
   const frame=mist.createImageData(fog.width,fog.height),pixels=frame.data;
-  const noise=cloudNoise(rand),cos=Math.cos(tilt),sin=Math.sin(tilt);
+  const noise=cloudNoise(rand);
   const rgb=color=>color.slice(1).match(/../g).map(n=>parseInt(n,16));
   const [cool,accent,light]=[theme.cool,theme.accent,theme.light].map(rgb);
   const base=[5,5,17];
   let k=0;
   for(let j=0;j<fog.height;j++){
-   const dy=3*j-cy,fade=clamp((880-Math.abs(dy))/540);
+   const y=3*j-discRadius;
    for(let i=0;i<fog.width;i++){
-    const dx=3*i-cx,x=dx*cos+dy*sin,y=(dy*cos-dx*sin)/flatten;
+    const x=3*i-discRadius;
     const r=Math.sqrt(x*x+y*y);
     const a=Math.atan2(y,x)-turn(r);
     const cloud=noise(x/133,y/133)+.55*noise(x/59,y/59)+.29*noise(x/24,y/24)+.16*noise(x/9,y/9);
@@ -124,8 +131,8 @@ const storyPoster=(()=>{
     const lane=Math.sin(phase),arm=1/(1+lane*lane*12);
     const streak=Math.sin(phase+.34+.12*cloud);
     const veil=1/(1+streak*streak*85);
-    const depth=fade*clamp(1-r/1040);
-    const density=depth*(.29+cloud*.39);
+    const depth=clamp((discRadius-r)/250)*clamp(1-r/1040);
+    const density=depth*(.32+cloud*.43);
     const edge=density*(.2+arm*.42+veil*.36);
     const fire=density*(.15+arm*arm*1.04)*clamp(1.85-r/465);
     const core=depth*clamp(1-r/405)**2;
@@ -135,26 +142,28 @@ const storyPoster=(()=>{
    }
   }
   mist.putImageData(frame,0,0);
-  ctx.drawImage(fog,0,0,1080,1920);
+  ctx.drawImage(fog,0,0,2*discRadius,2*discRadius);
   fog.width=fog.height=0;
  }
- function sky(ctx,theme,rand){
+ function spiral(ctx,theme,rand){
   nebula(ctx,theme,rand);
   const colors=[theme.light,theme.cool,theme.accent,'#ffebdf','#a6caff'];
   ctx.save();
   ctx.globalCompositeOperation='lighter';
-  ctx.save();
-  ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,flatten);
+  ctx.translate(discRadius,discRadius);
   // Hilos estrechos intercalados con una nube de partículas más abierta.
   for(let i=0;i<14500;i++){
-   const r=130+rand()*740,phase=turn(r)+(i%2?Math.PI:0);
+   const r=130+rand()*(discRadius-130),phase=turn(r)+(i%2?Math.PI:0);
    const arm=phase+(i%5===0?-.34:0)+(rand()+rand()+rand()-1.5)*(.09+.59*rand());
    const x=Math.cos(arm)*r,y=Math.sin(arm)*r;
    const d=rand()**6*2.4+.85;
-   ctx.globalAlpha=(.04+.37*rand())*clamp(1.28-r/700);
+   ctx.globalAlpha=(.05+.46*rand())*clamp((discRadius-r)/510);
    ctx.fillStyle=colors[i%5];ctx.fillRect(x,y,d,1.25*d);
   }
   ctx.restore();
+ }
+ function stars(ctx,theme,rand){
+  ctx.save();
   for(let i=0;i<1750;i++){
    const x=rand()*1080,y=rand()*1920,r=.65+rand()**6*2.8;
    ctx.globalAlpha=(.22+rand()*.78)*Math.max(.15,1-Math.abs(y-cy)/780);
@@ -223,36 +232,48 @@ const storyPoster=(()=>{
    canvas.width=w;canvas.height=h;sheets.push(canvas);
    return canvas;
   }
-  function sprite(p,r,color,blur=0){
+  // Una tira por portada, con tres planos de foco. En video se interpolan
+  // dos recortes contiguos sin aplicar filtros durante la animación.
+  const tiny=sheet(1);
+  function sprite(p,r,color,depth=false){
    const side=2*r+16,canvas=sheet(side),ctx=canvas.getContext('2d');
    artwork(ctx,p,covers.get(p),side/2,side/2,r);
    circle(ctx,side/2,side/2,r+1.5);
    ctx.lineWidth=r>32?4:2;ctx.strokeStyle=color;ctx.stroke();
-   if(blur<.1)return canvas;
-   // Difuminar solo la miniatura. WebKit sin filtros usa dos escalas.
-   const tile=sheet(side),soft=tile.getContext('2d');
-   if('filter' in soft)soft.filter='blur('+blur.toFixed(1)+'px)';
-   else{
-    tile.width=tile.height=Math.round(side/Math.max(1,2*blur));
-    soft.imageSmoothingQuality='high';
+   if(!depth)return canvas;
+   const strip=sheet(side*3,side),lens=strip.getContext('2d');
+   lens.drawImage(canvas,0,0);
+   for(const [level,blur] of [[1,1.8],[2,4.6]]){
+    if('filter' in lens){
+     lens.filter='blur('+blur+'px)';
+     lens.drawImage(canvas,level*side,0);
+    }else{
+     // En WebKit sin filtros, reducir primero a una miniatura.
+     tiny.width=tiny.height=Math.round(side/(2*blur));
+     const low=tiny.getContext('2d');
+     low.imageSmoothingQuality='high';
+     low.drawImage(canvas,0,0,tiny.width,tiny.height);
+     lens.drawImage(tiny,level*side,0,side,side);
+    }
    }
-   soft.drawImage(canvas,0,0,tile.width,tile.height);
    canvas.width=canvas.height=0;
-   return tile;
+   return strip;
   }
-  const bg=sheet(1080,1920),base=bg.getContext('2d',{alpha:false});
+  const disc=sheet(2*discRadius),bg=sheet(1080,1920),base=bg.getContext('2d');
   const orbit=model.kind==='orbit',n=model.items.length;
   const centerSize=n?106:190;
   const center=orbit?null:sprite(model.center,centerSize,theme.accent);
-  sky(base,theme,randomSource(key));
+  const rand=randomSource(key);
+  spiral(disc.getContext('2d',{alpha:false}),theme,rand);
+  stars(base,theme,rand);
   glow(base,cx,cy,298,orbit?'#ed80134d':theme.accent+'42');
   lettering(base,model,brand,covers,theme);
   const palette=orbit?'#ff879d':theme.light;
   const main=model.items.map((p,i)=>{
-   const leader=p.lead,rad=leader?57:orbit?36:44;
+   const leader=p.lead,rad=leader?56:orbit?37:44;
    const children=(model.branches?.[i]||[]).map((q,j)=>{
-    const r=q.lead?43:Math.round(23+4*Math.sin(4*i+j*2));
-    return {lead:q.lead,r,tile:sprite(q,r,q.lead?gold:'#bed3ffa6',q.lead?0:Math.max(0,j-3)*.55)};
+    const r=q.lead?36:Math.round(20+2*Math.sin(4*i+j*2));
+    return {lead:q.lead,r,tile:sprite(q,r,q.lead?gold:'#bed3ffa6',true)};
    });
    return {p,r:rad,tile:sprite(p,rad,leader?gold:palette),children};
   });
@@ -260,37 +281,49 @@ const storyPoster=(()=>{
   const band=15/Math.max(1,model.highlights.length);
   function draw(ctx,t=0,animate=true){
    ctx.save();
+   // El sentido es el avance angular de los brazos desde dentro hacia fuera.
+   // Se gira en el disco antes de proyectar, nunca en el plano del lienzo.
+   const phase=t*(turn(510)-turn(275))/15;
+   ctx.fillStyle='#050511';ctx.fillRect(0,0,1080,1920);
+   ctx.save();
+   ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,flatten);ctx.rotate(phase);
+   ctx.drawImage(disc,-discRadius,-discRadius);
+   ctx.restore();
    ctx.drawImage(bg,0,0);
-   const phase=-Math.PI/2+.2+t*.097;
-   const spin=1+.046*Math.sin(t*tau/15);
-   const point=(angle,radius)=>{
-    const d=radius*spin;
-    return {x:cx+d*1.05*Math.cos(angle),y:cy+d*.92*Math.sin(angle)};
-   };
    const index=Math.floor(t/band)%Math.max(1,model.highlights.length);
    const selected=animate&&model.highlights[index];
    const pulse=.5+.5*Math.sin(t*3.2);
    const planets=main.map(({p,r,tile,children},i)=>{
-    const angle=phase+i*tau/n+.045*Math.sin(i*2+t*.47);
-    const radius=197+46*i/Math.max(1,n-1)+6*Math.sin(t*.69+i);
-    const parent={...point(angle,radius),p,r,tile,lead:p.lead,alpha:1,children:[]};
-    // Cada grupo se abre en un abanico conectado a su propia canción.
-    // Las franjas se desplazan de manera independiente, como en Descubrir.
-    const width=Math.min(1.45,tau/n);
+    const lane=i*tau/n+phase;
+    const radius=288+12*Math.sin(2.8*i+.55)+4*Math.sin(t*.6+i);
+    const angle=lane+turn(radius);
+    const pos=project(angle,radius);
+    const parent={...pos,p,r:r*(1+.075*pos.z/240),tile,lead:p.lead,alpha:1,children:[]};
+    // Una canción destacada por rama y varios filamentos secundarios.
+    // Las curvas y las portadas comparten el ángulo logarítmico del polvo.
+    const width=Math.min(1.32,tau/n);
     for(const [j,child] of children.entries()){
-     const rank=j-(children[0].lead?1:0);
-     const layer=child.lead?0:1+Math.floor(rank/3);
-     const offset=child.lead?0:((rank%3)-1)*width*.28;
-     const turn=.24+layer*.20+offset+.038*Math.sin(1.76*j+t*.6+i);
-     const distance=child.lead?348:351+layer*76+11*Math.sin(j*2.35+i);
-     const pos=point(angle+turn,distance);
-     const alpha=clamp((422-Math.abs(pos.y-cy))/64)*clamp((602-Math.abs(pos.x-cx))/88);
-     if(alpha>0)parent.children.push({...pos,...child,alpha:alpha*(child.lead?1:1-layer*.125)});
+     const layer=Math.floor(j/3),column=columns[j%3];
+     const d=bands[layer]+4*Math.sin(j*2.35+i)+2*Math.sin(t*.47+i+j);
+     const offset=width*(column*(layer?.32:.345)+.018*Math.sin(j*1.77+i+layer));
+     const a=lane+turn(d)+offset;
+     const point=project(a,d);
+     const fade=clamp((421-Math.abs(point.y-cy))/61)*clamp((571-Math.abs(point.x-cx))/66);
+     if(!fade)continue;
+     const depth=point.z/490,outer=clamp((d-380)/250);
+     const focus=child.lead?.26*Math.abs(depth):Math.min(2,.86*outer+1.48*depth*depth);
+     const alpha=fade*(child.lead?1:.87-.22*outer+.13*depth);
+     const size=child.r*(1+.12*depth-.12*outer);
+     const mid=(radius+d)/2;
+     const via=project(lane+turn(mid)+offset*.55,mid);
+     parent.children.push({...point,...child,r:size,alpha,focus,via});
     }
     return parent;
    });
    function wire(a,b,bend,color,width,signal){
-    const x=(a.x+b.x)/2-bend*(b.y-a.y),y=(a.y+b.y)/2+bend*(b.x-a.x);
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const x=b.via?2*b.via.x-mx:mx-bend*(b.y-a.y);
+    const y=b.via?2*b.via.y-my:my+bend*(b.x-a.x);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
     if(signal!=null){
@@ -304,7 +337,7 @@ const storyPoster=(()=>{
      p.lead||p.p===selected?i*.32:null);
     for(const child of p.children){
      ctx.globalAlpha=child.alpha;
-     wire(p,child,-.24,child.lead?'#ffda88ef':'#91b7f888',child.lead?3.7:2.5,child.lead?i*.317:null);
+     wire(p,child,0,child.lead?'#ffda88ef':'#a3beed70',child.lead?3.6:2.2,child.lead?i*.317:null);
     }
     ctx.globalAlpha=1;
    }
@@ -318,11 +351,26 @@ const storyPoster=(()=>{
       circle(ctx,x,y,r+10+4*pulse);ctx.lineWidth=3;ctx.strokeStyle=gold;ctx.stroke();
      }
     }
-    ctx.drawImage(tile,x-r-8,y-r-8,2*r+16,2*r+16);
-    if(lead)badge(ctx,x+.76*r,y-.76*r,22);
+    const w=2*r+16;
+    if(p.focus==null)ctx.drawImage(tile,x-w/2,y-w/2,w,w);
+    else{
+     const side=tile.height,lo=Math.floor(p.focus),mix=p.focus-lo;
+     const paint=level=>ctx.drawImage(tile,level*side,0,side,side,x-w/2,y-w/2,w,w);
+     // Mantener el alfa combinado de las dos pasadas en la opacidad original.
+     if(mix<.98){
+      ctx.globalAlpha=alpha*(1-mix)/(1-alpha*mix);
+      paint(lo);
+     }
+     if(mix>.02){ctx.globalAlpha=alpha*mix;paint(lo+1)}
+    }
+    if(lead){
+     ctx.globalAlpha=alpha;
+     badge(ctx,x+.76*r,y-.76*r,p.focus==null?22:18);
+    }
    }
-   for(const p of planets)for(const child of p.children)stamp(child);
-   for(const p of planets)stamp(p);
+   const byDepth=(a,b)=>a.z-b.z;
+   for(const child of planets.flatMap(p=>p.children).sort(byDepth))stamp(child);
+   for(const p of planets.sort(byDepth))stamp(p);
    ctx.globalAlpha=1;
    if(orbit){
     const r=137+4*pulse;

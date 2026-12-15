@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {spanishModule} from './localized-module.mjs';
+import {localizedModule} from './localized-module.mjs';
 
 const source=['shared/ui','features/share/story-share'].map(path=>
  readFileSync(new URL('../src/'+path+'.js',import.meta.url),'utf8')).join('\n');
@@ -9,13 +9,14 @@ const galaxy={kind:'galaxy',title:'Luz',subtitle:'Grupo',highlights:[],stats:[]}
 const orbit={...galaxy,kind:'orbit',title:'Mi Órbita'};
 const jpeg=new Blob([Uint8Array.of(255,216,255,217)],{type:'image/jpeg'});
 
-function setup({canShare=()=>true,error,supported=true,record,prepare=async()=>Object.assign(async()=>jpeg,{scene:()=>({draw(){},dispose(){}})})}={}){
+function setup({storyAudio={key:()=>''},device={},language='es',canShare=()=>true,error,supported=true,record,
+ prepare=async()=>Object.assign(async()=>jpeg,{scene:()=>({draw(){},dispose(){}})})}={}){
  const calls=[],downloads=[],urls=new Map();
  let nodes={},created=0;
  const $=id=>nodes[id];
  const env={
-  $,ic:()=>'',storyPoster:{prepare},storyVideo:{supported:()=>supported,record},
-  navigator:{canShare,async share(payload){calls.push(payload);if(error)throw error}},
+  $,ic:()=>'',storyAudio,storyPoster:{prepare},storyVideo:{supported:()=>supported,record},
+  navigator:{...device,canShare,async share(payload){calls.push(payload);if(error)throw error}},
   URL:{
    createObjectURL(blob){const url='blob:story-'+ ++created;urls.set(url,blob);return url},
    revokeObjectURL(url){urls.delete(url)}
@@ -29,12 +30,12 @@ function setup({canShare=()=>true,error,supported=true,record,prepare=async()=>O
     append(){},replaceChildren(){},files:[],value:0});
    for(const id of ['storyPhotoMode','storyVideoMode','storyMovie','storyStage','storyCreate','storyEdit','storyCancel',
     'storyProgress','storySound','storyAudioFile','storyListen','storyStart','storyAudition','storyChoose','storyRemove',
-    'storyTrim','storyFileName','storyTime','storySong'])nodes[id]=node();
+    'storyTrim','storyRemember','storyRememberRow','storyFileName','storyTime','storySong'])nodes[id]=node();
    const choices=Array.from({length:5},node);
    nodes.storyDestinations={querySelectorAll:()=>choices};
   }
  };
- const api=spanishModule(...Object.keys(env),'let panelCleanup;\n'+source+
+ const api=localizedModule({language},...Object.keys(env),'let panelCleanup;\n'+source+
   '\nreturn {open:storyShare.open,close:()=>panelCleanup?.()}')(...Object.values(env));
  function close(){api.close();nodes={}}
  return {open:api.open,close,$,calls,downloads,urls,get created(){return created}};
@@ -67,27 +68,100 @@ test('Compartir envía solo el JPEG previsualizado y conserva el gesto de usuari
  }
 });
 
+test('La galaxia empieza en Solar y Mi Órbita en Aurora, también al crear el video',async()=>{
+ for(const [model,initial] of [[galaxy,2],[orbit,1]]){
+  const stills=[],movies=[];
+  const {open,$}=setup({prepare:async()=>Object.assign(async index=>{stills.push(index);return jpeg},{
+   scene(index){movies.push(index);return {draw(){},dispose(){}}}
+  }),record:async()=>new Blob(['demo'],{type:'video/mp4'})});
+  await open(model);
+  const styles=$('storyStyles').querySelectorAll('button');
+  assert.equal(styles[initial]['aria-pressed'],'true');
+  $('storyVideoMode').onclick();
+  await $('storyCreate').onclick();
+  await styles[0].onclick();
+  await $('storyCreate').onclick();
+  assert.deepEqual(stills,[initial,0]);
+  assert.deepEqual(movies,stills);
+ }
+});
+
 test('Cambiar de color libera la imagen anterior y permite reintentar sin cargar de nuevo las portadas',async()=>{
  let prepared=0,fail=true;
  const {open,$,urls,calls}=setup({prepare:async()=>{
   prepared++;
   return async index=>{
-   if(index===2&&fail){fail=false;throw Error('canvas')}
+   if(index===0&&fail){fail=false;throw Error('canvas')}
    return new Blob([String(index)],{type:'image/jpeg'});
   };
  }});
  await open(galaxy);
  const preview=$('storyPreview'),original=preview.src;
  const styles=$('storyStyles').querySelectorAll('button');
- await styles[2].onclick();
+ await styles[0].onclick();
  assert($('storyShare').hidden&&$('storyDownload').hidden&&!$('storyRetry').hidden);
  await $('storyRetry').onclick();
  assert.equal(prepared,1);
  assert(!urls.has(original));
- assert.equal(await urls.get(preview.src).text(),'2');
+ assert.equal(await urls.get(preview.src).text(),'0');
  assert.equal($('storyDownload').href,preview.src);
  await $('storyShare').onclick();
- assert.equal(await calls[0].files[0].text(),'2');
+ assert.equal(await calls[0].files[0].text(),'0');
+});
+
+test('Guardar en Fotos entrega el JPEG o MP4 exacto y pide confirmar la acción del sistema',async()=>{
+ for(const [device,language,label,photo,video] of [
+  [{userAgent:'iPhone'},'es','Guardar en Fotos','Guardar imagen','Guardar video'],
+  [{platform:'MacIntel',maxTouchPoints:5},'en','Save to Photos','Save Image','Save Video'],
+  [{userAgent:'Android'},'es','Guardar','Galería o Fotos','Galería o Fotos']
+ ]){
+  const mp4=new Blob(['prueba'],{type:'video/mp4'});
+  const {open,$,calls,downloads}=setup({device,language,record:async()=>mp4});
+  await open(galaxy);
+  const send=$('storyShare'),status=$('storyStatus');
+  for(const [i,hint,blob] of [[0,photo,jpeg],[1,video,mp4]]){
+   if(i){$('storyVideoMode').onclick();await $('storyCreate').onclick()}
+   assert.equal(send.innerHTML,label);
+   assert(status.textContent.includes(hint));
+   assert.equal(calls.length,i);
+   const saving=send.onclick();
+   assert.equal(calls.length,i+1);
+   assert.deepEqual(Object.keys(calls[i]),['files']);
+   const [file]=calls[i].files;
+   assert.equal(file.name,$('storyDownload').download);
+   assert.equal(file.type,blob.type);
+   assert.deepEqual(await file.arrayBuffer(),await blob.arrayBuffer());
+   await saving;
+   assert(!send.disabled&&!$('storyDownload').hidden);
+   assert.deepEqual(downloads,[]);
+  }
+ }
+});
+
+test('En iPhone siguen disponibles las descargas si se cancela Fotos, se deniega o falta el selector',async()=>{
+ const device={userAgent:'iPhone'};
+ for(const name of ['AbortError','NotAllowedError',null]){
+  const {open,$,downloads}=setup({device,error:name&&new DOMException('Error',name),canShare:()=>!!name});
+  await open(orbit);
+  if(name){
+   const before=$('storyStatus').textContent;
+   await $('storyShare').onclick();
+   if(name==='AbortError')assert.equal($('storyStatus').textContent,before);
+   else assert.match($('storyStatus').textContent,/Descargar/);
+  }else assert($('storyShare').hidden);
+  assert(!$('storyDownload').hidden);
+  assert.deepEqual(downloads,[]);
+ }
+});
+
+test('WebM en iOS se puede compartir sin prometer importarlo a Fotos',async()=>{
+ const {open,$}=setup({device:{userAgent:'iPhone'},record:async()=>new Blob(['demo'],{type:'video/webm'})});
+ await open(galaxy);
+ $('storyVideoMode').onclick();
+ await $('storyCreate').onclick();
+ assert.equal($('storyShare').innerHTML,'Compartir');
+ assert.doesNotMatch($('storyStatus').textContent,/Fotos/);
+ assert(!$('storyDownload').hidden);
 });
 
 test('Sin soporte para archivos la descarga sigue disponible, sin compartir automáticamente',async()=>{
@@ -227,4 +301,68 @@ test('Un navegador sin grabación mantiene la imagen y explica cómo crear video
  assert.match($('storyStatus').textContent,/navegador/);
  assert(!$('storyDownload').hidden&&$('storyCreate').hidden);
  assert.equal($('storyDownload').download,'sonexo-galaxy.jpg');
+});
+
+test('El recorte autorizado se asigna a la misma canción, se recupera al editar otra historia y se puede olvidar',async()=>{
+ const stored=new Map(),tracks=[];
+ const song={title:'Helios',artist:'Sonexo',album:'Helios'};
+ const fragment=new Blob(['audio'],{type:'audio/wav'});
+ const storyAudio={
+  key:song=>song?.title,
+  get:async id=>stored.get(id),
+  cut(buffer,start){assert.equal(buffer,'PCM');assert.equal(start,4);return fragment},
+  async set(id,value){stored.set(id,value);return true},
+  async remove(id){return stored.delete(id)}
+ };
+ const {open,close,$}=setup({storyAudio,record:async opts=>{
+  tracks.push([opts.audioFile,opts.startSeconds]);
+  opts.onDecoded?.('PCM',opts.startSeconds);
+  return new Blob(['vídeo'],{type:'video/mp4'});
+ }});
+ await open({...galaxy,center:song});
+ await $('storyVideoMode').onclick();
+ const audio=new File(['original'],'song.wav');
+ $('storyAudioFile').files=[audio];
+ $('storyAudioFile').onchange();
+ $('storyStart').value='4';
+ $('storyRemember').checked=true;
+ await $('storyCreate').onclick();
+ assert.equal(stored.get('Helios'),fragment);
+ close();
+ await open({...orbit,soundtrack:song});
+ await $('storyVideoMode').onclick();
+ assert.match($('storyStatus').textContent,/automáticamente/);
+ assert.equal($('storyFileName').textContent,'Helios · Sonexo');
+ $('storyListen').duration=14.99999;
+ $('storyListen').onloadedmetadata();
+ assert.equal($('storyTime').textContent,'0:00 – 0:15');
+ await $('storyCreate').onclick();
+ assert.deepEqual(tracks,[[audio,4],[fragment,0]]);
+ $('storyEdit').onclick();
+ await $('storyRemove').onclick();
+ assert(!stored.size);
+ assert.match($('storyStatus').textContent,/Sin audio/);
+ close();
+});
+
+test('La búsqueda local no sustituye un archivo recién elegido ni almacena audio al desactivar Recordar',async()=>{
+ let finish,used;
+ const storyAudio={key:()=>1,get:()=>new Promise(resolve=>{finish=resolve}),set:()=>assert.fail()};
+ const {open,$}=setup({storyAudio,record:async opts=>{
+  used=opts.audioFile;
+  assert.equal(opts.onDecoded,undefined);
+  return new Blob(['prueba'],{type:'video/mp4'});
+ }});
+ await open({...galaxy,center:{title:'Luz',artist:'Grupo'}});
+ const checking=$('storyVideoMode').onclick();
+ assert($('storyCreate').disabled);
+ const chosen=new File(['nuevo'],'nuevo.wav');
+ $('storyAudioFile').files=[chosen];
+ $('storyAudioFile').onchange();
+ $('storyRemember').checked=false;
+ finish(new Blob(['anterior']));
+ await checking;
+ assert(!$('storyCreate').disabled);
+ await $('storyCreate').onclick();
+ assert.equal(used,chosen);
 });

@@ -8,55 +8,73 @@ const storyData=(()=>{
  }
  const artistCount=n=>n+(n===1?tr(' artista',' artist'):tr(' artistas',' artists'));
  const artists=rows=>artistCount(new Set(rows.map(row=>clean(row.artist))).size);
- const perBranch=9,totalMoons=64;
+ const perBranch=12;
  const acousticScore=p=>Number.isFinite(p.seedBpm)&&Number.isFinite(p.score);
  // ListenBrainz aporta recuentos. Solo la afinidad acústica se expresa
  // directamente en [0,1]. Para el resto se usa la misma ficha del mapa.
  const percent=(from,p)=>acousticScore(p)?Math.round(100*p.score):match(from,p.v,true).percent;
 
- // Repartir por rondas conserva al menos una vuelta por rama cuando el
- // presupuesto se agota. Un álbum puede repetirse si cambia la canción.
- function branchesFor(parents,choices,seen,scored=true){
-  const branches=parents.map(()=>[]),cursor=parents.map(()=>0);
-  let left=totalMoons;
-  for(let round=0;round<perBranch&&left;round++){
-   for(let i=0;i<parents.length&&left;i++){
-    const rows=choices[i];
+ // Ocho centros como máximo, con hasta doce lunas cada uno. Repartir
+ // por rondas da prioridad a las ramas menos pobladas en cada pasada.
+ function branchesFor(parents,choices,exclude,active=[]){
+  const selected=parents.map(()=>[]),seen=new Set(exclude?.map(affinityKey));
+  function fill(sources,indices){
+   const cursor=parents.map(()=>0);
+   for(let round=0;round<perBranch;round++)for(const i of indices){
+    if(selected[i].length>round)continue;
+    const rows=sources[i];
     while(cursor[i]<rows.length){
      const row=rows[cursor[i]++],key=affinityKey(row.v);
      if(seen.has(key))continue;
      seen.add(key);
-     const moon=cover(row.v);
-     if(scored){
-      moon.percent=percent(parents[i],row);
-      moon.lead=!!row.best;
-     }
-     branches[i].push(moon);
-     left--;
+     selected[i].push(row);
      break;
     }
    }
   }
-  // Conservar la estrella de Mi Órbita. Si el mapa normal no designó
-  // una, destacar la mayor afinidad con el padre, no con el centro.
-  if(scored)for(const branch of branches)if(branch.length){
-   branch.sort((a,b)=>Number(b.lead)-Number(a.lead)||(b.percent??-1)-(a.percent??-1));
-   branch[0].lead=true;
+  fill(choices,[...parents.keys()]);
+  const missing=active.filter(i=>selected[i].length<perBranch);
+  if(missing.length){
+   // La órbita exige 3,2/24 para sugerir lunas. Si quedan huecos, usar
+   // las demás coincidencias del mapa con evidencia musical. Una muestra
+   // constante mantiene la imagen reproducible sin alterar la mezcla.
+   const reserved=exclude.concat(selected.flat().map(row=>row.v)).map(v=>({v,origin:true}));
+   const extra=[];
+   for(const i of missing){
+    extra[i]=shuffleAffinity(parents[i],reserved,new Set(),perBranch*missing.length,()=>.5)
+     .filter(row=>row.linked&&Math.round(100*row.score/24)>0);
+   }
+   fill(extra,missing);
   }
-  return branches;
+  return selected.map((rows,i)=>{
+   if(!exclude)return rows.map(row=>cover(row.v));
+   const branch=rows.map(row=>({...cover(row.v),percent:percent(parents[i],row),lead:!!row.best}));
+   // Conservar la estrella de Mi Órbita. En su ausencia destacar la
+   // mayor afinidad con el padre, no con el centro.
+   branch.sort((a,b)=>Number(b.lead)-Number(a.lead)||(b.percent??-1)-(a.percent??-1));
+   branch.forEach((p,j)=>p.lead=j===0);
+   return branch;
+  });
  }
- function galaxyBranches(root,parents,active,records,seen){
+ function galaxyBranches(root,parents,active,records){
   const choices=parents.map(()=>[]);
   if(!active.length)return choices;
   // parent es un índice en records, que tiene un orden distinto del de
   // las portadas destacadas. Resolver el origen antes de dibujar los lazos.
   const bySong=new Map(active.map(i=>[affinityKey(parents[i]),i]));
-  for(const row of records.slice(0,96)){
-   if(row.depth!==1||!row.v?.t||row.number||row.origin||row.linked===false||!(row.score>0))continue;
-   const parent=records[row.parent];
-   if(!parent?.v?.t||parent.depth)continue;
-   const index=bySong.get(affinityKey(parent.v));
-   if(index!=null&&allowsSong(parent.v,row.v))choices[index].push(row);
+  const ancestry=[];
+  for(const [i,row] of records.slice(0,192).entries()){
+   if(!row.v?.t||row.number||row.origin||row.linked===false||!(row.score>0))continue;
+   if(!row.depth){ancestry[i]=bySong.get(affinityKey(row.v));continue}
+   const index=ancestry[row.parent];
+   if(index==null||(records[row.parent].depth||0)!==row.depth-1)continue;
+   ancestry[i]=index;
+   const parent=parents[index];
+   if(choices[index].length>=perBranch||!allowsSong(parent,row.v))continue;
+   // Una nieta no hereda la afinidad del enlace intermedio. La historia
+   // solo la conecta directamente si la comparación lo justifica.
+   const candidate=row.depth===1?row:match(parent,row.v);
+   if(candidate.linked!==false&&candidate.score>0)choices[index].push(candidate);
   }
   // Los hijos visibles tienen prioridad. Para las plazas vacías solo se
   // consulta el catálogo local acotado de Mi Órbita, sin ampliar el mapa.
@@ -66,11 +84,24 @@ const storyData=(()=>{
    const systems=orbitSongSystems(reserved.map(v=>({v,key:keyOf(v)})),missing);
    for(const [i,{near,outer}] of systems)choices[i].push(...near,...outer);
   }
-  return branchesFor(parents,choices,seen);
+  return branchesFor(parents,choices,[root,...parents],active);
+ }
+ function galaxyBonds(parents,active){
+  const links=[],degree=parents.map(()=>0);
+  for(const i of active)for(const j of active){
+   if(i>=j||!allowsSong(parents[i],parents[j])||!allowsSong(parents[j],parents[i]))continue;
+   const score=linkedScore(parents[i],parents[j]);
+   if(score>=minOrbitAffinity)links.push({i,j,score});
+  }
+  return links.sort((a,b)=>b.score-a.score).filter(({i,j})=>{
+   if(degree[i]>=2||degree[j]>=2)return false;
+   degree[i]++;degree[j]++;
+   return true;
+  }).map(({i,j})=>({i,j}));
  }
  function galaxy(v,edges,layout,records=edges){
   if(!v?.t)return null;
-  const center=cover(v),seen=new Set([affinityKey(v)]);
+  const center={...cover(v),album:v.a.title},seen=new Set([affinityKey(v)]);
   // El líder de la miniatura se refiere al orden original de la primera
   // órbita. Ordenar una copia para no tocar el mapa ni la cola de audio.
   const lead=layout&&edges[layout.lead-1];
@@ -95,11 +126,11 @@ const storyData=(()=>{
    if(items.length===8)break;
   }
   const linked=items.filter(p=>p.linked),n=linked.length;
-  const branches=galaxyBranches(v,parents,active,records,seen);
+  const branches=galaxyBranches(v,parents,active,records),bonds=galaxyBonds(parents,active);
   const stats=n?[n+(n===1?tr(' conexión',' connection'):tr(' conexiones',' connections')),artists([center,...linked])]:
    [v.a.year&&String(v.a.year),v.bpm&&v.bpm+' BPM'].filter(Boolean);
   const heading=n&&acoustic?tr('Afinidad acústica','Acoustic affinity'):tr('Afinidad musical','Musical affinity');
-  return {kind:'galaxy',title:center.title,subtitle:center.artist,center,items,branches,bonds:[],highlights:linked.slice(0,3),heading,stats};
+  return {kind:'galaxy',title:center.title,subtitle:center.artist,center,items,branches,bonds,highlights:linked.slice(0,3),heading,stats};
  }
 
  function orbit(kind,groups,ranked,systems,links,current){
@@ -122,7 +153,7 @@ const storyData=(()=>{
    const system=systems?.get(i);
    return system?system.near.concat(system.outer):[];
   });
-  const branches=branchesFor(parents,choices,new Set(songs?parents.map(affinityKey):[]),songs);
+  const branches=songs?branchesFor(parents,choices,groups.map(g=>g.v),[...parents.keys()]):branchesFor(parents,choices);
   const bonds=songs?(links||orbitBonds(first)).filter(({i,j})=>i<first.length&&j<first.length)
    .map(({i,j})=>({i,j})):[];
   // Al cambiar de vista puede seguir sonando la galaxia de fondo.
@@ -130,7 +161,7 @@ const storyData=(()=>{
   const playing=row=>keyOf(row.v)===keyOf(current);
   const member=current?.t&&(ranked.some(playing)||choices.some(rows=>rows.some(playing)));
   const song=member?current:ranked[0]?.v;
-  const soundtrack=song?{title:song.title,artist:song.artist}:null;
+  const soundtrack=song?{title:song.title,artist:song.artist,album:song.a.title}:null;
   const heading={songs:tr('Mis canciones','My songs'),albums:tr('Mis álbumes','My albums'),
    artists:tr('Mis artistas','My artists'),genres:tr('Mis géneros','My genres')}[kind];
   const total=kind==='songs'?mixCount(n):kind==='artists'?artistCount(n):

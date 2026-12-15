@@ -12,7 +12,7 @@ const storyVideo=(()=>{
   return typeof MediaRecorder==='function'&&typeof HTMLCanvasElement!=='undefined'&&
    typeof HTMLCanvasElement.prototype.captureStream==='function'&&formats(false).length>0;
  }
- function record({draw,audioFile,signal,onProgress,startSeconds=0}){
+ function record({draw,audioFile,signal,onProgress,onDecoded,startSeconds=0}){
   return new Promise((resolve,reject)=>{
    const failed=()=>Error(tr('No se pudo grabar el video. Vuelve a intentarlo o usa la imagen.',
     'Could not record the video. Try again or use the image.'));
@@ -67,6 +67,7 @@ const storyVideo=(()=>{
       if(done)return;
       if(!Number.isFinite(startSeconds)||startSeconds<0||startSeconds>=buffer.duration)
        return finish(Error(tr('El inicio debe estar dentro del audio.','Choose a start time within the audio file.')));
+      onDecoded?.(buffer,startSeconds);
       output=audio.createMediaStreamDestination();
       source=audio.createBufferSource();source.buffer=buffer;
      }catch{return finish(badAudio())}
