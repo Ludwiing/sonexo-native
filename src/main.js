@@ -52,19 +52,34 @@ function openGuideExample(){
  openMusicSearch();
 }
 
-// Solo páginas públicas del dominio principal. No medir devoluciones de OAuth,
-// búsquedas ni cambios de canción. Una transición del mapa no es una visita.
+// Medir solo la portada. La URL puede cambiar mientras se cargan los scripts
+// o antes de que Speed Insights envíe las métricas al salir de la pestaña.
 function countVisit() {
- if (!['www.sonexo.app','sonexo.app'].includes(location.hostname) ||
-     location.search || location.hash || navigator.globalPrivacyControl ||
-     navigator.doNotTrack==='1' || window.va) return;
- window.va=function(){(window.vaq=window.vaq||[]).push(arguments)};
- window.va('beforeSend',event=>event.type==='pageview'?{...event,url:location.origin+'/'}:null);
- const tag=document.createElement('script');
- tag.defer=true;
- tag.src='/_vercel/insights/script.js';
- tag.referrerPolicy='no-referrer';
- document.head.append(tag);
+ if (!['https://www.sonexo.app','https://sonexo.app'].includes(location.origin)) return;
+ const home=location.origin+'/';
+ const allowed=()=>location.pathname==='/' && !location.search && !location.hash &&
+  !navigator.globalPrivacyControl && navigator.doNotTrack!=='1' && window.doNotTrack!=='1';
+ if(!allowed())return;
+
+ function load(name,src,filter){
+  if(window[name])return;
+  const queue=name+'q';
+  window[name]=(...args)=>(window[queue]??=[]).push(args);
+  window[name]('beforeSend',event=>allowed()?filter(event):null);
+  const tag=document.createElement('script');
+  tag.defer=true;
+  tag.src=src;
+  tag.referrerPolicy='no-referrer';
+  if(name==='si'){
+   tag.dataset.route='/';
+   tag.dataset.softNavs='false';
+  }
+  document.head.append(tag);
+ }
+ load('va','/_vercel/insights/script.js',event=>
+  event.type==='pageview'?{type:'pageview',url:home}:null);
+ load('si','/_vercel/speed-insights/script.js',event=>
+  event.type==='vital'?{type:'vital',url:home,route:'/'}:null);
 }
 
 if(typeof myOrbit!=='undefined')myOrbit.ready();

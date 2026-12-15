@@ -600,9 +600,16 @@ Con el servidor iniciado, consulta `curl -i http://127.0.0.1:3000/api/chart` y `
 
 Importa el repositorio en Vercel con la raíz del proyecto como directorio de trabajo. [vercel.json](vercel.json) define `npm run build` y publica `dist/`. Configura las variables de cada entorno en el panel del proyecto antes de compilar. Revisa los orígenes autorizados y el retorno de Spotify si usas otro dominio. Verifica primero el mapa, las rutas de la API y el cambio de idioma en una vista previa. Tras pasar a producción comprueba que el dominio apunta al commit esperado.
 
-## Visitas
+## Visitas y rendimiento
 
-En el proyecto Sonexo de Vercel, habilita Web Analytics y vuelve a desplegar. El contador se carga exclusivamente en sonexo.app y www.sonexo.app. No se activa con parámetros o fragmentos en la URL, en las respuestas de autorización, con Global Privacy Control o Do Not Track, en Sites ni en desarrollo. Solo se registran vistas de la página principal. Los giros, búsquedas y cambios de canción no generan eventos. Los visitantes son una estimación de Web Analytics y no se pueden reconstruir para fechas anteriores a la activación.
+En Vercel, activa [Web Analytics](https://vercel.com/docs/analytics/quickstart) y despliega el proyecto. El navegador carga también [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) desde el propio dominio. La integración en [main.js](src/main.js) usa los scripts de Vercel para HTML sin un framework. No requiere claves, eventos personalizados ni complementos Plus.
+
+- **Privacidad.** Solo se mide la portada HTTPS de `sonexo.app` y `www.sonexo.app`. Se excluyen los enlaces de galaxias, las direcciones con parámetros o fragmentos, los retornos de autorización, las vistas previas y el desarrollo local. Sonexo comprueba Global Privacy Control y Do Not Track al cargar y antes de enviar datos.
+- **Visitas.** Web Analytics estima los visitantes a partir de las vistas de la portada. Girar el mapa, buscar o cambiar de canción no cuenta como una nueva visita.
+- **Rendimiento.** Speed Insights mide la carga, estabilidad visual y respuesta de la portada. La navegación interna del mapa no genera cargas de página adicionales.
+- **Caché.** El navegador puede reutilizar durante 24 horas los archivos de `/assets/` que llevan la huella de contenido en `?v=`. Al cambiar el archivo, la compilación cambia su URL. Esta regla no incluye el HTML, las API ni los scripts de métricas.
+
+El plan [Hobby](https://vercel.com/docs/plans/hobby) tiene cuotas distintas para [Web Analytics](https://vercel.com/docs/analytics/limits-and-pricing) y [Speed Insights](https://vercel.com/docs/speed-insights/limits-and-pricing). Al agotar una cuota, Vercel pausa la medición correspondiente. Las reglas del firewall se gestionan en el panel de cada proyecto. En Sonexo, la regla de frecuencia sobre `POST /api/galaxy` registra los picos de solicitudes sin bloquearlos. El servidor aplica su propio límite de 24 solicitudes por minuto por IP e instancia.
 
 ## Pruebas y diagnóstico
 

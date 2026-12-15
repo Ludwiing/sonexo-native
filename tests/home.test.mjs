@@ -154,20 +154,68 @@ test('La portada global conserva fecha, etiquetas y afinidad al recuperar edicio
  assert.equal(b.chartBadge(b.first.v),'');
 });
 
-test('El contador solo registra la portada pública y excluye parámetros, callbacks y eventos de música',()=>{
+function openMetrics(url='https://www.sonexo.app/',navigator={},window={}){
  const source=read('main.js').split('function countVisit()')[1];
- const open=(hostname,search='',privacy=false)=>{
-  const scripts=[],window={};
-  Function('window','document','location','navigator','function countVisit()'+source+';countVisit();countVisit()')(
-   window,{createElement:()=>({}),head:{append:s=>scripts.push(s)}},
-   {hostname,origin:'https://'+hostname,search},{globalPrivacyControl:privacy});
-  return {scripts,filter:window.vaq?.[0]?.[1]};
+ const scripts=[],location=new URL(url);
+ const document={createElement:()=>({dataset:{}}),head:{append:s=>scripts.push(s)}};
+ Function('window','document','location','navigator','function countVisit()'+source+';countVisit();countVisit()')(
+  window,document,location,navigator);
+ return {scripts,location,window,analytics:window.vaq?.[0]?.[1],speed:window.siq?.[0]?.[1]};
+}
+
+test('Las métricas excluyen OAuth, galaxias, guías, desarrollo, vistas previas y navegadores que piden privacidad',()=>{
+ for(const url of ['http://localhost:3000/','https://sonexo.vercel.app/','https://sonexo.app.ejemplo.org/',
+  'http://sonexo.app/','https://www.sonexo.app/?code=abc','https://sonexo.app/#ejemplo=aventura',
+  'https://sonexo.app/g123456789abc','https://www.sonexo.app/privacidad','https://sonexo.app/guia']){
+  const {scripts,window}=openMetrics(url);
+  assert.equal(scripts.length,0,url);
+  assert.deepEqual(window,{});
+ }
+ for(const privacy of [{globalPrivacyControl:true},{doNotTrack:'1'}])
+  assert.equal(openMetrics(undefined,privacy).scripts.length,0);
+ assert.equal(openMetrics(undefined,{},{doNotTrack:'1'}).scripts.length,0);
+});
+
+test('Web Analytics y Speed Insights se cargan una vez y solo informan de la portada',()=>{
+ for(const home of ['https://www.sonexo.app/','https://sonexo.app/']){
+  const {scripts,window,analytics,speed}=openMetrics(home);
+  assert.deepEqual(scripts.map(s=>s.src),['/_vercel/insights/script.js','/_vercel/speed-insights/script.js']);
+  assert.ok(scripts.every(s=>s.defer && s.referrerPolicy==='no-referrer'));
+  assert.deepEqual(scripts[1].dataset,{route:'/',softNavs:'false'});
+  for(const queue of [window.vaq,window.siq]){
+   assert.equal(queue.length,1);
+   assert.equal(queue[0][0],'beforeSend');
+  }
+  const input={url:home+'?q=song',route:'/g123456789abc',song:'title'};
+  assert.deepEqual(analytics({...input,type:'pageview'}),{type:'pageview',url:home});
+  assert.deepEqual(speed({...input,type:'vital'}),{type:'vital',url:home,route:'/'});
+  assert.equal(analytics({type:'event'}),null);
+  assert.equal(speed({type:'pageview'}),null);
+ }
+});
+
+test('Los filtros vuelven a comprobar la privacidad y la ruta antes del envío diferido',()=>{
+ const privacy={};
+ const {analytics,speed,location}=openMetrics(undefined,privacy);
+ const blocked=()=>{
+  assert.equal(analytics({type:'pageview'}),null);
+  assert.equal(speed({type:'vital'}),null);
  };
- for(const args of [['localhost'],['www.sonexo.app','?code=abc'],['sonexo.app','',true],['preview.vercel.app']])
-  assert.equal(open(...args).scripts.length,0);
- const {scripts,filter}=open('www.sonexo.app');
- assert.equal(scripts.length,1);
- assert.equal(scripts[0].src,'/_vercel/insights/script.js');
- assert.equal(filter({type:'pageview',url:'https://www.sonexo.app/?q=song'}).url,'https://www.sonexo.app/');
- assert.equal(filter({type:'event'}),null);
+ for(const path of ['/#ejemplo=bachata','/?code=abc','/g123456789abc']){
+  location.href='https://www.sonexo.app'+path;
+  blocked();
+ }
+ location.href='https://www.sonexo.app/';
+ privacy.globalPrivacyControl=true;
+ blocked();
+});
+
+test('Una integración de métricas ya cargada no impide activar la otra',()=>{
+ for(const name of ['va','si']){
+  const existing=()=>{};
+  const {scripts,window}=openMetrics(undefined,{},{[name]:existing});
+  assert.equal(window[name],existing);
+  assert.equal(scripts.length,1);
+  assert.equal(scripts[0].src,name==='va'?'/_vercel/speed-insights/script.js':'/_vercel/insights/script.js');
+ }
 });

@@ -3,6 +3,17 @@
   "cleanUrls": true,
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/assets/:path*",
+      "has": [
+        { "type": "query", "key": "v", "value": "^[a-f0-9]{12}$" }
+      ],
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, immutable" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/:galaxy(g[A-Za-z0-9_-]{12})",
