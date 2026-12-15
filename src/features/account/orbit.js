@@ -4,8 +4,11 @@ const myOrbit=(()=>{
  const active=()=>!root.hidden;
  const playingTrack=()=>currentSample||(!graph?.atlas&&cur);
  const title=()=>tr('Mi Órbita','My Orbit');
- const liked=v=>!!v?.t&&profileSession.orbit.some(r=>r.key===keyOf(v)&&r.liked);
+ const entry=v=>v?.t&&orbitEntry(profileSession.orbit,keyOf(v),galaxies.encodeTrack(v));
+ const liked=v=>!!entry(v)?.liked;
  const label=v=>liked(v)?tr('Quitar Me gusta','Unlike'):tr('Me gusta','Like');
+ const counts=(plays,searches)=>plays+(plays===1?tr(' escucha',' play'):tr(' escuchas',' plays'))+
+  ' · '+searches+(searches===1?tr(' búsqueda',' search'):tr(' búsquedas',' searches'));
  const button=(id,glyph,name,text='')=>'<button id="'+id+'" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+ic(glyph)+text+'</button>';
  const pendingKey='sonexo.orbit.intent';
  function record(v,kind,like){
@@ -57,7 +60,7 @@ const myOrbit=(()=>{
    heart.setAttribute('aria-label',heart.title);
   }
   if(!active())return;
-  const now=currentSample?.t&&keyOf(currentSample);
+  const now=currentSample?.t&&(entry(currentSample)?.key||keyOf(currentSample));
   for(const node of root.querySelectorAll('.orbitSong'))node.classList.toggle('sounding',node.songKey===now);
   for(const [id,mode] of [['orbitPlay','rank'],['orbitShuffle','path']]){
    const el=$(id);
@@ -133,7 +136,7 @@ const myOrbit=(()=>{
  function list(){
   const rows=ranked.map(({v,plays,searches,liked},i)=>
    '<div class="libraryRow"><button data-orbit-play="'+i+'">'+picture(v.a)+'<span><b>'+(i+1)+'. '+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small>'+
-   plays+tr(' escuchas · ',' plays · ')+searches+tr(' búsquedas',' searches')+'</small></span>'+ic('play')+'</button>'+
+   counts(plays,searches)+'</small></span>'+ic('play')+'</button>'+
    '<button class="icon heart" data-orbit-like="'+i+'" aria-label="'+esc(label(v)+' · '+v.title)+'" aria-pressed="'+liked+'">'+ic('heart')+'</button></div>').join('');
   showPanel(title(),'sun','<div class="libraryPanel orbitList">'+rows+'</div>');
   const snapshot=ranked;
@@ -151,7 +154,7 @@ const myOrbit=(()=>{
   const {v,plays,searches}=row;
   showPanel(title(),'sun','<div class="libraryPanel"><div class="galaxySong">'+picture(v.a)+
    '<span><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></div><p>'+
-   (row.from?tr('Afín a ','Similar to ')+esc(row.from.title):plays+tr(' escuchas · ',' plays · ')+searches+tr(' búsquedas',' searches'))+'</p>'+
+   (row.from?tr('Afín a ','Similar to ')+esc(row.from.title):counts(plays,searches))+'</p>'+
    button('orbitSingle','play',tr('Reproducir','Play'),tr('Reproducir','Play'))+
    button('orbitLike','heart',label(v),label(v))+button('orbitMap','map',tr('Explorar canción','Explore song'),tr('Explorar canción','Explore song'))+'</div>');
   for(const el of panel.querySelectorAll('.libraryPanel button'))el.className='chip';
@@ -170,7 +173,7 @@ const myOrbit=(()=>{
    const choices=related(v,14);
    for(const choice of choices){
     const song=choice.v,key=keyOf(song);
-    if(!song.t||!choice.linked||seen.has(key))continue;
+    if(!song.t||!choice.linked||seen.has(key)||seen.has(entry(song)?.key))continue;
     seen.add(key);
     found.push({v:song,key,from:v,parent:i});
     if(found.length>=Math.min(8,(i+1)*Math.max(1,Math.ceil(4/ranked.length))))break;
@@ -205,15 +208,22 @@ const myOrbit=(()=>{
   if(!active())return;
   const sky=$('orbitSky'),world=$('orbitWorld'),planets=$('orbitPlanets');
   const w=sky.clientWidth,h=sky.clientHeight,small=w<600;
-  const unit=limit(Math.min(w,h)*.185,50,142);
+  const compact=h<270,unit=limit(Math.min(w,h)*.185,compact?40:50,142);
   const far=zoom<=.8;
   if(far&&ranked.length&&!links.length)discover();
-  const rows=far?[...ranked,...links]:ranked;
+  // Con el visor grande en un teléfono quedan unos 180 px de altura.
+  // Reservar los lados para dos ramas completas y el centro para la música.
+  let branches=far?links:[];
+  if(compact&&far){
+   const end=links.indexOf(links.filter(r=>!r.kind)[2]);
+   if(end>0)branches=links.slice(0,end);
+  }
+  const rows=far?[...ranked,...branches]:ranked;
   const sun=$('orbitSun');
   sun.style.width=unit*zoom+'px';
-  const span=limit(Math.min(w,h)*.29,82,260);
-  const maxX=Math.max(1,Math.min(1.75,w/Math.max(1,h)))*span;
-  const maxY=Math.max(1,Math.min(1.55,h/Math.max(1,w)))*span;
+  const span=limit(Math.min(w,h)*.29,55,260);
+  const maxX=compact?Math.min(w*.33,240):Math.max(1,Math.min(1.75,w/Math.max(1,h)))*span;
+  const maxY=compact?h*.30:Math.max(1,Math.min(1.55,h/Math.max(1,w)))*span;
   const first=Math.min(ranked.length,8);
   const phase=-Math.PI/2+.23;
   const slots=ranked.map((row,i)=>{
@@ -221,12 +231,13 @@ const myOrbit=(()=>{
    const radius=i<first ? .85+.35*i/Math.max(1,first-1) : 1.58+.36*(Math.sqrt(i)-Math.sqrt(8));
    return {x:maxX*radius*Math.cos(angle),y:maxY*radius*Math.sin(angle)};
   });
-  const more=far?links.filter(r=>!r.kind):[];
+  const more=branches.filter(r=>!r.kind);
   const outer=Math.max(1.89,ranked.length>8?1.97+.36*(Math.sqrt(ranked.length)-Math.sqrt(8)):0);
+  const spread=compact ? .81 : .18;
   let index=0;
-  for(const row of far?links:[]){
+  for(const row of branches){
    const parent=slots[row.parent];
-   const angle=row.kind?parent.angle+(row.kind==='artists'?-.18:.18):phase+2*Math.PI*index++/more.length;
+   const angle=row.kind?parent.angle+(row.kind==='artists'?-spread:spread):(compact?0:phase)+2*Math.PI*index++/more.length;
    const radius=row.kind?outer+.77:outer;
    slots.push({x:maxX*radius*Math.cos(angle),y:maxY*radius*Math.sin(angle),angle});
   }
@@ -258,7 +269,7 @@ const myOrbit=(()=>{
     };
     planets.append(el);
    }
-   const size=limit(unit*(row.kind ? .46 : row.from ? .56 : .65-.15*Math.min(1,i/8))*zoom,small?27:32,136);
+   const size=limit(unit*(row.kind ? .46 : row.from ? .56 : .65-.15*Math.min(1,i/8))*zoom,compact&&far?21:small?27:32,136);
    el.style.width=size+'px';
    el.style.left=px+'px';el.style.top=py+'px';
    if(row.kind){
@@ -268,7 +279,7 @@ const myOrbit=(()=>{
     el.style.setProperty('--label-shift',limit(limit(side*26,-room-px-panX,room-px-panX),-26,26)+'px');
    }
    el.classList.toggle('quietLabel',!row.kind&&(size<34||i>=8&&zoom<1.1));
-   el.classList.toggle('above',y<0&&Math.abs(x)<maxX*.65);
+   el.classList.toggle('above',y<0&&(compact||Math.abs(x)<maxX*.65));
   });
   for(const el of [...planets.children])if(!desired.has(+el.dataset.point))el.remove();
   $('orbitWires').innerHTML=[.86,1.2,1.59,outer].map((r,i)=>

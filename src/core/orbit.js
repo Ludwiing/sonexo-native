@@ -1,3 +1,12 @@
+// Una colaboración puede mostrar solo el artista principal en el álbum
+// y varios nombres al reconstruir la ficha. Conservar la misma grabación.
+function orbitEntry(entries,key,track){
+ const match=r=>r.key===key||track.length===8&&r.track.length===8&&(
+  (Number.isSafeInteger(track[6])&&track[6]>0&&track[6]===r.track[6])||
+  (track[0]===r.track[0]&&track[1]===r.track[1]&&track[2]===r.track[2]));
+ return entries.find(r=>r.liked&&match(r))||entries.find(match);
+}
+
 // El perfil conserva contadores por grabación. La consulta escrita y las
 // marcas de tiempo de las reproducciones nunca se envían al servidor.
 export function applyOrbit(row,event){
@@ -11,8 +20,8 @@ export function applyOrbit(row,event){
   if(!['like','play','search'].includes(kind)||typeof key!=='string'||!key||key.length>600||
     (kind==='like'&&typeof liked!=='boolean')||!Array.isArray(track)||![2,8].includes(track.length)||
     typeof track[0]!=='string'||typeof track[1]!=='string'||JSON.stringify(track).length>1600)return false;
-  const old=entries.find(r=>r.key===key);
-  const record={key,track,liked:old?.liked||false,plays:old?.plays||0,searches:old?.searches||0};
+  const old=orbitEntry(entries,key,track);
+  const record={key:old?.key||key,track,liked:old?.liked||false,plays:old?.plays||0,searches:old?.searches||0};
   if(kind==='like')record.liked=liked;
   else if(kind==='play')record.plays++;
   else record.searches++;

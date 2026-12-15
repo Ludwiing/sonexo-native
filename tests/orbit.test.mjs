@@ -10,7 +10,7 @@ const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const env=spanishModule('SEED','matchMedia',[
  ...engineFiles.map(read),read('features/library/galaxies.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -99,4 +99,21 @@ test('Las interacciones rápidas sobreviven a una recarga sin duplicar escuchas 
  const other=await session(pending,{...profile,batchKey:'session-2',orbit:[],orbitIds:[]},requests);
  assert.deepEqual(other.orbit,[]);
  assert.equal(requests.length,1);
+});
+
+test('El artista del álbum y los créditos de una colaboración identifican el mismo corazón al volver a entrar',()=>{
+ const profile={},track=['90112233','Estrella','Luna, Mar & Río','Disco',2026,'',90112234,['pop']];
+ const original={id:randomUUID(),key:'luna|estrella',track,kind:'like',liked:true};
+ assert.ok(applyOrbit(profile,original));
+ const {v}=orbitRanking(profile.orbit)[0];
+ const key=keyOf(v),restored=galaxies.encodeTrack(v);
+ assert.notEqual(key,original.key);
+ assert.equal(env.orbitEntry(profile.orbit,key,restored).liked,true);
+ assert.ok(applyOrbit(profile,{id:randomUUID(),key,track:restored,kind:'play'}));
+ assert.equal(profile.orbit.length,1);
+ assert.equal(profile.orbit[0].plays,1);
+ assert.equal(profile.orbit[0].liked,true);
+ assert.ok(applyOrbit(profile,{id:randomUUID(),key,track:restored,kind:'like',liked:false}));
+ assert.equal(profile.orbit[0].liked,false);
+ assert.equal(profile.orbit[0].plays,1);
 });
