@@ -10,11 +10,14 @@ function planetMotion(time,index,depth,count){
  const phase=(index+1)*2.399963+depth*.83;
  const speed=.21/(1+depth*.42);
  const wave=.25+.12*Math.cos(phase);
- const swing=Math.min(.22,1/Math.max(count,1));
+ // La pendiente de la onda con rampa es como máximo hypot(.75,.37) < 1.
+ // Limitar su amplitud por la velocidad evita retrocesos en anillos lentos.
+ const swing=Math.min(speed,1/Math.max(count,1));
  // Al volver antes del arranque automático el tiempo orbital puede ser
  // negativo. Mantener el giro con signo y la entrada dentro de [0,1].
  const t=Math.min(1,Math.abs(time)/2),ease=t*t*(3-2*t);
- const turn=speed*time+swing*Math.sin(wave*time+phase)*ease;
+ // En pantalla Y crece hacia abajo. Un ángulo decreciente gira en sentido antihorario.
+ const turn=-(speed*time+swing*Math.sin(wave*time+phase)*ease);
  const radius=1+ease*(.012*Math.cos(phase+time*.19)-.016);
  return {turn,radius,ease};
 }

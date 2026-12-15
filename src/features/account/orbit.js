@@ -428,7 +428,7 @@ const myOrbit=(()=>{
   const extent=radius*Math.hypot(plane.sin,plane.ratio*plane.cos);
   const labelGap=Math.max(7,Math.round(extent+(diameter-size)/2+8));
   el.style.setProperty('--label-gap',labelGap+'px');
-  const turn=time*(.39+.04*(parent%4))+.8+parent*2.4;
+  const turn=.8+parent*2.4-time*(.39+.04*(parent%4));
   for(const [i,spot] of arm.entries()){
    const {row,local,layer}=spot;
    const opacity=local?1:Math.min(unfold,orbitReveal(zoom,1.12-layer*.12,1.02-layer*.12));
@@ -443,7 +443,7 @@ const myOrbit=(()=>{
    const trace=loopTo&&(row.key===loopTo||row.key===loopFrom);
    if(unfold){
     const mix=local?unfold:1;
-    const angle=row.best&&groups.length<=8?point.angle+.28:phase+spot.angle+time*.21+.08*Math.sin(time*.16+layer);
+    const angle=row.best&&groups.length<=8?point.angle+.28:phase+spot.angle-time*.21+.08*Math.sin(layer-time*.16);
     const distance=scene.inner+scene.step*layer+spot.jitter;
     const target=orbitProject(angle,distance,rx,ry,projection,layer+1);
     x+=(target.x-x)*mix;y+=(target.y-y)*mix;

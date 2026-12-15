@@ -388,7 +388,7 @@ test('Pausar el fragmento mantiene la órbita y no reactiva el sonido',()=>{
  orbit.reset();assert(!env.graph.planetTime);
 });
 
-test('Planetas y anillos recorren ángulos distintos sin perder el orden de los vecinos',()=>{
+test('Planetas y anillos giran en sentido antihorario sin perder el orden de los vecinos',()=>{
  const code=readFileSync(new URL('../src/features/explore3d/explore3d.js',import.meta.url),'utf8');
  const at=Function(code.split('function orbitSample')[0]+';return planetMotion')();
  for(const n of [2,4,6,16,50])for(let t=0;t<120;t+=.25){
@@ -397,8 +397,20 @@ test('Planetas y anillos recorren ángulos distintos sin perder el orden de los 
   assert(angles[0]+2*Math.PI>angles.at(-1));
  }
  assert.notEqual(at(8,1,0,6).turn,at(8,2,0,6).turn);
- assert(at(8,1,0,6).turn>1.3);
- assert(at(8,1,2,6).turn<at(8,1,0,6).turn);
+ const inner=at(8,1,0,6).turn,outer=at(8,1,2,6).turn;
+ assert(inner < -1.3);
+ assert(inner<outer&&outer<0);
+ assert(at(-8,1,0,6).turn>0);
+ // En anillos lentos la oscilación tampoco debe invertir el avance al arrancar.
+ for(const depth of [0,1,3,6,12])for(let i=0;i<6;i++){
+  const turn=t=>at(t,depth*6+i,depth,6).turn;
+  let previous=turn(0);
+  for(let j=1;j<=480;j++){
+   const next=turn(j/10);
+   assert(next<previous,`Anillo ${depth}, planeta ${i}, t=${j/10}`);
+   previous=next;
+  }
+ }
 });
 
 test('Leer, ajustar el volumen y mover el visor no afectan la espera ni la órbita',()=>{
