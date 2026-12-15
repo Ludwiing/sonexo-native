@@ -6,16 +6,16 @@ import {engineFiles} from '../build.mjs';
 
 const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 const script=[...engineFiles,'features/map/render.js','features/settings/affinity.js'].map(read).join('\n');
-function setup(){
- const view={},buttons={},visits=[],SEED=JSON.parse(read('data/catalog.json'));
- const env={SEED,matchMedia:()=>({matches:false}),$:id=>buttons[id]??={},
+function setup(mobile=false){
+ const view={},buttons={affinityDetail:{querySelector:()=>({focus(){}})}},visits=[],SEED=JSON.parse(read('data/catalog.json'));
+ const env={SEED,matchMedia:()=>({matches:false}),phoneTabs:{matches:mobile},$:id=>buttons[id]??={},
   ic:()=>'',sampleButton:()=>'',picture:()=>'',cap:s=>s,esc:s=>s,
-  go:(...args)=>visits.push(args),
-  panel:{querySelector:()=>({}),querySelectorAll:()=>view.options},
+  go:(...args)=>visits.push(args),loadArt(){},syncPlayer(){},
+  panel:{querySelector:()=>buttons.sample??={},querySelectorAll:()=>view.options},
   showPanel(title,icon,body){
    view.title=title;view.body=body;
    view.options=Array.from(body.matchAll(/data-alternative="(\d+)"[^>]*>(.*?)<\/button>/g),
-    ([,alternative,html])=>({dataset:{alternative},html,percent:+html.match(/(\d+)%/)[1]}));
+    ([,alternative,html])=>({dataset:{alternative},html,percent:+html.match(/(\d+)%/)[1],setAttribute(k,v){this[k]=v}}));
   }};
  const locale={language:'es'};
  const api=localizedModule(locale,...Object.keys(env),script+`
@@ -116,6 +116,54 @@ test('El detalle mantiene los motivos, muestra el porcentaje real y ordena las c
   });
   buttons.followBest.onclick();assert.equal(visits.at(-1)[0],best.v);
  }
+});
+
+test('En móvil se comparan varias canciones con el mismo origen sin navegar hasta pedir el mapa',()=>{
+ const {open,song,related,match,buttons,view,visits}=setup(true);
+ const root=song('MERCURIO'),[best,...choices]=related(root,20);
+ open(root,[best,...choices].map(direct));
+ const options=view.options;
+ assert.equal(options.length,5);
+ assert.match(view.body,/Ver en el mapa/);
+ for(const i of [4,1,3]){
+  buttons.details={scrollTop:280};
+  options[i].onclick();
+  const {v,percent,criteria}=match(root,choices[i].v,true);
+  assert.equal(view.options,options);
+  assert.equal(buttons.details.scrollTop,0);
+  assert.equal(buttons.panelTitle.innerHTML,'Afinidad');
+  assert.equal(buttons.sample.sampleItem,v);
+  assert.deepEqual(options.filter(o=>o['aria-pressed']==='true'),[options[i]]);
+  const html=buttons.affinityDetail.innerHTML;
+  assert(html.includes(v.title)&&html.includes(v.artist)&&html.includes(percent+'% de afinidad'));
+  if(criteria.length)assert(html.includes(criteria.length+' criterio'));
+  assert.doesNotMatch(html,/estrella de contorno/);
+ }
+ buttons.returnBest.onclick();
+ assert.equal(buttons.panelTitle.innerHTML,'Mayor afinidad');
+ assert.equal(buttons.sample.sampleItem,best.v);
+ assert.match(buttons.affinityDetail.innerHTML,/estrella de contorno/);
+ assert(options.every(o=>o['aria-pressed']==='false'));
+ options[1].onclick();
+ assert.equal(visits.length,0);
+ buttons.followBest.onclick();
+ assert.equal(visits.length,1);
+ assert.equal(visits[0][0],choices[1].v);
+ assert.equal(visits[0][4],root);
+});
+
+test('La ficha móvil respeta el porcentaje acústico y los motivos propios de cada sugerencia',()=>{
+ const {open,song,related,buttons,locale,view,visits}=setup(true);
+ const root=song('Yellow'),[a,b]=related(root);
+ locale.language='en';
+ open(root,[{...a,seedBpm:120,score:.872,reasons:['135 BPM']},
+  {...b,seedBpm:120,score:.756,reasons:['116 BPM'],criteria:[]}].map(direct),{mode:'sound'});
+ view.options[0].onclick();
+ assert.match(buttons.affinityDetail.innerHTML,/76% acoustic affinity/);
+ assert.match(buttons.affinityDetail.innerHTML,/116 BPM/);
+ assert.doesNotMatch(buttons.affinityDetail.innerHTML,/135 BPM|shared criteri/);
+ assert.equal(buttons.sample.sampleItem,b.v);
+ assert.equal(visits.length,0);
 });
 
 test('Affinity Loop completa desde el catálogo sin origen, escuchadas, fallidas ni versiones repetidas',()=>{

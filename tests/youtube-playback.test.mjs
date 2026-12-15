@@ -7,7 +7,7 @@ import {videoIdentity,catalogVideos,catalogVideoInfo} from '../src/data/youtube.
 
 const source=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const {clean,item,albums}=Function('SEED',source('core/catalog.js')+'\nreturn {clean,item,albums}')(JSON.parse(source('data/catalog.json')));
-const scripts=source('features/player/floating-video.js')+'\n'+source('features/player/picture-in-picture.js')+'\n'+source('services/youtube-playback.js');
+const scripts=source('shared/panel.js')+'\n'+source('features/player/floating-video.js')+'\n'+source('features/player/picture-in-picture.js')+'\n'+source('services/youtube-playback.js');
 const track=item(albums.find(a=>a.artist==='Coldplay'&&a.title==='Parachutes'),'Yellow');
 const other={artist:'José & Luz',title:'Otra',t:'Otra',a:{ids:{otra:'f5aec138-4f54-41cb-b10e-8e2b2ff55c72'}}};
 const video='yKNxeF4KMsY',custom='Test_id-123';
@@ -32,7 +32,7 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
  const $=id=>nodes[id]??={hidden:true,setAttribute(k,v){this[k]=String(v)},style:{removeProperty(key){delete this[key]}},
   offsetWidth:202,offsetHeight:240,classList:{toggle(k,v){this[k]=v},add(k){this[k]=true},remove(k){this[k]=false}},focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
  const document={
-  hidden:false,addEventListener:(type,fn)=>listeners[type]=fn,
+  hidden:false,addEventListener:(type,fn)=>listeners[type]=fn,querySelector:()=>({}),
   createElement:tag=>({tag,remove(){this.removed=true}}),head:{append:tag=>scriptsAdded.push(tag)}
  };
  class Player{
@@ -46,7 +46,8 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   state(data){this.events.onStateChange({data,target:this})}
   ready(){this.events.onReady({target:this})}
  }
- const window={YT:{Player},innerHeight:844,addEventListener(){},removeEventListener(){}},overlay={hidden:true};
+ const window={YT:{Player},innerHeight:844,addEventListener(){},removeEventListener(){}};
+ const overlay=Object.assign($('backdrop'),{addEventListener(){},querySelector:()=>null});
  if(mobile){
   window.innerWidth=390;
   window.matchMedia=()=>({matches:false});
@@ -54,13 +55,14 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
  const callbacks=Object.fromEntries(['ready','playing','pause','progress','ended','error'].map(name=>[name,(...args)=>events.push([name,...args])]));
  const timers=new Set(),schedule=fn=>{timers.add(fn);return fn},clear=fn=>timers.delete(fn);
  const env={
-  $,clean,ic:key=>key,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,overlay,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  $,clean,ic:key=>key,getComputedStyle:()=>({getPropertyValue:()=>0}),window,document,videoIdentity,catalogVideos,catalogVideoInfo,services:{youtubeSearch},location:{origin:'https://sonexo.app'},
+  app:{},cancelClick(){},resumeLanguage(){},
   limit:(n,min,max)=>Math.max(min,Math.min(n,max)),read:(k,fallback)=>store.get(k)??fallback,save:(k,v)=>store.set(k,v),
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
  };
- const {api,youtubeId}=spanishModule(...Object.keys(env),scripts+'\nreturn {api:youtubePlayback,youtubeId}')(...Object.values(env));
- return {api,youtubeId,$,window,document,listeners,overlay,players,events,callbacks,requests,timers,scriptsAdded};
+ const {api,youtubeId,dismiss}=spanishModule(...Object.keys(env),scripts+'\nconst streaming=youtubePlayback;return {api:youtubePlayback,youtubeId,dismiss}')(...Object.values(env));
+ return {api,youtubeId,$,window,document,listeners,overlay,dismiss,players,events,callbacks,requests,timers,scriptsAdded};
 }
 
 test('YouTube acepta enlaces HTTPS propios y rechaza hosts falsos, credenciales e identificadores inválidos',()=>{
@@ -467,6 +469,23 @@ test('El visor se libera al abandonar el relevo y se sustituye si el SDK no acep
   assert.equal($('youtubeDock').hidden,abandon);
   api.stop();assert.equal(timers.size,0);
  }
+});
+
+test('Afinidad móvil permite iniciar el video con la ficha abierta y lo devuelve al reproductor al cerrar',async()=>{
+ const {api,callbacks,players,$,overlay,dismiss}=setup({mobile:true});
+ overlay.hidden=false;
+ overlay.querySelector=selector=>selector==='[data-panel-video]'?$('affinityDetail'):null;
+ await api.play(track,callbacks);
+ assert.equal(overlay.hidden,false);
+ assert.equal(players.length,1);
+ assert.equal($('panel')['aria-modal'],'false');
+ assert.equal($('youtubeDock').classList.inPlayer,false);
+ players[0].ready();players[0].state(1);
+ dismiss();
+ assert.equal(overlay.hidden,true);
+ assert.equal($('youtubeDock').classList.inPlayer,true);
+ assert.deepEqual(players[0].calls,['play']);
+ api.stop();
 });
 
 for(const mobile of [false,true])test('Cerrar un panel reanuda el inicio pendiente en '+(mobile?'móvil':'escritorio'),async()=>{

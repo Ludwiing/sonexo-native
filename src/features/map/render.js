@@ -29,6 +29,9 @@ function lightPath(i){
   wire.querySelector('.route').classList.toggle('lit',selected);
  }
 }
+function affinityPercentLabel(percent,acoustic){
+ return percent+(acoustic?tr('% de afinidad acústica','% acoustic affinity'):tr('% de afinidad','% affinity'));
+}
 // Cada enlace compara sus dos extremos. La ficha también puede mostrar
 // la afinidad de una recomendación indirecta con el centro del mapa.
 function branchDetails(net,i){
@@ -40,7 +43,7 @@ function branchDetails(net,i){
  // ListenBrainz puede devolver solo un orden, usar el comparador local.
  const percent=p.number?null:acoustic?Math.round(100*p.score):match(source,v,true).percent;
  const affinity=p.number?tr('Pista ','Track ')+p.number:percent===null?tr('Sin datos de afinidad','No affinity data'):
-  percent+(acoustic?tr('% de afinidad acústica','% acoustic affinity'):tr('% de afinidad','% affinity'));
+  affinityPercentLabel(percent,acoustic);
  const count=p.criteria?.length;
  const reasons=count?[count===1?tr('1 criterio en común','1 shared criterion'):count+tr(' criterios en común',' shared criteria')]:
   p.reasons.slice(0,p.parent>=0?1:2).map(musicTerm).map(cap);

@@ -166,7 +166,8 @@ function topMatch(){
    const percent=acoustic?Math.round(100*row.score):candidate.percent;
    if(candidate.linked===false||!Number.isFinite(percent)||!(candidate.score>0&&candidate.score<=best))continue;
    excluded.add(key);
-   alternatives.push({v:t,percent,score:candidate.score});
+   const {score,criteria,reasons,catalogOnly}=candidate;
+   alternatives.push({v:t,percent,score,criteria,reasons,catalogOnly});
   }
  }
  const group=(mode==='genres'||mode==='artists')&&trail[at]?.selection?.group;
@@ -186,28 +187,51 @@ function topMatch(){
  const basis=graph.guided?tr('entre las canciones nuevas disponibles para Affinity Loop','among new songs available for Affinity Loop')
   :p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
   :tr('entre las conexiones directas','among direct connections');
- const metadata=p.catalogOnly?'<p>'+tr('Estimación basada en el estilo y el género de dos lanzamientos del catálogo.','Estimate based on the style and genre of two catalog releases.')+'</p>':'';
- const criteria=p.criteria||[];
- const matches=criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
- const count=criteria.length===1?tr('1 criterio en común','1 shared criterion'):
-  criteria.length+tr(' criterios en común',' shared criteria');
- const limited=relative?'<p>'+tr('Es la mejor conexión disponible con tus ajustes. La estrella de contorno indica que faltan coincidencias para destacarla con una estrella llena.',
-  'This is the closest available match with your settings. The outlined star means there is not enough supporting evidence for a solid star.')+'</p>':'';
- const why=p.reasons.map(musicTerm).map(cap).map(x=>'<span>'+esc(x)+'</span>').join('');
+ const title=graph.guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
+ function detail(row){
+  const {v,criteria=[],reasons=[]}=row;
+  const percent=row===p?affinity:affinityPercentLabel(row.percent,acoustic);
+  const metadata=row.catalogOnly?'<p>'+tr('Estimación basada en el estilo y el género de dos lanzamientos del catálogo.','Estimate based on the style and genre of two catalog releases.')+'</p>':'';
+  const matches=criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
+  const count=criteria.length===1?tr('1 criterio en común','1 shared criterion'):
+   criteria.length+tr(' criterios en común',' shared criteria');
+  const limited=row===p&&relative?'<p>'+tr('Es la mejor conexión disponible con tus ajustes. La estrella de contorno indica que faltan coincidencias para destacarla con una estrella llena.',
+   'This is the closest available match with your settings. The outlined star means there is not enough supporting evidence for a solid star.')+'</p>':'';
+  const why=reasons.map(musicTerm).map(cap).map(x=>'<span>'+esc(x)+'</span>').join('');
+  const action=phoneTabs?.matches?tr('Ver en el mapa','View on map'):v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album');
+  return '<div class="hero">'+picture(v.a)+'<div><h3 tabindex="-1">'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(percent)+'</strong></div></div>'+
+   limited+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
+   '<button class="primary" id="followBest">'+ic('map')+action+'</button></div>'+metadata+
+   (row===p?'':'<button class="smallLink" id="returnBest">'+tr('Volver a la mayor afinidad','Back to best match')+'</button>');
+ }
  const body='<div class="instructions affinity"><p>'+origin+'</p><h3>'+esc(from.title)+'</h3><p>'+esc(from.artist)+'</p>'+
-  '<div class="hero">'+picture(v.a)+'<div><h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(affinity)+'</strong></div></div>'+
-  limited+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
-  '<button class="primary" id="followBest">'+ic('map')+(v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album'))+'</button></div>'+
-  metadata+more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
+  '<div id="affinityDetail" data-panel-video>'+detail(p)+'</div>'+more+'<p>'+tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
   tr('. Las líneas más gruesas y luminosas indican mayor afinidad.','. Thicker, brighter lines indicate closer matches.')+'</p>'+
   '<button class="smallLink" id="changeWeights">'+tr('Ajustar afinidad','Adjust affinity')+'</button></div>';
- showPanel(graph.guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match'),'star',body);
- if(v.t)panel.querySelector('.sample').sampleItem=v;
+ showPanel(title,'star',body);
  const explore=t=>go(t,true,null,false,!!from.t===!!t.t?from:null);
- $('followBest').onclick=()=>explore(v);
- panel.querySelectorAll('[data-alternative]').forEach(el=>{
-  const target=next[+el.dataset.alternative].v;
-  el.onclick=()=>explore(target);
+ function bindActions(row){
+  if(row.v.t)panel.querySelector('.sample').sampleItem=row.v;
+  $('followBest').onclick=()=>explore(row.v);
+  if(row!==p)$('returnBest').onclick=()=>select(p);
+ }
+ // Conservar el origen y la lista al comparar. Solo «Ver en el mapa» navega.
+ const options=panel.querySelectorAll('[data-alternative]');
+ function select(row){
+  const box=$('affinityDetail');
+  $('panelTitle').innerHTML=ic('star')+esc(row===p?title:tr('Afinidad','Affinity'));
+  box.innerHTML=detail(row);
+  options.forEach(el=>el.setAttribute('aria-pressed',String(next[+el.dataset.alternative]===row)));
+  bindActions(row);
+  loadArt(box);syncPlayer();
+  $('details').scrollTop=0;
+  box.querySelector('h3').focus({preventScroll:true});
+ }
+ bindActions(p);
+ options.forEach(el=>{
+  const row=next[+el.dataset.alternative];
+  if(phoneTabs?.matches)el.setAttribute('aria-pressed','false');
+  el.onclick=()=>phoneTabs?.matches?select(row):explore(row.v);
  });
  $('changeWeights').onclick=settings;
 }

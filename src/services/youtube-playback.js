@@ -544,6 +544,9 @@ const youtubePlayback=(()=>{
     $('youtubeFrame').replaceChildren(frame);
    }
    floatingVideo.show();
+   // Una ficha que permite escuchar sin salir necesita el visor visible
+   // también cuando la reproducción se inicia después de abrir el panel.
+   if(!overlay.hidden&&floatingVideo.inPlayer&&overlay.querySelector('[data-panel-video]'))syncPanelVideo();
    run.second=null;
    $('videoClock').textContent=Math.floor(start/60)+':'+String(start%60).padStart(2,'0');
    $('youtubeOpen').textContent='YouTube ↗';

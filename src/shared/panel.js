@@ -13,13 +13,16 @@ function dismiss(){
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
  resumeLanguage();
 }
-function showPanel(title,icon,body,preserve=false){
+function syncPanelVideo(){
  // El minirreproductor flota por encima de los paneles y sigue visible.
  if(streaming===youtubePlayback&&(!youtubePlayback.floating||floatingVideo.inPlayer)&&!$('youtubeDock').hidden){
   restoreVideo=floatingVideo.inPlayer;
   floatingVideo.set(true,true);
  }
  panel.setAttribute('aria-modal',String(!youtubePlayback.floating));
+}
+function showPanel(title,icon,body,preserve=false){
+ syncPanelVideo();
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;
