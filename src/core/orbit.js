@@ -148,9 +148,12 @@ function orbitDiscover(kind,groups,cap=8){
 
 // Proyectar los centros, no las imágenes. Las portadas siempre miran a la
 // cámara y cada línea termina en el centro ya proyectado de su portada.
-function orbitProject(angle,radius,rx,ry,yaw,pitch){
- const a=angle+yaw,x=Math.cos(a),y=Math.sin(a),z=.12*Math.sin(2*angle+.52);
- const depth=y*Math.sin(pitch)+z*Math.cos(pitch);
- const gain=1/(1-.14*depth);
- return {angle:a,x:x*rx*radius*gain,y:(y*Math.cos(pitch)-z*Math.sin(pitch))*ry*radius*gain,depth,gain};
+function orbitProject(angle,radius,rx,ry,camera,depth=0){
+ if(camera.onDisk){
+  const orbit=orbitSample(angle,depth);
+  const q=camera.onDisk(orbit,rx*radius,ry*radius);
+  return {x:q.x,y:q.y,depth:q.z,gain:(1+.31*q.z)*(1-.28*camera.edge),orbit,rx:rx*radius,ry:ry*radius,offset:0};
+ }
+ const [a,b,c,d]=camera,x=Math.cos(angle)*rx*radius,y=Math.sin(angle)*ry*radius;
+ return {x:a*x+c*y,y:b*x+d*y,depth:0,gain:1};
 }

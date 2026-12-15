@@ -266,6 +266,16 @@
   @keyframes saveBubbleIn { from { opacity: 0; transform: scale(.92) } }
 }
 
+/* Conservar el espacio de los controles para que la portada no salte.
+   El foco de teclado mantiene la fila visible aunque el ratón esté quieto. */
+body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-actions:not(:has(:focus-visible)) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .2s ease, visibility 0s .2s;
+  & > * { pointer-events: none }
+}
+
 #playerTools #sourcePicker { display: none }
 @media (max-width:680px), (max-height:500px) {
   /* Mantener las acciones de otra canción cuando el oyente explora el mapa. */

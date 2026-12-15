@@ -204,7 +204,7 @@ const motion=(()=>{
   }
  }
  function scheduleLights(){
-  if(!paced||!pulses.length||asleep()||orbiting){
+  if(!paced||!pulses.length||asleep()||orbiting||stage.inert){
    if(timer)clearTimeout(timer);
    if(frame)cancelAnimationFrame(frame);
    timer=frame=0;
@@ -379,7 +379,9 @@ const motion=(()=>{
    loopMotion.project();
   },
   setOrbit(on){
-   if(on===orbiting)return;
+   // Al entrar o salir de Mi Órbita cambia el escenario visible, incluso
+   // cuando el reloj automático todavía está esperando el primer gesto.
+   if(on===orbiting)return scheduleLights();
    orbiting=on;
    if(!on)surface?.clear();
    app.classList.toggle('orbitMoving',on);

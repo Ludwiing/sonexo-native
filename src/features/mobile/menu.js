@@ -193,7 +193,7 @@ $('mobileMore').onclick=()=>{
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
   ]),
   ...group(tr('Vista','View'),[
-   ...camera,...(!orbit?[['tune','tune'],['in','plus'],['out','minus']]:[]),
+   ...camera,...(!orbit?[['tune','tune']]:[]),['in','plus'],['out','minus'],
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
   ...group(tr('Ajustes','Settings'),[['help','help',$('help').title]])

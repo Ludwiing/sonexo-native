@@ -37,7 +37,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
   palettes:[],loopMotion:{visibility:record('loop'),project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
  const motion=Function(...Object.keys(env),source+';return motion')(...Object.values(env));
  motion.refresh();
- return {motion,app,lights,document,window,changes,reduced,connection,data,background:app.first,plane,graph,
+ return {motion,app,lights,document,window,changes,reduced,connection,data,background:app.first,plane,stage,graph,
   created:()=>created,canvases:()=>canvases,element};
 }
 
@@ -186,6 +186,12 @@ test('Los haces móviles conservan fase y rutas distintas con un solo temporizad
  assert.equal(+lights[0].dataset.routeIndex,f.graph.leader);
  assert.equal(new Set(lights.map(el=>el.dataset.routeIndex)).size,lights.length);
  assert(!timer&&!frame);
+ f.motion.setOrbit(false);
+ // Mi Órbita también puede abrirse y cerrarse antes del giro automático.
+ f.stage.inert=true;
+ f.motion.setOrbit(false);
+ assert(!timer&&!frame);
+ f.stage.inert=false;
  f.motion.setOrbit(false);
  const frozen=positions(),cb=timer;timer=null;cb();
  assert(frame);

@@ -105,7 +105,9 @@ El sol amarillo te representa. Las canciones con mayor puntuación ocupan las pr
 
 Usa las pestañas para ver solo álbumes, canciones, géneros o artistas. Al alejarte o pulsar **Descubrir** aparecen sugerencias del mismo tipo. En **Canciones**, las sugerencias giran como pequeñas lunas alrededor de las canciones que marcaste con Me gusta. Al pasar el puntero sobre una luna, su grupo se detiene y aparece un corazón. Púlsalo para añadir la canción a tu órbita o toca la portada para ver su ficha y descubrir con cuál se relaciona.
 
-Puedes desplazar, girar e inclinar la vista, cambiar el zoom o tocar el sol para centrarlo. Cambiar de pestaña conserva la cola. Un álbum guardado aparece en Álbumes sin incorporar automáticamente todas sus canciones.
+Mi Órbita usa los mismos gestos y controles de cámara que los demás mapas. En el teléfono, abre **Más → Vista** para cambiar entre 2D y 3D, girar, acercar o centrar el mapa. También puedes tocar el sol para centrarlo. Tras cinco segundos de inactividad, las portadas empiezan a girar suavemente si tienes activado el movimiento. Al salir vuelves al encuadre del mapa anterior.
+
+La barra de Mi Órbita reúne la reproducción, la ruta afín, la lista y los guardados. Cambiar de pestaña conserva la cola. Un álbum guardado aparece en Álbumes sin incorporar automáticamente todas sus canciones.
 
 La [puntuación personal](src/core/orbit.js) suma 6 puntos por Me gusta o 3 si solo guardaste la canción, dos veces el logaritmo en base 2 de uno más el número de escuchas y el logaritmo en base 2 de uno más el número de búsquedas. En **Mi perfil → Actividad de Mi Órbita** puedes borrar los recuentos sin perder tus Me gusta.
 

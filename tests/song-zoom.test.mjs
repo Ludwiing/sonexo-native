@@ -35,17 +35,42 @@ function camera(space,lightweight=false){
   previousNode:()=>null,weights:{},cancelClick(){},closeSearch(){},dismiss(){},pack:v=>v,save(){},
   keepOrigin:(v,list)=>list,related:()=>[],motion:{enabled:false,lightweight,move(){}},explorer3d:{enabled:space,render(){},reset(){}},
   levelFor:s=>Math.log(s)/Math.log(.73),layerScale:(a,b)=>.73**(b-a),retained:6,limit:(x,l,h)=>Math.min(h,Math.max(l,x)),
-  tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[]};
+  tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[],myOrbit:{active:false}};
  return Function(...Object.keys(env),[read('viewport'),read('navigation'),read('history'),`
  function draw(_,depth,stored){
   graph=stored||{root:cur,w:app.clientWidth,h:app.clientHeight,center:{y:320},mounted:new Map()};graph.centerEl={classList:picked};
   visibleDepth=Math.max(0,Math.floor(level+.56));setTransform();
  }
  go(root);
- return {picked,flight,orbitZoom,travel,finish:(track=root)=>finishOrbitZoom(track),set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
+ return {picked,flight,orbitZoom,travel,myOrbit,zoomStep,syncMapZoom,badge:$('zoomVal'),zoomIn:$('in'),
+  finish:(track=root)=>finishOrbitZoom(track),set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
   home(){go(root,true,null,false,null,true)},back:()=>navigate(-1),state:()=>({level,zoom,tx,ty,id:cur.id,caption:$('zoomVal').textContent})};
  `].join('\n'))(...Object.values(env));
 }
+test('Los botones de zoom usan niveles al alejarse y pasos de 15 puntos al acercarse',()=>{
+ const c=camera(true);
+ c.set(1.5);
+ for(const [direction,caption] of [[1,'73%'],[1,'100%'],[1,'115%'],[-1,'100%'],[-1,'73%'],[-1,'53%']]){
+  c.zoomStep(direction);
+  assert.equal(c.badge.textContent,caption);
+ }
+});
+test('Mi Órbita conserva los controles compartidos hasta que vuelve el mapa',()=>{
+ for(const space of [false,true]){
+  const c=camera(space);
+  c.myOrbit.active=true;
+  Object.assign(c.badge,{textContent:'60%',title:'Centrar'});
+  c.set(-10);
+  assert.equal(c.badge.textContent,'60%');
+  assert.equal(c.badge.title,'Centrar');
+  assert.equal(c.zoomIn.disabled,false);
+  c.myOrbit.active=false;
+  c.syncMapZoom();
+  assert.equal(c.badge.textContent,space?'400%':'240%');
+  assert.equal(c.badge.title,'Restablecer zoom');
+  assert.equal(c.zoomIn.disabled,true);
+ }
+});
 test('Al cambiar la canción mantiene el zoom exacto en 2D y 3D, centra el nuevo foco y conserva el historial',()=>{
  for(const space of [false,true])for(const scale of [space?-4:-2.27,0,.88,2.3,8.1]){
   const c=camera(space);c.set(scale);const before=c.state();

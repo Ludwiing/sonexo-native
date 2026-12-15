@@ -1,11 +1,31 @@
-// Un reloj por mapa. El gesto toma el control en el ángulo
+// Una fase común para el mapa y Mi Órbita. Cada vista conserva su cámara.
+const orbitPhase=time=>(time*2*Math.PI/120)%(8*Math.PI);
+function orbitWaves(phase,before){
+ const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
+ return [.12*wave(1),.10*wave(.75),.07*wave(1.25)];
+}
+function flatOrbitMatrix(w,h,phase){
+ const amplitude=Math.min(.055,.08*w/h,.08*h/w);
+ const turn=amplitude*Math.sin(phase),skew=.38*amplitude*Math.sin(phase*1.25);
+ const tilt=1-.035*Math.sin(.75*phase);
+ return [Math.cos(turn),(Math.sin(turn)+skew)*tilt,-Math.sin(turn)+skew,Math.cos(turn)*tilt];
+}
+
+// Un único reloj. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
- const delay=5000,period=120000,speed=.36,trace=$('trace');
+ const delay=5000,speed=.36,trace=$('trace');
+ let personal=null;
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  const intervals=[1000/30,50,1000/15,1000/12];
  let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
+ let idlePlayback=false;
+ function setIdlePlayback(on){
+  if(on===idlePlayback)return;
+  idlePlayback=on;
+  app.classList.toggle('idlePlayback',on);
+ }
  function simplify(on){
   if(on===lite)return;
   lite=on;
@@ -19,7 +39,7 @@ const idleOrbit=(()=>{
   seekFrame=0;pendingSeek=null;
  }
  function seek(fraction){
-  if(!Number.isFinite(fraction)||!currentSample?.t||currentSample.id!==graph?.root?.id||
+  if(personal||!Number.isFinite(fraction)||!currentSample?.t||currentSample.id!==graph?.root?.id||
      graph.disc||graph.atlas||!eligible())return;
   // El reproductor llama antes de enviar el salto al servicio. Tomar una
   // sola referencia por pista respeta el giro heredado y la espera inicial.
@@ -45,11 +65,12 @@ const idleOrbit=(()=>{
   orbitZoom(0,expansion(target.fraction,1),target.fraction>=.5,duration,true);
  }
  function playingHere(){
+  if(personal)return personal.playing;
   if(!currentSample?.t||currentSample.id!==graph?.root?.id)return false;
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return (typeof myOrbit==='undefined'||!myOrbit.active)&&graph?.root&&graph.records.length&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
+  return (personal?personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
    overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
@@ -59,6 +80,7 @@ const idleOrbit=(()=>{
   if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
   frame=wake=timer=playDue=0;
+  setIdlePlayback(false);
   motion.setOrbit?.(false);
   simplify(false);
  }
@@ -77,17 +99,14 @@ const idleOrbit=(()=>{
   return .5-.5*Math.cos(2*Math.PI*progress);
  }
  function pace(playing){
-  const bpm=graph.tempo||(playing&&currentSample.bpm);
+  const bpm=personal?(playing&&currentSample?.bpm):graph.tempo||(playing&&currentSample.bpm);
   // Las canciones rápidas solo aceleran ligeramente las órbitas.
   return Number.isFinite(bpm)&&bpm>0?Math.max(.90,Math.min(1.1,(bpm/108)**.23)):1;
  }
  function tiltMap(){
   // La misma proyección en el SVG y en las portadas da velocidades
   // angulares distintas según la posición, sin separar los enlaces.
-  const amplitude=Math.min(.055,.08*graph.w/graph.h,.08*graph.h/graph.w);
-  const turn=amplitude*Math.sin(phase),skew=.38*amplitude*Math.sin(phase*1.25);
-  const tilt=1-.035*Math.sin(.75*phase);
-  const a=Math.cos(turn),b=(Math.sin(turn)+skew)*tilt,c=-Math.sin(turn)+skew,d=a*tilt;
+  const [a,b,c,d]=flatOrbitMatrix(graph.w,graph.h,phase);
   const det=a*d-b*c;
   const matrix=(...values)=>'matrix('+values.map(n=>n.toFixed(7)).join(',')+',0,0)';
   plane.style.setProperty('--orbit-matrix',matrix(a,b,c,d));
@@ -99,10 +118,9 @@ const idleOrbit=(()=>{
  function rotateTo(time){
   const before=phase,seconds=time-(graph.planetTime||0);
   graph.planetTime=time;
-  phase=(time*1000*2*Math.PI/period)%(8*Math.PI);
+  phase=orbitPhase(time);
   if(space){
-   const wave=rate=>Math.sin(rate*phase)-Math.sin(rate*before);
-   explorer3d.drift(.12*wave(1),.10*wave(.75),.07*wave(1.25),false,seconds);
+   explorer3d.drift(...orbitWaves(phase,before),false,seconds);
   }else{
    if(time===0)explorer3d.clearFlat?.();
    tiltMap();
@@ -116,12 +134,14 @@ const idleOrbit=(()=>{
   // Al despertar, el sello de rAF puede ser el del refresco anterior.
   // Leer el reloj actual evita pedir otro fotograma para la misma posición.
   now=performance.now();
+  const playing=playingHere();
+  setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
   // El video y la órbita comparten el presupuesto del compositor.
   // Mantener el reloj musical y la velocidad aun si hay más anillos.
-  const resting=now-started>15000&&!playingHere();
+  const resting=now-started>15000&&!playing;
   const video=typeof youtubePlayback!=='undefined'&&streaming===youtubePlayback&&streamPlaying;
-  const rings=graph.mounted.size;
-  const large=graph.w*graph.h>1600000;
+  const rings=personal?Math.ceil(personal.count/24):graph.mounted.size;
+  const large=(personal?personal.area:graph.w*graph.h)>1600000;
   // Un vídeo en una pantalla grande compite con millones de píxeles de
   // la galaxia. Esta cadencia solo afecta al giro, nunca a los gestos.
   const minimum=video&&large?3:
@@ -143,21 +163,24 @@ const idleOrbit=(()=>{
   if(now-last+credit>=interval-(mobile?3:1)){
    const begin=performance.now();
    // Medir la portada antes de escribir la siguiente proyección.
-   if(!trace.hidden)graph.followTrace?.();
+   if(!personal&&!trace.hidden)graph.followTrace?.();
    // Compensar el redondeo al refresco de la pantalla. Nunca acumular
    // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
    credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
-   const elapsed=Math.max(0,now-last),playing=playingHere();
+   const elapsed=Math.max(0,now-last);
    last=now;
-   const dragging=typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
+   const dragging=!personal&&typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
    if(!pendingSeek&&!dragging){
     const ramp=Math.max(0,Math.min(1,(now-started)/2400));
     const delta=Math.min(elapsed,150)*ramp*ramp*(3-2*ramp)*pace(playing)*speed;
-    rotateTo((graph.planetTime||0)+delta/1000);
+    if(personal)personal.advance(delta/1000);
+    else rotateTo((graph.planetTime||0)+delta/1000);
    }
    // Conservar el orden de las pistas y la jerarquía de los árboles.
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
-   if(graph.disc||graph.atlas){
+   if(personal){
+    personal.draw();
+   }else if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
    }else if(pendingSeek){
     drawSeek();
@@ -169,7 +192,7 @@ const idleOrbit=(()=>{
     const amount=expansion(seconds,duration);
     orbitZoom(elapsed,amount,seconds>=duration/2,duration);
    }
-   motion.advanceLights?.(now);
+   if(!personal)motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }
   // Dormir entre dibujos también en escritorio y pantallas de alta frecuencia.
@@ -192,7 +215,7 @@ const idleOrbit=(()=>{
   if(now<due){timer=setTimeout(start,due-now);return}
   // Una portada puede pasar bajo un puntero inmóvil al minimizar el video.
   // Solo los gestos reales reinician el plazo, nunca ese cambio de hover.
-  if(!trace.hidden&&!graph.followTrace){
+  if(!personal&&!trace.hidden&&!graph.followTrace){
    trace.hidden=true;
    for(const node of app.querySelectorAll('.node.on'))node.classList.remove('on');
    lightPath(-1);
@@ -201,8 +224,13 @@ const idleOrbit=(()=>{
   motion.setOrbit?.(true);
   frame=requestAnimationFrame(tick);
  }
+ function setPersonal(view){
+  stop();
+  personal=view;
+  sync();
+ }
  function sync(){
-  if(root!==graph?.root||space!==explorer3d.enabled){
+  if(!personal&&(root!==graph?.root||space!==explorer3d.enabled)){
    // Conservar el reloj, la velocidad y la inclinación entre canciones.
    rotationClock=null;
    if(graph?.carryOrbit&&space===explorer3d.enabled)cancelSeek();
@@ -210,8 +238,11 @@ const idleOrbit=(()=>{
    root=graph?.root;space=explorer3d.enabled;
   }
   if(!eligible()){stop();return}
-  if(frame||wake)return;
   const playing=playingHere();
+  if(frame||wake){
+   if(!playing)setIdlePlayback(false);
+   return;
+  }
   if(!playing)playDue=0;
   else if(!playDue)playDue=performance.now()+delay;
   if(!timer&&(!held.size||playing)){
@@ -225,17 +256,19 @@ const idleOrbit=(()=>{
   idleDue=performance.now()+delay;
   if(playDue)playDue=idleDue;
  }
- // Solo un gesto de cámara detiene una órbita que ya está en marcha.
+ // El audio puede iniciar la órbita antes de que el puntero se detenga.
+ // Recuperar las acciones al instante sin interrumpir el giro.
  function input(){
-  if(timer)idleDue=performance.now()+delay;
+  if(timer||frame||wake)idleDue=performance.now()+delay;
+  setIdlePlayback(false);
  }
  const capture={capture:true,passive:true};
- window.addEventListener('pointerdown',e=>held.add(e.pointerId),capture);
+ window.addEventListener('pointerdown',e=>{held.add(e.pointerId);input()},capture);
  function release(e){
   if(e.type==='blur')held.clear();
   else held.delete(e.pointerId);
-  if(held.size||frame||wake)return;
-  if(timer)input();
+  if(held.size)return;
+  if(timer||frame||wake)input();
   else sync();
  }
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
@@ -251,11 +284,11 @@ const idleOrbit=(()=>{
  function visibility(hidden){
   if(hidden){
    held.clear();
-   resumeRoot=frame||wake?root:null;
+   resumeRoot=frame||wake?personal||root:null;
    stop();
    return;
   }
-  const continuing=resumeRoot&&resumeRoot===graph?.root&&space===explorer3d.enabled;
+  const continuing=resumeRoot&&(personal?resumeRoot===personal:resumeRoot===graph?.root&&space===explorer3d.enabled);
   resumeRoot=null;
   if(continuing&&eligible()&&!held.size){
    stop();
@@ -270,5 +303,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,visibility,seek,cancelSeek,get moving(){return !!(frame||wake)}};
+ return {sync,reset,activity,visibility,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
 })();

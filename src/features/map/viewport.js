@@ -83,6 +83,10 @@ function setTransform(continuous=false,automatic=false){
  if((!quickMap||explorer3d.enabled)&&motion.enabled)motion.move(tx,ty);
  if(graph){showBranches(continuous,automatic);explorer3d.render(automatic)}
  if(!automatic||lastWireZoom==null||Math.abs(lastWireZoom-zoom)>=.005)syncWireZoom();
+ syncMapZoom();
+}
+function syncMapZoom(){
+ if(typeof myOrbit!=='undefined'&&myOrbit.active)return;
  const badge=$('zoomVal');
  // El redondeo normal anunciaría el 100 % varios segundos antes del relevo.
  const percent=graph?.orbitLens?.returning&&zoom<1?Math.min(99,Math.round(zoom*100)):Math.round(zoom*100);
@@ -180,10 +184,13 @@ function travel(next,x=0,y=0,continuous=false){
 function magnifyBy(factor,x,y){
  if(factor>0)travel(level+limit(levelFor(factor),-2,2),x,y,true);
 }
+function zoomStepLevel(direction,level,zoom){
+ if(direction>0)return level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15);
+ return level<0?Math.min(0,levelFor(Math.max(1,zoom-.15))):Math.floor(level+.001)+1;
+}
 function zoomStep(direction){
  if(typeof idleOrbit!=='undefined')idleOrbit.activity();
- if(direction>0)travel(level>0?Math.max(0,Math.ceil(level-.001)-1):levelFor(zoom+.15));
- else travel(level<0?Math.min(0,levelFor(Math.max(1,zoom-.15))):Math.floor(level+.001)+1);
+ travel(zoomStepLevel(direction,level,zoom));
 }
 function fit(){
  cancelClick();

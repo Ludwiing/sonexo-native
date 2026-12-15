@@ -21,7 +21,7 @@ test('El mapa queda libre de la segunda barra y conserva un solo control por acc
  assert.match(read('main.js'),/ev\.key==='\/'[^\n]*openMusicSearch\(\)/);
 });
 
-function menu(visualViewport,phone=false){
+function menu(visualViewport,phone=false,orbit=false){
  const calls=[],elements={},view={};
  const $=id=>elements[id]??={
   id,attrs:{},textContent:id,style:{},visible:false,click:()=>calls.push(id),
@@ -41,7 +41,7 @@ function menu(visualViewport,phone=false){
   {value:'auto',textContent:'Device language'},{value:'es',textContent:'Español'},{value:'en',textContent:'English'}]});
  const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c),toggle(c,v){this[c]=v}},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
-  $,view,ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>en,
+  $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>en,
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
   setTimeout(fn){view.timeout=fn;return 1},clearTimeout(){view.timeout=null},
@@ -131,6 +131,13 @@ test('En móvil las flechas siguen al logo y Más conserva el historial sin dupl
  assert.equal($('saved').parentElement,$('.bottom'));
 });
 
+test('Mi Órbita conserva los controles comunes de cámara en Más en el teléfono',()=>{
+ const {$,actions}=menu(undefined,true,true);
+ $('explore3d').setAttribute('aria-pressed','true');
+ $('mobileMore').onclick();
+ for(const id of ['in','out','fit','explore3d','rotateMap'])assert.equal(actions().filter(a=>a===id).length,1);
+ for(const id of ['shuffleAffinity','restoreAffinity','compare','mix','lucky','tune'])assert.ok(!actions().includes(id));
+});
 test('Más ofrece los controles del mapa en móvil y reserva el giro para la vista 3D',()=>{
  const {$,view,actions,calls}=menu(undefined,true);
  $('explore3d').setAttribute('aria-pressed','true');

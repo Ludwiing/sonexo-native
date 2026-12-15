@@ -7,11 +7,13 @@ import {spanishModule} from './localized-module.mjs';
 import {applyOrbit} from '../src/core/orbit.js';
 
 const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
-const env=spanishModule('SEED','matchMedia',[
+const env=spanishModule('SEED','matchMedia','limit',[
  ...engineFiles.map(read),read('features/library/galaxies.js'),
+ read('features/explore3d/explore3d.js').split('const explorer3d=')[0],
+ read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitGroups,orbitProject,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
-].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
+ 'return {orbitGroups,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitEntry,orbitPath,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,songs:SEED.map(a=>item(a,a.tracks[1]))}'
+].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitPath,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
  id:randomUUID(),key:keyOf(songs[i]),track:galaxies.encodeTrack(songs[i]),kind,liked
@@ -195,11 +197,20 @@ test('Dar Me gusta a una luna la incorpora una sola vez sin sumar búsquedas ni 
  assert.ok(env.orbitDiscover('songs',groups).every(row=>row.key!==moon.key));
 });
 test('La cámara proyecta el movimiento delante y detrás del sol al girar o inclinar',()=>{
- const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,yaw,pitch);
+ const project=(yaw,pitch)=>env.orbitProject(Math.PI/2,1,140,100,env.orbitDisk(800,600,yaw,pitch));
  const front=project(0,.8),back=project(Math.PI,.8);
  assert.ok(front.depth>0&&back.depth<0&&front.gain>back.gain);
  assert.ok(project(0,-.8).depth<0);
  assert.ok(project(-Math.PI/2,0).x>130);
+});
+test('El giro plano conserva las portadas enfrentadas y no cambia su tamaño',()=>{
+ const camera=env.flatOrbitMatrix(800,600,1.1);
+ const point=angle=>env.orbitProject(angle,1,140,100,camera);
+ const a=point(.65),b=point(.65+Math.PI);
+ assert.ok(Math.hypot(a.x+b.x,a.y+b.y)<1e-9);
+ assert.ok(point(0).y>0);
+ assert.equal(a.gain,1);
+ assert.equal(a.depth,0);
 });
 test('Mi Órbita y Guardados comparten un botón de perfil junto a 3D en la barra derecha',()=>{
  const html=read('index.html');

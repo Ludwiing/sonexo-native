@@ -107,7 +107,7 @@
 }
 
 .distant .node:not(.center) .label span,
-.distant .focus-actions,
+.distant:not(.orbitFocus) .focus-actions,
 .far .node:not(.center) .label,
 .far .center .label span {
   display: none;

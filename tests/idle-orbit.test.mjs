@@ -66,6 +66,37 @@ for(const space of [false,true])test('La órbita '+(space?'3D':'2D')+' espera ci
  assert(step(60)>a);
 });
 
+for(const space of [false,true])test('Mi Órbita comparte el reloj '+(space?'3D':'2D')+' sin mover el mapa oculto',()=>{
+ const normal=setup(space),local=setup(space);
+ const view={count:6,canMove:true,playing:true,area:700000,time:0,draws:0,
+  advance(seconds){this.time+=seconds},draw(){this.draws++}};
+ normal.orbit.sync();
+ local.orbit.sync();local.orbit.setPersonal(view);
+ local.orbit.seek(.8);
+ for(const ms of [4900,100,...Array(70).fill(100)]){
+  local.step(ms);normal.step(ms);
+  assert.equal(view.time,normal.env.graph.planetTime||0);
+  assert.equal(local.pending(),1);
+ }
+ assert.ok(view.time>1.8&&view.draws>60);
+ assert.equal(local.env.graph.planetTime,undefined);
+ assert.equal(local.camera.ms,0);
+ const before=view.time;
+ view.canMove=false;local.orbit.activity();local.step(8000);
+ assert.equal(local.pending(),0);
+ view.canMove=true;local.orbit.sync();local.step(5000);local.step(100);
+ assert(view.time>before&&view.time-before<.001);
+ local.orbit.visibility(true);
+ const paused=view.time;
+ local.step(10000);local.orbit.visibility(false);local.step(80);
+ assert(view.time-paused<.001);
+ local.orbit.setPersonal(null);
+ const last=view.time;
+ local.step(5000);local.step(100);
+ assert(local.env.graph.planetTime>0);
+ assert.equal(view.time,last);
+});
+
 test('La inclinación 3D recorre fases independientes sin acumular deriva',()=>{
  const {orbit,step,camera,env}=setup(true);
  orbit.sync();step(5000);
@@ -309,6 +340,38 @@ for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'
   env.overlay.hidden=true;events.changed();
   assert(!covered);assert.equal(pending(),1);
   step(5000);step(67);assert.equal(camera.ms-frozen,67);
+ }
+});
+
+for(const space of [false,true])test('Las acciones del centro en '+(space?'3D':'2D')+' esperan al último gesto sin detener la reproducción',()=>{
+ const {orbit,step,events,classes,pending}=setup(space);
+ const hidden=()=>classes.has('idlePlayback');
+ orbit.sync();step(4700);events.pointermove({movementX:1});step(300);
+ assert(orbit.moving);assert(!hidden());
+ step(4600);assert(!hidden());
+ step(100);assert(hidden());assert.equal(pending(),1);
+ events.pointermove({movementX:0,movementY:0});assert(hidden());
+ for(const type of ['pointermove','wheel','keydown','input']){
+  events[type]({movementY:1});assert(!hidden());assert(orbit.moving);
+  step(5000);assert(hidden());assert.equal(pending(),1);
+ }
+ events.pointerdown({pointerId:1});step(6000);assert(!hidden());
+ events.pointerup({pointerId:1});step(4900);assert(!hidden());
+ step(100);assert(hidden());
+ orbit.play({},false);assert(!hidden());step(6000);assert(!hidden());assert(orbit.moving);
+ orbit.play({},true);step(100);assert(hidden());
+ orbit.reset();assert(!hidden());assert.equal(pending(),0);
+});
+
+test('Girar sin audio, con otra pista o en otro tipo de mapa conserva las acciones del centro',()=>{
+ for(const sample of [null,{id:'other',t:'B'}]){
+  const {orbit,classes,step}=setup(true,sample);
+  orbit.sync();step(5100);assert(orbit.moving);assert(!classes.has('idlePlayback'));
+ }
+ for(const type of ['atlas','disc']){
+  const {orbit,env,classes,step}=setup(true);
+  env.graph[type]=true;
+  orbit.sync();step(5100);assert(orbit.moving);assert(!classes.has('idlePlayback'));
  }
 });
 

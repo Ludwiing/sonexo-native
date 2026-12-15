@@ -164,6 +164,45 @@ function advanceTilt(state,angle,seconds){
  return state.face+maxOrbitTilt*Math.sin(state.phase);
 }
 
+// La misma perspectiva para las capas del mapa y los planetas personales.
+function orbitDisk(w,h,yaw,pitch,shear=0,cx=0,cy=0){
+ const sy=Math.sin(yaw),cyaw=Math.cos(yaw);
+ // El giro vertical atraviesa ambos polos y deja ver el reverso del disco.
+ // Cerca de la vista de canto acentuamos su relieve para que las portadas
+ // se distribuyan en profundidad en lugar de alinearse en una recta.
+ const inclination=initialTilt(h)+pitch;
+ const tiltY=Math.cos(inclination),tiltZ=Math.sin(inclination);
+ const t=limit((Math.abs(tiltZ)-.48)/.52,0,1),edge=t*t*(3-2*t);
+ function onDisk(v,rx,ry,offset=0){
+  const angle=yaw+shear*v.drift;
+  const cos=shear?Math.cos(angle):cyaw,sin=shear?Math.sin(angle):sy;
+  const x=v.x*cos-v.y*sin,y=v.x*sin+v.y*cos;
+  // Mantener relieve en los polos sin desviar el paso por el centro.
+  const passage=v.passage||0;
+  const angleZ=inclination+(Math.PI/2-inclination)*passage;
+  const height=(v.z+edge*v.lift)*(1-passage);
+  const q=orbitVector(x,y,height,passage?Math.cos(angleZ):tiltY,passage?Math.sin(angleZ):tiltZ,w<=680);
+  q.x=cx+rx*q.x;
+  q.y=cy+offset*(1-passage)+ry*q.y;
+  return q;
+ }
+ // Ajustar una cúbica a los puntos del disco a 1/3 y 2/3 del arco.
+ // Las muestras angulares se calculan una sola vez por enlace. Durante
+ // el giro solo cambian la cámara y los radios proyectados de cada capa.
+ function curve(a,b,wire){
+  if(wire.arc?.from!==a.orbit||wire.arc?.to!==b.orbit)wire.arc=orbitArc(a.orbit,b.orbit);
+  const rx=a.rx||0,ry=a.ry||0,offset=a.offset||0;
+  const p=onDisk(wire.arc.first,(2*rx+b.rx)/3,(2*ry+b.ry)/3,(2*offset+b.offset)/3);
+  const q=onDisk(wire.arc.second,(rx+2*b.rx)/3,(ry+2*b.ry)/3,(offset+2*b.offset)/3);
+  const handle=(a,p,q,b)=>(-5*a+18*p-9*q+2*b)/6;
+  return [
+   {x:handle(a.x,p.x,q.x,b.x),y:handle(a.y,p.y,q.y,b.y)},
+   {x:handle(b.x,q.x,p.x,a.x),y:handle(b.y,q.y,p.y,a.y)}
+  ];
+ }
+ return {onDisk,curve,edge};
+}
+
 // La portada elegida permanece de frente. Solo giran las capas. Portadas,
 // extremos de cada curva y destellos reciben la misma proyección.
 function mapCamera(net,zoom,level,yaw,pitch,shear=0){
@@ -176,12 +215,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   const gain=1/(1-.16*near);
   return {x:w+rx*side*gain,y:cy+offset+ry*up*gain,z:near,gain};
  }
- // El giro vertical atraviesa ambos polos y deja ver el reverso del disco.
- // Cerca de la vista de canto acentuamos su relieve para que las portadas
- // se distribuyan en profundidad en lugar de alinearse en una recta.
- const inclination=initialTilt(net.h)+pitch;
- const tiltY=Math.cos(inclination),tiltZ=Math.sin(inclination);
- const t=limit((Math.abs(tiltZ)-.48)/.52,0,1),edge=t*t*(3-2*t);
+ const {onDisk,curve,edge}=orbitDisk(net.w,net.h,yaw,pitch,shear,w,cy);
  const inner=net.slim?.68:.625;
  const center=project(0,0,0);
  // Alinear las órbitas exteriores con el área libre entre las barras.
@@ -227,19 +261,6 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
    layer=net.bands?.[prev]&&orbitLayer(net,prev);
   }
  }
- function onDisk(v,rx,ry,offset){
-  const angle=yaw+shear*v.drift;
-  const cos=shear?Math.cos(angle):cyaw,sin=shear?Math.sin(angle):sy;
-  const x=v.x*cos-v.y*sin,y=v.x*sin+v.y*cos;
-  // Mantener relieve en los polos sin desviar el paso por el centro.
-  const passage=v.passage||0;
-  const angleZ=inclination+(Math.PI/2-inclination)*passage;
-  const height=(v.z+edge*v.lift)*(1-passage);
-  const q=orbitVector(x,y,height,passage?Math.cos(angleZ):tiltY,passage?Math.sin(angleZ):tiltZ,net.w<=680);
-  q.x=w+rx*q.x;
-  q.y=cy+offset*(1-passage)+ry*q.y;
-  return q;
- }
  function onOrbit(v,ring){
   // El zoom ya está en la escala de la capa. El radio y la portada
   // deben reducirse juntos al alejar la cámara.
@@ -252,20 +273,9 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   q.orbit=v;q.rx=rx;q.ry=ry;q.offset=offset;
   return q;
  }
- // Ajustar una cúbica a los puntos del disco a 1/3 y 2/3 del arco.
- // Las muestras angulares se calculan una sola vez por enlace. Durante
- // el giro solo cambian la cámara y los radios proyectados de cada capa.
  function controls(a,b,wire){
   if(!b.orbit||(!a.orbit&&a!==center))return [a,b];
-  if(wire.arc?.from!==a.orbit||wire.arc?.to!==b.orbit)wire.arc=orbitArc(a.orbit,b.orbit);
-  const rx=a.rx||0,ry=a.ry||0,offset=a.offset||0;
-  const p=onDisk(wire.arc.first,(2*rx+b.rx)/3,(2*ry+b.ry)/3,(2*offset+b.offset)/3);
-  const q=onDisk(wire.arc.second,(rx+2*b.rx)/3,(ry+2*b.ry)/3,(offset+2*b.offset)/3);
-  const handle=(a,p,q,b)=>(-5*a+18*p-9*q+2*b)/6;
-  return [
-   {x:handle(a.x,p.x,q.x,b.x),y:handle(a.y,p.y,q.y,b.y)},
-   {x:handle(b.x,q.x,p.x,a.x),y:handle(b.y,q.y,p.y,a.y)}
-  ];
+  return curve(a,b,wire);
  }
  function rings(depth){
   useLayer(depth);
@@ -753,5 +763,9 @@ const explorer3d=(()=>{
   shear=limit(shear+deltaShear,-.22,.22);
   if(paint)render();
  }
- return {get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,clearFlat,syncLabel};
+ function restoreBackground(){
+  motion.move(tx,ty);
+  motion.orient(yaw,pitch,zoom);
+ }
+ return {restoreBackground,get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,clearFlat,syncLabel};
 })();
