@@ -3,7 +3,7 @@
 const profileSession=(()=>{
  const marker='sonexo.session',outbox='sonexo.orbit.pending',pending=new Map();
  const events=[];
- const signIn=location.hash.match(/^#signin=(ok|deleted|error)$/)?.[1];
+ const signIn=location.hash.match(/^#signin=(ok|deleted|error|linked|conflict)$/)?.[1];
  const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,orbitTimer,issue=0;
@@ -41,7 +41,7 @@ const profileSession=(()=>{
   try{
    if(signIn){
     history.replaceState(null,'','/');
-    if(signIn!=='error')mark(signIn==='ok');
+    if(signIn==='ok'||signIn==='deleted')mark(signIn==='ok');
    }
    if(signIn!=='ok'&&!localStorage.getItem(marker))return;
    current=await request('read');
@@ -121,12 +121,22 @@ const profileSession=(()=>{
   else orbitTimer=setTimeout(flush,750);
   return true;
  }
- async function authorize(provider,remove=false,host,onConfirm){
+ async function authorize(provider,{remove=false,host,onConfirm,link=false,password,onLinked,onError}={}){
   if(current&&!await flush())throw Error();
-  const {url,clientId,nonce}=await request('authorize',{provider,remove});
-  if(url)return location.assign(url);
-  if(!clientId||!nonce||!host||!await youtubeExport.prepare()||!window.google?.accounts?.id)throw Error();
+  const params=link?{provider,link,name:current.name,password}:{provider,remove};
+  const {url,clientId,nonce}=await request('authorize',params);
+  if(!host?.isConnected)return;
+  if(url){onConfirm?.();return location.assign(url)}
+  if(!clientId||!nonce||!await youtubeExport.prepare()||!window.google?.accounts?.id)throw Error();
   if(!host.isConnected)return;
+  if(remove){
+   const slot=document.createElement('div');
+   slot.className='googleSignIn';
+   host.replaceChildren(slot);host=slot;
+  }
+  renderGoogle(host,{clientId,nonce,onConfirm,link,onLinked,onError});
+ }
+ function renderGoogle(host,{clientId,nonce,onConfirm,link,onLinked,onError}){
   const google=window.google.accounts.id;
   google.initialize({client_id:clientId,nonce,auto_select:false,callback:async({credential})=>{
    if(!host.isConnected)return;
@@ -134,16 +144,36 @@ const profileSession=(()=>{
     onConfirm?.();
     const res=await fetch('/api/auth',{method:'POST',redirect:'error',credentials:'same-origin',
      headers:{'Content-Type':'application/json'},body:JSON.stringify({credential}),signal:AbortSignal.timeout(12000)});
-    if(!res.ok)throw Error();
+    if(!res.ok)throw Object.assign(Error(),{status:res.status});
     const {result}=await res.json();
+    if(link){
+     if(result!=='linked')throw Error();
+     current.googleLinked=true;
+     if(host.isConnected)onLinked();
+     return;
+    }
     mark(result==='ok');location.reload();
-   }catch{
+   }catch(err){
+    if(!host.isConnected)return;
+    if(onError)return onError(err);
     const msg=$('authMsg');
     if(msg)msg.textContent=tr('Vuelve a abrir el perfil e intenta de nuevo.','Reopen your profile and try again.');
    }
   }});
-  host.replaceChildren();
-  google.renderButton(host,{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with'});
+  // Google dibuja a un ancho fijo. Recalcularlo solo al cambiar el espacio
+  // disponible (por ejemplo, al girar el teléfono), sin reiniciar el acceso.
+  let width=0;
+  function draw(){
+   if(!host.isConnected){observer?.disconnect();return}
+   const next=Math.min(400,host.clientWidth);
+   if(!next||width===next)return;
+   width=next;
+   host.replaceChildren();
+   google.renderButton(host,{type:'standard',theme:'filled_black',size:'large',shape:'pill',
+    text:'continue_with',width:String(width),locale:tr('es','en')});
+  }
+  const observer=window.ResizeObserver?new ResizeObserver(draw):null;
+  draw();observer?.observe(host);
  }
  function set(key,data){
   pending.set(key,structuredClone(data));
@@ -165,7 +195,8 @@ const profileSession=(()=>{
  window.addEventListener('pagehide',()=>{if(pending.size||events.length)flush()});
  window.addEventListener('online',()=>{if(pending.size||events.length)flush()});
  return {init,change,flush,set,status,prefix,record,authorize,signIn,
-  providers:async()=>(await request('providers')).providers,
+  providers:()=>request('providers'),
+  get googleLinked(){return current?.provider==='google'||!!current?.googleLinked},
   get provider(){return current?.provider},get orbit(){return current?.orbit||[]},
   get name(){return current?.name},get issue(){return issue},
   sync:key=>synced.has(key),value:key=>pending.has(key)?pending.get(key):current.preferences[key]};

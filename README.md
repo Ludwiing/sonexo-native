@@ -107,7 +107,9 @@ La [puntuación personal](src/core/orbit.js) suma 6 puntos por Me gusta o 3 si s
 
 #### Configurar los proveedores de identidad
 
-El [servidor](server/identity.js) habilita el botón oficial de Google con `SONEXO_GOOGLE_CLIENT_ID` y los orígenes web autorizados. Si defines también `SONEXO_GOOGLE_CLIENT_SECRET`, usa el flujo de código con PKCE. Apple necesita `SONEXO_APPLE_SERVICE_ID`, `SONEXO_APPLE_TEAM_ID`, `SONEXO_APPLE_KEY_ID` y `SONEXO_APPLE_PRIVATE_KEY` de Sign in with Apple. Registra el retorno HTTPS en `/api/auth` en cada dominio utilizado para el flujo de código. Mantén las claves privadas exclusivamente en el servidor. El acceso a Sonexo y los permisos de reproducción son independientes. Cada proveedor identifica una cuenta distinta. El servidor de desarrollo conserva cuentas en memoria durante el proceso.
+El [servidor](server/identity.js) habilita el botón oficial de Google con `SONEXO_GOOGLE_CLIENT_ID` y los orígenes web autorizados. Si defines también `SONEXO_GOOGLE_CLIENT_SECRET`, usa el flujo de código con PKCE. Apple necesita `SONEXO_APPLE_SERVICE_ID`, `SONEXO_APPLE_TEAM_ID`, `SONEXO_APPLE_KEY_ID` y `SONEXO_APPLE_PRIVATE_KEY` de Sign in with Apple. Registra el retorno HTTPS en `/api/auth` en cada dominio utilizado para el flujo de código. Mantén las claves privadas exclusivamente en el servidor. El acceso a Sonexo y los permisos de reproducción son independientes. El servidor de desarrollo conserva cuentas en memoria durante el proceso.
+
+Para añadir Google a una cuenta existente, inicia sesión con tu método habitual y abre **Mi perfil → Vincular cuenta de Google**. Confirma la contraseña de Sonexo o usa una sesión de Apple iniciada en los últimos diez minutos. Elige una cuenta de Google que todavía no tenga un perfil de Sonexo. Ambos accesos comparten la misma biblioteca y se conserva el método original para eliminar la cuenta. Los perfiles existentes se mantienen separados.
 
 
 1. Al abrir Sonexo o pulsar el logo aparece una canción aleatoria del **Top 20 mundial de Spotify**. Pulsa la insignia para ver la clasificación completa.

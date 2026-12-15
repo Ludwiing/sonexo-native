@@ -1,6 +1,6 @@
 .orbitEntry .ic { color: #ffce70 }
 #signInOptions:empty { display: none }
-#signInOptions { display: grid; gap: 8px }
+#signInOptions { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px }
 .providerSignIn { background: #fff; color: #15161b; font-weight: 600; border-radius: 30px }
 .providerSignIn.apple { background: #08080a; border: 1px solid var(--line); color: #fff }
 .heart[aria-pressed=true] { color: #ff557a }
@@ -117,7 +117,20 @@
 @media (max-width:344px) {
   #orbit .orbitModes button { padding: 0; font-size: 0; gap: 0 }
 }
-.googleSignIn { min-height: 40px; display: grid; justify-content: center; color: var(--muted); font-size: 14px }
+.googleSignIn {
+  /* Evitar que el navegador pinte un fondo blanco detrás del iframe. */
+  color-scheme: light;
+  width: 100%;
+  max-width: 400px;
+  min-width: 0;
+  min-height: 40px;
+  display: grid;
+  justify-self: center;
+  justify-content: center;
+  margin-inline: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
 
 /* Acceso común a las dos colecciones personales. */
 header:not(.finding) #saved {

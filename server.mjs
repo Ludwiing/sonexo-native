@@ -39,7 +39,10 @@ const accountStore={
     if(users.get(id)?.etag!==etag)throw Error('already exists');
     users.set(id,{data,etag:(etag||0)+1});
   },
-  async remove(id){users.delete(id)}
+  async remove(id,etag){
+    if(users.get(id)?.etag!==etag)throw Error('precondition failed');
+    users.delete(id);
+  }
 };
 const profile=profileHandler(accountStore,true);
 const callback=identityCallback(accountStore,true);

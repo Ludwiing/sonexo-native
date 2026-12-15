@@ -8,13 +8,13 @@ function accountEntry(){
 async function signInOptions(like){
  const host=$('signInOptions');
  try{
-  const providers=await profileSession.providers();
+  const {providers,googleRedirect}=await profileSession.providers();
   if(!host.isConnected)return;
   for(const provider of providers){
-   if(provider==='google'){
+   if(provider==='google'&&!googleRedirect){
     const slot=document.createElement('div');
     slot.className='googleSignIn';host.append(slot);
-    profileSession.authorize(provider,false,slot,()=>myOrbit.beforeLogin(like)).catch(()=>{
+    profileSession.authorize(provider,{host:slot,onConfirm:()=>myOrbit.beforeLogin(like)}).catch(()=>{
      slot.textContent=tr('Google no está disponible en este navegador.','Google is unavailable in this browser.');
     });
     continue;
@@ -31,12 +31,58 @@ async function authorizeProfile(provider,button,remove=false){
  button.disabled=true;
  try{
   const host=button.parentElement;
-  await profileSession.authorize(provider,remove,host);
+  await profileSession.authorize(provider,{remove,host});
  }
  catch{
   button.disabled=false;
   $('authMsg').textContent=tr('No se pudo iniciar la conexión. Vuelve a intentarlo.','Could not connect. Try again.');
  }
+}
+async function googleAccount(){
+ const box=$('googleAccount');
+ function linked(){
+  box.innerHTML='<p class="googleLinked" role="status">'+ic('ok')+tr('Cuenta de Google vinculada','Google account linked')+'</p>';
+ }
+ if(profileSession.googleLinked)return linked();
+ try{
+  const {providers}=await profileSession.providers();
+  if(!box.isConnected||!providers.includes('google'))return;
+ }catch{return}
+ const apple=profileSession.provider==='apple';
+ box.innerHTML='<details><summary>'+tr('Vincular cuenta de Google','Link Google account')+'</summary>'+
+  '<p>'+tr('Podrás entrar con Google o con tu acceso actual. Conservarás tu biblioteca y tus ajustes.',
+   'Sign in with Google or keep using your current sign-in method. Your library and settings stay with this profile.')+'</p>'+
+  '<form id="googleLinkForm">'+(apple?'':'<label>'+tr('Confirma tu contraseña de Sonexo','Confirm your Sonexo password')+
+   '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
+  '<button type="submit" class="chip">'+tr('Continuar','Continue')+'</button></form>'+
+  '<small role="status"></small></details>';
+ const form=$('googleLinkForm'),button=form.querySelector('button'),msg=box.querySelector('small');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(button.disabled)return;
+  button.disabled=true;
+  const slot=document.createElement('div');
+  slot.className='googleSignIn';
+  form.after(slot);
+  const password=form.elements.password?.value;
+  form.reset();
+  msg.textContent=tr('Un momento…','One moment…');
+  function failed(err,fromGoogle=false){
+   slot.remove();form.hidden=false;button.disabled=false;
+   msg.textContent=err.status===409&&fromGoogle?tr('Esa cuenta de Google ya pertenece a otro perfil de Sonexo. Elige otra.','That Google account already belongs to another Sonexo profile. Choose another one.'):
+    err.status===409?tr('Tu perfil cambió. Recarga la página antes de volver a intentarlo.','Your profile changed. Reload the page before trying again.'):
+    fromGoogle?tr('No se pudo confirmar la cuenta de Google. Inténtalo de nuevo.','Could not confirm the Google account. Try again.'):
+    err.status===429?tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.'):
+    err.status===401&&apple?tr('Vuelve a iniciar sesión con Apple para confirmar tu identidad.','Sign in with Apple again to confirm your identity.'):
+    err.status===401?tr('Verifica tu contraseña y vuelve a intentarlo.','Check your password and try again.'):
+    tr('No se pudo vincular Google. Inténtalo de nuevo.','Could not link Google. Try again.');
+  }
+  try{
+   await profileSession.authorize('google',{host:slot,link:true,password,onLinked:linked,onError:err=>failed(err,true)});
+   form.hidden=true;
+   msg.textContent=tr('Elige la cuenta de Google que quieres vincular.','Choose the Google account you want to link.');
+  }catch(err){failed(err)}
+ };
 }
 function profilePanel(register=false,like=null){
  const user=profileSession.name;
@@ -104,7 +150,7 @@ function libraryPanel(){
   '<div class="libraryRow"><button data-open-list="'+i+'">'+ic('mix')+
   '<span><b>'+esc(title)+'</b><small>'+mixCount(tracks.length)+
   '</small></span></button><button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(title)+'" data-remove-list="'+i+'">'+ic('x')+'</button></div>').join('');
- const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div>':accountEntry();
+ const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div><div id="googleAccount"></div>':accountEntry();
  const details=user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
   '<details><summary>'+tr('Eliminar cuenta','Delete account')+'</summary>'+
   (profileSession.provider?'<form id="removeProfile"><p>'+tr('Confirma tu identidad para eliminar definitivamente la cuenta y sus datos.','Confirm your identity to permanently delete your account and data.')+'</p>':
@@ -128,6 +174,7 @@ function libraryPanel(){
   '<button type="submit" class="primary" '+(!heard.length?'disabled':'')+'>'+ic('mix')+tr('Crear playlist','Create playlist')+'</button></form>'+
   '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>');
  if(user){
+  googleAccount();
   $('openOrbit').onclick=myOrbit.open;
   $('clearOrbit').onclick=()=>{
    if(confirm(tr('¿Borrar todos los recuentos de búsquedas y reproducciones de Mi Órbita?','Clear all My Orbit search and play counts?'))){

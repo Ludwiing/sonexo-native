@@ -33,24 +33,27 @@ function config(provider,env){
 export function identityService({env=process.env,fetchToken=fetch,publicKeys=keys}={}){
  return {
   providers:()=>['google','apple'].filter(p=>config(p,env)),
-  begin(provider,origin,local,remove=false){
+  googleRedirect:()=>config('google',env)?.popup===false,
+  begin(provider,origin,local,remove=false,link=false){
    const service=config(provider,env);
-   if(!service)return null;
+   if(!service||link&&(remove||provider!=='google'))return null;
    const verifier=randomBytes(32).toString('base64url');
-   const flow=[provider,remove?'delete':'login',Date.now(),verifier].join('.');
-   if(service.popup)return {clientId:service.client,nonce:sha('nonce:'+flow),cookie:flowCookie(local,flow)};
+   const flow=[provider,link?'link':remove?'delete':'login',Date.now(),verifier].join('.');
+   const ticket={cookie:flowCookie(local,flow),...(link?{linkKey:sha('link:'+flow)}:{})};
+   if(service.popup)return {clientId:service.client,nonce:sha('nonce:'+flow),...ticket};
    const url=new URL(service.authorize);
    url.search=new URLSearchParams({client_id:service.client,redirect_uri:origin+'/api/auth',
     response_type:'code',response_mode:'query',state:sha(flow),nonce:sha('nonce:'+flow),
-    ...(provider==='google'?{scope:'openid',code_challenge:sha(verifier),code_challenge_method:'S256'}:{})});
-   return {url:String(url),cookie:flowCookie(local,flow)};
+    ...(provider==='google'?{scope:'openid',code_challenge:sha(verifier),code_challenge_method:'S256'}:{}),
+    ...(link?{prompt:'select_account'}:{})});
+   return {url:String(url),...ticket};
   },
   clear:local=>flowCookie(local,''),
   async finish(req,origin,local,credential=null){
    const params=new URL(req.url,origin).searchParams;
    const name=cookieName(local)+'=';
    const flow=req.headers.cookie?.split(/;\s*/).find(pair=>pair.startsWith(name))?.slice(name.length);
-   if(!/^(google|apple)\.(login|delete)\.\d{13}\.[\w-]{43}$/.test(flow||''))throw Error();
+   if(!/^(google|apple)\.(login|delete|link)\.\d{13}\.[\w-]{43}$/.test(flow||''))throw Error();
    const [provider,action,started,verifier]=flow.split('.');
    const service=config(provider,env);
    if(!service||Date.now()-started>600000||Number(started)>Date.now()+30000)throw Error();
@@ -72,7 +75,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
    });
    if(payload.nonce!==sha('nonce:'+flow)||typeof payload.sub!=='string'||!payload.sub||
       (payload.azp!==undefined&&payload.azp!==service.client))throw Error();
-   return {provider,action,subject:payload.sub};
+   return {provider,action,subject:payload.sub,...(action==='link'?{linkKey:sha('link:'+flow)}:{})};
   }
  };
 }

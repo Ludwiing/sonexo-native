@@ -61,6 +61,7 @@ function passwordHash(password,salt){
 }
 function view(row){
   return {name:row.name,preferences:row.preferences,revision:row.revision,
+    ...(row.googleLink?{googleLinked:true}:{}),
     ...(row.provider?{provider:row.provider}:{}),...(row.orbit?{orbit:row.orbit}:{})};
 }
 const cookieName=local=>local?'sonexo-dev':'__Host-sonexo';
@@ -73,13 +74,67 @@ function readSession(req,local){
   const [id,token]=raw.split('.');
   return {id,session:hash(token)};
 }
-const validSession=(row,session)=>row?.sessions.some(s=>s.id===session&&s.expires>Date.now());
+const validSession=(row,session)=>row?.sessions?.find(s=>s.id===session&&s.expires>Date.now());
+const conflict=e=>e instanceof BlobPreconditionFailedError||/already exists/i.test(e.message);
 async function startSession(store,id,row,etag){
   const token=secret();
   row.sessions=row.sessions.filter(s=>s.expires>Date.now()).slice(-4);
   row.sessions.push({id:hash(token),expires:Date.now()+life*1000});
   await store.write(id,row,etag);
   return id+'.'+token;
+}
+
+// El identificador de Google ocupa el mismo espacio que una cuenta creada
+// con Google. Solo contiene una referencia. Las dos partes deben coincidir
+// incluso si se elimina el perfil y se vuelve a registrar el mismo nombre.
+async function resolveIdentity(store,id){
+  const entry=await store.load(id);
+  const ref=entry?.data;
+  if(!ref?.linkedTo)return {id,entry};
+  const owner=await store.load(ref.linkedTo);
+  const link=owner?.data.googleLink;
+  if(link?.id===id&&link.key===ref.key)return {id:ref.linkedTo,entry:owner};
+  // Evitar usar o retirar la reserva entre las dos escrituras del vínculo.
+  if(ref.until>Date.now()&&owner?.data.sessions.some(s=>s.googleFlow===ref.flow))throw Error();
+  // Recuperar una reserva abandonada o un borrado interrumpido.
+  await store.remove(id,entry.etag);
+  return {id};
+}
+async function linkGoogle(store,auth,googleId,linkKey){
+  if(!auth.id||!linkKey)throw Error();
+  const owner=await store.load(auth.id);
+  const session=validSession(owner?.data,auth.session);
+  if(!session||session.googleFlow!==linkKey||owner.data.provider==='google')throw Error();
+  if(owner.data.googleLink||(await resolveIdentity(store,googleId)).entry)return 'conflict';
+  const key=secret();
+  try{
+    await store.write(googleId,{linkedTo:auth.id,key,flow:linkKey,until:Date.now()+600000});
+  }catch(e){
+    if(conflict(e))return 'conflict';
+    if((await store.load(googleId))?.data.key!==key)throw e;
+  }
+  delete session.googleFlow;
+  owner.data.googleLink={id:googleId,key};
+  try{
+    await store.write(auth.id,owner.data,owner.etag);
+  }catch(e){
+    // Ante un fallo de red, la escritura pudo haberse completado.
+    const latest=await store.load(auth.id);
+    if(latest?.data.googleLink?.key===key)return 'linked';
+    const alias=await store.load(googleId);
+    if(alias?.data.key===key)await store.remove(googleId,alias.etag);
+    throw e;
+  }
+  return 'linked';
+}
+async function removeProfile(store,id,existing){
+  const link=existing.data.googleLink;
+  const alias=link&&await store.load(link.id);
+  await store.remove(id,existing.etag);
+  if(alias?.data.linkedTo===id&&alias.data.key===link.key){
+    // El perfil ya se eliminó. Si falla la limpieza, resolveIdentity la reintenta.
+    try{await store.remove(link.id,alias.etag)}catch{}
+  }
 }
 
 export function identityCallback(store=privateStore,local=false,identity=identityService()){
@@ -97,27 +152,31 @@ export function identityCallback(store=privateStore,local=false,identity=identit
     try{
       const credential=popup?(await parse(req)).credential:null;
       if(popup&&typeof credential!=='string')throw Error();
-      const {provider,action,subject}=await identity.finish(req,origin,local,credential);
+      const {provider,action,subject,linkKey}=await identity.finish(req,origin,local,credential);
       // Espacio de nombres independiente de los usuarios con contraseña.
       const id=hash(provider+':'+subject);
-      const existing=await store.load(id);
-      if(action==='delete'){
-        const auth=readSession(req,local);
-        if(auth.id!==id||!validSession(existing?.data,auth.session))throw Error();
-        await store.remove(id,existing.etag);
+      const auth=readSession(req,local);
+      if(action==='link'){
+        if(provider!=='google')throw Error();
+        result=await linkGoogle(store,auth,id,linkKey);
+      }else if(action==='delete'){
+        const existing=await store.load(id);
+        if(auth.id!==id||existing?.data.provider!==provider||!validSession(existing.data,auth.session))throw Error();
+        await removeProfile(store,id,existing);
         cookies.push(sessionCookie(local,''));
         result='deleted';
       }else{
-        const row=existing?.data||{provider,name:(provider==='apple'?'Apple':'Google')+' · '+id.slice(0,16),
+        const owner=await resolveIdentity(store,id);
+        const row=owner.entry?.data||{provider,name:(provider==='apple'?'Apple':'Google')+' · '+id.slice(0,16),
           sessions:[],preferences:{},revision:0};
-        cookies.push(sessionCookie(local,await startSession(store,id,row,existing?.etag)));
+        cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag)));
         result='ok';
       }
     }catch{} // Nunca reenviar códigos, tokens ni errores del proveedor.
     res.setHeader('Set-Cookie',cookies);
     if(popup){
       res.setHeader('Content-Type','application/json; charset=utf-8');
-      res.statusCode=result==='error'?401:200;
+      res.statusCode=result==='error'?401:result==='conflict'?409:200;
       return res.end(JSON.stringify({result}));
     }
     res.setHeader('Location','/#signin='+result);
@@ -141,10 +200,29 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
     const {action,name,password}=body;
     const setCookie=value=>res.setHeader('Set-Cookie',sessionCookie(local,value));
     try{
-      if(action==='providers')return send(200,{providers:identity.providers()});
+      if(action==='providers')return send(200,{providers:identity.providers(),googleRedirect:identity.googleRedirect()});
       if(action==='authorize'){
-        const flow=identity.begin(body.provider,origin,local,body.remove===true);
+        const link=body.link===true;
+        const flow=identity.begin(body.provider,origin,local,body.remove===true,link);
         if(!flow)return send(400);
+        if(link){
+          const auth=readSession(req,local);
+          if(!auth.id)return send(401);
+          const owner=await store.load(auth.id),row=owner?.data;
+          const session=validSession(row,auth.session);
+          if(!session||row.name!==name)return send(401);
+          if(row.provider==='google'||row.googleLink)return send(409);
+          if(row.provider==='apple'){
+            // La sesión de Apple debe haberse iniciado en los últimos diez minutos.
+            if(session.expires<Date.now()+(life-600)*1000)return send(401);
+          }else{
+            if(typeof password!=='string'||password.length<12||password.length>128)return send(401);
+            if(throttle(auth.id,8))return send(429);
+            if(!timingSafeEqual(await passwordHash(password,row.salt),Buffer.from(row.verifier,'hex')))return send(401);
+          }
+          session.googleFlow=flow.linkKey;
+          await store.write(auth.id,row,owner.etag);
+        }
         res.setHeader('Set-Cookie',flow.cookie);
         return send(200,flow.url?{url:flow.url}:{clientId:flow.clientId,nonce:flow.nonce});
       }
@@ -190,7 +268,7 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       if(action==='delete'){
         if(row.provider||typeof password!=='string'||password.length>128||throttle(id,8))return send(400);
         if(!timingSafeEqual(await passwordHash(password,row.salt),Buffer.from(row.verifier,'hex')))return send(401);
-        await store.remove(id,existing.etag);
+        await removeProfile(store,id,existing);
         setCookie('');return send(200);
       }
       if(action!=='update'||!body.changes||Array.isArray(body.changes)||typeof body.changes!=='object'||
@@ -202,7 +280,7 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       await store.write(id,row,existing.etag);
       return send(200,{revision:row.revision});
     }catch(e){
-      if(e instanceof BlobPreconditionFailedError||/already exists/i.test(e.message))return send(409);
+      if(conflict(e))return send(409);
       return send(503);
     }
   };

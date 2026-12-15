@@ -26,3 +26,11 @@
 .galaxySong .art { width: 64px; flex: none }
 .libraryPanel :is(#authMsg,#galaxyStatus):empty { display: none }
 .libraryPanel :is(#authMsg,#galaxyStatus) { color: var(--accent) }
+#googleAccount:empty { display: none }
+#googleAccount { border-bottom: 1px solid var(--line); padding-bottom: 8px }
+#googleAccount summary { font-weight: 600 }
+#googleAccount :is(form,.googleSignIn,small) { margin-top: 12px }
+#googleAccount small { display: block; margin-bottom: 8px }
+#googleAccount small:empty { display: none }
+.googleLinked { display: flex; align-items: center; gap: 8px; padding-block: 6px }
+.googleLinked .ic { color: var(--accent); width: 18px; height: 18px }
