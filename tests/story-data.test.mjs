@@ -10,7 +10,7 @@ function setup(language='es'){
   'features/library/galaxies.js','features/share/story-data.js'].map(read).join('\n');
  return localizedModule({language},'SEED','matchMedia',[source,
   read('core/orbit.js').replace('export function','function'),
-  'return {storyData,related,item,match,orbitRanking,orbitGroups,songs:SEED.map(a=>item(a,a.tracks[0]))}'
+  'return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,albums,songs:SEED.map(a=>item(a,a.tracks[0]))}'
  ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}));
 }
 
@@ -29,7 +29,41 @@ test('La historia conserva el centro y la estrella del mapa, sin alterar el orde
  assert.equal(story.highlights[0].percent,match(root,edges[2].v,true).percent);
  assert.equal(story.items.filter(p=>p.lead).length,1);
  assert.equal(story.stats[0],'8 conexiones');
+ assert.equal(story.outer.length,16);
+ const all=[story.center,...story.items,...story.outer];
+ assert.equal(new Set(all.map(p=>p.seedId)).size,all.length);
+ assert.ok(story.outer.every(p=>p.percent===null&&!p.lead));
+ assert.deepEqual(story.outer,storyData.galaxy(root,edges,{lead:3}).outer);
  assert.deepEqual(edges,original);
+});
+
+test('Las ramas ya presentes tienen prioridad sobre el catálogo y respetan vínculos y versiones',()=>{
+ const {storyData,songs,related,item}=setup();
+ const root=songs[0],edges=related(root),used=new Set([root,...edges.map(p=>p.v)].map(v=>v.a));
+ const [a,b,c]=songs.filter(v=>!used.has(v.a));
+ const branch=v=>({v,depth:1,score:12,linked:true});
+ const extra=[branch(item(b.a,root.title)),branch(a),branch(a),{...branch(b),linked:false},branch(c)];
+ const story=storyData.galaxy(root,edges,null,extra);
+ assert.deepEqual(story.outer.slice(0,2).map(p=>p.title),[a.title,c.title]);
+ assert.ok(!story.outer.some(p=>p.title===root.title||p.title===b.title));
+ assert.equal(story.stats[0],'8 conexiones');
+});
+
+test('Sin pista o sin coincidencias no se explora el catálogo para decorar el fondo',()=>{
+ const {storyData,songs:[root,a],item,albums}=setup();
+ albums.push({get tracks(){throw Error('consulta innecesaria')}});
+ assert.equal(storyData.galaxy(item(root.a),[]),null);
+ assert.deepEqual(storyData.galaxy(root,[]).outer,[]);
+ assert.deepEqual(storyData.galaxy(root,[{v:a,linked:false,score:18}]).outer,[]);
+ assert.deepEqual(storyData.galaxy(root,[{v:a,score:0}]).outer,[]);
+});
+
+test('En una sesión larga la búsqueda de portadas se acota al catálogo local y la ventana reciente',()=>{
+ const {storyData,songs:[root],related,albums}=setup(),edges=related(root);
+ const old={get tracks(){throw Error('se examinó un álbum fuera de la ventana')}};
+ albums.push(...Array(100).fill(old),{tracks:Array(1600).fill('')});
+ const {outer}=storyData.galaxy(root,edges);
+ assert.ok(outer.length>0&&outer.length<=16);
 });
 
 test('La afinidad usa la escala del proveedor y excluye versiones repetidas y orígenes sin vínculo',()=>{
@@ -55,6 +89,7 @@ test('Un título sin portada ni evidencia musical no recibe una afinidad inventa
  assert.deepEqual(story.items[0].art,[]);
  assert.equal(story.items[0].percent,null);
  assert.deepEqual(story.stats,['1 conexión','1 artista']);
+ assert.deepEqual(story.outer,[]);
 });
 
 test('Mi Órbita conserva el orden y el total completo sin divulgar registros de actividad',()=>{
@@ -73,12 +108,31 @@ test('Mi Órbita conserva el orden y el total completo sin divulgar registros de
  assert.equal(storyData.orbit('songs',[],[]),null);
 });
 
+test('El fondo personal intercala las siguientes favoritas y lunas reales sin duplicar los discos centrales',()=>{
+ const {storyData,songs,orbitRanking,orbitGroups,orbitSongSystems}=setup();
+ const ranked=orbitRanking([],songs.slice(0,12)),groups=orbitGroups('songs',ranked);
+ const systems=orbitSongSystems(groups),before=JSON.stringify([...systems]);
+ const story=storyData.orbit('songs',groups,ranked,systems);
+ assert.equal(story.outer.length,16);
+ assert.equal(story.outer[0].title,groups[8].name);
+ const moons=[...systems.values()].flatMap(s=>s.near.concat(s.outer)).map(p=>p.name);
+ assert.ok(story.outer.some(p=>moons.includes(p.title)));
+ assert.equal(new Set([...story.items,...story.outer].map(p=>p.seedId)).size,24);
+ assert.equal(story.stats[0],'12 canciones');
+ assert.equal(JSON.stringify([...systems]),before);
+ assert.doesNotMatch(JSON.stringify(story.outer),/plays|searches|liked|bookmark|members|score/);
+});
+
 test('Las pestañas personales muestran sus propios grupos, incluso con un único álbum guardado',()=>{
  const {storyData,songs,item,orbitRanking,orbitGroups}=setup('en');
  const album=item(songs[0].a);
  const story=storyData.orbit('albums',orbitGroups('albums',[],[album]),[]);
  assert.equal(story.subtitle,'1 album · 1 artist');
  assert.equal(story.highlights[0].title,album.title);
+ assert.deepEqual(story.outer,[]);
+ const albums=orbitGroups('albums',[],songs.slice(0,25).map(v=>item(v.a)));
+ const extra=storyData.orbit('albums',albums,[]);
+ assert.deepEqual(extra.outer.map(p=>p.title),albums.slice(8,24).map(g=>g.name));
  const ranked=orbitRanking([],songs.slice(0,2));
  for(const kind of ['artists','genres']){
   const groups=orbitGroups(kind,ranked);

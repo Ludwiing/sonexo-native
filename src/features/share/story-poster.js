@@ -1,7 +1,7 @@
-// La historia es una composición vertical de la primera órbita. Solo se
+// La historia es una composición vertical del mapa musical. Solo se
 // dibuja al abrir o cambiar el color, nunca en el bucle de animación del mapa.
 const storyPoster=(()=>{
- const tau=2*Math.PI,cx=540,cy=852,gold='#ffd383';
+ const tau=2*Math.PI,cx=540,cy=854,gold='#ffd383';
  const themes=[
   {light:'#ff957e',accent:'#ff416a',cool:'#734cfa'},
   {light:'#7ef3fc',accent:'#318fff',cool:'#9c50ff'},
@@ -32,7 +32,8 @@ const storyPoster=(()=>{
   });
  }
  async function prepare(model){
-  const tracks=[model.center,...model.items].filter(Boolean);
+  const outer=new Set(model.outer||[]);
+  const tracks=[model.center,...model.items,...outer].filter(Boolean);
   const branding=Promise.all(['sonexo-header','sonexo-wordmark'].map(name=>load('/assets/'+name+'.svg',2000)));
   let seeds;
   if(tracks.some(p=>p.seedId)&&navigator.onLine!==false){
@@ -42,9 +43,11 @@ const storyPoster=(()=>{
   const requests=new Map(),covers=new Map();
   await Promise.all(tracks.map(async p=>{
    const sources=unique([seeds?.get(p.seedId),...p.art]).filter(validUrl);
-   for(const src of sources.slice(0,2)){
-    const url=p===model.center?src:branchCover(src,0);
-    if(!requests.has(url))requests.set(url,load(url,1800));
+   // Para los planos desenfocados basta una miniatura, sin reintentos.
+   const far=outer.has(p);
+   for(const src of sources.slice(0,far?1:2)){
+    const url=p===model.center?src:branchCover(src,far?1:0);
+    if(!requests.has(url))requests.set(url,load(url,far?950:1800));
     const img=await requests.get(url);
     if(img){covers.set(p,img);break}
    }
@@ -84,54 +87,85 @@ const storyPoster=(()=>{
   }
   ctx.fill();
  }
- // Una espiral de polvo de dos brazos con nubes en varios tamaños. El
- // resplandor se calcula por manchas y las estrellas se pintan a resolución final.
- function sky(ctx,theme,rand){
-  const colors=[theme.light,theme.cool,theme.accent,'#ffebdf','#95adff'];
-  function point(spread){
-   const r=90+rand()*770,phase=r*.0052-2.4+(rand()<.5?Math.PI:0);
-   const jitter=()=>(rand()+rand()+rand()-1.5)*spread;
-   return [Math.cos(phase)*r+jitter(),Math.sin(phase)*r+jitter(),r];
-  }
-  // Los degradados difusos solo necesitan un noveno de los píxeles.
+ // Dos brazos logarítmicos. La misma proyección coloca el polvo fino y las
+ // nubes, sin hornear una imagen fija ni descargar una textura por color.
+ const turn=r=>3.55*Math.log((r+100)/470)-.65;
+ const tilt=-.52,flatten=.76;
+ const clamp=x=>Math.min(1,Math.max(0,x));
+ function cloudNoise(rand){
+  const values=Float32Array.from({length:128*128},()=>rand()-.5);
+  const at=(x,y)=>values[(y&127)*128+(x&127)];
+  return (x,y)=>{
+   const i=Math.floor(x),j=Math.floor(y);
+   let u=x-i,v=y-j;
+   u*=u*(3-2*u);v*=v*(3-2*v);
+   return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v;
+  };
+ }
+ function nebula(ctx,theme,rand){
   const fog=document.createElement('canvas');
+  // A un tercio de escala hay detalle suficiente para la nube difusa.
   fog.width=360;fog.height=640;
   const mist=fog.getContext('2d',{alpha:false});
-  mist.scale(1/3,1/3);
-  mist.fillStyle='#070714';mist.fillRect(0,0,1080,1920);
-  mist.globalCompositeOperation='lighter';
-  glow(mist,200,500,870,theme.cool+'26');
-  glow(mist,910,1230,840,theme.accent+'1e');
-  mist.translate(cx,cy);mist.rotate(-.36);mist.scale(1,.66);
-  glow(mist,0,0,830,theme.cool+'44');
-  glow(mist,0,0,540,theme.accent+'70');
-  for(let i=0;i<320;i++){
-   const [x,y,r]=point(175);
-   mist.globalAlpha=.135*(1-r/870);
-   glow(mist,x,y,35+rand()*170,colors[i%3]);
+  const frame=mist.createImageData(fog.width,fog.height),pixels=frame.data;
+  const noise=cloudNoise(rand),cos=Math.cos(tilt),sin=Math.sin(tilt);
+  const rgb=color=>color.slice(1).match(/../g).map(n=>parseInt(n,16));
+  const [cool,accent,light]=[theme.cool,theme.accent,theme.light].map(rgb);
+  const base=[5,5,17];
+  let k=0;
+  for(let j=0;j<fog.height;j++){
+   const dy=3*j-cy,fade=clamp((880-Math.abs(dy))/540);
+   for(let i=0;i<fog.width;i++){
+    const dx=3*i-cx,x=dx*cos+dy*sin,y=(dy*cos-dx*sin)/flatten;
+    const r=Math.sqrt(x*x+y*y);
+    const a=Math.atan2(y,x)-turn(r);
+    const cloud=noise(x/133,y/133)+.55*noise(x/59,y/59)+.29*noise(x/24,y/24)+.16*noise(x/9,y/9);
+    const phase=a+.36*cloud;
+    const lane=Math.sin(phase),arm=1/(1+lane*lane*12);
+    const streak=Math.sin(phase+.34+.12*cloud);
+    const veil=1/(1+streak*streak*85);
+    const depth=fade*clamp(1-r/1040);
+    const density=depth*(.68+cloud*.7);
+    const edge=density*(.2+arm*.42+veil*.36);
+    const fire=density*(.15+arm*arm*1.04)*clamp(1.85-r/465);
+    const core=depth*clamp(1-r/405)**2;
+    const glow=core*1.55+fire*.38+veil*density*.16;
+    for(let c=0;c<3;c++)pixels[k++]=base[c]+edge*cool[c]+fire*accent[c]+glow*light[c];
+    pixels[k++]=255;
+   }
   }
+  mist.putImageData(frame,0,0);
   ctx.drawImage(fog,0,0,1080,1920);
   fog.width=fog.height=0;
+ }
+ function sky(ctx,theme,rand){
+  nebula(ctx,theme,rand);
+  const colors=[theme.light,theme.cool,theme.accent,'#ffebdf','#a6caff'];
+  ctx.save();
   ctx.globalCompositeOperation='lighter';
   ctx.save();
-  ctx.translate(cx,cy);ctx.rotate(-.36);ctx.scale(1,.66);
-  for(let i=0;i<10500;i++){
-   const [x,y,r]=point(75+rand()*245),d=rand()**5*2.8+1;
-   ctx.globalAlpha=(.12+.75*rand())*(1-r/910);
-   ctx.fillStyle=colors[i%5];ctx.fillRect(x,y,d,1.45*d);
+  ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1,flatten);
+  // Hilos estrechos intercalados con una nube de partículas más abierta.
+  for(let i=0;i<14500;i++){
+   const r=130+rand()*740,phase=turn(r)+(i%2?Math.PI:0);
+   const arm=phase+(i%5===0?-.34:0)+(rand()+rand()+rand()-1.5)*(.09+.59*rand());
+   const x=Math.cos(arm)*r,y=Math.sin(arm)*r;
+   const d=rand()**6*2.4+.85;
+   ctx.globalAlpha=(.2+.78*rand())*clamp(1.28-r/700);
+   ctx.fillStyle=colors[i%5];ctx.fillRect(x,y,d,1.25*d);
   }
   ctx.restore();
-  for(let i=0;i<1900;i++){
-   const x=rand()*1080,y=rand()*1920,r=.6+rand()**5*2.6;
-   ctx.globalAlpha=(.2+rand()*.8)*Math.max(.24,1-Math.abs(y-cy)/840);
+  for(let i=0;i<1750;i++){
+   const x=rand()*1080,y=rand()*1920,r=.65+rand()**6*2.8;
+   ctx.globalAlpha=(.22+rand()*.78)*Math.max(.15,1-Math.abs(y-cy)/780);
    ctx.fillStyle=i%4?'#ffffff':theme.light;
    ctx.fillRect(x,y,r,r);
-   if(r>2.8)glow(ctx,x,y,r*3,theme.light+'72');
+   if(r>2.8)glow(ctx,x,y,r*3,theme.light+'82');
   }
   ctx.globalAlpha=1;
-  for(const [x,y,r] of [[125,536,17],[969,493,10],[790,1090,16],[286,705,12],[60,1000,11],[901,1162,9],[367,547,7]])
+  for(const [x,y,r] of [[271,481,12],[906,739,14],[776,1037,10],[317,720,16],[78,984,13],[787,1241,15],[655,568,9],[416,1172,7]])
    star(ctx,x,y,r,theme.light);
-  ctx.globalCompositeOperation='source-over';
+  ctx.restore();
  }
  function circle(ctx,x,y,r){
   ctx.beginPath();ctx.arc(x,y,r,0,tau);
@@ -179,45 +213,97 @@ const storyPoster=(()=>{
   circle(ctx,x,y,r-1);ctx.strokeStyle='#ffffff66';ctx.lineWidth=2;ctx.stroke();
   if(strong)star(ctx,x+.8*(r+5),y-.6*(r+5),core?29:18,color);
  }
+ // Posiciones relativas al centro, ordenadas por protagonismo. El disco
+ // principal queda libre incluso con ocho portadas y dos líneas de título.
+ const innerPlaces=[
+  [242,-209,97],[-253,184,80],[142,278,75],[-192,-267,64],
+  [368,56,63],[-366,-73,59],[28,-353,52],[-91,353,50]
+ ];
+ const distantPlaces=[
+  [-410,181,46],[366,-291,45],[347,270,40],[-338,-315,35],
+  [148,-366,35],[-236,349,39],[463,-97,35],[-462,28,31],
+  [-454,-210,47],[465,179,54],[-105,-388,30],[65,389,29],
+  [281,-385,40],[-378,370,42],[-523,362,86],[535,-331,74]
+ ];
+ function outskirts(ctx,model,covers,theme){
+  if(!model.outer?.length)return;
+  // En mapas pequeños, dejar también sugerencias entre las órbitas vacías.
+  const vacant=innerPlaces.slice(model.items.length).map(([x,y])=>[x,y,44]);
+  const places=vacant.concat(distantPlaces);
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=128;
+  const layer=tile.getContext('2d');
+  // El filtro trabaja sobre una miniatura, nunca sobre los dos millones
+  // de píxeles de la historia. Reutilizar ambos lienzos para toda la corona.
+  const sample=document.createElement('canvas');
+  sample.width=sample.height=128;
+  const soft=sample.getContext('2d');
+  for(let i=model.outer.length-1;i>=0;i--){
+   const p=model.outer[i],[dx,dy,r]=places[i];
+   const x=cx+dx,y=cy+dy;
+   const depth=clamp((Math.hypot(dx,dy)-340)/285);
+   const blur=1.6+depth**1.6*15;
+   const opacity=.84-.57*depth;
+   layer.clearRect(0,0,128,128);
+   artwork(layer,p,covers.get(p),64,64,32);
+   circle(layer,64,64,32);layer.strokeStyle=theme.light+'b8';layer.lineWidth=1.7;layer.stroke();
+   ctx.save();
+   ctx.globalAlpha=opacity;
+   glow(ctx,x,y,r*1.75,theme.light+'32');
+   if('filter' in soft){
+    soft.clearRect(0,0,128,128);
+    soft.filter='blur('+(blur*32/r).toFixed(1)+'px)';
+   }else{
+    // En WebKit sin filtros se pierde detalle al reducir la resolución
+    // de cada portada antes de ampliarla con interpolación.
+    const side=Math.round(4*r/(2*blur));
+    sample.width=sample.height=side;
+    soft.imageSmoothingQuality=ctx.imageSmoothingQuality='high';
+   }
+   soft.drawImage(tile,0,0,sample.width,sample.height);
+   ctx.drawImage(sample,x-2*r,y-2*r,4*r,4*r);
+   ctx.restore();
+  }
+  tile.width=tile.height=sample.width=sample.height=0;
+ }
  function constellation(ctx,model,covers,theme){
   const orbit=model.kind==='orbit',n=model.items.length;
-  const tilt=orbit?-.37:-.27,rx=398,ry=262;
-  const cos=Math.cos(tilt),sin=Math.sin(tilt);
-  function ring(scale,alpha){
-   const fade=ctx.createLinearGradient(0,456,0,1230);
-   for(const stop of [0,1])fade.addColorStop(stop,'#ffffff00');
-   for(const stop of [.22,.78])fade.addColorStop(stop,'#fff'+alpha);
-   ctx.beginPath();ctx.ellipse(cx,cy,rx*scale,ry*scale,tilt,0,tau);
-   ctx.lineWidth=1.8;ctx.strokeStyle=fade;ctx.stroke();
-  }
-  for(const s of [.72,1,1.29,1.64])ring(s,s===1?'6':'2');
-  ctx.setLineDash([2,10]);ring(.92,'8');ring(1.37,'5');ctx.setLineDash([]);
   const points=model.items.map((p,i)=>{
-   const angle=-.52+i*tau/n;
-   const scale=orbit ? .85+.21*i/Math.max(1,n-1):1;
-   const a=rx*Math.cos(angle)*scale,b=ry*Math.sin(angle)*scale;
-   const x=cx+a*cos-b*sin,y=cy+b*cos+a*sin;
-   const r=(n<3?12:0)+(i===0?86:i<3?72:53+(i%3)*5);
-   if(orbit)ring(scale,'4');
-   else if(p.linked){
-    const color=p.lead?gold:theme.light;
-    const dx=x-cx,dy=y-cy;
-    ctx.beginPath();ctx.moveTo(cx,cy);
-    ctx.quadraticCurveTo(cx+.5*dx-.2*dy,cy+.5*dy+.2*dx,x,y);
-    ctx.strokeStyle=color+'38';ctx.lineWidth=p.lead?16:9;ctx.stroke();
-    ctx.strokeStyle=p.lead?gold:color+'c4';ctx.lineWidth=p.lead?6:3;ctx.stroke();
-    star(ctx,cx+.63*dx-.093*dy,cy+.63*dy+.093*dx,p.lead?13:7,color);
-   }
-   return {p,x,y,r};
+   const [dx,dy,r]=innerPlaces[i];
+   return {p,x:cx+dx,y:cy+dy,r:r+(n<3?9:0)};
   });
+  // Las órbitas se pierden entre el polvo y vuelven a aparecer en los bordes.
+  const haze=ctx.createLinearGradient(0,410,0,1300);
+  for(const [stop,color] of [[0,'#ffffff00'],[.2,'#ffffff56'],[.5,'#ffffff13'],[.8,'#ffffff56'],[1,'#ffffff00']])
+   haze.addColorStop(stop,color);
+  ctx.save();
+  for(const scale of [.82,1,1.24,1.55]){
+   ctx.beginPath();ctx.ellipse(cx,cy,434*scale,291*scale,tilt,0,tau);
+   ctx.lineWidth=scale===1?2.4:1.45;ctx.strokeStyle=haze;ctx.stroke();
+  }
+  ctx.setLineDash([2,11]);
+  ctx.beginPath();ctx.ellipse(cx,cy,455,307,tilt,0,tau);
+  ctx.lineWidth=2.5;ctx.strokeStyle=haze;ctx.stroke();
+  ctx.restore();
+  outskirts(ctx,model,covers,theme);
+  for(const {p,x,y} of points){
+   if(!p.linked)continue;
+   const color=p.lead?gold:orbit?'#ffe7af':theme.light;
+   const dx=x-cx,dy=y-cy,bend=orbit?.30:.21;
+   ctx.beginPath();ctx.moveTo(cx,cy);
+   ctx.quadraticCurveTo(cx+.5*dx-bend*dy,cy+.5*dy+bend*dx,x,y);
+   ctx.strokeStyle=color+(orbit?'14':'2b');ctx.lineWidth=p.lead?14:8;ctx.stroke();
+   ctx.strokeStyle=p.lead?gold:color+(orbit?'75':'af');ctx.lineWidth=p.lead?5:2.5;ctx.stroke();
+   if(!orbit)star(ctx,cx+.64*dx-.46*bend*dy,cy+.64*dy+.46*bend*dx,p.lead?13:6,color);
+  }
   if(orbit){
    // Compartir las texturas de la vista activa sin mover sus canvas.
-   glow(ctx,cx,cy,322,'#ff8c12d4');
-   glow(ctx,cx,cy,178,'#fff898');
+   glow(ctx,cx,cy,333,'#ff8c12d4');
+   glow(ctx,cx,cy,196,'#fff898');
    for(const layer of [solarLayers[0],solarLayers.at(-1)])
-    ctx.drawImage(layer,cx-190,cy-190,380,380);
+    ctx.drawImage(layer,cx-242,cy-242,484,484);
   }else{
-   planet(ctx,model.center,covers.get(model.center),cx,cy,n?154:224,theme.accent,true);
+   planet(ctx,model.center,covers.get(model.center),cx,cy,n?181:229,theme.accent,true);
   }
   for(const {p,x,y,r} of points)planet(ctx,p,covers.get(p),x,y,r,p.lead?gold:'#eeeaff');
  }
@@ -245,8 +331,8 @@ const storyPoster=(()=>{
   ctx.letterSpacing='-3px';
   const words=title.trim().split(/\s+/);
   if(words.length===1||ctx.measureText(title).width<=950){
-   text(ctx,title,cx,340,106,950,'white',800,'center',-3);
-   text(ctx,subtitle,cx,429,46,906,'#ece8fc',500);
+   text(ctx,title,cx,297,98,950,'white',800,'center',-3);
+   text(ctx,subtitle,cx,375,44,906,'#ece8fc',500);
    return;
   }
   // Repartir el título entre dos líneas antes de acortarlo.
@@ -255,26 +341,26 @@ const storyPoster=(()=>{
   const target=Math.min(950,ctx.measureText(title).width/2);
   let split=1;
   while(split<words.length-1&&ctx.measureText(words.slice(0,split+1).join(' ')).width<=target)split++;
-  text(ctx,words.slice(0,split).join(' '),cx,302,62,950,'white',800,'center',-1);
-  text(ctx,words.slice(split).join(' '),cx,369,62,950,'white',800,'center',-1);
-  text(ctx,subtitle,cx,438,41,906,'#ece8fc',500);
+  text(ctx,words.slice(0,split).join(' '),cx,266,60,950,'white',800,'center',-1);
+  text(ctx,words.slice(split).join(' '),cx,330,60,950,'white',800,'center',-1);
+  text(ctx,subtitle,cx,394,39,906,'#ece8fc',500);
  }
  function lettering(ctx,model,[icon,word],covers,theme){
   const {title,subtitle,stats,highlights,heading}=model;
   const orbit=model.kind==='orbit',count=highlights.length;
-  if(icon)ctx.drawImage(icon,77,186,72,72);
-  if(word)ctx.drawImage(word,160,202,222,37);
-  else text(ctx,'sonexo',160,222,53,220,'white',800,'left',-2);
+  if(icon)ctx.drawImage(icon,77,154,70,70);
+  if(word)ctx.drawImage(word,160,170,222,37);
+  else text(ctx,'sonexo',160,190,53,220,'white',800,'left',-2);
   const label=orbit?new Date().toLocaleDateString(tr('es-DO','en-US'),{day:'numeric',month:'short',year:'numeric'}):
    tr('Mi galaxia','My galaxy');
-  text(ctx,label.toUpperCase(),999,225,29,540,theme.light,700,'right',4);
+  text(ctx,label.toUpperCase(),999,191,29,540,theme.light,700,'right',4);
   headline(ctx,title,subtitle);
-  const top=1262+(3-count)*45;
+  const top=1320+(3-count)*45;
   if(count){
    text(ctx,heading.toUpperCase(),89,top,29,orbit?850:464,theme.light,700,'left',3);
    if(!orbit)text(ctx,stats.join(' · '),990,top,30,426,'#e3deef',500,'right');
    highlights.forEach((p,i)=>{
-    const y=top+83+i*102;
+    const y=top+80+i*98;
     const faded=p.lead?gold:'#aca5c7';
     text(ctx,'0'+(i+1),91,y,32,56,faded,700,'left');
     artwork(ctx,p,covers.get(p),202,y,37);
@@ -284,7 +370,7 @@ const storyPoster=(()=>{
     if(hasValue)text(ctx,p.percent+'%',992,y,43,143,p.lead?gold:theme.light,700,'right',-1);
    });
   }else if(stats.length)text(ctx,stats.join(' · '),cx,top,46,900,'#efeaff',600);
-  const y=1656;
+  const y=1692;
   text(ctx,'sonexo.app',cx,y,35,320,'#f4f0ff',650,'center',.8);
   for(const side of [-1,1]){
    const x=cx+side*155;

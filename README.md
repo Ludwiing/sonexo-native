@@ -97,7 +97,9 @@ En **Más → Mi perfil** o **Tu música → Mi perfil** puedes crear una cuenta
 
 ### Historias de Instagram
 
-En **Compartir → Historia de Instagram**, la canción central aparece rodeada de hasta ocho portadas. La imagen destaca hasta tres conexiones con sus porcentajes de afinidad cuando hay datos. En **Mi Órbita**, el botón de compartir junto a la lista usa la pestaña activa. Muestra el sol, los totales de la colección y una selección de canciones, álbumes, artistas o géneros. Omite el nombre de cuenta y los contadores individuales de escuchas y búsquedas.
+En **Compartir → Historia de Instagram**, la canción central aparece rodeada de hasta ocho portadas principales. Entre los brazos de polvo estelar se ven hasta 16 portadas adicionales, más difusas y tenues cuanto más lejos están del centro. Los totales describen las conexiones directas. La imagen destaca hasta tres de ellas con sus porcentajes de afinidad cuando hay datos.
+
+En **Mi Órbita**, el botón de compartir junto a la lista usa la pestaña activa. Muestra el sol, los totales de la colección y una selección de canciones, álbumes, artistas o géneros. En Canciones, el fondo combina más favoritas con las lunas de tu mapa. Las sugerencias no se suman al total de tu colección. La imagen omite el nombre de cuenta y los contadores individuales de escuchas y búsquedas.
 
 Elige **Coral**, **Aurora** o **Solar**. Sonexo prepara un JPG de 1080 × 1920 en el dispositivo. Si una portada impide la exportación, aparece un planeta con iniciales. Con **Compartir** elige Instagram en el menú del sistema. Si no aparece, usa **Descargar** y selecciona la imagen al crear la historia. La publicación se confirma en Instagram.
 

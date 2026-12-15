@@ -248,7 +248,7 @@ const myOrbit=(()=>{
   if(total){
    $('orbitList').onclick=()=>kind==='songs'?list():groupList();
    $('orbitStory').setAttribute('aria-haspopup','dialog');
-   $('orbitStory').onclick=()=>storyShare.open(storyData.orbit(kind,groups,ranked));
+   $('orbitStory').onclick=()=>storyShare.open(storyData.orbit(kind,groups,ranked,links?.systems));
   }else if(profileSession.name)$('orbitSearch').onclick=()=>{close();openMusicSearch()};
   else $('orbitLogin').onclick=()=>profilePanel();
   gestures($('orbitSky'));measure();sync();

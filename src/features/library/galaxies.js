@@ -177,7 +177,7 @@ const galaxies=(()=>{
   };
   if(!song)$('galaxyStory').onclick=()=>{
    const name=$('galaxyName').value;
-   storyShare.open(storyData.galaxy(v,map.edges,layout),()=>{
+   storyShare.open(storyData.galaxy(v,map.edges,layout,onMap(v)?graph.records:map.edges),()=>{
     panelView(v,null,map);
     $('galaxyName').value=name;
     $('galaxyStory').focus();
