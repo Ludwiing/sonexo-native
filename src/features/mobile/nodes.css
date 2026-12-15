@@ -209,7 +209,7 @@
   margin: 0; z-index: 2;
 }
 @media (min-width:681px) and (min-height:501px) {
-  body:has(#youtubeDock:not([hidden],.floating,.detached) iframe) #stage {
-    translate: 0 clamp(-115px,40dvh - 392px,0px);
-  }
+  /* Desplazar las portadas, los lazos y las órbitas como un solo conjunto. */
+  #stage { translate: 0 var(--player-shift, 0px) }
+  main.flowing:not(.sleeping) #stage { transition: translate .72s cubic-bezier(.35,0,.2,1) }
 }

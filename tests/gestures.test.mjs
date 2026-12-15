@@ -327,6 +327,55 @@ test('La altura del reproductor no descarta la cámara en 3D',()=>{
  assert.deepEqual(renders.at(-1),{animate:false,depth:1});
 });
 
+test('Acoplar, redimensionar y separar el video conserva el giro, el zoom y el paneo',()=>{
+ for(const space of [false,true]){
+  const observed=new Set();
+  const {resize,stage,$,position,renders,net,app}=setup(space,true,ctx=>{
+   ctx.ResizeObserver.prototype.observe=el=>observed.add(el);
+   Object.assign(ctx.net,{w:1512,h:924,center:{y:924*.442},planetTime:46,orbitLens:{base:.25,offset:7}});
+   ctx.app.getBoundingClientRect=()=>({top:58,bottom:982});
+   return {net:ctx.net,app:ctx.app,script:'tx=11;ty=-7;zoom=.83;level=.6;net.camera=()=>[zoom,level];'};
+  });
+  const dock=$('transportDock'),shift=()=>stage.style['--player-shift'];
+  assert.deepEqual(observed,new Set([app,dock,$('player')]));
+  dock.getBoundingClientRect=()=>({top:982-14-dock.offsetHeight});
+  resize(1512,924);
+  assert.equal(shift(),undefined);
+  for(const height of [218,254,218]){
+   dock.offsetHeight=height;
+   resize(1512,924);
+   const free=924-height-14;
+   assert(Math.abs(net.center.y+parseFloat(shift())-free*.442)<.51);
+  }
+  dock.offsetHeight=0;
+  resize(1512,924);
+  assert.equal(shift(),undefined);
+  assert.deepEqual(position(),[11,-7]);
+  assert.deepEqual(net.camera(),[.83,.6]);
+  assert.equal(net.planetTime,46);
+  assert.deepEqual(net.orbitLens,{base:.25,offset:7});
+  assert.deepEqual(renders,[]);
+ }
+});
+
+test('Solo se descuenta la parte de un reproductor integrado que cubre el mapa',()=>{
+ const {resize,stage,$}=setup(true,true,ctx=>{
+  ctx.app.getBoundingClientRect=()=>({top:58,bottom:778});
+  ctx.net.center={y:324};
+ });
+ const bar=$('player');
+ for(const id of ['spotifyFrame','soundcloudFrame']){
+  $(id).offsetHeight=152;
+  bar.getBoundingClientRect=()=>({top:498});
+  resize(1024,720);
+  assert.equal(stage.style['--player-shift'],'-126px');
+  bar.getBoundingClientRect=()=>({top:778});
+  resize(393,720);
+  assert.equal(stage.style['--player-shift'],undefined);
+  $(id).offsetHeight=0;
+ }
+});
+
 // La misma portada emite pointerup, pointerleave y después un clic de
 // compatibilidad. En iOS este último puede llegar sin pointerType.
 function listeningMap(enabled=true,moving=false){

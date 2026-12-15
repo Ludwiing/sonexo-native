@@ -347,7 +347,7 @@ const syncMapGestures=(()=>{
  return enabled=>setRotation(enabled&&preferRotation);
 })();
 let lastSize='';
-new ResizeObserver(()=>{
+const mapSizeObserver=new ResizeObserver(()=>{
  const w=app.clientWidth,h=app.clientHeight,size=w+'x'+h;
  if(!w||!h)return;
  if(lastSize&&lastSize!==size){
@@ -359,7 +359,20 @@ new ResizeObserver(()=>{
   }else{level=tx=ty=0;draw(false)}
  }
  lastSize=size;
-}).observe(app);
+
+ // El video acoplado y los reproductores integrados se superponen al mapa.
+ // En móvil la cuadrícula ya reserva su altura. Mantener la misma posición
+ // relativa de la estrella en la parte visible sin tocar el zoom ni el giro.
+ const dock=$('transportDock');
+ const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
+ const bar=dock.offsetHeight?dock:embedded?$('player'):null;
+ const overlap=bar&&graph?limit(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top,0,h):0;
+ if(overlap)stage.style.setProperty('--player-shift',-Math.round(overlap*graph.center.y/h)+'px');
+ else stage.style.removeProperty('--player-shift');
+});
+mapSizeObserver.observe(app);
+mapSizeObserver.observe($('transportDock'));
+mapSizeObserver.observe($('player'));
 async function compareSound(){
  const id=++renderId,v=cur,dead=()=>id!==renderId;
  notify(tr('Consultando grabaciones y perfiles acústicos…','Looking up recordings and acoustic profiles…'),24000);
