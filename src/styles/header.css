@@ -428,7 +428,7 @@ header .barStart :is(#compare,#history),header .barEnd :is(#mix,#lucky,#musicAcc
 header .barEnd #mobileMore { display: inline-flex }
 header .barEnd .nav { margin: 0 }
 header .barEnd,header .barStart { gap: 10px }
-/* Mantener los dos círculos a la altura del grupo aunque se oculten acciones. */
+/* El borde interior del grupo deja a cada botón el diámetro completo. */
 header .barEnd { --tool-size: 46px }
 header .barEnd :is(#saved,#mobileMore,.side-tools) { height: var(--tool-size) }
 header .barEnd :is(#saved,#mobileMore) {
@@ -436,11 +436,16 @@ header .barEnd :is(#saved,#mobileMore) {
   flex-basis: var(--tool-size);
 }
 header .barEnd .side-tools, header .barStart .pager {
-  gap: 0; background: #181922cd; padding: 2px;
-  border: 1px solid #ffffff20; border-radius: 24px;
+  gap: 0; background: #181922cd; border-radius: 24px;
 }
-header .barEnd .side-tools { --button-size: calc(var(--tool-size) - 6px) }
-header .barStart .pager { --button-size: 35px }
+header .barEnd .side-tools {
+  --button-size: var(--tool-size);
+  box-shadow: inset 0 0 0 1px #ffffff20;
+}
+header .barStart .pager {
+  --button-size: 35px;
+  padding: 2px; border: 1px solid #ffffff20;
+}
 header :is(.barStart .pager,.barEnd .side-tools) button:not(.logo) {
   width: var(--button-size); height: var(--button-size); flex-basis: var(--button-size);
   background: transparent; border: 0;
