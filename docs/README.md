@@ -333,7 +333,11 @@ El [control de PiP](../src/features/player/picture-in-picture.js) escucha la acc
 
 En Chrome y Edge, Sonexo programa una espera de 500 ms para que el navegador pueda confirmar el traspaso antes de pausar el visor oculto. Si el usuario activó **Tu música → Miniventana automática** y PiP no está disponible, intenta abrir una ventana normal. La opción viene desactivada y requiere que el navegador permita las ventanas emergentes para el sitio. En Firefox se reserva tiempo para el PiP nativo del navegador.
 
-El visor nuevo recibe el segundo de reproducción y la intención de continuar. El visor de origen puede confirmar su pausa durante el traspaso sin cancelar el arranque. Si el navegador bloquea el audio, Sonexo recupera la sesión anterior cuando vuelve a estar visible. Al pausar manualmente, detener la reproducción o volver antes de la apertura se cancela el intento pendiente.
+En **Más opciones → Tu música → Reproducción continua**, Chrome y Edge de escritorio con Document PiP permiten pedir la ventana al activar la opción durante la escucha o al pulsar Play. La preferencia `youtubeContinuous` viene desactivada. Al iniciar una pista nueva con un gesto, Sonexo pide la ventana antes de esperar a la búsqueda y al SDK. Si la petición falla, el video se prepara en la página. La ventana usa el reproductor oficial de YouTube y está sujeta al permiso de audio del navegador.
+
+Una vez que YouTube confirma `PLAYING` en Document PiP, Sonexo conserva esa ventana en Chrome y Edge aunque la pestaña vuelva al frente. Esto también se aplica al PiP que se abrió automáticamente. Al salir y volver varias veces, el mismo visor sigue a cargo de la canción y de la cola. El navegador puede cerrar la ventana por su cuenta. Para volver a la página manualmente, usa **Volver al reproductor** o cierra PiP.
+
+Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo respeta el bloqueo. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
 
 [Pruebas de reproducción](../tests/youtube-playback.test.mjs) · [Pruebas de preferencias](../tests/youtube-controls.test.mjs)
 

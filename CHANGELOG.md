@@ -5,6 +5,7 @@
 ## Pendientes de numerar
 
 - **Menor** Conservar la reproducción al pasar a PiP en Chrome y Edge y ofrecer una miniventana automática opcional si el navegador rechaza PiP.
+- **Menor** Añadir Reproducción continua en Chrome y Edge para mantener una sola ventana de YouTube entre pestañas y evitar saltos al volver.
 
 ## 1.1.0 · 2026-12-16
 

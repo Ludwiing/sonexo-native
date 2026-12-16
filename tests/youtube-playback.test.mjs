@@ -2064,7 +2064,7 @@ for(const floating of [false,true])test('PiP automático arranca el video '+(flo
  mini.state(1);mini.state(2);retry();
  assert.equal(mini.calls.length,2);
  document.hidden=false;listeners.visibilitychange();
- assert.deepEqual(main.calls.at(-1),[60,true]);
+ assert.equal(main.calls.at(-1),'pause');
  api.stop();
 });
 
@@ -2097,7 +2097,7 @@ test('PiP acepta el arranque previo al SDK, espera el búfer y respeta la pausa 
   else{document.hidden=false;listeners.visibilitychange()}
   assert(win.closed);
   if(mode==='blocked')assert.equal(main.calls.at(-1),'play');
-  if(['paused','latePause'].includes(mode))assert.deepEqual(main.calls.at(-1),[60,true]);
+  if(['paused','latePause'].includes(mode))assert.equal(main.calls.at(-1),'pause');
   api.stop();
  }
 });
@@ -2190,6 +2190,11 @@ test('Chrome y Edge esperan a PiP y no interpretan la pausa de origen como una p
   const mini=players[1];mini.ready();
   assert.deepEqual(mini.calls,['play']);mini.state(1);
   mini.getCurrentTime=()=>87.5;back();
+  assert(!win.closed);assert.deepEqual(main.calls,['play','pause']);
+  for(let i=0;i<3;i++){hide()();back()}
+  assert.equal(requests(),1);assert.deepEqual(mini.calls,['play']);
+  assert.deepEqual(main.calls,['play','pause']);
+  await $('youtubePip').onclick();
   assert.deepEqual(main.calls.slice(-2),[[87.5,true],'play']);
   api.stop();
  }
@@ -2247,7 +2252,104 @@ test('Si se bloquea el sonido en PiP manual la página visible recupera el audio
  const main=await playing();
  await $('youtubePip').onclick();win.onYouTubeIframeAPIReady();
  const mini=players[1];mini.ready();mini.events.onAutoplayBlocked({target:mini});
- assert(win.closed);assert.deepEqual(main.calls.slice(-2),[[60,true],'play']);
+ assert(win.closed);assert.deepEqual(main.calls.slice(-2),['pause','play']);
  assert.equal($('youtubePip')['aria-pressed'],'false');
+ api.stop();
+});
+
+test('PiP distingue el bloqueo de la URL antes del SDK del bloqueo definitivo y evita rebobinar',async()=>{
+ for(const outcome of ['playing','blocked','paused','loading']){
+  const {api,players,playing,hide,back,win,events}=chromiumFixture(false,true);
+  const main=await playing();
+  main.getCurrentTime=()=>60.87;
+  main.setVolume=()=>assert.fail('No copiar el volumen de un visor sin iniciar');
+  hide();await flush();win.onYouTubeIframeAPIReady();
+  const mini=players[1];mini.getPlayerState=()=>-1;
+  mini.events.onAutoplayBlocked({target:mini});
+  if(outcome==='paused')api.pause();
+  if(outcome!=='loading')mini.ready();
+  if(outcome==='playing'){
+   assert.deepEqual(mini.calls,['play']);
+   mini.state(1);back();
+   assert(!win.closed);assert(api.reloadPlaying);
+   assert.deepEqual(main.calls,['play','pause']);
+  }else{
+   mini.getVolume=()=>0;
+   if(outcome==='blocked')mini.events.onAutoplayBlocked({target:mini});
+   back();assert(win.closed);
+   assert.deepEqual(main.calls,outcome==='paused'?['play','pause']:['play','pause','play']);
+   if(outcome==='paused')assert(!mini.calls.includes('play'));
+   if(outcome==='blocked')assert(events.some(([type])=>type==='pause'));
+  }
+  api.stop();
+ }
+});
+
+test('Reproducción continua usa el primer Play con sonido y conserva la ventana durante los cambios de pestaña',async()=>{
+ for(const button of ['sound','resume','switch']){
+  const {api,players,callbacks,playing,win,requests,hide,back,$,timers}=chromiumFixture();
+  if(button==='switch'){
+   await playing();
+   api.setContinuous(true);
+  }else{
+   api.setContinuous(true);
+   await api.play(track,callbacks);
+   const main=players[0];main.ready();main.events.onAutoplayBlocked({target:main});
+   assert.equal(requests(),0);
+   if(button==='sound')$('youtubeSound').onclick();
+   else api.resumeAudio();
+  }
+  assert.equal(requests(),1);await flush();win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  mini.ready();mini.state(1);
+  assert.equal($('youtubeSound').hidden,true);
+  const before=players[0].calls.slice();
+  for(let i=0;i<4;i++){hide()();back()}
+  assert(!win.closed);assert.equal(requests(),1);
+  assert.deepEqual(players[0].calls,before);assert.deepEqual(mini.calls,['play']);
+  api.pause();mini.state(2);hide()();back();
+  assert.deepEqual(mini.calls,['play','pause']);
+  api.setContinuous(false);assert(win.closed);
+  assert.deepEqual(players[0].calls,before);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Un Play con gesto puede iniciar directamente en PiP sin crear dos visores con audio',async()=>{
+ for(const outcome of ['allowed','denied','cancel']){
+  const {api,window,win,players,callbacks,requests,$,timers}=chromiumFixture();
+  api.setContinuous(true);
+  window.navigator.userActivation={isActive:true};
+  if(outcome==='denied')window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
+  const pending=api.play(track,callbacks);
+  if(outcome==='cancel')api.stop();
+  await pending;await flush();
+  if(outcome==='cancel'){
+   assert(win.closed);assert.equal(players.length,0);
+  }else if(outcome==='denied'){
+   assert.equal(players.length,1);
+   const main=players[0];main.ready();main.state(1);
+   assert.equal(api.reloadPlaying,true);
+  }else{
+   assert.equal(requests(),1);assert.equal(players.length,0);
+   win.onYouTubeIframeAPIReady();
+   const mini=players[0];mini.ready();mini.state(1);
+   assert.equal(api.reloadPlaying,true);
+   mini.getCurrentTime=()=>36;
+   await $('youtubePip').onclick();
+   assert(win.closed);
+   assert.equal(new URL(players[1].frame.src).searchParams.get('start'),'36');
+  }
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Cerrar PiP con menos de un tercio de segundo de diferencia no vacía el búfer',async()=>{
+ const {api,players,playing,win,$}=chromiumFixture();
+ const main=await playing();main.getCurrentTime=()=>42.6;
+ await $('youtubePip').onclick();win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();mini.getCurrentTime=()=>42.9;mini.state(1);
+ await $('youtubePip').onclick();
+ assert.deepEqual(main.calls,['play','pause','play']);
  api.stop();
 });

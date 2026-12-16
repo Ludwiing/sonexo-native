@@ -262,3 +262,16 @@ test('La miniventana de escritorio se activa por separado de YouTube automático
  assert.equal(saved.youtubeAutoMini,'off');assert.equal(saved.youtubeAutoplay,'on');
  assert.doesNotMatch(page().auto.markup(),/youtubeAutoMini/);
 });
+
+test('Solo un navegador compatible ofrece Reproducción continua y el cambio se aplica en el clic',()=>{
+ const {env,$,saved}=page();
+ const calls=[];
+ const service={supportsContinuous:true,setContinuous:on=>{calls.push(on);saved.youtubeContinuous=on?'on':'off'}};
+ const auto=Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),service);
+ assert.match(auto.markup(),/id="youtubeContinuous">/);
+ auto.bind();
+ const toggle=$('youtubeContinuous');toggle.checked=true;toggle.onchange();
+ assert.deepEqual(calls,[true]);assert.match(auto.markup(),/id="youtubeContinuous" checked/);
+ toggle.checked=false;toggle.onchange();assert.deepEqual(calls,[true,false]);
+ service.supportsContinuous=false;assert.doesNotMatch(auto.markup(),/youtubeContinuous/);
+});

@@ -70,9 +70,9 @@
   & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
   & #youtubeFrame iframe { width: 200px; height: 200px }
   & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
-  /* La ventana flotante muestra el video. Al avanzar, el visor local
-     queda vacío hasta que el oyente vuelva al reproductor. */
-  &:has(#youtubePip[aria-pressed=true]):has(#youtubeFrame iframe:not([src])) {
+  /* El video activo está en PiP. Mostrar la portada en lugar del visor
+     en pausa y conservar su búfer hasta que el oyente decida volver. */
+  &:has(#youtubePip[aria-pressed=true]) {
     & #youtubeFrame { visibility: hidden }
     & #player.withSong #playerMain #playerArt {
       display: block; position: absolute; inset: 8px auto auto 8px;
