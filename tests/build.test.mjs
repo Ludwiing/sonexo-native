@@ -22,7 +22,7 @@ test('La portada, los datos estructurados y el sitemap identifican el mismo domi
   assert.deepEqual(canonical.map(m => m[1]), [home]);
   assert.doesNotMatch(html, /noindex/i);
   const title = html.match(/<title>([^<]+)<\/title>/)[1];
-  assert.match(title, /^sonexo.*canciones similares/);
+  assert.match(title, /^SONEXO.*canciones similares/);
   assert.equal(html.match(/<h1[^>]*>([^<]+)<\/h1>/)[1], title);
   const site = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
   assert.equal(site['@type'], 'WebSite');

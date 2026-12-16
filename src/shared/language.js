@@ -18,7 +18,7 @@ const interfaceText={
  'Canciones similares':'Similar songs',
  'Artistas similares':'Similar artists',
  'Apps para descubrir música':'Music discovery apps',
- 'sonexo — Mapa musical para descubrir canciones similares':'sonexo — Discover similar songs on an interactive music map',
+ 'SONEXO — Mapa musical para descubrir canciones similares':'SONEXO — Discover similar songs on an interactive music map',
  'Sonexo es una app para descubrir música en un mapa 3D. Encuentra canciones y artistas similares, explora álbumes y compara ritmo, armonía y letra.':'Sonexo is a music discovery app with an interactive 3D map. Find similar songs and artists, explore albums and compare rhythm, harmony and lyrics.',
  'Sonexo conecta canciones, álbumes, artistas y géneros. Activa JavaScript para explorar el mapa y escuchar música.':'Sonexo connects songs, albums, artists and genres. Enable JavaScript to explore the map and listen to music.',
  'Mi Órbita':'My Orbit','Volver a Mi Órbita':'Back to My Orbit','Me gusta':'Like',
