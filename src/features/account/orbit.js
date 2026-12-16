@@ -1265,8 +1265,11 @@ const myOrbit=(()=>{
   activity();
  });
  root.addEventListener('focusout',()=>queueMicrotask(()=>{
-  if(!root.contains(document.activeElement))inspect(hovered);
-  activity();
+  if(root.contains(document.activeElement))return;
+  inspect(hovered);
+  // Salir del mapa hacia el reproductor no manipula la cámara.
+  // Reanudar si el foco del teclado la había detenido.
+  if(active())idleOrbit.sync();
  }));
  function gestures(sky){
   let moved=false,twist=0,gesture,lastScroll=-Infinity,rect;
@@ -1401,7 +1404,7 @@ const myOrbit=(()=>{
  document.addEventListener('visibilitychange',releaseAll);
  window.addEventListener('blur',releaseAll);
  document.addEventListener('click',e=>{
-  if(!active())return;
+  if(!active()||idleOrbit.isPeek(e))return;
   const control=e.target.closest('#fit,#zoomVal,#in,#out');
   if(control){
    e.preventDefault();e.stopPropagation();activity();

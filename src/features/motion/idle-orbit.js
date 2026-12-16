@@ -287,12 +287,16 @@ const idleOrbit=(()=>{
  }
  // El audio puede iniciar la órbita antes de que el puntero se detenga.
  // Recuperar las acciones al instante sin interrumpir el giro.
- function input(){
+ // Consultar la cola no es un gesto de cámara.
+ const isPeek=e=>e?.target?.closest?.('#peekNext, #nextSongInfo');
+ function input(e){
+  if(isPeek(e))return;
   if(timer||frame||wake)idleDue=performance.now()+delay;
   setIdlePlayback(false);
  }
  const capture={capture:true,passive:true};
  window.addEventListener('pointerdown',e=>{
+  if(isPeek(e))return;
   held.add(e.pointerId);input();
   if(personal?.moonAnimations)stop();
  },capture);
@@ -313,7 +317,7 @@ const idleOrbit=(()=>{
  // a la página. El siguiente movimiento sin botones confirma la suelta.
  window.addEventListener('pointermove',e=>{
   if(e.buttons===0&&held.has(e.pointerId))release(e);
-  if(!personal&&(e.movementX||e.movementY))input();
+  if(!personal&&(e.movementX||e.movementY))input(e);
  },capture);
  window.addEventListener('lostpointercapture',e=>{if(!e.buttons)release(e)},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
@@ -347,5 +351,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,visibility,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
+ return {sync,reset,activity,isPeek,visibility,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
 })();

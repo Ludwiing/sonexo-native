@@ -162,6 +162,8 @@ test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan la
  view.moonAnimations=animations;
  orbit.activity();check('running');
  step(7000);assert.equal(requests(),0);
+ events.pointerdown(peek);check('running');
+ events.pointerup(peek);check('running');
  events.pointerdown({pointerId:1});check('paused');
  events.pointerup({pointerId:1});check('running');
  view.canMove=false;orbit.activity();check('paused');
@@ -756,5 +758,44 @@ test('La órbita recupera una suelta perdida al pasar por el visor de video',()=
   events[type]({type,pointerId:4,buttons:0});
   step(4900);assert(!orbit.moving);
   step(100);assert(orbit.moving);assert.equal(pending(),1);
+ }
+});
+
+const peek={pointerId:5,target:{closest:selector=>selector.includes('#peekNext')}};
+for(const space of [false,true])test('Ver siguiente canción conserva el giro y los controles en reposo '+(space?'3D':'2D'),()=>{
+ const {orbit,step,events,classes,env}=setup(space);
+ orbit.sync();step(5000);step(100);
+ const t=env.graph.planetTime;
+ for(let i=0;i<2;i++){
+  events.pointermove({...peek,movementX:1});
+  events.pointerdown(peek);step(100);events.pointerup(peek);
+  events.keydown({...peek,key:'Enter'});step(100);
+  assert(classes.has('idlePlayback'));assert(orbit.moving);
+ }
+ assert(env.graph.planetTime>t);
+});
+
+test('Mi Órbita sigue girando al abrir y cerrar la ficha de la siguiente canción',()=>{
+ const {orbit,step,events,env}=setup(true);
+ const view={count:6,canMove:true,playing:true,time:0,advance(dt){this.time+=dt},draw(){}};
+ orbit.play(env.youtubePlayback,true);
+ orbit.setPersonal(view);
+ const code=readFileSync(new URL('../src/features/account/orbit.js',import.meta.url),'utf8');
+ const start=code.lastIndexOf("document.addEventListener('click'");
+ const click=code.slice(start,code.indexOf('},true);',start)+8);
+ const focus=code.slice(code.indexOf("root.addEventListener('focusout'"),code.indexOf(' function gestures(sky)'));
+ const root={...env.document,contains:()=>false};
+ Function('root','document','active','activity','idleOrbit','queueMicrotask','inspect','hovered',focus)(
+  root,env.document,()=>true,orbit.activity,orbit,fn=>fn(),()=>{},null);
+ Function('document','active','activity','idleOrbit',click)(env.document,()=>true,orbit.activity,orbit);
+ step(5000);
+ for(let i=0;i<30;i++)step(100);
+ for(const id of ['#peekNext','#peekNext','#nextSongInfo']){
+  const before=view.time;
+  const e={pointerId:3,target:{closest:selector=>selector.split(',').some(s=>s.trim()===id)}};
+  events.pointerdown(e);env.document.activeElement=e.target;events.focusout();
+  events.pointerup(e);events.click(e);
+  step(100);
+  assert(view.time>before,'El clic no debe reiniciar los cinco segundos de espera');
  }
 });
