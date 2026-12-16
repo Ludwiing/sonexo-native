@@ -4,9 +4,11 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const script=readFileSync(new URL('../src/features/map/display.js',import.meta.url),'utf8');
-function setup(touch){
+function setup(touch,userAgent='',mediaDevices){
+ let html;
+
  const viewport={content:'width=device-width,initial-scale=1'};
- const buttons={displayToggle:{},displaySelect:{},displayList:{replaceChildren(){},append(el){this.item=el}}};
+ const buttons={mirrorLaunch:{},mirrorTab:{},mirrorStatus:{},displayToggle:{},displaySelect:{},displayList:{replaceChildren(){},append(el){this.item=el}}};
  const target={label:'TV',width:1920,height:1080};
  const events={},view={width:393,scale:1};
  const document={
@@ -19,10 +21,10 @@ function setup(touch){
  };
  const window={visualViewport:view,addEventListener(k,fn){events[k]=fn},
   getScreenDetails:async()=>({screens:[target]})};
- const mode=vm.runInNewContext(script+';displayMode',{window,document,navigator:{userAgent:'',maxTouchPoints:touch},
-  $:id=>buttons[id],tr:s=>s,ic:()=>'',dismiss(){},showPanel:()=>1,panelVersion:1});
+ const mode=vm.runInNewContext(script+';displayMode',{window,document,navigator:{userAgent,mediaDevices,maxTouchPoints:touch},
+  $:id=>buttons[id],tr:s=>s,ic:()=>'',dismiss(){},showPanel:(title,icon,body)=>{html=body;return 1},panelVersion:1,panelCleanup:null});
  mode.open();
- return {viewport,buttons,events,view,document,target,mode};
+ return {viewport,buttons,events,view,document,target,mode,html};
 }
 test('La vista de escritorio responde al giro y restaura el viewport móvil',()=>{
  const {viewport,buttons,events,view,mode}=setup(5);
@@ -42,4 +44,35 @@ test('Solo se envía la ventana al monitor que el usuario selecciona',async()=>{
  assert.equal(document.target,undefined);
  await buttons.displayList.item.onclick();
  assert.equal(document.target,target);
+});
+test('Se prioriza el método del sistema y siempre hay alternativas sin captura web',()=>{
+ for(const [agent,first] of [['Windows NT','Windows · Miracast'],['Android','Android · Smart View'],['iPhone','AirPlay'],['Linux','Otras pantallas · HDMI / USB-C']]){
+  const {html}=setup(0,agent);
+  assert.ok(html.includes('<details open><summary>'+first));
+  assert.ok(html.includes('Google Cast'));
+  assert.ok(!html.includes('id="mirrorTab"'));
+ }
+});
+test('Cancelar el selector permite volver a intentarlo sin abrir ventanas',async()=>{
+ const {buttons}=setup(0,'Windows',{getDisplayMedia:async()=>{throw Error('cancel')}});
+ await buttons.mirrorTab.onclick();
+ assert.equal(buttons.mirrorTab.disabled,false);
+ assert.equal(buttons.mirrorLaunch.hidden,true);
+});
+test('Se descarta una pantalla completa y se libera la pestaña al detener la captura',async()=>{
+ let stopped=0,surface='monitor';
+ const track={stop(){stopped++},getSettings:()=>({displaySurface:surface}),addEventListener(){}};
+ const {buttons}=setup(0,'Linux',{getDisplayMedia:async options=>{
+  assert.equal(options.audio,false);
+  return {getVideoTracks:()=>[track],getTracks:()=>[track]};
+ }});
+ await buttons.mirrorTab.onclick();
+ assert.equal(stopped,1);
+ assert.equal(buttons.mirrorLaunch.hidden,true);
+ surface='browser';
+ await buttons.mirrorTab.onclick();
+ assert.equal(buttons.mirrorLaunch.hidden,false);
+ await buttons.mirrorTab.onclick();
+ assert.equal(stopped,2);
+ assert.equal(buttons.mirrorLaunch.hidden,true);
 });
