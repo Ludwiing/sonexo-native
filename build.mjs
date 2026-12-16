@@ -2,6 +2,7 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {guideFiles} from './guides/render.mjs';
 import {Script} from 'node:vm';
+import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 
 const source = file => readFileSync(new URL('./src/' + file, import.meta.url), 'utf8');
@@ -109,6 +110,7 @@ const scripts = [
   'features/account/orbit-catalog.js',
   'features/account/orbit-layout.js',
   'features/account/orbit.js',
+  'features/account/solar-texture.js',
   'features/account/sun.js',
   'features/share/story-data.js',
   'features/share/story-poster.js',
@@ -184,7 +186,13 @@ function versionUrls(text, files) {
   });
 }
 
-export function compile() {
+export function compile({minify=false}={}) {
+  // Mantener la versión local legible. En producción calcular las huellas
+  // después de compactar para que correspondan a los bytes publicados.
+  const transform = minify && createRequire(import.meta.url)('esbuild').transformSync;
+  const compact = (code, loader='js') => minify ? transform(code, {
+    loader, charset:'utf8', target:'esnext', minify:true, legalComments:'inline'
+  }).code : code;
   const catalog = JSON.parse(source('data/catalog.json'));
   if (!catalog.every(a => a.title && a.artist && a.tracks?.length && a.tags?.length &&
     (!a.tempos || a.tempos.length === a.tracks.length))) {
@@ -198,9 +206,14 @@ export function compile() {
   // El codificador solo se descarga al crear un video. Conservar el aviso
   // MPL del paquete y distribuir el módulo separado del código de Sonexo.
   const media = readFileSync(new URL('./node_modules/mediabunny/dist/bundles/mediabunny.min.mjs', import.meta.url));
-  const js = [
+  const solarWorker = compact(source('features/account/solar-texture.js') + `
+const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer.transferToImageBitmap());
+self.postMessage(textures,textures);`);
+  new Script(solarWorker, {filename:'solar-worker.js'});
+  const js = compact([
     "(async () => {\n'use strict';",
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
+    `const solarWorkerUrl="/assets/solar-worker.js?v=${fingerprint(solarWorker)}";`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
     bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
@@ -209,7 +222,7 @@ export function compile() {
     'const services = ' + JSON.stringify(serviceConfig()) + ';',
     bundle(scripts),
     '})();',
-  ].join('\n');
+  ].join('\n'));
   new Script(js, {filename: 'sonexo.js'});
   // La pestaña y la cabecera usan la misma onda blanca que los PNG de inicio.
   const logo = source('assets/sonexo-squircle.svg');
@@ -241,8 +254,9 @@ export function compile() {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
-    'assets/sonexo.css': bundle(styles),
+    'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
+    'assets/solar-worker.js': solarWorker,
     'assets/mediabunny.js': media,
   };
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
@@ -255,7 +269,7 @@ export function compile() {
 }
 
 export function build() {
-  const files = compile();
+  const files = compile({minify:true});
   const dist = new URL('./dist/', import.meta.url);
   for (const [file, content] of Object.entries(files)) {
     const destination = new URL(file, dist);

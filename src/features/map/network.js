@@ -171,13 +171,14 @@ function expandPool(net,depth){
 }
 const branchChoices=7;
 function branchOptions(net,origin,pool,depth,capacity){
- const parent=origin.v,options=[];
+ const parent=origin.v,parentKey=keyOf(parent),options=[];
  function score(candidate){
   const {v,key,last}=candidate;
-  if((parent.a.id===v.a.id&&parent.t)||keyOf(parent)===key||!allowsSong(parent,v))return;
+  if((parent.a.id===v.a.id&&parent.t)||parentKey===key)return;
   // Un título ya visto alcanza como máximo 12 + 20 + 18 + 19.
   // Si el corte ya es superior, no hace falta calcular su perfil.
-  if(last!=null&&options.length===capacity&&options[capacity-1].rank>69)return;
+  if(last!=null&&options.length===capacity&&options[capacity-1].rank>=69)return;
+  if(!allowsSong(parent,v))return;
   const affinity=linkedScore(parent,v);
   if(!affinity)return;
   const link=last==null?null:relationId(parent,v),prev=link&&net.links.get(link);
@@ -194,7 +195,12 @@ function branchOptions(net,origin,pool,depth,capacity){
  }
  if(!parent.t)for(const a of pool.discs)score(a);
  // Si se agotan los discos afines, la rama continúa con pistas reales.
- if(parent.t||options.length<4||options[3].rank<=100)for(const s of pool.songs)score(s);
+ if(parent.t||options.length<4||options[3].rank<=100)for(const s of pool.songs){
+  // 100 de novedad + 20 del enlace + 18 de afinidad. Un empate
+  // posterior nunca desplaza a una canción que ya entró en la lista.
+  if(options.length===capacity&&options[capacity-1].rank>=138)break;
+  score(s);
+ }
  if(parent.t&&!net.root.t&&!net.disc)for(const a of pool.discs)score(a);
  return options;
 }

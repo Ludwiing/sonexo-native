@@ -543,7 +543,13 @@ function draw(animate=true,depth=-1,stored=null){
  $('bestMatch').hidden=graph.leaders[0]<0;
  graph.measure=document.createElement('canvas').getContext('2d');
  plane.classList.toggle('songTransition',transition);
- plane.classList.remove('enter');if(animate){void plane.offsetWidth;plane.classList.add('enter')}
+ // Solo reiniciar una animación previa. La primera vista no necesita
+ // forzar un cálculo de diseño antes de insertar sus portadas.
+ if(plane.classList.contains('enter')){
+  plane.classList.remove('enter');
+  if(animate&&motion.enabled)void plane.offsetWidth;
+ }
+ if(animate)plane.classList.add('enter');
  $('wires').replaceChildren();
  nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);
  graph.centerEl=nodes.querySelector('.center');

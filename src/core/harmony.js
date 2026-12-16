@@ -39,9 +39,13 @@ const harmony = (() => {
   }
 
   // Distancia de edición normalizada. Se conservan orden y repeticiones.
+  const distanceRow=new Uint8Array(49);
   function similarity(a,b) {
     if(!a.length||!b.length)return null;
-    const row=Array.from({length:b.length+1},(_,j)=>j);
+    // parse limita las secuencias a 48 elementos. La fila solo se utiliza
+    // durante esta comparación síncrona y no forma parte del resultado.
+    const row=distanceRow;
+    for(let j=0;j<=b.length;j++)row[j]=j;
     for(let i=1;i<=a.length;i++){
       let diagonal=row[0];row[0]=i;
       for(let j=1;j<=b.length;j++){
@@ -64,12 +68,19 @@ const harmony = (() => {
   function pair(a,b) {
     let results=memo.get(a);
     if(!results)memo.set(a,results=new WeakMap());
-    if(!results.has(b))results.set(b,{
+    const cached=results.get(b);
+    if(cached)return cached;
+    const result={
       chords:similarity(a.sequence,b.sequence),
       progression:similarity(a.progression,b.progression),
       structure:similarity(a.parts,b.parts)
-    });
-    return results.get(b);
+    };
+    results.set(b,result);
+    // La distancia es simétrica, también al recorrer un par de álbumes.
+    let reverse=memo.get(b);
+    if(!reverse)memo.set(b,reverse=new WeakMap());
+    reverse.set(a,result);
+    return result;
   }
   const absent={chords:null,progression:null,structure:null};
   function compare(v,w) {

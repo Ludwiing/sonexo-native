@@ -122,10 +122,13 @@ const artistPortraits=(()=>{
  return {markup,observe,source:name=>cached(keyOfName(name))?.image};
 })();
 
-function picture(a,artistName){
+function picture(a,artistName,mini=false){
  if(artistName)return artistPortraits.markup(a,artistName);
  const n=a.i??(Array.from(a.title).reduce((s,c)=>s+c.charCodeAt(0),0)%palettes.length);
  const [p,c]=palettes[n].split(' ');
+ // En una luna de pocos píxeles el título ya está en el botón. Evitar
+ // medir dos textos y rasterizar otra textura debajo de cada miniatura.
+ if(mini)return '<span class="art moonArt" aria-hidden="true" data-art="'+esc(a.id)+'" style="--c1:#'+p+';--c2:#'+c+'"></span>';
  return '<span class="art v'+(n%4)+'" aria-hidden="true" data-art="'+esc(a.id)+'" style="--c1:#'+p+';--c2:#'+c+'"><span class="substitute"><small>'+esc(a.artist)+'</small><b>'+esc(a.title)+'</b></span></span>';
 }
 function artSources(a){

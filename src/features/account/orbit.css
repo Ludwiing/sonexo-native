@@ -205,12 +205,19 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
   border: 1.2px solid #a7d8ff62;
 }
 .moonSlot {
+  contain: layout style;
   position: absolute; left: 0; top: 0; aspect-ratio: 1;
 }
 /* Reducir la portada y su borde sin alterar el botón ni su zona táctil. */
 #orbitPlanets button.orbitMoon {
   left: 50%; top: 50%; width: 100%; background: transparent; box-shadow: none;
 }
+#orbitPlanets .moonArt {
+  container-type: normal;
+  background: linear-gradient(127deg,var(--c1),var(--c2));
+}
+#orbitPlanets .moonArt::after { content: none }
+#orbitPlanets .moonArt img { transition: none }
 #orbitPlanets .orbitMoon > .art {
   width: auto; height: auto; inset: calc(50% - 50% * var(--moon-scale)); pointer-events: none;
   box-shadow: 0 0 0 1px #ace0ffb5,0 0 9px #659ffb70;

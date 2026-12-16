@@ -1,12 +1,14 @@
 // Una sola superficie para el cielo y las curvas de la órbita automática.
 // Los controles, textos y portadas conservan la resolución nativa.
-function orbitResolution(w,h,dpr){
- const scale=Math.min(dpr,1.6,Math.sqrt(1650000/(w*h)),4096/Math.max(w,h));
+function orbitResolution(w,h,dpr,compact=false){
+ // El modo ligero solo cambia la resolución del fondo y sus enlaces.
+ const pixels=compact?820000:1650000;
+ const scale=Math.min(dpr,compact?1.15:1.6,Math.sqrt(pixels/(w*h)),4096/Math.max(w,h));
  return [Math.max(1,Math.floor(w*scale)),Math.max(1,Math.floor(h*scale))];
 }
 function orbitSurface(stars,cloud,mist){
  let sheet,ctx,failed=false,fade=1;
- const styles=new WeakMap();
+ const styles=new WeakMap(),curves=new WeakMap();
  // Mientras el lienzo tapa el SVG, mantener solo la última geometría.
  // El bucle y los haces consultan esa misma curva sin pasar por el DOM.
  const pending=new Map();
@@ -78,7 +80,14 @@ function orbitSurface(stars,cloud,mist){
   ctx.strokeStyle=color;
   ctx.globalAlpha=alpha*fade;
   ctx.lineWidth=width;
-  ctx.stroke(new Path2D(d));
+  // Las guías y las curvas redondeadas pueden durar varios cuadros.
+  // Guardar solo la última geometría de cada trazo, incluso al hacer zoom.
+  let curve=curves.get(path);
+  if(curve?.d!==d){
+   curve={d,shape:new Path2D(d)};
+   curves.set(path,curve);
+  }
+  ctx.stroke(curve.shape);
  }
  function draw(paths,yaw,pitch){
   if(failed||!stars.getContext||!graph.w||!graph.h||quickMap||zoom>1||
@@ -99,7 +108,7 @@ function orbitSurface(stars,cloud,mist){
   // Incluir sus márgenes para no cortar el cielo al desplazar el visor.
   const pad=Math.max(0,(window.innerHeight||h)-h);
   const total=h+2*pad;
-  const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1);
+  const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1,app.classList.contains('orbitLite'));
   if(sheet.style.top!==-pad+'px'||sheet.style.height!==total+'px'){
    sheet.style.top=-pad+'px';
    sheet.style.height=total+'px';

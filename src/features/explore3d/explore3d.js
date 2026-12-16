@@ -671,7 +671,11 @@ const explorer3d=(()=>{
     // La estrella está en la esquina superior derecha de la portada.
     if(p===graph.records[graph.leader]&&typeof watchLeader==='function')
      watchLeader.covered(under||(q.z<=0&&central(q.x+a,q.y-a)));
-    p.el.classList.toggle('behind3d',row.behind);
+    const paint=lens.get(p.el);
+    if(paint.behind!==row.behind){
+     paint.behind=row.behind;
+     p.el.classList.toggle('behind3d',row.behind);
+    }
     covers.push({x:q.x,y:q.y,a:a+2,b:a+2,z:q.z});
    }
    const half=(graph.g?.orbit||graph.g?.shortDisc)&&zoom===1?graph.center.l/2+2:100;
@@ -705,8 +709,9 @@ const explorer3d=(()=>{
     }
    }
    const label=above?-Math.ceil(width):Math.ceil(width);
-   if(row.label===label)continue;
-   row.label=label;
+   const paint=lens.get(el);
+   if(paint.label===label&&paint.far===far)continue;
+   paint.label=label;paint.far=far;
    el.classList.toggle('obscured3d',!width);
    if(far){
     el.classList.toggle('tagged',!!width);

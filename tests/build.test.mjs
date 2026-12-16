@@ -250,3 +250,20 @@ test('GitHub muestra el squircle blanco en negativo y el nombre en ambos temas',
   assert.doesNotMatch(logo,/gradient/i);
  }
 });
+
+test('El build compacto versiona los archivos finales y solicita el worker solar solo desde la app',()=>{
+ const original=compile(),production=compile({minify:true});
+ for(const path of ['assets/sonexo.js','assets/sonexo.css','assets/solar-worker.js']){
+  assert.ok(Buffer.byteLength(production[path])<Buffer.byteLength(original[path]),path);
+ }
+ for(const name of ['index.html','tv.html']){
+  const html=production[name];
+  assert.match(html,/<script defer src="\.\/assets\/sonexo\.js\?v=/);
+  assert.doesNotMatch(html,/solar-worker/);
+  for(const [,url] of html.matchAll(/(?:src|href)="(\.\/assets\/sonexo\.(?:css|js)\?v=[a-f0-9]+)"/g))
+   checkedPath(url,production);
+ }
+ const url=production['assets/sonexo.js'].match(/\/assets\/solar-worker\.js\?v=[a-f0-9]{12}/)[0];
+ assert.equal(checkedPath(url,production),'assets/solar-worker.js');
+ assert.equal(production['assets/mediabunny.js'].compare(original['assets/mediabunny.js']),0);
+});

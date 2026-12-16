@@ -152,3 +152,42 @@ test('Las portadas grandes del catálogo comparten una consulta y conservan sus 
  }
  next[0].onerror();assert.equal(next[0].src,seed[0].cover);
 });
+
+test('La órbita ligera limita los píxeles de fondo en teléfonos y pantallas grandes',()=>{
+ const resolution=Function(source('features/motion/orbit-surface')+';return orbitResolution')();
+ for(const [w,h,dpr] of [[390,960,3],[1366,768,2],[3840,2160,1]]){
+  const [x,y]=resolution(w,h,dpr,true),[fullX,fullY]=resolution(w,h,dpr);
+  assert.ok(x*y<=820000&&x*y<fullX*fullY);
+  assert.ok(Math.abs(x/w-y/h)<.003);
+ }
+ assert.deepEqual(resolution(390,844,1,true),[390,844]);
+});
+
+test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vista que se cerró',async()=>{
+ const workers=[],received=[],released=[];
+ const env={
+  solarWorkerUrl:'/assets/solar-worker.js',OffscreenCanvas:class{},
+  Worker:class{
+   constructor(url){assert.equal(url,env.solarWorkerUrl);workers.push(this)}
+   terminate(){this.stopped=true}
+  },
+  document:{createElement:()=>({style:{setProperty(){}},getContext:()=>({drawImage:img=>received.push(img)})})},
+ };
+ const api=Function(...Object.keys(env),source('features/account/solar-texture')+source('features/account/sun')+
+  ';return {paintSun,ready:()=>solarReady}')(...Object.values(env));
+ const host={isConnected:true,replaceChildren(...layers){this.layers=layers}};
+ api.paintSun({isConnected:false,replaceChildren:()=>assert.fail('Vista cerrada')});
+ api.paintSun(host);
+ assert.equal(workers.length,1);
+ const data=Array.from({length:6},(_,i)=>({width:512,height:512,close(){released.push(i)}}));
+ workers[0].onmessage({data});
+ await api.ready();
+ assert.ok(workers[0].stopped);
+ assert.deepEqual(received,data);
+ assert.deepEqual(released,[0,1,2,3,4,5]);
+ const previous=host.layers;
+ assert.equal(previous.filter(layer=>layer.className==='solarWave').length,4);
+ api.paintSun(host);
+ assert.equal(workers.length,1);
+ assert.ok(previous.every((layer,i)=>layer===host.layers[i]));
+});
