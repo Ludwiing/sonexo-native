@@ -153,6 +153,7 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   const state=button?.getAttribute('aria-pressed'),active=state==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
   const pressed=state!=null?' aria-pressed="'+active+'"':'';
+  if(id==='in'||id==='out')return heading+'<button data-action="'+id+'">'+ic(glyph)+'<span>'+esc(name)+'</span></button>';
   return heading+'<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
  const language=$('language');
@@ -172,7 +173,7 @@ function toolbarMenu(title,icon,items,withLanguage=false){
  }
  for(const b of panel.querySelectorAll('[data-action]')){
   const run=actions.get(b.dataset.action);
-  b.onclick=()=>{dismiss();run()};
+  b.onclick=()=>{if(!['in','out'].includes(b.dataset.action))dismiss();run()};
  }
 }
 $('mobileMap').onclick=()=>toolbarMenu($('mobileMap').getAttribute('aria-label'),'map',[
@@ -192,7 +193,7 @@ $('mobileMore').onclick=()=>{
  const items=[
   ['bookmarks','bookmark',tr('Guardados','Saved'),music,()=>collection('saved')],
   ...group(music,[
-   ...(!phone?[['saved','myOrbit']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
+   ...(!phone?[['saved','myOrbit']]:[]),...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
   ['importPlaylist','youtube',tr('Importar playlist de YouTube','Import YouTube playlist'),music,showPlaylistImport],
   ...group(tr('Explorar','Explore'),[
@@ -203,8 +204,8 @@ $('mobileMore').onclick=()=>{
    ...camera,['tune','tune'],['in','plus'],['out','minus'],
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
-  ['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()],
-  ...group(tr('Ajustes','Settings'),[['help','help',$('help').title]])
+  ...(offscreen('playerCast')?[['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()]]:[]),
+  ...group(tr('Ajustes','Settings'),[['musicAccount','music',tr('Reproducción','Playback')],['help','help',$('help').title]])
  ];
  toolbarMenu(tr('Más opciones','More options'),'more',items,offscreen('language'));
 };

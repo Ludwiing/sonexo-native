@@ -1,18 +1,26 @@
 .phoneOnly { display: none }
 .mobileMenu { padding: 0 5px max(8px,env(safe-area-inset-bottom)) }
 .mobileMenu button {
-  min-height: 52px;
+  min-height: 44px;
   width: 100%;
-  gap: 15px;
+  gap: 12px;
   border-radius: 12px;
   padding: 0 12px;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--accent);
 }
 .mobileMenu button span { flex: 1; text-align: left; color: var(--ink); overflow-wrap: anywhere }
 .mobileMenu button .ic:last-child { width: 16px; color: var(--muted) }
 .mobileMenu button:active { background: #ffffff0a }
-.mobileMenu [data-action="saved"] { border-top: 1px solid #ffffff12; border-radius: 0 }
+.mobileMenu button:is([data-action="in"],[data-action="out"]) {
+  display: inline-flex;
+  vertical-align: middle;
+  width: calc(50% - 4px);
+  background: #ffffff08;
+  gap: 8px;
+}
+.mobileMenu button[data-action="in"] { margin-right: 8px }
+.mobileMenu button[data-action]:hover { background: #ffffff10 }
 
 #shuffleAffinity { white-space: nowrap }
 #shuffleAffinity .ic { color: var(--accent) }

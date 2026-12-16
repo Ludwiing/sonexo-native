@@ -118,3 +118,27 @@
 #spotifySeek { width:100%; margin:14px 0 4px; accent-color:#1ed760 }
 .spotifyTime { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted) }
 #spotifyStatus { font-size:14px; margin:14px 0 0 }
+
+.playbackCurrent, .playbackSource {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.playbackCurrent { margin-bottom:14px }
+.playbackTrack { min-width:0; display:grid; gap:3px }
+.playbackTrack :is(b,small) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.playbackTrack small { color:var(--muted) }
+.playbackPanel .smallLink { flex:none; font-size:14px }
+.playbackPanel h3 { font-size:14px; margin:20px 0 9px }
+.playbackGroup { padding:0 14px; border-radius:16px; background:#ffffff08; border:1px solid #ffffff14 }
+.playbackGroup .provider, .playbackGroup .videoPreference, .playbackSource {
+  padding:13px 0; margin:0; gap:12px; border:none; border-radius:0; background:transparent;
+}
+.playbackGroup .provider { font-size:15px }
+.playbackGroup .provider svg:first-child { width:22px; height:22px }
+.playbackGroup .provider small, .playbackGroup .videoPreference small { font-size:13px; line-height:1.35; margin-top:3px }
+.playbackGroup .videoPreference input { flex:none }
+.playbackGroup .provider:not(:first-child), .playbackGroup .videoPreference + .videoPreference { border-top:1px solid #ffffff16 }
+.playbackGroup .provider:enabled:hover { background:transparent; color:var(--accent) }
+.playbackSource { padding-block:6px }
+.playbackExtra { margin-top:14px }
+.playbackExtra summary { padding:12px 0; cursor:pointer; font-size:15px; color:var(--accent) }
+.videoSelection #videoChoices { max-height:none; overflow:visible }

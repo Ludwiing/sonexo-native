@@ -38,7 +38,7 @@ function selectService(name) {
 // Cambiar el idioma no guarda ni reinicia la sesión de reproducción.
 function syncServiceLabels() {
   const name = serviceName, button = $('musicAccount');
-  button.title = name==='youtube'?tr('Tu música · YouTube','Your music · YouTube'):name ? tr('Conectado a ','Connected to ') + names[name] : tr('Tu música · Elegir servicio','Your music · Choose a service');
+  button.title = tr('Reproducción','Playback');
   button.setAttribute('aria-label',button.title);
   // Las portadas y botones ya montados también deben reflejar la sesión.
   for (const play of document.querySelectorAll('[data-play-title]')) {
@@ -173,45 +173,49 @@ function accountPanel(action) {
      'With Premium, open the video in the YouTube app to listen with your screen locked. YouTube manages your sign-in.')+'</p>'+
     (v.t?'<a id="youtubeContinue" href="'+safeUrl(ytUrl||youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+
      (ytUrl?tr('Continuar en YouTube ↗','Continue on YouTube ↗'):tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</a>':'')+'</div>';
-  const videoChoice=youtube&&v.t?'<div id="videoChoices" aria-live="polite">'+tr('Buscando videos…','Finding videos…')+'</div><form id="youtubeForm">'+
-    (ytUrl?'<div class="actions">'+anchor(youtubePlayback.search(v),tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</div>':'')+
+  const videoChoice=videoMode&&v.t?'<details class="playbackExtra"><summary>'+tr('Pegar enlace de YouTube','Paste a YouTube link')+'</summary><form id="youtubeForm">'+
+    '<div class="actions">'+anchor(youtubePlayback.search(v),tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</div>'+
     '<label for="videoAddress">'+tr('Usar otro video de esta canción','Use another video for this song')+'</label>'+
     '<input type="url" id="videoAddress" required autocomplete="off" placeholder="https://youtu.be/…">'+
     '<small class="note">'+tr('Sonexo recordará el enlace en este dispositivo.','Sonexo will remember this link on this device.')+'</small>'+
-    '<button class="primary" type="submit">'+ic('play')+tr('Reproducir video','Play video')+'</button></form>':'';
+    '<button class="primary" type="submit">'+ic('play')+tr('Reproducir video','Play video')+'</button></form></details>'+
+    '<div id="videoChoices" aria-live="polite">'+tr('Buscando videos…','Finding videos…')+'</div>':'';
   let {country,appleId,applePage,spotifyPage}=musicDestinations(v);
   const openApple='<a id="openApple" class="'+(connected&&!problem?'smallLink':'primary')+'" href="'+safeUrl(applePage())+'" target="_blank" rel="noopener noreferrer">'+ic('music')+tr('Abrir en Apple Music ↗','Open in Apple Music ↗')+'</a>';
   const retry=problem && currentSample ? '<div class="playbackOptions">'+
     (connected ? '<button class="chip" id="retryMusic">'+tr('Reintentar','Try again')+'</button>':'')+
     '<button class="chip" id="choosePreview">'+ic('play')+tr('Escuchar fragmento','Play preview')+'</button></div>' : '';
   const resume=youtubePlayback.lastVideo?.();
-  const body=videoMode?'<div class="instructions accountPanel videoSelection"><h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+
-    '</p>'+videoChoice+'<p id="connectionStatus" role="status"></p></div>':'<div class="instructions accountPanel">'+
-    (!videoMode&&typeof accountEntry==='function'?accountEntry():'')+
-    (!videoMode&&typeof galaxyCards!=='undefined'?galaxyCards.overview():'')+
-    (resume&&!videoMode?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
-      tr('Retomar en YouTube · ','Resume on YouTube · ')+esc(resume.title)+' · '+Math.floor(resume.time/60)+':'+String(resume.time%60).padStart(2,'0')+' ↗</a>':'')+
-    '<h3>'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p>'+
+  const track=v.t?'<div class="playbackTrack"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></div>':'';
+  const preferences=!videoMode&&auto?.markup();
+  const selected=connected?'<div class="playbackSource"><b>'+esc(names[serviceName]||'YouTube')+'</b>'+
+    '<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button></div>':'';
+  const loading=restoring||gettingToken?'<p role="status" id="accountLoading">'+
+    (restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>':'';
+  const statusLine='<p id="connectionStatus" role="status"></p>';
+  const body=videoMode?'<div class="instructions accountPanel videoSelection">'+track+videoChoice+statusLine+'</div>':
+    '<div class="instructions accountPanel playbackPanel">'+
+    (track?'<div class="playbackCurrent">'+track+
+      (youtube||preferences?'<button class="smallLink" id="changeTrackVideo">'+tr('Otro video','Change video')+ic('next')+'</button>':'')+'</div>':'')+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
-    '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span>SoundCloud<small>'+tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button>'+
-    spotifyChoice+(spotifyChoice&&new URLSearchParams(location.search).has('advanced')?spotifySetup(true):'')+
-    (auto?.markup()||'')+quickVideo+youtubeAccess+
-    (connected ? '<h3>'+names[serviceName]+(youtube?tr(' seleccionado',' selected'):tr(' conectado',' connected'))+'</h3>'+
-      (problem?'':youtube?'<p>'+tr('Verás el video en Sonexo cuando el canal permita reproducirlo aquí. También puedes elegirlo con un enlace.','Videos play in Sonexo if the channel allows it. You can also choose a video by pasting a link.')+'</p>':'<p>'+tr('La reproducción usa tu cuenta en el mapa, las playlists y Affinity Loop.','Sonexo uses your account to play music on the map, in playlists and in Affinity Loop.')+'</p>')+
-      videoChoice+'<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button>' :
-      (restoring || gettingToken ? '<p role="status" id="accountLoading">'+(restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>' :
-      (choices ? '<h3>'+tr('Escuchar canciones completas en Sonexo','Play full songs in Sonexo')+'</h3>'+choices : ''))+
-      (!services.appleToken && !gettingToken && !restoring ? '<p class="note">'+tr('Apple Music reproduce fragmentos mientras no haya una cuenta vinculada.','Apple Music plays previews until an account is linked.')+'</p>' : ''))+
-    '<div class="externalMusic">'+openApple+anchor(spotifyPage,'Spotify ↗')+'</div>'+
+    (preferences?'<div class="playbackGroup">'+preferences+'</div>':'')+
+    '<h3>'+tr('Servicios de música','Music services')+'</h3><div class="playbackGroup">'+
+    (selected||loading||choices)+quickVideo+spotifyChoice+
+    '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span><b>SoundCloud</b><small>'+
+    tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button></div>'+
+    (spotifyChoice&&new URLSearchParams(location.search).has('advanced')?spotifySetup(true):'')+
+    (appleSessionProblem()?'<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>':'')+
+    '<details class="playbackExtra"><summary>'+tr('Enlaces y cuentas externas','External links and accounts')+'</summary>'+
+    (resume&&(!resume.id||!ytUrl.includes(resume.id))?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
+      tr('Retomar en YouTube · ','Resume on YouTube · ')+esc(resume.title)+' · '+Math.floor(resume.time/60)+':'+String(resume.time%60).padStart(2,'0')+' ↗</a>':'')+
+    youtubeAccess+'<div class="externalMusic">'+openApple+anchor(spotifyPage,'Spotify ↗')+'</div>'+
     (v.t && !connected && !services.appleToken && !restoring && !gettingToken ?
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
       '<p class="note">'+tr('La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.','Signing in here only works inside this player. The map is not yet connected to Apple Music.')+'</p>' : '')+
-    (!videoMode&&appleSessionProblem() ? '<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>' : '')+
-    '<p id="connectionStatus" role="status"></p></div>';
-  const version=showPanel(videoMode?'YouTube':tr('Tu música','Your music'),videoMode?'youtube':'account',body);
+    '</details>'+statusLine+'</div>';
+  const version=showPanel(videoMode?'YouTube':tr('Reproducción','Playback'),videoMode?'youtube':'music',body);
   if(!videoMode)$('scAccount').onclick=()=>soundcloudLibrary.open(v);
-  if($('openProfile'))$('openProfile').onclick=()=>profilePanel();
-  if(!videoMode&&typeof galaxyCards!=='undefined')galaxyCards.bind(()=>accountPanel());
+  if($('changeTrackVideo'))$('changeTrackVideo').onclick=()=>accountPanel('video');
   const status=$('connectionStatus');
   auto?.bind(v);
   if(!videoMode)$('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);

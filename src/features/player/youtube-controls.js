@@ -28,23 +28,16 @@ const automaticVideo=(()=>{
   if(!eligible())return '';
   const continuous=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsContinuous?
    '<label class="videoPreference"><span><b>'+tr('Reproducción continua','Continuous playback')+
-   '</b><small>'+tr('Mantén YouTube en una ventana visible al cambiar de pestaña y al volver. Se abre ahora si ya suena o al pulsar Play.',
-    'Keep YouTube in a visible window when switching tabs and returning. Opens now if playing or when you press Play.')+
-   '</small></span><input type="checkbox" role="switch" id="youtubeContinuous"'+(read('youtubeContinuous','off')==='on'?' checked':'')+'></label>':'';
-  const mini=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsAutoMini?
-   '<label class="videoPreference"><span><b>'+tr('Miniventana automática','Automatic mini window')+
-   '</b><small>'+tr('Si el navegador rechaza PiP al salir, abrir una ventana normal con el video. Permite las ventanas emergentes para Sonexo.',
-    'If your browser blocks PiP when you leave, open the video in a regular window. Allow pop-ups for Sonexo.')+
-   '</small></span><input type="checkbox" role="switch" id="youtubeAutoMini"'+(read('youtubeAutoMini','off')==='on'?' checked':'')+'></label>':'';
+   '</b><small>'+tr('Si el navegador lo permite, usa PiP al salir y vuelve al reproductor al regresar.',
+    'Use PiP when you leave and return to the player when you come back, if allowed by your browser.')+
+   '</small></span><input type="checkbox" role="switch" id="youtubeContinuous"'+(read('youtubeContinuous','on')!=='off'?' checked':'')+'></label>':'';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
    '</b><small>'+tr('Reproducir al abrir Sonexo y al cambiar de canción','Play when Sonexo opens and when you change songs')+
-   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>'+continuous+mini;
+   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>'+continuous;
  }
  function bind(v){
   const continuous=$('youtubeContinuous');
   if(continuous)continuous.onchange=()=>youtubePlayback.setContinuous(continuous.checked);
-  const mini=$('youtubeAutoMini');
-  if(mini)mini.onchange=()=>save('youtubeAutoMini',mini.checked?'on':'off');
   const button=$('youtubeAutoplay');
   if(!button)return;
   button.onchange=()=>{
@@ -186,27 +179,11 @@ const videoList=(()=>{
     const detail=[row.title||v.title,row.channel].filter(Boolean).join(' · ');
     return '<option value="'+i+'"'+(row.id===id?' selected':'')+'>'+(i+1)+' · '+esc(detail)+'</option>';
    }).join('')+'</select></label>':'';
-  const tip=tr('Continuar desde aquí en la app de YouTube. El segundo plano requiere Premium.',
-   'Continue from here in the YouTube app. Background play requires Premium.');
-  // El enlace del reloj sigue disponible para abrir YouTube. Cuando hay
-  // ventana flotante, el gesto aquí mantiene al oyente en la cola de Sonexo.
-  const popup=youtubePlayback.supportsPopup;
-  const action=popup?tr('Abrir miniventana','Open mini window'):tr('Seguir al minimizar','Play when minimized');
-  const title=popup?tr('Mantén la miniventana visible al cambiar de pestaña','Keep the mini window visible when switching tabs'):
-   tr('Imagen en imagen','Picture-in-Picture');
-  if(popup){
-   const button=$('youtubePip');
-   button.title=title;
-   button.setAttribute('aria-label',action);
-   const label=button.querySelector('span');
-   if(label)label.textContent=action;
-  }
-  const background=youtubePlayback.supportsPipWindow||popup?
-   '<button class="youtubeBackground" id="youtubeMinimize" title="'+title+'">'+
-    ic('shrink')+'<span>'+action+'</span>'+
-    '<span>'+tr('Volver al reproductor','Return to player')+'</span></button>':
-   '<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
-    '" aria-label="'+tip+'">'+ic('share')+'<span>'+tr('Segundo plano ↗','Background play ↗')+'</span></a>';
+  // El reloj conserva el enlace externo. Este control solo solicita PiP.
+  const title=tr('Imagen en imagen','Picture-in-Picture');
+  const background='<button class="youtubeBackground" id="youtubeMinimize" title="'+title+'">'+
+    ic('shrink')+'<span>'+title+'</span>'+
+    '<span>'+tr('Volver al reproductor','Return to player')+'</span></button>';
   box.innerHTML=background+picker;
   box.onchange=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
@@ -216,8 +193,6 @@ const videoList=(()=>{
   box.onclick=e=>{
    if(currentSample!==v||streaming!==youtubePlayback||!queue[position])return;
    if(e.target.closest('#youtubeMinimize'))return $('youtubePip').click();
-   const link=e.target.closest('a.youtubeBackground');
-   if(link)youtubePlayback.openExternal(link);
   };
  }
  function show(v,rows,id){

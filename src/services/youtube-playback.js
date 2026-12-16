@@ -251,10 +251,6 @@ const youtubePlayback=(()=>{
   clearPending(run);
  }
  function removePlayer(run,replacing=false){
-  if(run.reserved){
-   run.reserved.then(win=>win?.close());
-   run.reserved=null;
-  }
   if(!replacing||pip?.run)closePip();
   bindPip(false);
   if(run.slot)run.slot.events=null;
@@ -366,7 +362,6 @@ const youtubePlayback=(()=>{
    cancelPipStart(pip);
    pip.blocked=false;
    pip.playing=false;
-   pip.suspended=false;
    pip.pauseRequested=true;
    clearTimeout(current.watchdog);
    pip.player?.pauseVideo();
@@ -464,14 +459,12 @@ const youtubePlayback=(()=>{
    if(!current||pip.run!==current)return;
    pip.pauseRequested=pip.blocked=false;
    pip.playing=true;
-   pip.suspended=!!pip.popupDocument?.hidden;
-   if(pip.ready&&!pip.suspended)pip.player.playVideo();
+   if(pip.ready)pip.player.playVideo();
    return;
   }
   if(!visible())return;
   if(current.pending)return tryStart(current);
   if(!current.player?.playVideo)return;
-  if(startContinuous(current))return;
   current.resume?.();
  }
  function enableSound(){
@@ -484,7 +477,6 @@ const youtubePlayback=(()=>{
    return;
   }
   if(!visible(run)||!run.ready)return;
-  if(startContinuous(run,true))return;
   if(!run.started||run.blocked||playerState(run.player)!==1)run.resume(true);
   else soundOn(run.player);
  }
@@ -503,11 +495,6 @@ const youtubePlayback=(()=>{
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
   const run=current={key:k,standard,title:v.title,cb};
-  // Pedir la ventana en el gesto que inicia la escucha. La búsqueda del
-  // video y la carga del SDK pueden durar más que el permiso transitorio.
-  if(!reuse&&!pip&&continuous()&&!document.hidden&&window.navigator.userActivation?.isActive){
-   run.reserved=requestPipWindow().catch(()=>null);
-  }
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
@@ -856,15 +843,6 @@ const youtubePlayback=(()=>{
      fail(message,reason);
     }
    };
-   if(run.reserved){
-    const reserved=run.reserved;
-    run.reserved=null;
-    run.restore=settings=>switchMode(false,settings);
-    bindPip(true);
-    buffering();
-    openPip(false,false,{reserved});
-    return;
-   }
    if(pip&&!pip.run&&!pip.win.closed){
     // Cuando se cierre la ventana, construir el visor de la página desde
     // la posición actual. Mientras tanto solo existe un visor con video.
@@ -928,25 +906,14 @@ const youtubePlayback=(()=>{
   openWindow:openPip,windowActive:()=>!!pip
  });
  const {bind:bindPip,guide:showPipGuide}=presentation;
- const canAutoMini=()=>presentation.desktopChromium()&&typeof window.open==='function';
- const autoMini=()=>canAutoMini()&&read('youtubeAutoMini','off')==='on';
- const canContinue=()=>presentation.desktopChromium()&&presentation.supportsWindow();
- const continuous=()=>canContinue()&&read('youtubeContinuous','off')==='on';
+ const canContinue=()=>presentation.supportsWindow();
+ // La preferencia se aplica al salir de la pestaña, nunca al pulsar Play.
+ const continuous=()=>read('youtubeContinuous','on')!=='off';
  let pip,opening,pipHintShown=false;
- function requestPipWindow(){
-  try{return window.documentPictureInPicture.requestWindow({width:400,height:225})}
-  catch(error){return Promise.reject(error)}
- }
- function startContinuous(run,unmute=false){
-  if(!run?.ready||run.ended||run.recovering||document.hidden||pip||opening||nativePip(run)||!continuous())return false;
-  openPip(false,false,{play:true,unmute});
-  return true;
- }
  function setContinuous(enabled){
   save('youtubeContinuous',enabled?'on':'off');
-  if(enabled&&current?.started&&!current.paused)startContinuous(current);
-  if(!enabled&&opening?.continuous)opening.cancelled=true;
-  if(!enabled&&pip?.continuous)closePip(true);
+  if(!enabled&&opening?.automatic)opening.cancelled=true;
+  if(!enabled&&pip?.automatic)closePip(true);
  }
  function nativePresentation(run){
   return document.hidden&&run.started&&
@@ -980,7 +947,7 @@ const youtubePlayback=(()=>{
   if(!target.getPlayerState||state.started||state.blocked||!state.playing)return;
   cancelPipStart(state);
   const waiting=()=>pip===state&&state.run===run&&current===run&&!state.started&&!run.ended&&
-   !state.blocked&&!state.pauseRequested&&state.playing&&!state.popupDocument?.hidden;
+   !state.blocked&&!state.pauseRequested&&state.playing;
   state.retry=state.win.setTimeout(()=>{
    state.retry=null;
    if(waiting()&&[-1,2,5].includes(playerState(target)))target.playVideo();
@@ -995,6 +962,11 @@ const youtubePlayback=(()=>{
     'YouTube no inició el video en la ventana. Volvimos al reproductor de Sonexo.',
     'YouTube did not start in the window. Returned to the Sonexo player.'),5500);
   },14000);
+ }
+ function explainBlockedAudio(){
+  if(typeof notify==='function')notify(tr(
+   'El navegador bloqueó el sonido en PiP. Revisa el permiso de reproducción automática de Sonexo.',
+   'Your browser blocked audio in PiP. Check the autoplay permission for Sonexo.'),6500);
  }
  function closePip(restore=false){
   const state=pip;
@@ -1014,7 +986,7 @@ const youtubePlayback=(()=>{
   try{
    const time=player?.getCurrentTime?.();
    if(state.started&&Number.isFinite(time))seconds=time;
-   if(state.started&&!state.suspended&&playerState(player)===2)playing=false;
+   if(state.started&&playerState(player)===2)playing=false;
    player?.destroy();
   }catch{}
   if(!win.closed)win.close();
@@ -1031,11 +1003,7 @@ const youtubePlayback=(()=>{
   }
   if(playing&&visible(run)){
    run.resume();
-   if(state.blocked&&typeof notify==='function')notify(canContinue()&&!continuous()?
-    tr('El navegador bloqueó el audio. Activa «Reproducción continua» en Tu música mientras suena la canción.',
-       'Your browser blocked audio. Turn on “Continuous playback” in Your music while the song plays.'):
-    tr('El navegador bloqueó el audio en la ventana. Revisa el permiso de reproducción automática de Sonexo.',
-       'Your browser blocked audio in the window. Check the autoplay permission for Sonexo.'),6500);
+   if(state.blocked)explainBlockedAudio();
   }
   else{
    run.resumeOnReturn=playing;
@@ -1043,44 +1011,30 @@ const youtubePlayback=(()=>{
    if(playing&&!document.hidden)resumeWhenVisible(run);
   }
  }
- async function openPip(automatic=false,usePopup=false,{reserved,play=false,unmute=false}={}){
+ async function openPip(automatic=false){
   const run=current;
   if(pip)return automatic?undefined:closePip(true);
-  if(!run||(!reserved&&!play&&(!run.started||run.blocked))||run.ended||run.recovering||opening?.run===run||nativePip(run))return;
-  if(automatic&&run.paused&&!run.resumeOnReturn)return;
+  if(!run?.started||run.blocked||run.ended||run.recovering||opening?.run===run||nativePip(run))return;
+  if(automatic&&(!document.hidden||!continuous()||run.paused&&!run.resumeOnReturn))return;
   const id=run.id;
-  const request=opening={run,automatic,continuous:!!reserved||play};
-  const popup=usePopup||(!automatic&&presentation.supportsPopup());
+  const request=opening={run,automatic};
   let win;
   try{
-   win=popup?window.open('','_blank','popup,width=480,height=270,resizable=yes'):
-    await (reserved||requestPipWindow());
-   if(!win||win.closed)throw Error('Window unavailable');
-   if(popup){
-    win.opener=null;
-    // Si el navegador abrió una pestaña en segundo plano, no cargar allí
-    // otro reproductor ni interrumpir la ventana que estaba en uso.
-    if(automatic&&win.document.hidden){win.close();return}
-   }
+   win=await window.documentPictureInPicture.requestWindow({width:400,height:225});
+   if(!win||win.closed)throw Error('PiP unavailable');
    if(request.cancelled||opening!==request||run!==current||run.id!==id||run.ended||run.recovering||nativePip(run)||
       (automatic&&run.paused&&!run.resumeOnReturn)){
     win.close();
-    if(reserved&&run===current&&run.id===id)run.restore({paused:true});
     return;
    }
    cancelNativeWait(run);
    const position=Number(run.player?.getCurrentTime());
    const start=Number.isFinite(position)?position:run.lastTime||0;
-   const playing=play||!run.paused||!!run.resumeOnReturn;
+   const playing=!run.paused||!!run.resumeOnReturn;
    clearInterval(run.timer);
    // La pausa del visor de origen es interna. Algunos reproductores
    // notifican PAUSED en la propia llamada y otros lo hacen más tarde.
-   const state=pip={win,run,id,start,playing,automatic,continuous:request.continuous};
-   if(play&&!run.started){
-    bindPip(true);
-    soundControl(false);
-    run.cb.ready?.('Cargando YouTube en la ventana…','Loading YouTube in the window…');
-   }
+   const state=pip={win,run,id,start,playing,automatic};
    run.resumeOnReturn=false;
    if(!run.paused){
     clearTimeout(run.kick);clearStall(run);
@@ -1096,21 +1050,6 @@ const youtubePlayback=(()=>{
     doc.open();
     doc.close();
    }
-   if(popup){
-    // La visibilidad relevante es la de la ventana que contiene el visor.
-    // Un cambio de foco entre ventanas no equivale a minimizar el video.
-    state.popupDocument=doc;
-    doc.addEventListener('visibilitychange',()=>{
-     if(pip!==state||!state.run||!state.playing)return;
-     if(doc.hidden){
-      state.suspended=true;
-      if(state.ready)state.player.pauseVideo();
-     }else if(state.suspended){
-      state.suspended=false;
-      if(state.ready)state.player.playVideo();
-     }
-    });
-   }
    doc.title=run.title;
    doc.body.style.cssText='margin:0;background:#000;color:white;font:14px system-ui;display:grid;place-items:center;height:100dvh';
    win.addEventListener('pagehide',()=>{if(pip===state)closePip(true)},{once:true});
@@ -1118,7 +1057,7 @@ const youtubePlayback=(()=>{
     if(pip!==state)return;
     const active=state.run;
     closePip(true);
-    if(!automatic&&active&&current===active&&!document.hidden)showPipGuide(active,true,popup);
+    if(!automatic&&active&&current===active&&!document.hidden)showPipGuide(active,true);
    };
    // El SDK puede entregar un evento de la pista anterior tras loadVideoById.
    const activeTrack=target=>{
@@ -1128,10 +1067,6 @@ const youtubePlayback=(()=>{
    };
    function playingInWindow(run,target){
     if(state.pauseRequested){target.pauseVideo();return}
-    if(state.popupDocument?.hidden){
-     state.suspended=true;
-     target.pauseVideo();return;
-    }
     cancelPipStart(state);
     clearTimeout(run.watchdog);
     clearInterval(state.timer);
@@ -1139,16 +1074,6 @@ const youtubePlayback=(()=>{
     run.blocked=false;
     state.blocked=false;
     state.started=state.playing=true;
-    // Reutilizar el PiP confirmado en Chromium. Cerrar al recuperar el
-    // foco obligaría a solicitar otro permiso en la siguiente salida.
-    if(state.automatic&&!popup&&canContinue()){
-     state.automatic=false;
-     state.continuous=true;
-    }
-    if(!run.player||play){
-     bindPip(true);
-     soundControl(false);
-    }
     run.cb.playing();
     if(pip!==state||state.run!==run)return;
     state.timer=setInterval(run.progress,500);
@@ -1160,7 +1085,7 @@ const youtubePlayback=(()=>{
    // Cargar el visor y el SDK en paralelo. El permiso de autoplay ya está
    // delegado en frame.allow. Con silencio intencional, aplicar el volumen
    // en onReady antes de arrancar para evitar una ráfaga de sonido.
-   const autoplay=state.playing&&!state.popupDocument?.hidden&&(unmute||!run.intentionalMute&&(!run.player||!silent(run.player)));
+   const autoplay=state.playing&&!run.intentionalMute&&!silent(run.player);
    opts.set('autoplay',autoplay?'1':'0');
    if(run.end)opts.set('end',String(run.end));
    frame.src=host+'/embed/'+id+'?'+opts;
@@ -1179,13 +1104,11 @@ const youtubePlayback=(()=>{
       onReady({target}){
        if(pip!==state)return;
        state.ready=true;
-       if(unmute)soundOn(target);
-       else if(run.player)transferVolume(run.player,target);
+       transferVolume(run.player,target);
        if(!state.playing||state.pauseRequested){
         if(playerState(target)===1)target.pauseVideo();
         return;
        }
-       if(state.popupDocument?.hidden){state.suspended=true;return}
        // El botón de YouTube puede haberse activado antes de cargar el SDK.
        if(state.started)return;
        const status=playerState(target);
@@ -1200,7 +1123,7 @@ const youtubePlayback=(()=>{
        if(data===2)state.pauseRequested=false;
        if(data===2&&state.started){
         clearInterval(state.timer);
-        if(!state.suspended)state.playing=false;
+        state.playing=false;
         run.cb.pause();
        }
        if(data===0&&state.started){
@@ -1221,13 +1144,10 @@ const youtubePlayback=(()=>{
        clearTimeout(run.watchdog);
        state.blocked=true;
        state.playing=false;
-       if(!document.hidden&&visible(run)){
-        // Si la transferencia manual falla, volver a la sesión que ya
-        // tenía sonido en la página, sin dejar una ventana en pausa.
-        closePip(true);
-        return;
-       }
-       run.cb.pause();
+       // No dejar un PiP en pausa si el navegador rechaza el sonido.
+       // Con la pestaña oculta, conservar el búfer hasta que vuelva a verse.
+       if(document.hidden)run.pipAudioBlocked=true;
+       closePip(true);
       },
       onError(event){
        const run=activeTrack(event?.target);
@@ -1242,13 +1162,8 @@ const youtubePlayback=(()=>{
    win.setTimeout(()=>{if(!state.ready)fail()},14000);
   }catch{
    if(pip&&pip.win===win)closePip(true);
-   else{
-    win?.close();
-    if(run!==current||run.id!==id)return;
-    if(reserved)return run.restore({paused:!!request.cancelled});
-    if(play&&!request.cancelled&&visible(run)&&(run.paused||run.blocked||!run.started||unmute))return run.resume(unmute);
-   }
-   if(!automatic&&!play&&!reserved&&run===current)showPipGuide(run,true,popup);
+   else win?.close();
+   if(!automatic&&run===current)showPipGuide(run,true);
   }finally{if(opening===request)opening=null}
  }
  function resumeWhenVisible(run){
@@ -1257,22 +1172,18 @@ const youtubePlayback=(()=>{
    if(!run.resumeOnReturn||run.ended||pip)return;
    run.resumeOnReturn=false;
    run.resume();
-   if(!pipHintShown&&typeof notify==='function'){
+   if(run.pipAudioBlocked){
+    run.pipAudioBlocked=false;
+    explainBlockedAudio();
+   }else if(continuous()&&!pipHintShown&&typeof notify==='function'){
     pipHintShown=true;
-    notify(canAutoMini()?
-     (autoMini()?tr('Permite las ventanas emergentes de Sonexo para abrir la miniventana al salir.',
-                     'Allow pop-ups for Sonexo to open the mini window when you leave.'):
-      tr('Para seguir escuchando, pulsa «Seguir al minimizar» antes de salir o activa «Miniventana automática» en Tu música.',
-         'Choose “Play when minimized” before leaving, or enable “Automatic mini window” in Your music.')):
+    notify(
      presentation.desktopFirefox()&&document.pictureInPictureEnabled?
      tr('En los ajustes de Firefox, activa Imagen en imagen al cambiar de pestaña. Para minimizar, abre PiP antes de salir.',
         'In Firefox settings, enable Picture-in-Picture when switching tabs. To minimize, open PiP before leaving.'):
-     presentation.supportsPopup()?
-     tr('Antes de cambiar de pestaña, pulsa «Abrir miniventana» y déjala visible.',
-        'Before switching tabs, choose “Open mini window” and keep it visible.'):
      presentation.supportsWindow()?
-     tr('Antes de cambiar de pestaña, pulsa «Seguir al minimizar» para dejar el video siempre visible.',
-        'Choose “Play when minimized” before switching tabs to keep the video on top.'):
+     tr('Antes de cambiar de pestaña, pulsa «Imagen en imagen» para dejar el video siempre visible.',
+        'Choose “Picture-in-Picture” before switching tabs to keep the video on top.'):
      tr('Para seguir viendo el video al cambiar de app, pulsa «Imagen en imagen» antes de salir.',
         'To keep watching when switching apps, choose Picture-in-Picture before leaving.'),5000);
    }
@@ -1282,7 +1193,6 @@ const youtubePlayback=(()=>{
   rememberPosition(current);
   if(current)cancelNativeWait(current);
   if(opening?.automatic)opening=null;
-  if(pip?.popupDocument)closePip();
  });
  // Firefox también marca visible la página original al abrir Document
  // PiP. Esperar el foco de Sonexo para distinguirlo de un regreso real.
@@ -1312,22 +1222,19 @@ const youtubePlayback=(()=>{
    if(nativePresentation(run))return;
    if(!run.player||run.paused)return;
    const resume=run.started&&!run.blocked&&!run.ended;
-   function moveOrPause(useFallback=false){
+   function moveOrPause(alreadyRequested=false){
     run.nativeWait=null;
     if(current!==run||pip||!document.hidden||nativePip(run)||run.ended||run.paused)return;
-    if(useFallback){
-     if(!opening&&autoMini())openPip(true,true);
-     if(pip||current!==run||run.paused)return;
-    }else if(resume&&presentation.supportsWindow())openPip(true);
+    if(!alreadyRequested&&resume&&continuous()&&presentation.supportsWindow())openPip(true);
     pause(true);
     run.resumeOnReturn=resume;
    }
-   if(resume&&presentation.desktopChromium()&&(presentation.supportsWindow()||autoMini())){
+   if(resume&&continuous()&&presentation.desktopChromium()&&presentation.supportsWindow()){
     // En Chromium la acción de Media Session puede llegar después de
     // visibilitychange. Pedir PiP de inmediato y conservar PLAYING hasta
     // que haya destino, o hasta que termine esta breve espera acotada.
     run.nativeWait=setTimeout(()=>moveOrPause(true),500);
-    if(presentation.supportsWindow())openPip(true);
+    openPip(true);
    }else if(resume&&presentation.desktopFirefox()&&document.pictureInPictureEnabled){
     // Firefox necesita el visor en marcha para transferir el mismo video
     // a su PiP nativo. Al conseguirlo vuelve a marcar la página visible.
@@ -1363,11 +1270,8 @@ const youtubePlayback=(()=>{
    return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
   },
   get buffering(){return current?.stall!=null},
-  get supportsAutoMini(){return canAutoMini()},
   get supportsContinuous(){return canContinue()},
   setContinuous,
-  get supportsPopup(){return presentation.supportsPopup()},
-  get supportsPipWindow(){return presentation.supportsWindow()},
   get floating(){return floatingVideo.active},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}
  };

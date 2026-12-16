@@ -9,6 +9,17 @@ const source=readFileSync(new URL('../src/core/versions.js',import.meta.url),'ut
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
+test('La portada comparte el alto de las filas de la canción, sin incluir los visores externos',()=>{
+ const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
+ const html=read('index.html'),css=read('features/player/transport-dock.css');
+ const rows=html.slice(html.indexOf('id="playerRows"'),html.indexOf('id="volumePanel"'));
+ assert.match(rows,/id="playerMain".*id="playerArt".*id="playerTools"/s);
+ assert.doesNotMatch(rows,/id="(?:spotifyFrame|soundcloudFrame|youtubeDock)"/);
+ assert.match(css,/#playerRows\s*\{\s*display: contents/);
+ assert.match(css,/#youtubeDock\[hidden\].*#playerRows\s*\{[^}]*position: relative/s);
+ assert.match(css,/#playerMain #playerArt\s*\{[^}]*position: absolute[^}]*inset: 0 auto 0 0/);
+});
+
 function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{

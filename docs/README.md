@@ -259,7 +259,7 @@ Los recuentos de nodos y dibujos describen operaciones concretas. Medir el consu
 - [Affinity Loop](../src/features/player/loop-motion.js) mantiene el reloj de audio y los fundidos cuando Mi Órbita cubre el mapa. Al volver, proyecta de nuevo la posición de la pista.
 - [Spotify](../src/services/spotify-playback.js) detiene el temporizador durante la pausa, recibe saltos de posición del SDK y vuelve a usar un solo reloj al reproducir. El [visor oficial](../src/services/spotify-embed.js) también permite abrir el enlace de una pista.
 - [La sesión de TV](../src/features/map/tv-session.js) suspende los mensajes de cámara al ocultar la página o duplicar la pestaña completa. Cuando el mapa vuelve a estar visible se reactiva el envío si la conexión sigue abierta.
-- [La cámara automática](../src/features/motion/idle-orbit.js) recupera el movimiento cuando Firefox pierde la suelta del puntero sobre un visor. La [miniventana de video](../src/features/player/picture-in-picture.js) y el inicio automático dependen de las capacidades y permisos del navegador.
+- [La cámara automática](../src/features/motion/idle-orbit.js) recupera el movimiento cuando Firefox pierde la suelta del puntero sobre un visor. El [control de imagen en imagen](../src/features/player/picture-in-picture.js) y el inicio automático dependen de las capacidades y permisos del navegador.
 
 Para comprobar la lógica de estos cambios sin cuentas externas, ejecuta desde la raíz del repositorio los siguientes grupos de pruebas.
 
@@ -319,6 +319,10 @@ La prioridad es una conexión directa que califique, una del catálogo ampliado 
 
 ## Reproducción
 
+En [Más](../src/features/mobile/menu.js), el perfil y Guardados tienen accesos propios. [Reproducción](../src/features/account/account.js) agrupa los ajustes y los servicios. El selector de video carga sus resultados solo cuando se abre. La transmisión de pantalla aparece en el menú si el reproductor no muestra el acceso directo.
+
+El [reproductor](../src/features/player/transport-dock.css) agrupa las filas de transporte y herramientas en `#playerRows`. Cuando no hay video integrado, la portada ocupa su altura y queda fuera de los visores oficiales de Spotify y SoundCloud. Con YouTube integrado, `display: contents` conserva la cuadrícula original y el mismo iframe.
+
 La [barra de servicios](../src/features/player/music-services.js) decide si existe una sesión que pueda utilizar. Si YouTube falla, el [reproductor](../src/features/player/player.js) conserva pista y cola al probar el fragmento de Apple Music. [Otro video](../src/features/player/youtube-controls.js) amplía los resultados hasta diez. La [letra](../src/features/player/lyric-reader.js) se monta debajo del visor y mantiene visible el mapa. Las referencias con números de línea de este manual corresponden a la revisión indicada en cada enlace.
 
 El centro del mapa, la posición en la cola y el medio activo pueden diferir. Para diagnosticar «veo una canción y oigo otra», identifica primero cuál se eligió, cuál está en `queue[position]` y qué servicio está activo.
@@ -340,13 +344,13 @@ Con YouTube, una elección guardada tiene prioridad. La búsqueda con clave toma
 
 El [control de PiP](../src/features/player/picture-in-picture.js) escucha la acción de Media Session. El [servicio de YouTube](../src/services/youtube-playback.js) también solicita la ventana al ocultarse la pestaña. [Chrome exige que el medio esté en el documento principal](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) para el inicio automático por Media Session. El visor de YouTube se carga en un iframe.
 
-En Chrome y Edge, Sonexo programa una espera de 500 ms para que el navegador pueda confirmar el traspaso antes de pausar el visor oculto. Si el usuario activó **Tu música → Miniventana automática** y PiP no está disponible, intenta abrir una ventana normal. La opción viene desactivada y requiere que el navegador permita las ventanas emergentes para el sitio. En Firefox se reserva tiempo para el PiP nativo del navegador.
+**Más → Reproducción** muestra **YouTube automático** y, si hay Document PiP, **Reproducción continua**. Las claves `youtubeAutoplay` y `youtubeContinuous` usan `on` por defecto. Un valor guardado de `off` se respeta. La preferencia de ventanas emergentes queda sin efecto.
 
-En **Más opciones → Tu música → Reproducción continua**, Chrome y Edge de escritorio con Document PiP permiten pedir la ventana al activar la opción durante la escucha o al pulsar Play. La preferencia `youtubeContinuous` viene desactivada. Al iniciar una pista nueva con un gesto, Sonexo pide la ventana antes de esperar a la búsqueda y al SDK. Si la petición falla, el video se prepara en la página. La ventana usa el reproductor oficial de YouTube y está sujeta al permiso de audio del navegador.
+El video arranca integrado. Una solicitud automática requiere que el documento esté oculto y que la pista estuviera sonando. En Chrome y Edge hay una espera de 500 ms para recibir la acción de Media Session antes de pausar el visor oculto. Firefox dispone de 850 ms para transferir el video a su PiP nativo cuando está disponible. Si la petición falla, el reproductor conserva su posición. No se usa `window.open` para el video.
 
-Una vez que YouTube confirma `PLAYING` en Document PiP, Sonexo conserva esa ventana en Chrome y Edge aunque la pestaña vuelva al frente. Esto también se aplica al PiP que se abrió automáticamente. Al salir y volver varias veces, el mismo visor sigue a cargo de la canción y de la cola. El navegador puede cerrar la ventana por su cuenta. Para volver a la página manualmente, usa **Volver al reproductor** o cierra PiP.
+Al recuperar la visibilidad, se cancela una solicitud automática pendiente o se cierra el PiP automático y se devuelve la canción al visor integrado. En Firefox también se comprueba el foco para reconocer un regreso real. El PiP solicitado expresamente sigue abierto hasta que se cierre. La cola y Affinity Loop pueden cambiar de pista en el mismo PiP.
 
-Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo respeta el bloqueo. Si el visor responde pero queda cargando durante 14 segundos sin confirmar la reproducción, Sonexo cierra esa ventana y recupera el reproductor de la página cuando está visible. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
+Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo cierra el PiP bloqueado y reanuda en el visor original cuando esté visible. Si el visor responde pero queda cargando durante 14 segundos sin confirmar la reproducción, Sonexo cierra esa ventana y recupera el reproductor de la página cuando está visible. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
 
 [Pruebas de reproducción](../tests/youtube-playback.test.mjs) · [Pruebas de preferencias](../tests/youtube-controls.test.mjs)
 

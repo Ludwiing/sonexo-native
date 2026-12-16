@@ -10,18 +10,31 @@
 #youtubePip span { display: none }
 #youtubePip[aria-pressed=true] { color: var(--accent); background: #ffffff14 }
 
-/* Antes de reproducir y con el video separado, la portada abarca las dos filas. */
+/* Los visores oficiales de Spotify y SoundCloud conservan su propia fila.
+   La portada pertenece a las dos filas de controles, sea cual sea la fuente. */
+#playerRows { display: contents }
 :is(
   #player.servicesOnly.withSong:not(.minimized),
-  #mediaDock:has(> #youtubeDock[hidden]) + #player.withSong:not(.servicesOnly):has(#playYouTube[aria-current=true]),
-  #mediaDock:has(> #youtubeDock.detached:not([hidden])) + #player.withSong:not(.servicesOnly)
+  #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached) + #player.withSong:not(.minimized)
 ) {
   --cover-size: 100px;
-  padding-left: calc(8px + var(--cover-size) + 12px);
+  --cover-gap: 12px;
+  padding: 8px 10px 8px 8px;
+  & #playerRows {
+    display: flex;
+    position: relative;
+    container: transport / inline-size;
+    width: 100%;
+    min-height: var(--cover-size);
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: inherit;
+    padding-left: calc(var(--cover-size) + var(--cover-gap));
+  }
   & #playerMain #playerArt {
     display: block;
     position: absolute;
-    inset: 8px auto 8px 8px;
+    inset: 0 auto 0 0;
     width: var(--cover-size);
     margin: 0;
   }
@@ -32,10 +45,24 @@
   }
   @media (max-width:680px), (max-height:500px) {
     --cover-size: var(--mobile-cover);
-    min-height: calc(var(--cover-size) + 18px);
-    padding: 8px 8px 8px calc(var(--cover-size) + 16px);
-    & #playerMain #playerArt {
-      top: 50%; bottom: auto; height: var(--cover-size); transform: translateY(-50%);
+    --cover-gap: 8px;
+    padding: 8px;
+    @media (max-width:500px) {
+      &:not(.servicesOnly) { --cover-size: clamp(81px,calc(100vw - 240px),120px) }
+    }
+    /* Reservar el ancho del título antes de repartir los controles de la cola. */
+    @container transport (max-width:355px) {
+      &:not(.servicesOnly) #playerRows #playerMain {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-evenly;
+        gap: 0 1px;
+        & .playing { order: -1; flex: 0 0 100% }
+        & > .icon { width: clamp(26px,14cqi,34px); height: 32px }
+        & #toggleAudio { width: 32px; height: 32px }
+        & #listenMore { padding: 0 2px; font-size: 11px }
+        & #storeLink { width: 26px }
+      }
     }
   }
 }

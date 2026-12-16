@@ -178,29 +178,14 @@ test('Videos mantiene un motivo legible y el reintento manual respeta la canció
  assert.deepEqual(calls,['song','close',[0,1,false,true]]);
 });
 
-test('Segundo plano abre el video activo sin mostrar Buscar',()=>{
+for(const supportsPipWindow of [true,false])test('Imagen en imagen solo usa el control PiP de Sonexo, soporte directo '+supportsPipWindow,()=>{
  const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
- const youtubePlayback={url:'https://www.youtube.com/watch?v=yKNxeF4KMsY',search:()=>'/search',
-  openExternal:link=>calls.push(link),pause:()=>calls.push('pause')};
- const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
- box.querySelectorAll=()=>[];
- const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
- list.show(v,[], 'yKNxeF4KMsY');
- assert.match(box.innerHTML,/youtubeBackground.*youtube.com\/watch.*Premium.*Segundo plano ↗/);
- assert.doesNotMatch(box.innerHTML,/Buscar|Search|\/search/);
- const open={};
- box.onclick({target:{closest:selector=>selector==='a.youtubeBackground'?open:null}});
- assert.deepEqual(calls,[open]);
-});
-
-test('Seguir al minimizar activa la ventana flotante sin enviar la cola a YouTube',()=>{
- const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),calls=[];
- const youtubePlayback={supportsPipWindow:true,openExternal:()=>assert.fail('Debe permanecer en Sonexo')};
+ const youtubePlayback={supportsPipWindow,openExternal:()=>assert.fail('Debe permanecer en Sonexo')};
  p.$('youtubePip').click=()=>calls.push('pip');
  const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
  const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
  list.show(v,[], 'yKNxeF4KMsY');
- assert.match(box.innerHTML,/youtubeMinimize.*Seguir al minimizar.*Volver al reproductor/);
+ assert.match(box.innerHTML,/youtubeMinimize.*Imagen en imagen.*Volver al reproductor/);
  assert.doesNotMatch(box.innerHTML,/target="_blank"/);
  box.onclick({target:{closest:selector=>selector==='#youtubeMinimize'}});
  assert.deepEqual(calls,['pip']);
@@ -234,44 +219,22 @@ test('El selector del visor permite cambiar a la décima opción y muestra el vi
  assert.deepEqual(calls,[[v,'ID9'],[0,1,false,true]]);
 });
 
-test('El botón de Firefox abre la miniventana dentro de la cola de Sonexo',()=>{
- const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),button=p.$('youtubePip'),label={};
- let clicks=0;
- const youtubePlayback={supportsPopup:true};
- Object.assign(button,{click(){clicks++},querySelector:()=>label,setAttribute(k,value){this[k]=value}});
- const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
- const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
- list.show(v,[],'yKNxeF4KMsY');
- assert.match(box.innerHTML,/youtubeMinimize.*Abrir miniventana.*Volver al reproductor/);
- assert.equal(button['aria-label'],'Abrir miniventana');
- assert.equal(label.textContent,button['aria-label']);
- box.onclick({target:{closest:selector=>selector==='#youtubeMinimize'}});
- assert.equal(clicks,1);
-});
-
-test('La miniventana de escritorio se activa por separado de YouTube automático',()=>{
+test('La reproducción automática y continua están activas de inicio y recuerdan las preferencias',()=>{
  const {env,$,saved}=page();
- const api=Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),{supportsAutoMini:true});
- assert.match(api.markup(),/id="youtubeAutoMini">/);
- api.bind();
- const toggle=$('youtubeAutoMini');
- toggle.checked=true;toggle.onchange();
- assert.equal(saved.youtubeAutoMini,'on');
- assert.match(api.markup(),/id="youtubeAutoMini" checked/);
- toggle.checked=false;toggle.onchange();
- assert.equal(saved.youtubeAutoMini,'off');assert.equal(saved.youtubeAutoplay,'on');
- assert.doesNotMatch(page().auto.markup(),/youtubeAutoMini/);
-});
-
-test('Solo un navegador compatible ofrece Reproducción continua y el cambio se aplica en el clic',()=>{
- const {env,$,saved}=page();
+ delete saved.youtubeAutoplay;
  const calls=[];
  const service={supportsContinuous:true,setContinuous:on=>{calls.push(on);saved.youtubeContinuous=on?'on':'off'}};
- const auto=Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),service);
- assert.match(auto.markup(),/id="youtubeContinuous">/);
+ const init=()=>Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),service);
+ const auto=init();
+ assert.match(auto.markup(),/id="youtubeAutoplay" checked/);
+ assert.match(auto.markup(),/id="youtubeContinuous" checked/);
+ assert.doesNotMatch(auto.markup(),/youtubeAutoMini|miniventana/i);
  auto.bind();
- const toggle=$('youtubeContinuous');toggle.checked=true;toggle.onchange();
- assert.deepEqual(calls,[true]);assert.match(auto.markup(),/id="youtubeContinuous" checked/);
- toggle.checked=false;toggle.onchange();assert.deepEqual(calls,[true,false]);
+ const toggle=$('youtubeContinuous');toggle.checked=false;toggle.onchange();
+ assert.deepEqual(calls,[false]);assert.match(init().markup(),/id="youtubeContinuous">/);
+ auto.set(false);
+ assert.doesNotMatch(init().markup(),/ checked/);
+ toggle.checked=true;toggle.onchange();assert.deepEqual(calls,[false,true]);
+ assert.match(init().markup(),/id="youtubeContinuous" checked/);
  service.supportsContinuous=false;assert.doesNotMatch(auto.markup(),/youtubeContinuous/);
 });

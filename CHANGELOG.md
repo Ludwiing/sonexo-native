@@ -8,6 +8,9 @@
 - **Menor** Añadir Reproducción continua en Chrome y Edge para mantener una sola ventana de YouTube entre pestañas y evitar saltos al volver.
 - **Menor** Añadir el filtro opcional Otro artista a las recomendaciones automáticas de Affinity Loop.
 - **Menor** Permitir ajustar la afinidad en Mi Órbita y actualizar la próxima canción sin reiniciar la reproducción.
+- **Menor** Ampliar la portada de Apple Music, Spotify y SoundCloud al alto de los controles y mantener el título legible en móvil.
+- **Menor** Separar Guardados de Reproducción y agrupar los servicios de música, las preferencias y los enlaces externos.
+- **Menor** Mantener YouTube integrado al pulsar Play y usar solo PiP al salir o a petición. Activar la reproducción automática y continua por defecto y recuperar el visor al volver.
 
 ## 1.1.0 · 2026-12-16
 

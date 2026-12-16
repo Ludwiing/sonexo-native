@@ -228,6 +228,17 @@ function accountUI({advanced=false,configured=false,server=false,id='11',spotify
  return {open,$,shown,calls,select,brand,icon,restoreSession,problem,choice};
 }
 
+test('Reproducción separa los servicios y los enlaces de la biblioteca y del selector de videos',()=>{
+ const {open,$,shown,select}=accountUI();
+ select('youtube');open();
+ assert.doesNotMatch(shown[0],/id="(?:openProfile|videoChoices|youtubeForm)"/);
+ assert.match(shown[0],/<details class="playbackExtra">.*id="youtubeSignIn"/);
+ assert.equal(shown[0].split('id="spotifyChoice"').length,2);
+ $('changeTrackVideo').onclick();
+ assert.match(shown[1],/id="youtubeForm".*id="videoChoices"/);
+ assert.doesNotMatch(shown[1],/id="(?:spotifyChoice|scAccount|openProfile|changeTrackVideo)"/);
+});
+
 test('Sin MusicKit el panel prioriza la pista de Apple Music y separa la sesión del reproductor externo',()=>{
  const {open,shown}=accountUI();open();
  assert.match(shown[0],/openApple" class="primary" href="https:\/\/music.apple.com\/do\/song\/11"/);

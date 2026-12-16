@@ -1944,107 +1944,26 @@ function firefoxFixture(){
  return {...f,opened,handlers};
 }
 
-test('Firefox abre la miniventana solo al pulsar y respeta la visibilidad de cada ventana',async()=>{
- const {api,callbacks,players,win,$,opened,handlers,document,listeners,timers}=firefoxFixture();
- assert(api.supportsPopup);
- assert(!api.supportsPipWindow);
- await api.play(track,callbacks);
- const [main]=players;main.ready();main.state(1);
- document.hidden=true;listeners.visibilitychange();
- assert.equal(opened.length,0);
- assert.equal(main.calls.at(-1),'pause');
- document.hidden=false;listeners.visibilitychange();main.state(1);
- await $('youtubePip').onclick();
- assert.equal(opened.length,1);
- assert.match(opened[0][2],/popup/);
- assert.equal(win.opener,null);
- win.onYouTubeIframeAPIReady();
- const mini=players[1];mini.ready();mini.state(1);
- assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
- document.hidden=true;listeners.visibilitychange();
- assert.deepEqual(mini.calls,['play']);
- win.document.hidden=true;handlers.visibilitychange();mini.state(2);
- assert.equal(mini.calls.at(-1),'pause');
- win.document.hidden=false;handlers.visibilitychange();mini.state(1);
- assert.equal(mini.calls.at(-1),'play');
- mini.getCurrentTime=()=>91;
- handlers.pagehide();
- assert.deepEqual(main.calls.at(-1),[91,true]);
- document.hidden=false;listeners.visibilitychange();
- assert.equal(main.calls.at(-1),'play');
- api.stop();assert.equal(timers.size,0);
-});
-
-test('Firefox conserva la pausa manual y la cola al cambiar de pestaña',async()=>{
- const {api,callbacks,players,win,$,opened,handlers,document,listeners}=firefoxFixture();
- api.assign(other,watch(custom));
- await api.play(track,{...callbacks,ended(){api.stop(other);api.play(other,callbacks)}});
- players[0].ready();players[0].state(1);
- await $('youtubePip').onclick();
- win.onYouTubeIframeAPIReady();
- const mini=players[1];mini.loadVideoById=id=>mini.calls.push(['load',id]);
- mini.ready();mini.state(1);
- document.hidden=true;listeners.visibilitychange();mini.state(0);
- assert.equal(opened.length,1);
- assert.deepEqual(mini.calls.at(-1),['load',custom]);
- mini.state(1);mini.getCurrentTime=()=>27;
- api.pause();mini.state(2);
- win.document.hidden=true;handlers.visibilitychange();
- win.document.hidden=false;handlers.visibilitychange();
- assert.equal(mini.calls.at(-1),'pause');
- document.hidden=false;listeners.visibilitychange();
- assert(!win.closed);
- await $('youtubePip').onclick();
- assert(win.closed);
- const url=new URL(players[2].frame.src);
- assert.equal(url.searchParams.get('start'),'27');
- assert.equal(url.searchParams.get('autoplay'),'0');
- api.stop();
-});
-
-test('Firefox bloquea la ventana sin perder el video original y Android no recibe ventanas de escritorio',async()=>{
- const {api,callbacks,players,window,$}=firefoxFixture();
- window.open=()=>null;
- const guide=$('pipGuide');
- guide.showModal=()=>guide.open=true;guide.close=()=>guide.open=false;
- await api.play(track,callbacks);
- const [main]=players;main.ready();main.state(1);
- await $('youtubePip').onclick();
- assert(guide.open);
- assert.equal($('pipContinue').href,watch(video)+'&t=60s');
- assert(!main.calls.includes('pause'));
- window.navigator.userAgent='Android Mobile Firefox/149.0';
- assert(!api.supportsPopup);
- api.stop();
-});
-
-test('Firefox solicita PiP antes de pausar y solo ofrece la ventana alternativa tras un clic',async()=>{
- const {api,callbacks,players,window,opened,document,listeners,$,win}=firefoxFixture();
- let before;
- window.documentPictureInPicture={requestWindow:async()=>{
-  before=players[0].calls.at(-1);
-  throw Error('NotAllowedError');
- }};
- const guide=$('pipGuide');
- guide.showModal=()=>guide.open=true;guide.close=()=>guide.open=false;
- assert(!api.supportsPopup);
- await api.play(track,callbacks);
- const [main]=players;main.ready();main.state(1);
- document.hidden=true;listeners.visibilitychange();await flush();
- assert.equal(before,'play');
- assert.equal(main.calls.at(-1),'pause');
- assert(!guide.open);
- assert.equal(opened.length,0);
- document.hidden=false;listeners.visibilitychange();main.state(1);
- await $('youtubePip').onclick();
- assert(guide.open);
- assert.equal($('pipScreen').textContent,'Abrir miniventana');
- assert.equal(opened.length,0);
- await $('pipScreen').onclick();
- assert.equal(opened.length,1);
- assert(!guide.open);
- assert.equal(main.calls.at(-1),'pause');
- api.stop();assert(win.closed);
+test('Firefox sin Document PiP ofrece ayuda para el control nativo y nunca abre una ventana emergente',async()=>{
+ for(const denied of [false,true]){
+  const {api,callbacks,players,window,opened,document,listeners,$}=firefoxFixture();
+  if(denied)window.documentPictureInPicture={requestWindow:async()=>{throw Error('NotAllowedError')}};
+  const guide=$('pipGuide');
+  guide.showModal=()=>guide.open=true;guide.close=()=>guide.open=false;
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  document.hidden=true;listeners.visibilitychange();await flush();
+  assert.equal(main.calls.at(-1),'pause');
+  assert(!guide.open);
+  document.hidden=false;listeners.visibilitychange();main.state(1);
+  await $('youtubePip').onclick();
+  assert(guide.open);assert($('pipScreen').hidden);
+  assert.match($('pipInfo').textContent,/Firefox/);
+  assert.equal($('pipContinue').href,watch(video)+'&t=60s');
+  assert.equal(main.calls.at(-1),'play');
+  assert.deepEqual(opened,[]);
+  api.stop();
+ }
 });
 
 for(const floating of [false,true])test('PiP automático arranca el video '+(floating?'flotante':'acoplado')+' aunque quede preparado tras el primer Play',async()=>{
@@ -2079,8 +1998,8 @@ test('PiP acepta el arranque previo al SDK, espera el búfer y respeta la pausa 
   if(mode==='paused'){api.pause();main.state(2);await $('youtubePip').onclick()}
   else{
    if(mode==='muted')main.isMuted=()=>true;
-   await enter({reason:'contentoccluded'});
    document.hidden=true;listeners.visibilitychange();
+   await enter({reason:'contentoccluded'});
   }
   win.onYouTubeIframeAPIReady();
   const mini=players[1];
@@ -2092,7 +2011,7 @@ test('PiP acepta el arranque previo al SDK, espera el búfer y respeta la pausa 
   retry?.();
   if(['started','loading','paused'].includes(mode))assert.deepEqual(mini.calls,[]);
   if(mode==='latePause')assert.deepEqual(mini.calls,['play','pause']);
-  if(mode==='blocked')assert.deepEqual(mini.calls,['play']);
+  if(mode==='blocked'){assert(win.closed);assert.deepEqual(mini.calls,['play','destroy'])}
   if(mode==='paused')await $('youtubePip').onclick();
   else{document.hidden=false;listeners.visibilitychange()}
   assert(win.closed);
@@ -2190,17 +2109,13 @@ test('Chrome y Edge esperan a PiP y no interpretan la pausa de origen como una p
   const mini=players[1];mini.ready();
   assert.deepEqual(mini.calls,['play']);mini.state(1);
   mini.getCurrentTime=()=>87.5;back();
-  assert(!win.closed);assert.deepEqual(main.calls,['play','pause']);
-  for(let i=0;i<3;i++){hide()();back()}
-  assert.equal(requests(),1);assert.deepEqual(mini.calls,['play']);
-  assert.deepEqual(main.calls,['play','pause']);
-  await $('youtubePip').onclick();
+  assert(win.closed);
   assert.deepEqual(main.calls.slice(-2),[[87.5,true],'play']);
   api.stop();
  }
 });
 
-test('La acción multimedia posterior a visibilitychange tiene prioridad sobre la miniventana',async()=>{
+test('La acción multimedia posterior a visibilitychange puede conceder PiP',async()=>{
  const {api,window,win,players,playing,hide,grant,popups}=chromiumFixture(true,true);
  let attempts=0;
  window.documentPictureInPicture.requestWindow=async()=>{
@@ -2215,12 +2130,11 @@ test('La acción multimedia posterior a visibilitychange tiene prioridad sobre l
  api.stop();
 });
 
-test('Una miniventana automática requiere la preferencia, permiso y una canción activa',async()=>{
- for(const mode of ['off','denied','allowed','hidden','return','pause','stop','native']){
-  const {api,window,win,players,playing,hide,back,popups,document,timers}=chromiumFixture(mode!=='off');
+test('Denegar PiP nunca abre una ventana emergente, ni con la preferencia anterior activada',async()=>{
+ for(const mode of ['off','denied','unsupported','return','pause','stop','native']){
+  const {api,window,playing,hide,back,popups,document}=chromiumFixture(mode!=='off');
   window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
-  if(mode==='denied')window.open=()=>{popups.push(null);return null};
-  if(mode==='hidden')win.document.hidden=true;
+  if(mode==='unsupported')delete window.documentPictureInPicture;
   const main=await playing();
   const expire=hide();await flush();
   if(mode==='return')back();
@@ -2228,22 +2142,13 @@ test('Una miniventana automática requiere la preferencia, permiso y una canció
   if(mode==='stop')api.stop();
   if(mode==='native')document.pictureInPictureElement=main.frame;
   expire();await flush();
-  assert.equal(popups.length,['allowed','denied','hidden'].includes(mode)?1:0,mode);
-  if(mode==='allowed'){
-   assert.equal(win.opener,null);win.onYouTubeIframeAPIReady();
-   const mini=players[1];mini.ready();mini.state(1);
-   assert.deepEqual(mini.calls,['play']);
-   assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
-   mini.getCurrentTime=()=>78;back();assert(win.closed);
-   assert.deepEqual(main.calls.slice(-2),[[78,true],'play']);
-  }else if(['denied','off','hidden'].includes(mode)){
-   if(mode==='hidden')assert(win.closed);
-   assert.equal(main.calls.at(-1),'pause');back();
-   assert.equal(main.calls.at(-1),'play');
-  }else if(mode==='pause'){back();assert.equal(main.calls.at(-1),'pause')}
-  else if(mode==='stop')assert.equal(main.calls.at(-1),'destroy');
-  else assert.deepEqual(main.calls,['play']);
-  api.stop();assert.equal(timers.size,0);
+  assert.deepEqual(popups,[]);
+  if(mode==='return'||mode==='native')assert.equal(main.calls.at(-1),'play');
+  else if(mode!=='stop')assert.equal(main.calls.at(-1),'pause');
+  back();
+  if(mode==='pause')assert.equal(main.calls.at(-1),'pause');
+  else if(mode!=='stop')assert.equal(main.calls.at(-1),'play');
+  api.stop();
  }
 });
 
@@ -2270,9 +2175,10 @@ test('PiP distingue el bloqueo de la URL antes del SDK del bloqueo definitivo y 
   if(outcome!=='loading')mini.ready();
   if(outcome==='playing'){
    assert.deepEqual(mini.calls,['play']);
+   mini.getCurrentTime=()=>60.87;
    mini.state(1);back();
-   assert(!win.closed);assert(api.reloadPlaying);
-   assert.deepEqual(main.calls,['play','pause']);
+   assert(win.closed);assert(api.reloadPlaying);
+   assert.deepEqual(main.calls,['play','pause','play']);
   }else{
    mini.getVolume=()=>0;
    if(outcome==='blocked')mini.events.onAutoplayBlocked({target:mini});
@@ -2285,63 +2191,58 @@ test('PiP distingue el bloqueo de la URL antes del SDK del bloqueo definitivo y 
  }
 });
 
-test('Reproducción continua usa el primer Play con sonido y conserva la ventana durante los cambios de pestaña',async()=>{
- for(const button of ['sound','resume','switch']){
-  const {api,players,callbacks,playing,win,requests,hide,back,$,timers}=chromiumFixture();
-  if(button==='switch'){
-   await playing();
-   api.setContinuous(true);
-  }else{
-   api.setContinuous(true);
-   await api.play(track,callbacks);
-   const main=players[0];main.ready();main.events.onAutoplayBlocked({target:main});
-   assert.equal(requests(),0);
+test('Play, sonido, reanudación y el ajuste de continuidad permanecen integrados con la pestaña visible',async()=>{
+ for(const button of ['sound','resume','switch','play']){
+  const {api,players,callbacks,window,requests,hide,grant,$}=chromiumFixture();
+  window.navigator.userActivation={isActive:true};
+  await api.play(track,callbacks);
+  const main=players[0];main.ready();
+  if(button==='sound'||button==='resume'){
+   main.events.onAutoplayBlocked({target:main});
    if(button==='sound')$('youtubeSound').onclick();
    else api.resumeAudio();
   }
-  assert.equal(requests(),1);await flush();win.onYouTubeIframeAPIReady();
-  const mini=players[1];
-  mini.ready();mini.state(1);
-  assert.equal($('youtubeSound').hidden,true);
-  const before=players[0].calls.slice();
-  for(let i=0;i<4;i++){hide()();back()}
-  assert(!win.closed);assert.equal(requests(),1);
-  assert.deepEqual(players[0].calls,before);assert.deepEqual(mini.calls,['play']);
-  api.pause();mini.state(2);hide()();back();
-  assert.deepEqual(mini.calls,['play','pause']);
-  api.setContinuous(false);assert(win.closed);
-  assert.deepEqual(players[0].calls,before);
-  api.stop();assert.equal(timers.size,0);
+  main.state(1);
+  if(button==='switch')api.setContinuous(true);
+  await grant();
+  assert.equal(requests(),0);assert.equal(players.length,1);
+  assert(!main.calls.includes('pause'));
+  hide();await flush();
+  assert.equal(requests(),1);
+  api.stop();
  }
 });
 
-test('Un Play con gesto puede iniciar directamente en PiP sin crear dos visores con audio',async()=>{
- for(const outcome of ['allowed','denied','cancel']){
-  const {api,window,win,players,callbacks,requests,$,timers}=chromiumFixture();
-  api.setContinuous(true);
-  window.navigator.userActivation={isActive:true};
-  if(outcome==='denied')window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
-  const pending=api.play(track,callbacks);
-  if(outcome==='cancel')api.stop();
-  await pending;await flush();
-  if(outcome==='cancel'){
-   assert(win.closed);assert.equal(players.length,0);
-  }else if(outcome==='denied'){
-   assert.equal(players.length,1);
-   const main=players[0];main.ready();main.state(1);
-   assert.equal(api.reloadPlaying,true);
-  }else{
-   assert.equal(requests(),1);assert.equal(players.length,0);
-   win.onYouTubeIframeAPIReady();
-   const mini=players[0];mini.ready();mini.state(1);
-   assert.equal(api.reloadPlaying,true);
-   mini.getCurrentTime=()=>36;
-   await $('youtubePip').onclick();
-   assert(win.closed);
-   assert.equal(new URL(players[1].frame.src).searchParams.get('start'),'36');
-  }
-  api.stop();assert.equal(timers.size,0);
+test('Desactivar la continuidad impide el PiP automático pero respeta el PiP solicitado manualmente',async()=>{
+ const {api,players,playing,win,requests,hide,back,grant,$}=chromiumFixture();
+ const main=await playing();
+ api.setContinuous(false);
+ hide()();await grant();assert.equal(requests(),0);
+ back();main.state(1);
+ await $('youtubePip').onclick();win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();mini.state(1);
+ for(let i=0;i<3;i++){hide()();back()}
+ assert(!win.closed);assert.equal(requests(),1);assert.deepEqual(mini.calls,['play']);
+ await $('youtubePip').onclick();assert(win.closed);
+ api.stop();
+});
+
+test('Al salir y volver tres veces, solo se oye un visor y el video vuelve integrado cada vez',async()=>{
+ const {api,window,players,playing,win,hide,back,grant,popups}=chromiumFixture(true,true);
+ let count=0,active;
+ window.documentPictureInPicture.requestWindow=async()=>{count++;return active={...win}};
+ const main=await playing();
+ for(let i=1;i<=3;i++){
+  const expire=hide();await grant();await flush();expire();
+  assert.equal(count,i);assert.equal(main.calls.at(-1),'pause');
+  active.onYouTubeIframeAPIReady();
+  const mini=players[i];mini.ready();assert.deepEqual(mini.calls,['play']);mini.state(1);
+  mini.getCurrentTime=()=>60+i;
+  back();assert(active.closed);assert.deepEqual(main.calls.slice(-2),[[60+i,true],'play']);
+  main.state(1);
  }
+ assert.deepEqual(popups,[]);
+ api.stop();
 });
 
 test('Cerrar PiP con menos de un tercio de segundo de diferencia no vacía el búfer',async()=>{
@@ -2356,12 +2257,12 @@ test('Cerrar PiP con menos de un tercio de segundo de diferencia no vacía el b�
 
 test('Un PiP que solo confirma onReady no queda cargando indefinidamente ni interrumpe una escucha válida',async()=>{
  for(const outcome of ['stalled','away','started','paused','blocked','stop']){
-  const {api,players,playing,win,hide,back}=chromiumFixture();
+  const {api,players,playing,win,hide,back,$}=chromiumFixture();
   let deadline;
   win.setTimeout=(fn,ms)=>{if(ms===14000)deadline=fn;return fn};
   const main=await playing();
   if(outcome==='away'||outcome==='blocked')hide();
-  else api.setContinuous(true);
+  else await $('youtubePip').onclick();
   await flush();win.onYouTubeIframeAPIReady();
   const mini=players[1];mini.getPlayerState=()=>3;mini.ready();
   assert.equal(typeof deadline,'function');
@@ -2370,9 +2271,9 @@ test('Un PiP que solo confirma onReady no queda cargando indefinidamente ni inte
   if(outcome==='blocked')mini.events.onAutoplayBlocked({target:mini});
   if(outcome==='stop')api.stop();
   deadline();
-  if(outcome==='stalled'||outcome==='away'){
+  if(outcome==='stalled'||outcome==='away'||outcome==='blocked'){
    assert(win.closed);
-   if(outcome==='away'){
+   if(outcome==='away'||outcome==='blocked'){
     assert.equal(main.calls.at(-1),'pause');
     back();
    }

@@ -144,7 +144,7 @@
               <option value="en" lang="en">English</option>
             </select>
           </label>
-          <button class="icon" id="musicAccount" aria-label="Tu música · Elegir servicio" title="Tu música · Elegir servicio" data-ic="account"></button>
+          <button class="icon" id="musicAccount" aria-label="Reproducción" title="Reproducción" data-ic="account"></button>
           <button class="icon phoneOnly" id="mobileMore" aria-label="Más opciones" aria-haspopup="dialog"><span data-ic="more"></span></button>
         </nav>
       </div>
@@ -254,48 +254,50 @@
     <aside hidden id="player" aria-label="Reproductor de Sonexo">
       <div hidden id="spotifyFrame"></div>
       <div hidden id="soundcloudFrame"></div>
-      <div id="playerMain">
-        <div id="playerArt"></div>
-        <button class="icon sample" id="playerStart" aria-label="Reproducir" title="Reproducir" data-ic="play" hidden></button>
-        <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
-        <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
-        <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
-        <div class="playing">
-          <button class="icon" id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" data-ic="map" hidden></button>
-          <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
-          <b id="now"></b>
-          <small id="by"></small>
-          <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
+      <div id="playerRows">
+        <div id="playerMain">
+          <div id="playerArt"></div>
+          <button class="icon sample" id="playerStart" aria-label="Reproducir" title="Reproducir" data-ic="play" hidden></button>
+          <button class="icon" id="prevAudio" aria-label="Fragmento anterior" data-ic="skipBack"></button>
+          <button class="icon sample" id="toggleAudio" aria-label="Reproducir"></button>
+          <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
+          <div class="playing">
+            <button class="icon" id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" data-ic="map" hidden></button>
+            <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
+            <b id="now"></b>
+            <small id="by"></small>
+            <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
+          </div>
+          <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
+          <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
+          <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
+          <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
         </div>
-        <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
-        <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
-        <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
-        <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
-      </div>
-      <button type="button" id="queuedNext" hidden><i data-ic="skip"></i><span id="queuedTitle"></span><i data-ic="x"></i></button>
-      <div id="playerTools">
-        <button id="sourcePicker" type="button" class="icon" aria-label="Servicios de música" aria-controls="musicServices" aria-expanded="false"></button>
-        <div id="musicServices" role="group" aria-label="Servicios de música">
-          <a id="playYouTube" target="_blank" rel="noopener noreferrer"><span data-ic="youtube"></span>YouTube</a>
-          <a id="playApple" target="_blank" rel="noopener noreferrer"><span data-ic="appleMusic"></span>Apple Music</a>
-          <a id="playSpotify" target="_blank" rel="noopener noreferrer"><span data-ic="spotify"></span>Spotify</a>
-          <button id="playSoundCloud" type="button" aria-expanded="false" aria-label="SoundCloud" aria-haspopup="dialog"><span data-ic="soundcloud"></span>SoundCloud</button>
-        </div>
-        <div id="songActions" role="group" aria-label="Acciones de la canción">
-          <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>
-          <button
-            class="icon loopButton"
-            id="playerLoop"
-            title="Activar Affinity Loop"
-            aria-label="Activar Affinity Loop"
-            aria-pressed="false"
-            data-ic="infinity"
-          ></button>
-          <button class="icon" id="peekNext" type="button" aria-label="Ver siguiente canción" title="Ver siguiente canción" aria-expanded="false" aria-controls="nextSongInfo" data-ic="queue" hidden></button>
-          <button class="icon" id="playerAlbum" aria-label="Ver álbum" title="Ver álbum" aria-haspopup="dialog" data-ic="disc"></button>
-          <button class="icon" id="playerCast" type="button" aria-label="Transmitir a TV" title="Transmitir a TV" aria-haspopup="dialog" data-ic="cast"></button>
-          <button class="icon" id="playerShare" aria-label="Compartir o guardar galaxia" title="Compartir o guardar galaxia" aria-haspopup="dialog" data-ic="share"></button>
-          <button class="icon fav" id="playerSave" aria-expanded="false" aria-controls="saveBubble" aria-haspopup="dialog" aria-label="Guardar canción o galaxia" title="Guardar canción o galaxia" aria-pressed="false" data-ic="bookmark"></button>
+        <button type="button" id="queuedNext" hidden><i data-ic="skip"></i><span id="queuedTitle"></span><i data-ic="x"></i></button>
+        <div id="playerTools">
+          <button id="sourcePicker" type="button" class="icon" aria-label="Servicios de música" aria-controls="musicServices" aria-expanded="false"></button>
+          <div id="musicServices" role="group" aria-label="Servicios de música">
+            <a id="playYouTube" target="_blank" rel="noopener noreferrer"><span data-ic="youtube"></span>YouTube</a>
+            <a id="playApple" target="_blank" rel="noopener noreferrer"><span data-ic="appleMusic"></span>Apple Music</a>
+            <a id="playSpotify" target="_blank" rel="noopener noreferrer"><span data-ic="spotify"></span>Spotify</a>
+            <button id="playSoundCloud" type="button" aria-expanded="false" aria-label="SoundCloud" aria-haspopup="dialog"><span data-ic="soundcloud"></span>SoundCloud</button>
+          </div>
+          <div id="songActions" role="group" aria-label="Acciones de la canción">
+            <button class="icon" id="playerLyrics" aria-label="Letra" title="Letra" data-ic="lyrics"></button>
+            <button
+              class="icon loopButton"
+              id="playerLoop"
+              title="Activar Affinity Loop"
+              aria-label="Activar Affinity Loop"
+              aria-pressed="false"
+              data-ic="infinity"
+            ></button>
+            <button class="icon" id="peekNext" type="button" aria-label="Ver siguiente canción" title="Ver siguiente canción" aria-expanded="false" aria-controls="nextSongInfo" data-ic="queue" hidden></button>
+            <button class="icon" id="playerAlbum" aria-label="Ver álbum" title="Ver álbum" aria-haspopup="dialog" data-ic="disc"></button>
+            <button class="icon" id="playerCast" type="button" aria-label="Transmitir a TV" title="Transmitir a TV" aria-haspopup="dialog" data-ic="cast"></button>
+            <button class="icon" id="playerShare" aria-label="Compartir o guardar galaxia" title="Compartir o guardar galaxia" aria-haspopup="dialog" data-ic="share"></button>
+            <button class="icon fav" id="playerSave" aria-expanded="false" aria-controls="saveBubble" aria-haspopup="dialog" aria-label="Guardar canción o galaxia" title="Guardar canción o galaxia" aria-pressed="false" data-ic="bookmark"></button>
+          </div>
         </div>
       </div>
       <div id="volumePanel" role="group" aria-label="Volumen" hidden>

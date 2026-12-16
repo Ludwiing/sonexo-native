@@ -96,7 +96,7 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','saved','musicAccount','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['bookmarks','saved','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','musicAccount','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
@@ -110,6 +110,17 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  assert.deepEqual(actions(),['bookmarks','importPlaylist','history','in','out','displayMode','help']);
  view.buttons[actions().indexOf('importPlaylist')].onclick();
  assert.deepEqual(calls.slice(-2),['close','importPlaylist']);
+});
+
+test('Reproducción aparece una vez en Ajustes, el zoom admite varios toques y el reparto evita duplicar Cast',()=>{
+ const {$,view,actions,calls}=menu();
+ $('playerCast').visible=true;
+ $('mobileMore').onclick();
+ assert.ok(!actions().includes('displayMode'));
+ assert.equal(actions().filter(id=>id==='musicAccount').length,1);
+ assert.match(view.content,/Settings<.h3><button data-action="musicAccount">.music.<span>Playback/);
+ for(const id of ['in','out','musicAccount'])view.buttons[actions().indexOf(id)].onclick();
+ assert.deepEqual(calls,['in','out','close','musicAccount']);
 });
 
 test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{

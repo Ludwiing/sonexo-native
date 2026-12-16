@@ -34,7 +34,7 @@ const interfaceText={
  'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',
  'Buscar música':'Search music','Comparar':'Compare','Comparar canciones o álbumes':'Compare songs or albums',
  'Guardados':'Saved','Historial':'History','Ayuda':'Help','Cómo funciona Sonexo':'How Sonexo works',
- 'Tu música · Elegir servicio':'Your music · Choose a service','Más opciones':'More options',
+ 'Reproducción':'Playback','Más opciones':'More options',
  'Idioma':'Language','Idioma del dispositivo':'Device language',
  'Mapa musical interactivo':'Interactive music map','Tipo de mapa':'Map type',
  'Álbumes':'Albums','Canciones':'Songs','Géneros':'Genres','Artistas':'Artists',
