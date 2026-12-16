@@ -448,21 +448,27 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
   max-width: min(230px, 60vw); padding: 4px 9px; border-radius: 9px;
   background: #141421f5; color: var(--ink);
 }
-/* La estrella y su rótulo viajan con la portada sin ampliar el área táctil. */
+/* El planeta activo y la canción central comparten el mismo borde y destello. */
 #orbitSystem .systemCover[data-playing],
-#orbit #orbitPlanets button[aria-current] {
-  z-index: 82 !important;
-  box-shadow: 0 0 0 2px #fff4ed, 0 0 0 4px #ff526f, 0 0 18px 5px #ff3257bd, 0 0 36px 8px #ff365d52;
+#orbit #orbitPlanets button[aria-current] { z-index: 82 !important }
+#orbitSystem .systemCover[data-playing],
+#orbit #orbitPlanets button[aria-current],
+#plane:not(.loopFading) .center .songLight ~ .coverlink > .art {
+  box-shadow: 0 0 0 2px #fff4ed, 0 0 0 4px var(--planet-edge, #ff526f),
+    0 0 18px 5px rgb(var(--planet-glow, 255 50 87) / .74),
+    0 0 36px 8px rgb(var(--planet-glow, 255 54 93) / .32);
 }
 #orbitPlanets .moonSlot:has([aria-current]) { z-index: 82 !important }
 #orbit #orbitPlanets button[aria-current] > .art { box-shadow: none }
 #orbit #orbitPlanets button[aria-current] > .orbitLabel { display: none }
-#orbitPlanets button[aria-current]::before {
-  content: ""; position: absolute; inset: -90%; pointer-events: none; z-index: -1;
+#orbitPlanets button[aria-current]::before { inset: -90% }
+#orbitPlanets button[aria-current]::before,
+.songLight::before {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
   background:
-    radial-gradient(ellipse 50% 2.2%, #fff 32%, #ffacb8b0 56%, transparent),
-    radial-gradient(ellipse 2.2% 50%, #fff 32%, #ffacb8b0 56%, transparent),
-    radial-gradient(circle closest-side, #ff365d96 32%, transparent 85%);
+    radial-gradient(ellipse 50% 2.2%, #fff 32%, var(--planet-ray, #ffacb8b0) 56%, transparent),
+    radial-gradient(ellipse 2.2% 50%, #fff 32%, var(--planet-ray, #ffacb8b0) 56%, transparent),
+    radial-gradient(circle closest-side, rgb(var(--planet-glow, 255 54 93) / .59) 32%, transparent 85%);
   rotate: -14deg;
 }
 .orbitNow {
@@ -485,8 +491,9 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
 .orbitMeter i:nth-child(3) { transform: scaleY(.74); animation-delay: -.15s }
 .orbitMeter i:nth-child(4) { transform: scaleY(.4); animation-delay: -.48s }
 @media (prefers-reduced-motion:no-preference) {
-  main.flowing:not(.sleeping,.backgrounded,.orbitLite) #orbitPlanets button[aria-current]::before {
-    animation: orbitShine 1.8s ease-in-out infinite alternate;
+  main.flowing:not(.sleeping,.backgrounded,.orbitLite) #orbitPlanets button[aria-current]::before,
+  main.songPulse .songLight::before {
+    animation: orbitShine 1.8s ease-in-out infinite alternate var(--shine-state, running);
   }
   main.flowing:not(.sleeping,.backgrounded,.orbitLite) .orbitMeter i {
     animation-name: orbitBeat; animation-duration: .52s; animation-iteration-count: infinite; animation-direction: alternate;

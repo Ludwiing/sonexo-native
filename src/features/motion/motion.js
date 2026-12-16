@@ -165,7 +165,7 @@ const motion=(()=>{
  const tints=palettes.map(haloTint),lit=new WeakSet();
  function illuminate(lightweight){
   if(!graph||!plane.classList.contains('wide'))return;
-  // La corona de la canción ya ilumina el centro, incluso al alejarse.
+  // La canción central ya tiene la luz de Mi Órbita, incluso al alejarse.
   if((!graph.root.t||graph.disc||graph.atlas)&&!lit.has(graph.centerEl)){
    addHalo(graph.centerEl,graph.root.a,tints,lightweight);
    lit.add(graph.centerEl);
@@ -230,7 +230,7 @@ const motion=(()=>{
   const saveData=saving(),animate=active()&&!saveData;
   illuminate(lightweight);
   app.classList.toggle('flowing',active());
-  app.classList.toggle('solarDetail',!saveData&&!limited);
+  app.classList.toggle('songPulse',animate&&!limited);
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
   paced=animate&&typeof requestAnimationFrame==='function';

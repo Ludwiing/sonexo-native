@@ -115,58 +115,36 @@ main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .
   animation-play-state: paused;
 }
 
-/* La máscara usa el plasma de paintSun a 240 px, atenuado hacia el
-   título. El tono lo da el tema sin filtros sobre la portada. */
-.songCorona {
-  --sunlight: #ffe9a3;
-  --plasma: #ff8a28;
-  --glow: #ff651e80;
+/* La luz de Mi Órbita se centra en la portada, sin incluir su rótulo.
+   La capa exterior sigue el fundido de la canción y la interior pulsa. */
+.songLight {
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  width: 200%;
-  aspect-ratio: 1;
-  left: -50%;
-  top: calc(-.5 * var(--s));
-  background: radial-gradient(closest-side, var(--plasma) 48%, var(--glow) 54%, 61%, transparent 95%);
+  inset: 0 0 auto;
+  height: var(--s);
   opacity: var(--loop-rim, 1);
 }
-[data-music="spotify"] .songCorona { --sunlight: #ebffbd; --plasma: #49f791; --glow: #18d77880 }
-[data-theme="neon"] .songCorona { --sunlight: #e3fffe; --plasma: #53eafa; --glow: #409aff8c }
-@supports (mask-image: radial-gradient(black, transparent)) {
-  .solarDetail .songCorona::before {
-    content: "";
-    position: absolute;
-    inset: 2%;
-    background: radial-gradient(closest-side, var(--sunlight) 56%, var(--plasma) 64%, var(--red) 82%, transparent);
-    mask: url("./song-corona.webp") center / contain no-repeat;
-  }
+.songLight::before {
+  inset: -55%;
+  opacity: .68;
+  /* Apagar la punta inferior antes del título. */
+  mask-image: linear-gradient(#000 73%, transparent 81%);
+}
+[data-music="spotify"] #plane .center {
+  --planet-edge: #49f791;
+  --planet-glow: 30 215 96;
+  --planet-ray: #a2ffd5b0;
+}
+[data-theme="neon"] #plane .center {
+  --planet-edge: #53eafa;
+  --planet-glow: 49 205 255;
+  --planet-ray: #bcfaffb0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flowing.solarDetail .songCorona::before { animation: flare 5.5s ease-in-out infinite alternate var(--sun-state, running) }
-  .flowing .pickedSong .songCorona { animation: loop-caption .35s .24s ease-out backwards }
-  /* Una sola prominencia pequeña en equipos con margen para animar el fondo. */
-  .drifting .songCorona::after {
-    content: "";
-    position: absolute;
-    width: 17%;
-    aspect-ratio: 1;
-    left: 69%;
-    top: 18%;
-    background:
-      radial-gradient(circle at 76% 16%, var(--sunlight) 1%, transparent 3%),
-      radial-gradient(circle at 88% 36%, var(--plasma) 1%, transparent 4%),
-      radial-gradient(ellipse 47% 31%, transparent 46%, var(--plasma) 62%, var(--sunlight) 68%, var(--plasma) 71%, transparent 86%);
-    animation: songFlare 9s -1s ease-in-out infinite var(--sun-state, running);
-  }
-  @keyframes songFlare {
-    0%, 60%, 100% { opacity: 0; transform: translate(-48%,42%) rotate(-40deg) scale(.46) }
-    21% { opacity: .68; transform: translate(-8%,7%) rotate(-40deg) scale(.87) }
-    54% { opacity: 0; transform: translate(42%,-36%) rotate(-40deg) scale(.68,1.22) }
-  }
-  main:is(.sleeping,.backgrounded,.orbitMode,.orbitLite) .songCorona,
-  #stage:is(.quickMap,.drag,.gesturing) .songCorona,
-  #plane:is(.deep,.closeSong,.loopFading) .songCorona { --sun-state: paused }
+  main:is(.sleeping,.backgrounded,.orbitMode,.orbitLite) .songLight,
+  #stage:is(.quickMap,.drag,.gesturing) .songLight,
+  #plane:is(.deep,.closeSong,.loopFading) .songLight { --shine-state: paused }
 }
 
 /* El halo acompaña a cada nodo en su propia órbita. Se diluye detrás de

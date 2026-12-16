@@ -139,12 +139,14 @@ test('Los iconos de inicio tienen la resolución anunciada, fondo opaco y onda b
   }
 });
 
-test('La máscara de la corona se carga desde el CSS del mapa y pesa menos de 6 KiB',()=>{
- const files=compile(),mask=files['assets/song-corona.webp'];
- assert.equal(mask.toString('ascii',8,12),'WEBP');
- assert(mask.length<6144);
- assert.match(files['assets/sonexo.css'],/url\("\.\/song-corona\.webp"\)/);
- assert.doesNotMatch(files['index.html'],/song-corona/);
+test('La canción central comparte la luz del planeta activo sin textura solar ni animaciones extra',()=>{
+ const files=compile(),css=files['assets/sonexo.css'];
+ assert.equal(files['assets/song-corona.webp'],undefined);
+ assert.doesNotMatch(css,/song-corona|songFlare|songCorona/);
+ assert.match(css,/#orbitPlanets button\[aria-current\]::before,\s*\.songLight::before\s*\{[^}]*radial-gradient/);
+ assert.match(css,/main\.songPulse \.songLight::before\s*\{\s*animation: orbitShine /);
+ assert.match(css,/@keyframes orbitShine\s*\{\s*from \{ opacity: [\d.]+ \} to \{ opacity: 1 \} \}/);
+ assert.match(css,/\.songLight\s*\{[^}]*pointer-events: none;[^}]*opacity: var\(--loop-rim, 1\)/);
 });
 
 test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{

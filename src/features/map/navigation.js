@@ -48,7 +48,11 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
   // escala de la portada y del plano. Compensar ambas también en 3D.
   const scale=Math.max(.32,zoom);
   const dx=(start.left+start.width/2-r.left-r.width/2)/scale,dy=(start.top+start.height/2-r.top-r.height/2)/scale;
-  to.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+start.width/r.width+')'},{transform:'none'}],{duration:510,easing:'cubic-bezier(.2,.72,.24,1)'});
+  // El destello y la portada viajan juntos con una sola medición del destino.
+  const frames=[{transform:'translate('+dx+'px,'+dy+'px) scale('+start.width/r.width+')'},{transform:'none'}];
+  const timing={duration:510,easing:'cubic-bezier(.2,.72,.24,1)'};
+  to.animate(frames,timing);
+  graph.centerEl.querySelector('.songLight')?.animate(frames,timing);
  }
  if(push&&v.t&&!disc&&!via&&!resetZoom&&!graph.atlas&&typeof followServiceSelection==='function')followServiceSelection(v);
  if(disc||stored||refreshLyrics||selection||graph.atlas)return;

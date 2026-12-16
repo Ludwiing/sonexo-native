@@ -10,10 +10,10 @@ function box(v,j,x,y,size,width,reasons=[],via=''){
  const lyrics=center&&v.t?'<button id="showLyrics" class="chip" aria-label="'+lyricLabel+'" title="'+lyricLabel+'">'+ic('lyrics')+lyricLabel+'</button>':'';
  const albumAction=v.t?tr('Ver álbum','View album'):mode==='tracks'?tr('Ver lista','View list'):tr('Ver canciones','View songs');
  const song=center&&v.t&&!graph.disc;
- const corona=song?'<span class="songCorona" aria-hidden="true"></span>':'';
+ const light=song?'<span class="songLight" aria-hidden="true"></span>':'';
  const share=song?'<button class="icon" id="shareMap" aria-haspopup="dialog">'+ic('share')+'</button>':'';
  const source=center?'<span id="activeSource" role="status" hidden></span>':'';
- return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+corona+(center?chartBadge(v):'')+
+ return '<div class="node '+(center?'center':y<160?'up':'')+'" style="--s:'+size+'px;--lw:'+width+'px;left:'+x+'px;top:'+y+'px;--delay:'+((j+1)%9*23)+'ms" data-i="'+j+'"><div class="unit">'+light+(center?chartBadge(v):'')+
  '<button class="coverlink" aria-label="'+esc(txt+(info?' · '+info:''))+'">'+picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a)+badge+'<span class="label"><strong>'+esc(v.title)+'</strong><span>'+esc(v.artist+note)+'</span></span></button>'+
  (center?'<div class="focus-actions">'+sampleButton(v)+source+lyrics+(v.t?'<button class="icon loopButton" id="centerLoop" title="Affinity Loop" aria-label="Affinity Loop" aria-pressed="false">'+ic('infinity')+'</button>':'')+(v.a.origin==='kworb'?'':'<button class="chip" id="seeTracks" title="'+albumAction+'" aria-label="'+albumAction+'">'+ic(v.t?'disc':'list')+albumAction+'</button>')+share+fav(cur)+'</div>':(graph.records[j].depth===0?sampleButton(v,'coverPlay'):''))+'</div></div>'
 }

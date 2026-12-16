@@ -28,21 +28,24 @@ function camera(space,lightweight=false,width=lightweight?430:1024){
  const app={clientWidth:width,clientHeight:856};
  const root={id:1,t:'First',a:{i:1}},other={id:2,t:'Second',a:{i:2}};
  const labels=new Map(),picked=new Set();
- let frame;
- const art={getBoundingClientRect:()=>({left:180,top:360,width:60,height:60}),animate:frames=>{frame=frames[0]}};
+ const flights={};
+ const record=name=>(frames,timing)=>{flights[name]={frames,timing}};
+ const light={animate:record('light')};
+ const art={getBoundingClientRect:()=>({left:180,top:360,width:60,height:60}),animate:record('art')};
  const element=()=>({blur(){},style:{setProperty(){}},classList:{toggle(){}},hidden:true,querySelector:()=>art});
- const env={app,root,other,picked,flight:()=>frame,item:()=>root,SEED:[{}],$:id=>{if(!labels.has(id))labels.set(id,element());return labels.get(id)},
+ const env={app,root,other,picked,flights,light,item:()=>root,SEED:[{}],$:id=>{if(!labels.has(id))labels.set(id,element());return labels.get(id)},
   previousNode:()=>null,weights:{},cancelClick(){},closeSearch(){},dismiss(){},pack:v=>v,save(){},
   keepOrigin:(v,list)=>list,related:()=>[],motion:{enabled:false,lightweight,move(){}},explorer3d:{enabled:space,render(){},reset(){}},
   levelFor:s=>Math.log(s)/Math.log(.73),layerScale:(a,b)=>.73**(b-a),retained:6,limit:(x,l,h)=>Math.min(h,Math.max(l,x)),
   tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[],myOrbit:{active:false}};
  return Function(...Object.keys(env),[read('viewport'),read('navigation'),read('history'),`
  function draw(_,depth,stored){
-  graph=stored||{root:cur,w:app.clientWidth,h:app.clientHeight,center:{y:320},mounted:new Map()};graph.centerEl={classList:picked};
+  graph=stored||{root:cur,w:app.clientWidth,h:app.clientHeight,center:{y:320},mounted:new Map()};
+  graph.centerEl={classList:picked,querySelector:q=>q==='.songLight'?light:null};
   visibleDepth=Math.max(0,Math.floor(level+.56));setTransform();
  }
  go(root);
- return {picked,flight,orbitZoom,travel,myOrbit,zoomStep,syncMapZoom,badge:$('zoomVal'),zoomIn:$('in'),
+ return {picked,flights,orbitZoom,travel,myOrbit,zoomStep,syncMapZoom,badge:$('zoomVal'),zoomIn:$('in'),
   finish:(track=root)=>finishOrbitZoom(track),set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
   home(){go(root,true,null,false,null,true)},back:()=>navigate(-1),state:()=>({level,zoom,tx,ty,id:cur.id,caption:$('zoomVal').textContent})};
  `].join('\n'))(...Object.values(env));
@@ -191,14 +194,15 @@ test('El fundido de una capa sigue al zoom, respeta la profundidad y se cancela 
  assert.equal(band.lines.style.opacity,'');
  assert(nodes.every(n=>n.style.opacity===''&&n.style.visibility===''));
 });
-test('La carátula vuela desde el punto pulsado hasta el primer plano incluso con el zoom mínimo',()=>{
+test('La carátula y su luz viajan juntas desde el punto pulsado incluso con el zoom mínimo',()=>{
  for(const space of [false,true])for(const level of [-1,0,2.5,8.1]){
   const c=camera(space);
   c.set(level);const original=c.state();
   c.jump({left:22,top:65,width:20,height:20});
   assert(c.picked.has('pickedSong'));
   assert.deepEqual(c.state(),{...original,id:2,tx:0,ty:0});
-  const [dx,dy,k]=c.flight().transform.match(/[-.\d]+/g).map(Number);
+  assert.deepEqual(c.flights.light,c.flights.art);
+  const [dx,dy,k]=c.flights.art.frames[0].transform.match(/[-.\d]+/g).map(Number);
   const scale=Math.max(.32,original.zoom);
   assert(Math.abs(dx*scale+210-32)<1e-6&&Math.abs(dy*scale+390-75)<1e-6);
   assert.equal(k,1/3);

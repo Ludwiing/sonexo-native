@@ -65,7 +65,7 @@ test('Una sola muestra de la imagen externa al alejarse y ninguna descarga ni le
  assert.doesNotMatch(code,/getImageData|toDataURL|\bfetch\(/);
 });
 
-test('Al alejarse la corona sustituye al halo central sin volver a muestrear la canción',()=>{
+test('Al alejarse la luz del planeta sustituye al halo central sin volver a muestrear la canción',()=>{
  const {motion,plane,graph,art,tiles,local}=setup();
  graph.centerEl.querySelector=()=>art;
  graph.root={a:{},t:'Obsesión'};

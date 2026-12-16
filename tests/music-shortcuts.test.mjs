@@ -27,15 +27,15 @@ function setup(options={}){
  return {...app,$,calls,locale,render,click,samples:env.samples};
 }
 
-test('La corona sigue solo a la canción central, aunque se explore sin audio o suene otra pista',()=>{
+test('La luz del planeta sigue solo a la canción central, aunque se explore sin audio o suene otra pista',()=>{
  for(const currentSample of [null,track,{...track,id:'otra'}]){
   const {render}=setup({currentSample});
   const center=render(track);
-  assert.equal(center.match(/class="songCorona"/g)?.length,1);
-  assert.match(center,/class="songCorona" aria-hidden="true"/);
-  assert.doesNotMatch(render(track,0)+render(record),/songCorona/);
+  assert.equal(center.match(/class="songLight"/g)?.length,1);
+  assert.match(center,/class="songLight" aria-hidden="true"/);
+  assert.doesNotMatch(render(track,0)+render(record),/songLight/);
  }
- assert.doesNotMatch(setup({graph:{disc:true}}).render(track),/songCorona/);
+ assert.doesNotMatch(setup({graph:{disc:true}}).render(track),/songLight/);
 });
 
 test('Solo el origen aparece junto a Play y los tres accesos están en la barra inferior',()=>{

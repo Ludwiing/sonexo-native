@@ -73,19 +73,23 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
 });
 
-test('El móvil comparte la textura solar sin otra animación y el ahorro conserva solo el brillo',()=>{
+test('El pulso de la canción en móvil respeta el movimiento reducido, el ahorro y los equipos limitados',()=>{
  const f=fixture({mobile:true});
- assert(f.app.classList.contains('solarDetail'));
+ assert(f.app.classList.contains('songPulse'));
  assert(!f.app.classList.contains('drifting'));
  assert.equal(f.canvases(),0);
  f.reduced.matches=true;f.reduced.emit();
  assert(!f.app.classList.contains('flowing'));
- assert(f.app.classList.contains('solarDetail'));
+ assert(!f.app.classList.contains('songPulse'));
+ f.reduced.matches=false;f.reduced.emit();
+ assert(f.app.classList.contains('songPulse'));
  f.connection.saveData=true;f.connection.emit();
- assert(!f.app.classList.contains('solarDetail'));
+ assert(!f.app.classList.contains('songPulse'));
  f.connection.saveData=false;f.connection.emit();
- assert(f.app.classList.contains('solarDetail'));
- assert(!fixture({memory:2}).app.classList.contains('solarDetail'));
+ assert(f.app.classList.contains('songPulse'));
+ f.data.matches=true;f.data.emit();
+ assert(!f.app.classList.contains('songPulse'));
+ assert(!fixture({memory:2}).app.classList.contains('songPulse'));
 });
 
 test('Los haces se alternan sin recrearse ni reiniciar su reloj en cada actualización',()=>{
