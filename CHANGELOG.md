@@ -5,6 +5,10 @@
 ## Pending changes
 
 - **Minor** Keep YouTube Picture-in-Picture open when autoplay is blocked and let the listener press Play inside the video.
+- **Minor** Show account linking status and separate Spotify sign-in when linking is unavailable.
+- **Minor** Keep one set of artwork and playback controls for embedded Spotify tracks.
+- **Minor** Advance Affinity Loop after a Spotify end reset and skip unresolved tracks on Spotify.
+- **Minor** Resolve more Spotify tracks from public chart links, including Free Smoke and Is It Really You?
 
 ## 1.1.1 · 2026-12-16
 

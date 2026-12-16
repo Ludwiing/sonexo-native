@@ -415,3 +415,48 @@ test('The Spotify embed starts once and resumes at the paused position',async t=
  embed.resumeAudio();
  assert.deepEqual(calls,['play','pause','resume','destroy']);
 });
+
+test('Spotify embed advances once on a near-end reset, but not on pause or seeking',async t=>{
+ const code=readFileSync(new URL('../src/services/spotify-embed.js',import.meta.url),'utf8');
+ const win={},frame={replaceChildren(){}},listeners={};
+ const document={createElement:()=>({}),head:{append(){
+  win.onSpotifyIframeApiReady({createController(el,options,done){
+   done({addListener(k,fn){listeners[k]=fn},play(){},seek(){},destroy(){}});
+  }});
+ }}};
+ const embed=spanishModule('spotifyTracks','window','document','$',code+'\nreturn spotifyEmbed;')([],win,document,()=>frame);
+ t.after(()=>embed.stop());
+ let ends=0;
+ const play=async()=>{
+  await embed.play({t:'Song',spotifyTrack:trackId},{ready(){},playing(){},pause(){},progress(){},ended(){ends++}});
+  listeners.ready();
+ };
+ const update=(position,isPaused=false,duration=117000)=>listeners.playback_update({data:{position,isPaused,duration}});
+ await play();
+ update(0,true);update(40000);update(40000,true);update(0,true);
+ update(115990);embed.seek(0);update(0,true);
+ assert.equal(ends,0);
+ update(115900);update(0,true);update(0,true);
+ assert.equal(ends,1);
+ await play();
+ update(29000,false,30000);update(0,true,0);
+ assert.equal(ends,2);
+ await play();
+ update(115000);update(117000,true);
+ assert.equal(ends,3);
+});
+
+test('Spotify resolves both reported songs and ignores conflicting report IDs',async()=>{
+ const code=readFileSync(new URL('../src/services/spotify-embed.js',import.meta.url),'utf8');
+ const tracks=JSON.parse(readFileSync(new URL('../src/data/spotify-tracks.json',import.meta.url),'utf8'));
+ const get=spanishModule('spotifyTracks','clean','streamSources','refreshArtistTotals','genreStreamReport',code+'\nreturn spotifyEmbed;');
+ const song={artist:'Drake',title:'Free Smoke',t:'Free Smoke'};
+ const fresh={...song,title:'Another song',t:'Another song'};
+ const embed=get(tracks,s=>s.toLowerCase(),{Drake:{}},async()=>embed.indexReport([{...fresh,spotifyTrack:trackId}]),async()=>{});
+ assert.equal(embed.identify(song),'05KOgYg8PGeJyyWBPi5ja8');
+ assert.equal(embed.identify({artist:'Sleep Token & Loathe',title:'Is It Really You?',t:'Is It Really You?'}),'7kjcdiknoCUe0OeE3BIw9J');
+ assert.equal(await embed.lookup(fresh),trackId);
+ assert.equal(embed.identify({...fresh,artist:'Other artist'}),'');
+ embed.indexReport([{...fresh,spotifyTrack:'b'.repeat(22)}]);
+ assert.equal(embed.identify(fresh),'');
+});

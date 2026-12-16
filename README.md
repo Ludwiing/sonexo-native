@@ -472,7 +472,9 @@ An external link opens Apple Music. The embedded player owns its own session. Fo
 
 Select a song or album and choose **Spotify** in the player, or go to **More → Playback → Spotify**. When sign-in is available, sign in on Spotify and allow playback. Sonexo restores the selection in the same tab and requests playback on this browser. Tap **Play** if the browser requires a gesture. Choose **More → Playback → Disconnect** to end the session.
 
-Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Use the Sonexo player to pause and resume the same track from the last position. Spotify determines availability and playback length in the embed. Signing into the embed does not link the Sonexo player.
+Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Use the Spotify card to pause, resume and seek. The controls below it manage the queue, Affinity Loop and Sonexo actions. Spotify determines availability and playback length. When linking is paused, **Sign in on Spotify** opens Spotify separately. It does not connect the account to Sonexo.
+
+When a track is missing from the local index, Sonexo checks public chart reports for an exact artist and title match. If a manual selection cannot be identified, use **Search on Spotify** and paste the track link. During Affinity Loop, Sonexo skips unidentified candidates and stays on Spotify. Press **Play** on the card if the browser blocks the next start.
 
 Sonexo handles the application registration centrally. Listeners never enter developer credentials. See [Spotify sign-in and playback](docs/README.md#spotify-sign-in-and-playback) for deployment settings, permissions and test cases.
 
@@ -486,7 +488,7 @@ The [adapter](src/services/soundcloud.js) uses [oEmbed](https://developers.sound
 
 Service buttons sit alongside lyrics, Loop, album, sharing and library controls. The [volume slider](src/features/player/player-tools.js) adjusts the active output where supported. Tap the speaker to mute or restore the previous level. Use the phone buttons where software control is unavailable.
 
-Apple Music, Spotify and SoundCloud artwork fills the height of the controls. Narrow layouts give title and progress their own row. Official widgets keep space above the bar. In portrait, side margins typically range from 12–22 px plus safe-area constraints. Expanded video uses a row above the player in portrait and can move to a side column in landscape.
+Apple Music, linked Spotify and SoundCloud artwork fills the height of the controls. The Spotify embed shows the artwork and playback controls once. Narrow layouts wrap the remaining actions below it. In portrait, side margins typically range from 12–22 px plus safe-area constraints. Expanded video uses a row above the player in portrait and can move to a side column in landscape.
 
 ### YouTube video
 

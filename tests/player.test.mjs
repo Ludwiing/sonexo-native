@@ -20,7 +20,7 @@ test('La portada comparte el alto de las filas de la canción, sin incluir los v
  assert.match(css,/#playerMain #playerArt\s*\{[^}]*position: absolute[^}]*inset: 0 auto 0 0/);
 });
 
-function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -88,7 +88,7 @@ function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=f
  const env={
   read:key=>storage.get(key)??[],save:(key,data)=>storage.set(key,data),
   soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
-  providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
+  spotifyEmbed,providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,innerWidth:1200,innerHeight:720,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,fetchTracks,clean,idFor,app:{classList:{toggle(){}}},
@@ -101,7 +101,7 @@ function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=f
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
+ return {playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -1202,4 +1202,32 @@ test('Si se oculta la pestaña durante una búsqueda, la barra y la cámara deja
  document.hidden=true;visibility();
  document.hidden=false;visibility();cb.progress(.5,180);
  assert.equal(bar.value,50);
+});
+
+test('Spotify loop skips an unresolved match and stays on Spotify with automatic video enabled',async()=>{
+ const calls=[];
+ const spotifyEmbed={
+  service:'spotify',identify:()=>true,stop(){},
+  async play(v,cb){
+   calls.push({v,cb});
+   if(v.t==='Dos')return cb.error('No match','noMatch');
+   cb.playing();
+  }
+ };
+ const app=setup({auto:true,connected:false,spotifyEmbed});
+ const [first,missing,last]=app.tracks;
+ app.graph.records=[missing,last].map((v,i)=>({v,score:99-i,depth:0,parent:-1}));
+ await app.playFromService(first,'spotify');
+ app.$('playerLoop').onclick();
+ assert.equal(app.loopCandidate(),missing);
+ calls[0].cb.ended();
+ await flush();
+ assert.deepEqual(calls.map(c=>c.v.t),['Uno','Dos','Tres']);
+ assert.equal(app.current(),last);
+ assert.equal(app.videos.length,0);
+ assert.equal(app.$('playerLoop').attrs['aria-pressed'],'true');
+ calls[0].cb.ended();
+ assert.equal(app.current(),last);
+ app.$('prevAudio').onclick();
+ assert.equal(app.current(),first);
 });

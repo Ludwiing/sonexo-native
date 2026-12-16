@@ -31,7 +31,8 @@ export function parseStreams(html,id=null) {
     let label = -1, total = -1;
     const tracks = [];
     for (const [,row] of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
-      const cells = [...row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(m => plainText(m[1]));
+      const columns = [...row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)];
+      const cells = columns.map(m => plainText(m[1]));
       if (total < 0 || label < 0) {
         // La columna "Daily" mide únicamente el último día.
         total = cells.findIndex(s => /^streams$/i.test(s));
@@ -44,7 +45,12 @@ export function parseStreams(html,id=null) {
       if (!title || !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(cells[total])) continue;
       const streams = Number(cells[total].replaceAll(',', ''));
       if (!Number.isSafeInteger(streams) || streams <= 0) continue;
-      tracks.push({artist:artist || pair[1], title, streams});
+      // Only keep an exact track link from the title cell. A starred guest
+      // credit alone does not identify the lead recording.
+      const cell = columns[label][1];
+      const link = cell.match(/<a\b[^>]*\shref\s*=\s*["'](?:https:\/\/open\.spotify\.com\/track\/([a-zA-Z0-9]{22})|(?:https:\/\/kworb\.net\/spotify\/|\/spotify\/|\.\.\/|\.\/)?track\/([a-zA-Z0-9]{22})\.html)["']/i);
+      const spotifyTrack = !cells[label].startsWith('*') && (link?.[1] || link?.[2]);
+      tracks.push({artist:artist || pair[1], title, streams, ...(spotifyTrack ? {spotifyTrack} : {})});
     }
     if (tracks.length) {
       tracks.sort((a,b) => b.streams - a.streams);

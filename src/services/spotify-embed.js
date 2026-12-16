@@ -24,7 +24,28 @@ const spotifyEmbed=(()=>{
   if(!v?.t)return '';
   if(valid(v.spotifyTrack))return v.spotifyTrack;
   if(typeof topSong!=='undefined'&&topSong?.id===v.id&&valid(topChart?.spotifyTrack))return topChart.spotifyTrack;
-  return ids.get(key(v.artist,v.title))||'';
+  const song=key(v.artist,v.title);
+  return ids.get(song)??reported.get(song)??'';
+ }
+ // Los informes ya cargados por la búsqueda sirven también al reproductor.
+ const reported=new Map();
+ let retryGlobalAt=0;
+ function indexReport(rows){
+  for(const {artist,title,spotifyTrack:id} of rows){
+   if(!valid(id)||typeof artist!=='string'||typeof title!=='string')continue;
+   const song=key(artist,title);
+   if(!ids.has(song))reported.set(song,reported.has(song)&&reported.get(song)!==id?'':id);
+  }
+ }
+ async function lookup(v){
+  const known=identify(v);
+  if(known||!v?.t||typeof streamSources==='undefined')return known;
+  const name=Object.keys(streamSources).find(a=>clean(a)===clean(v.artist));
+  if(name)await refreshArtistTotals(name,streamSources[name]);
+  if(!identify(v)&&Date.now()>=retryGlobalAt){
+   if(!await genreStreamReport())retryGlobalAt=Date.now()+60000;
+  }
+  return identify(v);
  }
  let loading,current;
  function api(){
@@ -52,7 +73,9 @@ const spotifyEmbed=(()=>{
  async function play(v,cb){
   stop();
   const run=current={id:identify(v)};
-  if(!run.id)throw Error(tr('No se encontró la pista en Spotify.','Spotify track not found.'));
+  if(!run.id)run.id=await lookup(v);
+  if(current!==run)return;
+  if(!run.id)return cb.error(tr('No se encontró la pista en Spotify.','Spotify track not found.'),'noMatch');
   const sdk=await api().catch(()=>{throw Error(tr('No se pudo cargar el reproductor de Spotify.','Could not load the Spotify player.'))});
   if(current!==run)return;
   const host=$('spotifyFrame'),target=document.createElement('div');
@@ -65,25 +88,39 @@ const spotifyEmbed=(()=>{
     if(current!==run)return;
     clearTimeout(run.timer);
     cb.ready('Pulsa ▶ en Spotify','Press ▶ in Spotify');
+    // Un navegador puede exigir otro gesto al cambiar de iframe.
+    run.timer=setTimeout(()=>{
+     if(current===run&&!run.started&&typeof notify==='function')
+      notify(tr('Pulsa ▶ en Spotify para continuar.','Press ▶ in Spotify to continue.'));
+    },3500);
     controller.play();
    });
    controller.addListener('playback_update',({data})=>{
-    if(current!==run||data.isBuffering)return;
+    if(current!==run||run.ended||data.isBuffering)return;
     const {position,duration,isPaused}=data;
+    // Spotify puede enviar el último avance y luego volver directamente
+    // a cero en pausa. Un salto manual al inicio no debe terminar la pista.
+    const length=duration>0?duration:run.duration*1000;
+    const reset=position===0&&run.nearEnd&&!run.seeking;
+    if(isPaused&&run.started&&length>0&&(position>=length-150||reset)){
+     run.ended=true;
+     cb.progress(1,length/1000);
+     cb.ended();return;
+    }
     if(duration>0){
      run.duration=duration/1000;
      cb.progress(position/duration,run.duration);
     }
-    if(isPaused&&run.playing&&duration>0&&position>=duration-150){
-     run.playing=false;cb.ended();return;
-    }
+    if(!isPaused&&!run.started){run.started=true;clearTimeout(run.timer)}
+    run.nearEnd=position>0&&position>=length-Math.min(2000,length*.1);
+    run.seeking=false;
     if(run.playing===!isPaused)return;
     run.playing=!isPaused;
     if(isPaused)cb.pause();else cb.playing();
    });
   });
  }
- return {service:'spotify',allowPreviewFallback:false,identify,linkId,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.resume(),
-  seek:f=>{if(current?.duration)current.controller?.seek(f*current.duration)},
+ return {service:'spotify',allowPreviewFallback:false,identify,lookup,indexReport,linkId,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.resume(),
+  seek:f=>{if(current?.duration){current.seeking=true;current.nearEnd=false;current.controller?.seek(f*current.duration)}},
   get url(){return current?'https://open.spotify.com/track/'+current.id:''}};
 })();

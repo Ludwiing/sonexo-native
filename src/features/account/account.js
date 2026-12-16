@@ -130,7 +130,7 @@ function accountPanel(action) {
     '<button class="provider spotify" id="spotifyChoice">'+ic('spotify')+'<span><b>Spotify</b><small>'+
       (connected===spotifyPlayback?tr('Reproducir un enlace de canción','Play a track link'):
        spotifyPlayback.connected?tr('Usar mi cuenta','Use my account'):services.spotifyId?tr('Iniciar sesión con Spotify · Premium','Sign in with Spotify · Premium'):
-      tr('Reproductor integrado','Embedded player'))+'</small></span>'+ic('next')+'</button>':'';
+      tr('Reproductor integrado · Vinculación pausada','Embedded player · Linking paused'))+'</small></span>'+ic('next')+'</button>':'';
   const choices = '<button class="provider youtube" data-service="youtube">'+ic('youtube')+
       '<span><b>YouTube</b><small>'+tr('Reproducir videos completos en el mapa','Play full videos on the map')+'</small></span>'+ic('next')+'</button>'+
     (services.appleToken?'<button class="provider apple" data-service="apple">'+

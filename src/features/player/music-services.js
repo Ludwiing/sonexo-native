@@ -1,6 +1,8 @@
 // Un toque cambia la fuente dentro del reproductor. Los enlaces conservan
 // su URL para abrir una pestaña con el menú contextual o el teclado.
+let serviceRequest=0;
 async function playFromService(v,name,embedded=false){
+ const request=++serviceRequest;
  if(!v)return;
  const service=providers[name];
  const same=currentSample?.id===v.id&&queue[position];
@@ -15,7 +17,13 @@ async function playFromService(v,name,embedded=false){
  }
  if(!v.t)return currentService()===service?playSample(v):playAlbum(v,name);
  // Mantener la cola actual hasta que haya una pista de Spotify para reproducir.
- if(name==='spotify'&&!service.connected&&!spotifyEmbed.identify(v))return spotifyPanel(v);
+ if(name==='spotify'&&!service.connected&&!spotifyEmbed.identify(v)){
+  const token=sampleRequest,version=panelVersion,selected=cur;
+  notify(tr('Buscando en Spotify…','Looking for a Spotify match…'),1400);
+  const track=await spotifyEmbed.lookup(v);
+  if(request!==serviceRequest||token!==sampleRequest||version!==panelVersion||(!same&&selected!==cur))return;
+  if(!track)return spotifyPanel(v);
+ }
  if(!same&&queue[position]?.id!==v.id){
   resetLoop();queueId=v.id;queue=[v];position=0;
  }
@@ -74,9 +82,16 @@ function spotifyPanel(v,id='',message=''){
   '<div id="spotifyLinkPlayer"></div>'+
   (!linked&&services.spotifyId?'<button id="spotifyAuthorize" class="provider spotify">'+ic('spotify')+
    '<span><b>'+tr('Iniciar sesión con Spotify','Sign in with Spotify')+'</b><small>'+
-   tr('Canciones completas con Premium','Full songs with Premium')+'</small></span>'+ic('next')+'</button>':'')+
+   tr('Canciones completas con Premium','Full songs with Premium')+'</small></span>'+ic('next')+'</button>':
+   !linked?'<div class="provider spotify" id="spotifyLinkState">'+ic('spotify')+'<span><b>'+
+    tr('Vincular cuenta de Spotify','Link Spotify account')+'</b><small>'+
+    tr('La vinculación con Sonexo está pausada. Puedes iniciar sesión en Spotify por separado.',
+       'Linking to Sonexo is paused. You can still sign in on Spotify separately.')+'</small></span></div>'+
+    anchor('https://accounts.spotify.com/login',tr('Iniciar sesión en Spotify ↗','Sign in on Spotify ↗')):'')+
   (known&&!linked&&!id?'<button class="provider spotify" id="spotifyWidget">'+ic('spotify')+
     '<span>'+tr('Usar el reproductor integrado','Use the embedded player')+'</span>'+ic('play')+'</button>':'')+
+  (!known&&!linked&&!id&&v?.t&&!message?'<p class="note">'+tr('No encontramos una coincidencia exacta. Busca la canción en Spotify y pega su enlace aquí.',
+   'No exact match found. Find the song on Spotify and paste its link here.')+'</p>':'')+
   (target?anchor(target,known||id?tr('Abrir en Spotify ↗','Open in Spotify ↗'):tr('Buscar en Spotify ↗','Search on Spotify ↗')):'')+
   '<form id="spotifyLinkForm"><label for="spotifyLink">'+caption+'</label><div>'+
   '<input id="spotifyLink" type="text" inputmode="url" autocapitalize="none" spellcheck="false" required autocomplete="off" placeholder="'+tr('Pega el enlace aquí','Paste your link here')+'">'+

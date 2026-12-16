@@ -217,6 +217,7 @@ function refreshArtistTotals(artist,entry){
    const source='https://kworb.net/spotify/artist/'+id+'_songs.html';
    if(data?.source!==source||!streamDate(data.date)||data.date<date||!Array.isArray(data.tracks))return;
    const tracks=data.tracks.filter(t=>t?.artist===artist).map(t=>({...t,source}));
+   if(typeof spotifyEmbed!=='undefined')spotifyEmbed.indexReport?.(tracks);
    const report=indexGenreStreams({...data,source:genreStreamsSource,tracks},true);
    if(!report)return;
    for(const [key,info] of report.counts){
@@ -263,7 +264,9 @@ async function genreStreamReport(){
  streamRequest=(async()=>{
   let report;
   try{
-   report=indexGenreStreams(await jsonGet(streamsEndpoint(),8500));
+   const data=await jsonGet(streamsEndpoint(),8500);
+   report=indexGenreStreams(data);
+   if(report&&typeof spotifyEmbed!=='undefined')spotifyEmbed.indexReport?.(data.tracks);
   }catch{}
   if(report)streamReport={...report,expires:Date.now()+3600000};
   return report;

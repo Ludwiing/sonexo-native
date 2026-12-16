@@ -106,11 +106,14 @@ test('Un álbum se conserva completo al autorizar Spotify y una pista identifica
 });
 test('Spotify without login offers a track link and no developer settings',async()=>{
  let body='';
- const app=setup({spotifyEmbed:{identify:()=>''},spotifyPlayback:{connected:false},
+ const app=setup({sampleRequest:0,panelVersion:0,spotifyEmbed:{identify:()=>'',lookup:async()=>''},spotifyPlayback:{connected:false},
   showPanel:(_title,_icon,content)=>{body=content;return 1},anchor:()=>''});
  app.bindMusicLinks(track);await app.click('playSpotify');
  assert.deepEqual(app.calls,['prevent']);
  assert.match(body,/id="spotifyLinkForm"/);
+ assert.match(body,/id="spotifyLinkState"/);
+ assert.match(body,/Vincular cuenta de Spotify/);
+ assert.match(body,/pausada/);
  assert.doesNotMatch(body,/spotifyClient|spotifySetup|spotifyAuthorize|Client ID|developer.spotify/);
  assert.doesNotMatch(body,/Apple Music/);
 });

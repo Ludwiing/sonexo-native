@@ -301,10 +301,9 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
  fullProblem='';previewIssue=issue;
  // La cola de un disco abierto en el widget no debe cambiar a YouTube
  // automático al llegar al final de la primera pista.
- if(!directProvider&&!video&&!previewOnly&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed&&
-    index!==position&&queue[position]===currentSample){
-  directProvider=spotifyEmbed;
- }
+ // Al omitir un candidato, la cola ya no contiene la pista descartada.
+ if(!directProvider&&!video&&!previewOnly&&index!==position&&streaming?.service==='spotify'&&
+    (loopOn||queue[position]===currentSample))directProvider=streaming;
  if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
  // Una cola que ya suena con fragmentos puede avanzar sin abrir un video
  // oculto. Volver a aplicar la preferencia al avanzar con la app visible.
@@ -360,6 +359,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    const fallback=(message,reason,code)=>{
     if(!valid())return;
     if(typeof spotifyEmbed!=='undefined'&&provider===spotifyEmbed){
+     if(loopOn&&dir===1&&reason==='noMatch'&&navigator.onLine!==false)return skipMissing(token,dir);
      stopSample();
      return spotifyPanel(v,'',message||tr('No se pudo iniciar Spotify.','Could not start Spotify.'));
     }

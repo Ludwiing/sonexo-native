@@ -122,3 +122,14 @@ test('Las peticiones simultáneas se agrupan por artista sin mezclar la tabla mu
   assert.equal(missing.statusCode,503);
   assert.equal(missing.headers['cache-control'],'no-store');
 });
+
+test('Extract only public Spotify IDs from lead tracks in stream reports',()=>{
+ const track='05KOgYg8PGeJyyWBPi5ja8';
+ const links=artistChart.replace('/track/one','/track/'+track).replace('/track/two','/track/'+track);
+ const parsed=parseStreams(links,id);
+ assert.equal(parsed.tracks[1].spotifyTrack,track);
+ assert.equal(parsed.tracks[0].spotifyTrack,undefined);
+ assert.equal(parseStreams(links.replace('open.spotify.com','another.example'),id).tracks[1].spotifyTrack,undefined);
+ const global=html.replace('<a>One-Two</a> - <a>', '<a>One-Two</a> - <a href="track/'+track+'.html">');
+ assert.equal(parseStreams(global).tracks[0].spotifyTrack,track);
+});

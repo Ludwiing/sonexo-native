@@ -337,3 +337,32 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   #lyricDock .readerSize:is(:hover,:focus-visible,:active) { color: var(--accent); outline-offset: -3px }
   #lyricDock .lyricReader { padding-bottom: 26px }
 }
+
+/* Spotify supplies the cover, title, play button and scrubber. Keep the
+   original Sonexo buttons in place so shortcuts and queue state survive. */
+#transportDock #player.withSong:has(> #spotifyFrame:not([hidden])) #playerRows {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  min-height: 0;
+  padding: 0;
+  gap: 4px;
+  & #playerMain {
+    width: auto;
+    margin-left: auto;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 2px;
+    & :is(#playerArt,#playerStart,#toggleAudio,#now,#by,#seek,#listenMore,#storeLink) { display: none }
+    & .playing { display: contents }
+    & :is(#playerExplore,#playerHeart,#prevAudio,#nextAudio,#volumeButton,#closeAudio) {
+      width: 34px; height: 36px; flex: none;
+    }
+  }
+  & #playerTools { order: -1; flex: 1 1 396px; min-width: 0 }
+  & #queuedNext { order: -2; flex: 0 0 100% }
+  @media (max-width:680px), (max-height:500px) {
+    & #playerTools { flex-basis: 100%; max-width: none }
+    & #playerMain { width: 100%; justify-content: space-evenly }
+  }
+}
