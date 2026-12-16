@@ -184,7 +184,8 @@ function libraryPanel(){
    'Songs you save or like appear right away. Other songs appear on their 21st play. Clearing counts keeps your likes and saved songs.')+'</p>'+
    '<button class="chip" id="clearOrbit">'+tr('Borrar recuentos','Clear counts')+'</button></details>':'')+
   galaxyCards.songs()+galaxyCards.maps(false,true)+
-  '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+entries+
+  '<h3>'+tr('Mis playlists','My playlists')+'</h3>'+
+  '<button class="chip" id="importPlaylist">'+ic('youtube')+tr('Importar playlist de YouTube','Import YouTube playlist')+'</button>'+entries+
   '<form id="makeHistory"><label>'+tr('Crear con mis últimas escuchas','Create from recently played')+
   '<input name="title" required maxlength="80" value="'+tr('Mi recorrido','My journey')+' '+(lists.length+1)+'"></label>'+
   '<label>'+tr('Canciones recientes','Recent songs')+'<select name="count">'+[5,10,20,50].map(n=>
@@ -192,6 +193,7 @@ function libraryPanel(){
   '<small>'+tr('Canciones disponibles','Songs available')+' · '+new Set(heard.map(e=>e.key)).size+'</small>'+
   '<button type="submit" class="primary" '+(!heard.length?'disabled':'')+'>'+ic('mix')+tr('Crear playlist','Create playlist')+'</button></form>'+
   '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>');
+ $('importPlaylist').onclick=()=>showPlaylistImport();
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
   googleAccount();

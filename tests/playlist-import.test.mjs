@@ -97,3 +97,43 @@ test('Import sends only the playlist ID and ignores stale results',async()=>{
  assert.deepEqual(opened,[['active']]);
  assert.ok(requests.every(url=>url==='/api/youtube?playlist='+id));
 });
+
+test('Import panel validates links, retries, prevents double submits and ignores a closed panel',async()=>{
+ const search=read('src/features/search/search.js');
+ const controls={playlistUrl:{focus(){},select(){},setAttribute(){},removeAttribute(){}},
+  createPlaylistGalaxy:{},playlistStatus:{},playlistImportForm:{}};
+ const input=controls.playlistUrl,opened=[],requests=[];
+ let resolve,reject;
+ const context={URL,$:key=>controls[key],panelVersion:0,ic:()=>'',tr:es=>es,notify(){},
+  showPanel:()=>++context.panelVersion,playlistTracks:videos=>videos,
+  myOrbit:{importPlaylist:songs=>opened.push(songs)},
+  jsonGet:url=>{requests.push(url);return new Promise((ok,fail)=>{resolve=ok;reject=fail})}};
+ const show=runInNewContext(search.slice(search.indexOf('function youtubePlaylistId'),search.indexOf('function playlistTracks'))+
+  search.slice(search.indexOf('async function importYouTubePlaylist'),search.indexOf('function search(force'))+';showPlaylistImport',context);
+ const submit=()=>controls.playlistImportForm.onsubmit({preventDefault(){}});
+ show();
+ input.value='https://example.org/?list='+id;
+ submit();
+ assert.equal(requests.length,0);
+ assert.match(controls.playlistStatus.textContent,/list=/);
+ input.value='https://music.youtube.com/playlist?list='+id+'&si=secret';
+ input.oninput();
+ const failed=submit();
+ submit();
+ assert.deepEqual(requests,['/api/youtube?playlist='+id]);
+ reject(Error('HTTP 404'));
+ await failed;
+ assert.equal(input.readOnly,false);
+ assert.match(controls.playlistStatus.textContent,/accesibles/);
+ const stale=submit();
+ context.panelVersion++;
+ resolve({videos:['old']});
+ await stale;
+ assert.deepEqual(opened,[]);
+ controls.createPlaylistGalaxy={};
+ show();
+ const next=submit();
+ resolve({videos:['new']});
+ await next;
+ assert.deepEqual(opened,[['new']]);
+});

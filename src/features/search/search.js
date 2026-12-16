@@ -152,23 +152,60 @@ function playlistPrompt(id,current){
   display([],message,'',tr('Importar playlist de YouTube','Import YouTube playlist'),'playlist');
   $('otherSource').onclick=run;
  }
- async function run(){
+ function run(){
   if(current!==job)return;
   display([],tr('Creando tu galaxia…','Building your galaxy…'),'','','playlist');
-  try{
-   const data=await jsonGet('/api/youtube?playlist='+id,11000);
-   if(current!==job)return;
-   const songs=playlistTracks(data.videos);
-   if(!songs.length)throw Error();
-   myOrbit.importPlaylist(songs);
-   notify(songs.length+tr(' canciones únicas',' unique songs')+(data.partial?tr(' · Lista parcial',' · Partial playlist'):''));
-  }catch(error){
-   if(current===job)offer(error.message==='HTTP 404'?
-    tr('No encontramos videos accesibles. Comprueba que la lista sea pública o no listada.','No accessible videos. Check that the playlist is public or unlisted.'):
-    tr('No se pudo leer la playlist. Inténtalo de nuevo.','Could not load this playlist. Try again.'));
-  }
+  return importYouTubePlaylist(id,()=>current===job,offer);
  }
  offer(prompt);
+}
+async function importYouTubePlaylist(id,active,onError){
+ try{
+  const data=await jsonGet('/api/youtube?playlist='+id,11000);
+  if(!active())return;
+  const songs=playlistTracks(data.videos);
+  if(!songs.length)throw Error();
+  myOrbit.importPlaylist(songs);
+  notify(songs.length+tr(' canciones únicas',' unique songs')+(data.partial?tr(' · Lista parcial',' · Partial playlist'):''));
+ }catch(error){
+  if(active())onError(error.message==='HTTP 404'?
+   tr('No encontramos videos accesibles. Comprueba que la lista sea pública o no listada.','No accessible videos. Check that the playlist is public or unlisted.'):
+   tr('No se pudo leer la playlist. Inténtalo de nuevo.','Could not load this playlist. Try again.'));
+ }
+}
+function showPlaylistImport(){
+ const version=showPanel(tr('Importar playlist','Import playlist'),'youtube',
+  '<div class="libraryPanel"><form id="playlistImportForm" novalidate>'+
+  '<label>'+tr('Enlace de YouTube o YouTube Music','YouTube or YouTube Music link')+
+  '<input id="playlistUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="https://www.youtube.com/playlist?list=…" aria-describedby="playlistHelp playlistStatus"></label>'+
+  '<small id="playlistHelp">'+tr('Pega una playlist pública o no listada. Explora hasta 100 videos y sus canciones afines en una galaxia temporal.',
+   'Paste a public or unlisted playlist. Explore up to 100 videos and related songs in a temporary galaxy.')+'</small>'+
+  '<button class="primary" type="submit" id="createPlaylistGalaxy">'+ic('myOrbit')+tr('Crear galaxia','Create galaxy')+'</button>'+
+  '<small role="status" id="playlistStatus"></small></form></div>');
+ const input=$('playlistUrl'),button=$('createPlaylistGalaxy'),status=$('playlistStatus');
+ const active=()=>version===panelVersion;
+ function retry(message){
+  button.disabled=false;
+  input.readOnly=false;
+  status.textContent=message;
+  input.focus();
+  input.select();
+ }
+ input.oninput=()=>{status.textContent='';input.removeAttribute('aria-invalid')};
+ $('playlistImportForm').onsubmit=event=>{
+  event.preventDefault();
+  if(button.disabled||!active())return;
+  const id=youtubePlaylistId(input.value);
+  if(!id){
+   input.setAttribute('aria-invalid','true');
+   return retry(tr('Pega un enlace de YouTube que incluya «list=».','Paste a YouTube link that includes “list=”.'));
+  }
+  button.disabled=true;
+  input.readOnly=true;
+  status.textContent=tr('Creando tu galaxia…','Building your galaxy…');
+  return importYouTubePlaylist(id,active,retry);
+ };
+ input.focus();
 }
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;

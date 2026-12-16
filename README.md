@@ -126,7 +126,7 @@ En la vista previa de la galaxia, solo **Enlace** crea una URL pública para peg
 ### Importar una playlist de YouTube
 
 1. En YouTube o YouTube Music, copia el enlace de una playlist pública o no listada. También sirve el enlace de un video dentro de la lista si incluye `list=`.
-2. Abre **Buscar** en [Sonexo](https://sonexo.app/), pega la dirección completa y pulsa **Importar playlist de YouTube** o **Enter**.
+2. En [Sonexo](https://sonexo.app/), abre **Más → Tu música → Importar playlist de YouTube**, pega la dirección y pulsa **Crear galaxia**. El mismo botón aparece en **Mi biblioteca → Mis playlists** y al abrir una playlist personal o similar. También puedes pegar la dirección directamente en **Buscar** y pulsar **Enter**.
 3. El sol **Playlist** identifica la lista. Cada planeta corresponde a una grabación y las lunas son recomendaciones externas. Acércate para explorar un planeta o aléjate para recorrer las conexiones de varios.
 4. Abre **Ver lista** para revisar los resultados. **En orden** respeta la primera aparición de cada canción. **Ruta de afinidad** reordena las canciones de la lista. **Affinity Loop** también puede seguir las recomendaciones de la galaxia.
 

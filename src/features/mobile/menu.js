@@ -194,6 +194,7 @@ $('mobileMore').onclick=()=>{
   ...group(music,[
    ...(!phone?[['saved','myOrbit']]:[]),['musicAccount','music'],...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
+  ['importPlaylist','youtube',tr('Importar playlist de YouTube','Import YouTube playlist'),music,showPlaylistImport],
   ...group(tr('Explorar','Explore'),[
    ...(phone||$('pager').hidden?[]:[['prev','prev'],['next','next']]),['history','history'],
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])

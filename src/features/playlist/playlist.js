@@ -8,7 +8,8 @@ function showMix(list,preserve=false){
  '<div class="exportBtns" role="group" aria-label="'+tr('Enviar playlist a','Send playlist to')+'">'+
  '<button class="chip" id="toYouTube">'+ic('youtube')+'YouTube</button>'+
  '<button class="chip appleOut" id="toApple">'+ic('appleMusic')+'Apple Music</button>'+
- '<button class="chip spotifyOut" id="toSpotify">'+ic('spotify')+'Spotify</button></div></div>';
+ '<button class="chip spotifyOut" id="toSpotify">'+ic('spotify')+'Spotify</button></div>'+
+ '<button type="button" class="chip" id="importPlaylist">'+ic('youtube')+tr('Importar playlist de YouTube','Import YouTube playlist')+'</button></div>';
  const reference=seed?'<p class="mixReference">'+(seed.t?tr('Afinidad con «','Affinity with “'):tr('Afinidad con el álbum «','Affinity with the album “'))+esc(seed.title)+tr('»','”')+' · '+esc(seed.artist)+'</p>':'';
  const rows=tracks.map((v,i)=>{
   const percent=seed?match(seed,v,true).percent:null;
@@ -21,6 +22,7 @@ function showMix(list,preserve=false){
  }).join('');
  const back=personal?'<button id="myLists" class="smallLink">'+tr('Volver a mi biblioteca','Back to my library')+'</button>':'';
  showPanel(personal?tr('Mi playlist','My playlist'):tr('Playlist similar','Similar playlist'),'mix',back+hero+actions+'<div class="meta"><strong>'+tr('Tu selección','Your selection')+'</strong><span>'+tr('En Guardados','In Saved')+'</span></div>'+reference+rows,preserve);
+ $('importPlaylist').onclick=()=>showPlaylistImport();
  if(personal)$('myLists').onclick=()=>libraryPanel();
  const input=$('mixTitle');
  input.oninput=()=>{list.title=input.value;storeMix(list)};
