@@ -1,0 +1,55 @@
+#player #playerCast[aria-pressed=true],.tvLinked #mobileMore { color: var(--accent); background: #ff456119 }
+.displayOptions .tvCard {
+ display: grid; gap: 12px; padding: 18px;
+ border: 1px solid #ffffff22; border-radius: 20px;
+ background: radial-gradient(ellipse at top right,#e03b5e23,transparent 70%),#ffffff06;
+}
+.tvCard h3 { display: flex; align-items: center; gap: 9px }
+.tvCard h3 .ic { color: var(--accent) }
+.tvCard label { font-size: 13px; font-weight: 600 }
+.tvCard input {
+ width: 100%; min-width: 0; height: 52px; padding: 0 10px; border-radius: 14px;
+ text-align: center; font-size: 21px; letter-spacing: .12em; font-variant-numeric: tabular-nums;
+ background: #06070a80; border: 1px solid #ffffff30;
+}
+.tvCard input::placeholder { color: #9596a5 }
+.tvCard .connected { color: #84e6b7 }
+.tvCard small { line-height: 1.4; font-size: 13px }
+.tvCard #tvConnect,.tvCard #tvShare { background: var(--fill); color: white }
+#tvStatus { font-size: 14px; color: #ffacb5 }
+#tvStatus:empty { display: none }
+.tvReceiver #player :is(#closeAudio,#listenMore,#volumeButton,#storeLink) { display: none }
+.tvReceiver #playerCast { color: var(--accent) }
+#tvScreen,#tvFeed {
+ position: fixed; z-index: 20000; inset: 0; width: 100%; height: 100%; background: #05060c;
+ object-fit: contain;
+}
+#tvScreen {
+ display: grid; place-items: center; isolation: isolate; overflow: auto;
+ background: radial-gradient(ellipse at 85% 15%,#5d193392,transparent 52%),
+ radial-gradient(ellipse at 10% 92%,#17235694,transparent 57%),#070811;
+}
+#tvScreen::before,#tvScreen::after {
+ content:''; position: absolute; width: 112vw; height: 60vh; z-index:-1;
+ border: 1px solid #ffc8dc24; border-radius: 50%; transform: rotate(-19deg); pointer-events: none;
+}
+#tvScreen::after { width: 124vw; height: 80vh; transform: rotate(16deg); border-color: #b3c4ff1c }
+.tvWelcome { width: min(86vw, 118vh); padding: 5vh 0; text-align: center }
+.tvLogo { display: flex; gap: .22em; align-items: center; justify-content: center; font-size: clamp(25px,5vh,68px); font-weight: 700; letter-spacing: -.045em }
+.tvLogo img { width: 1.22em; height: 1.22em }
+.tvLogo span { border: 1px solid #ffffff4a; padding: .15em .4em; font-size: .53em; border-radius: .38em; letter-spacing: .04em; margin-left: .25em }
+.tvWelcome h1 { margin: 5vh 0 2vh; font-size: clamp(29px,6vh,96px); letter-spacing: -.035em }
+.tvWelcome p { margin: auto; max-width: 38em; line-height: 1.45; font-size: clamp(16px,3vh,48px); color: #d4d2df; text-wrap: balance }
+#tvCode {
+ display: block; width: fit-content; margin: 5vh auto 3vh; padding: .26em .4em;
+ font-size: min(9vw,11vh); letter-spacing: .05em; color: white; font-variant-numeric: tabular-nums;
+ border: 1px solid #ffffff35; border-radius: .32em; background: #171627e6; box-shadow: 0 20px 72px #0006;
+}
+#tvNotice { margin-top: 3vh; font-size: clamp(14px,2.4vh,40px) }
+#tvAgain,#tvBar button { background: #262535; padding: .8em 1.45em; border-radius: 4em; font-weight: 600 }
+#tvAgain { margin-top: 4vh; font-size: clamp(16px,2.6vh,48px) }
+#tvBar { display: flex; gap: 12px; position: fixed; z-index: 20001; right: 3vw; top: 10vh; opacity:0; pointer-events:none; transition: opacity .2s }
+#tvBar.visible,#tvBar:focus-within { opacity: 1; pointer-events:auto }
+#tvAudioChoice { display:flex; align-items:center; gap:8px; cursor:pointer }
+#tvAudio { margin:0; height:19px; width:19px; accent-color:var(--accent) }
+#tvSound { position:fixed; bottom:8vh; left:50%; transform:translateX(-50%); z-index:20002; padding:1em 1.6em; border-radius:2em; background:#252532; font-size:clamp(16px,2.5vh,36px) }

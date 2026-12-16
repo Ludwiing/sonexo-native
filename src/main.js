@@ -1,4 +1,9 @@
 indexRelatedReleases();
+// Una TV vinculada muestra la sesión del emisor sin restaurar ni iniciar una propia.
+if(location.pathname==='/tv'){
+ tvSession.receive();
+ return;
+}
 // Eventos globales y arranque de Sonexo.
 $('history').onclick=()=>collection('history');
 $('help').onclick=help;$('tune').onclick=settings;

@@ -789,5 +789,16 @@ const explorer3d=(()=>{
   motion.move(tx,ty);
   motion.orient(yaw,pitch,zoom);
  }
- return {restoreBackground,get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,clearFlat,syncLabel};
+ // En una pantalla vinculada el gesto viene del emisor. No guardar la
+ // dimensión recibida como preferencia del navegador del televisor.
+ function receiveCamera(angles){
+  if(enabled!==!!angles){
+   if(!enabled&&graph?.planetTime)clearFlat();
+   enabled=!!angles;
+   syncView();
+   if(!enabled)leave();
+  }
+  if(angles){[yaw,pitch,shear]=angles;tiltState.phase=null}
+ }
+ return {get angles(){return enabled?[yaw,pitch,shear]:null},receiveCamera,restoreBackground,get enabled(){return enabled},get revision(){return revision},render,reset,orbit,drift,clearFlat,syncLabel};
 })();

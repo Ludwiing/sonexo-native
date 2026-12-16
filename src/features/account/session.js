@@ -201,4 +201,4 @@ const profileSession=(()=>{
   get name(){return current?.name},get issue(){return issue},
   sync:key=>synced.has(key),value:key=>pending.has(key)?pending.get(key):current.preferences[key]};
 })();
-await profileSession.init();
+if(location.pathname!=='/tv')await profileSession.init();

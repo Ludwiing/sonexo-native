@@ -84,6 +84,6 @@ const playbackReload=(()=>{
   }
   return playAt(0,1,source==='preview',source==='youtube',null,direct,fraction);
  }
- window.addEventListener('pagehide',capture);
+ if(location.pathname!=='/tv')window.addEventListener('pagehide',capture);
  return {restore,resume,restoreOrbit:()=>take(orbitKey)?.view};
 })();

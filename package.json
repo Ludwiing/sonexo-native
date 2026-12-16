@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@vercel/blob": "2.9.0",
+    "@vercel/functions": "4.0.1",
     "jose": "6.3.1",
     "mediabunny": "1.66.7"
   },

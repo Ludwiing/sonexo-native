@@ -172,18 +172,23 @@ const displayMode=(()=>{
   const routes=[...new Set([apple?airplay:android?mobile:windows?miracast:system,cast,airplay,mobile,miracast,system])];
   const canMirror=!!navigator.mediaDevices?.getDisplayMedia;
   const extended=window.getScreenDetails&&document.fullscreenEnabled;
+  const pairing=typeof tvSession!=='undefined'?tvSession.card():'';
+  const systemFirst=(apple||android||windows)&&!document.documentElement.classList.contains?.('tvLinked');
+  const native='<h3>'+tr('Duplicar toda la pantalla','Mirror your entire screen')+'</h3>'+
+   routes[0].replace('<details>','<details open>')+
+   '<p>'+tr('Para ver la app en formato de escritorio, gira el móvil en horizontal y activa esta vista.',
+    'For a desktop layout, turn your phone sideways and enable this view.')+'</p>'+
+   '<button id="displayToggle">'+ic(active?'shrink':'full')+(active?tr('Salir de la vista de escritorio','Exit desktop view'):tr('Activar vista de escritorio','Enable desktop view'))+'</button>';
   const version=showPanel(tr('Transmitir pantalla','Cast screen'),'cast',
-   '<div class="displayOptions"><p>'+tr('Duplica Sonexo completo en tu TV y activa la vista de escritorio. En el móvil, gira la pantalla en horizontal.',
-   'Mirror all of Sonexo to your TV and enable desktop view. On your phone, rotate to landscape.')+'</p>'+
-   '<button id="displayToggle">'+ic(active?'shrink':'full')+(active?tr('Salir de la vista de escritorio','Exit desktop view'):tr('Activar vista de escritorio','Enable desktop view'))+'</button>'+
+   '<div class="displayOptions">'+(systemFirst?native+pairing:pairing+native)+
+   routes.slice(1).join('')+
    (canMirror?'<div class="mirrorControls"><button id="mirrorLaunch" hidden>'+tr('Abrir ventana espejo','Open mirror window')+'</button><button id="mirrorTab"></button><p id="mirrorStatus" role="status"></p></div>':'')+
-   '<h3>'+tr('Duplicar desde el dispositivo','System screen mirroring')+'</h3>'+
-   routes.join('').replace('<details>','<details open>')+
    (extended?'<button id="displaySelect">'+ic('cast')+tr('Elegir monitor conectado','Choose connected display')+'</button><div id="displayList" role="status"></div>':'')+
    '<small>'+tr('La duplicación puede mostrar notificaciones. Para detenerla, usa el mismo menú de Chrome o del sistema.',
     'Mirroring may show notifications. Stop mirroring from the same Chrome or system menu.')+'</small></div>');
   $('displayToggle').onclick=()=>{if(active){dismiss();leave()}else enter()};
   if(canMirror)mirrorControls(version);
+  if(typeof tvSession!=='undefined')tvSession.bind(version);
   if(!extended)return;
   const list=$('displayList');
   $('displaySelect').onclick=async()=>{

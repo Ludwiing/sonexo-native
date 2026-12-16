@@ -117,6 +117,10 @@ const scripts = [
   'features/share/story-share.js',
   'features/player/player-tools.js',
   'features/player/reload.js',
+  'features/map/tv-link.js',
+  'features/map/tv-map.js',
+  'features/map/tv-tab.js',
+  'features/map/tv-session.js',
   'main.js',
 ];
 
@@ -151,6 +155,7 @@ const styles = [
   'features/player/transport-dock.css',
   'features/account/orbit.css',
   'features/map/display.css',
+  'features/map/tv.css',
   'features/share/story.css',
 ];
 

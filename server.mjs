@@ -10,6 +10,7 @@ import search from './api/search.js';
 import musicKit from './api/musickit.js';
 import youtube from './api/youtube.js';
 import {galaxyHandler} from './server/galaxy-links.js';
+import {withTvSignal,localSignals} from './server/tv-signal.js';
 import {profileHandler,identityCallback} from './server/profiles.js';
 import {compile} from './build.mjs';
 
@@ -33,10 +34,10 @@ const types = {
 let files = compile();
 // El servidor local de desarrollo no escribe en cuentas de producción.
 const links=new Map();
-const galaxy=galaxyHandler({
+const galaxy=withTvSignal(galaxyHandler({
  async load(id){return links.get(id)},
  async create(id,json){links.set(id,json)}
-});
+}),localSignals(),{local:true});
 const users=new Map();
 const accountStore={
   async load(id){return structuredClone(users.get(id))},
@@ -68,7 +69,7 @@ const server = createServer((req, res) => {
   if (path === '/api/musickit') return musicKit(req, res);
   if (path === '/api/youtube') return youtube(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
-  const key = /^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
+  const key = path==='/tv'||/^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
   if (dev && file.endsWith('.html')) {
