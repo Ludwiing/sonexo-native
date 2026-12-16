@@ -40,6 +40,14 @@ test('YouTube pagination, video order and omissions',async t=>{
  const fallback=await call('playlist='+id);
  assert.equal(fallback.data.videos[0].title,'One');
  assert.equal(fallback.data.partial,true);
+ const mobile={contents:{singleColumnBrowseResultsRenderer:{tabs:[{tabRenderer:{content:row}}]}}};
+ mock.mock.mockImplementation(async()=>new Response('<script>var ytInitialData = '+JSON.stringify(mobile)+';</script>'));
+ assert.equal((await call('playlist='+id)).data.videos[0].id,'abcdefghijk');
+ mock.mock.mockImplementation(async url=>new Response(url.includes('/feeds/')?
+  '<feed><entry><yt:videoId>abcdefghijk</yt:videoId><title>A &amp; B</title><author><name>Artist</name></author></entry></feed>':'<html></html>'));
+ const feed=await call('playlist='+id);
+ assert.equal(feed.data.videos[0].title,'A & B');
+ assert.equal(feed.data.partial,true);
 });
 
 test('Playlist songs are distinct planets and recommendations exclude all centers',()=>{

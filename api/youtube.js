@@ -560,20 +560,49 @@ async function readPlaylist(id){
       if(error.status===404)return {videos:[]};
     }
   }
-  const response=await request('https://www.youtube.com/playlist?hl=en&list='+id,{Accept:'text/html'},deadline,4500);
-  const data=await initialData(response);
-  const tabs=data?.contents?.twoColumnBrowseResultsRenderer?.tabs||[];
-  const sections=(tabs.find(t=>t.tabRenderer?.selected)||tabs[0])?.tabRenderer?.content?.sectionListRenderer?.contents||[];
-  const text=field=>field?.simpleText??field?.runs?.map(r=>r.text).join('');
-  let partial=false;
-  for(const section of sections)for(const part of section.itemSectionRenderer?.contents||[]){
-    for(const row of part.playlistVideoListRenderer?.contents||[]){
-      const v=row.playlistVideoRenderer;
-      if(row.continuationItemRenderer||videos.size>=100){partial=true;break}
-      if(v&&v.isPlayable!==false)add(v.videoId,text(v.title),text(v.shortBylineText));
+  // Las páginas de escritorio y móvil colocan la lista en secciones
+  // diferentes. Limitar la lectura al contenido principal de la lista.
+  let partial=false,data;
+  try{
+    const response=await request('https://www.youtube.com/playlist?list='+id,
+      {Accept:'text/html','Accept-Language':'en-US,en;q=0.8'},deadline,4000);
+    data=await initialData(response);
+    const text=field=>field?.simpleText??field?.runs?.map(r=>r.text).join('');
+    function scan(node,depth=0){
+      if(!node||typeof node!=='object'||depth>18)return;
+      if(node.playlistVideoRenderer){
+        const v=node.playlistVideoRenderer;
+        if(v.isPlayable!==false)add(v.videoId,text(v.title),text(v.shortBylineText??v.longBylineText??v.ownerText));
+        return;
+      }
+      if(node.continuationItemRenderer){partial=true;return}
+      for(const [field,child] of Object.entries(node)){
+        if(field==='secondaryContents'||field==='sidebar'||field==='recommendations')continue;
+        if(videos.size>=100){partial=true;break}
+        scan(child,depth+1);
+      }
     }
+    const main=data?.contents;
+    const tabs=main?.twoColumnBrowseResultsRenderer?.tabs??main?.singleColumnBrowseResultsRenderer?.tabs;
+    scan(tabs?(tabs.find(t=>t.tabRenderer?.selected)||tabs[0])?.tabRenderer?.content:main);
+    if(videos.size)return {videos:[...videos.values()],partial};
+  }catch{}
+  // Atom solo ofrece una ventana de elementos y no garantiza la lista completa.
+  try{
+    const feed=await request('https://www.youtube.com/feeds/videos.xml?playlist_id='+id,
+      {Accept:'application/atom+xml'},deadline,2400);
+    const xml=await feed.text();
+    if(xml.length<=524288)for(const [,body] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)){
+      add(body.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1],
+        unescapeTitle(body.match(/<title>([^<]*)<\/title>/)?.[1]),
+        unescapeTitle(body.match(/<name>([^<]*)<\/name>/)?.[1]));
+      if(videos.size>=100)break;
+    }
+    return {videos:[...videos.values()],partial:true};
+  }catch(error){
+    if(error.status===404||data?.alerts?.length)return {videos:[]};
+    throw error;
   }
-  return {videos:[...videos.values()],partial};
 }
 async function playlistResponse(params,res){
   function finish(status,data={}){
