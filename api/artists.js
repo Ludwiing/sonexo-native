@@ -1,3 +1,4 @@
+import {portraitResponse} from '../server/artist-portrait.js';
 import {plainText} from './chart.js';
 
 const source = 'https://www.billboard.com/charts/artist-100/';
@@ -47,6 +48,8 @@ export default async function handler(req, res) {
     return res.end();
   }
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const params=new URL(req.url||'/api/artists','http://localhost').searchParams;
+  if(params.has('portrait'))return portraitResponse(params,req,res);
   let chart;
   try {
     const response = await fetch(source, {

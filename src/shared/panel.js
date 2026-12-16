@@ -33,7 +33,8 @@ function showPanel(title,icon,body,preserve=false){
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;
  app.inert=true;document.querySelector('header').inert=true;
- panel.innerHTML='<div class="panelHead"><h2 id="panelTitle">'+ic(icon)+esc(title)+'</h2><button class="icon" aria-label="'+tr('Cerrar','Close')+'" id="cross">'+ic('x')+'</button></div><div class="scroll" id="details">'+body+'</div>';
+ const mark=icon==='artists'?'<a class="artistProfile" target="_blank" rel="noopener noreferrer">'+picture(null,title)+'</a>':ic(icon);
+ panel.innerHTML='<div class="panelHead"><h2 id="panelTitle">'+mark+esc(title)+'</h2><button class="icon" aria-label="'+tr('Cerrar','Close')+'" id="cross">'+ic('x')+'</button></div><div class="scroll" id="details">'+body+'</div>';
  overlay.hidden=false;$('cross').onclick=dismiss;$('cross').focus({preventScroll:true});$('details').scrollTop=scroll||0;
  loadArt(panel);syncPlayer();return ++panelVersion;
 }

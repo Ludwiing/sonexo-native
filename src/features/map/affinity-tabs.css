@@ -36,7 +36,17 @@
   .groupBase .art { width: 55px }
 }
 
-.node.entity .art { border-radius: 50% }
+.node.entity .art, .result .art.artistPortrait { border-radius: 50% }
+.panelHead .artistProfile { flex: none; width: 44px; border-radius: 50% }
+.panelHead .artistPortrait { border-radius: 50% }
+.art.artistPortrait {
+  background: radial-gradient(circle at 32% 18%, #405276, #222637 75%);
+}
+.art.artistPortrait > span {
+  display: grid; place-items: center; position: absolute; inset: 0;
+  font-size: 32cqi; color: #e4ebff; font-weight: 650; line-height: 1;
+}
+.art.artistPortrait:has(img.ready) > span { visibility: hidden }
 .node.entity .spectrum {
   display: grid;
   place-items: center;

@@ -187,7 +187,7 @@ function extendNetwork(view){
  return indices;
 }
 function networkArt(kind,v){
- if(kind==='artists')return picture(v.a);
+ if(kind==='artists')return picture(v.a,v.title);
  // Un espectro determinista distinto para cada familia. SVG minúsculo,
  // sin simulación ni filtros por fotograma.
  let seed=18;
@@ -234,7 +234,7 @@ function inspectArtistMatch(p){
  const body='<div class="instructions"><p>'+esc(node.name)+'</p><h3>'+esc(p.v.title)+' · '+Math.round(100*p.score/24)+'%</h3><p>'+esc(p.relation)+'</p>'+
   '<p>'+tr('Se comparan hasta seis canciones por artista, en ambos sentidos.','Up to six tracks per artist are compared in both directions.')+'</p>'+
   '<button class="primary" id="followBest">'+tr('Explorar artista','Explore artist')+'</button></div>'+
-  picks.map(({node,score},i)=>'<button class="result" data-artist-index="'+i+'">'+picture(node.tracks[0].a)+'<span class="desc"><b>'+esc(node.name)+'</b></span>'+Math.round(100*score/24)+'%</button>').join('');
+  picks.map(({node,score},i)=>'<button class="result" data-artist-index="'+i+'">'+picture(node.tracks[0].a,node.name)+'<span class="desc"><b>'+esc(node.name)+'</b></span>'+Math.round(100*score/24)+'%</button>').join('');
  showPanel(groupHeading('artists'),'star',body);loadArt(panel);
  $('followBest').onclick=()=>enterNetwork('artists',p.v.node.key);
  panel.querySelectorAll('[data-artist-index]').forEach(el=>el.onclick=()=>enterNetwork('artists',picks[+el.dataset.artistIndex].node.key));

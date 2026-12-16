@@ -389,7 +389,7 @@ const myOrbit=(()=>{
  };
  function groupList(){
   const rows=groups.map((g,i)=>'<div class="libraryRow"><button data-group="'+i+'">'+
-    (g.entity?ic(kind):picture(g.v.a))+'<span><b>'+esc(g.name)+'</b><small>'+
+    (kind==='artists'?picture(g.v.a,g.name):g.entity?ic(kind):picture(g.v.a))+'<span><b>'+esc(g.name)+'</b><small>'+
     (kind==='albums'?esc(g.v.artist):mixCount(g.members.length))+'</small></span>'+ic('next')+'</button></div>').join('');
   showPanel(title()+' · '+tabName(),'myOrbit','<div class="libraryPanel orbitList">'+rows+'</div>');
   const snapshot=groups;
@@ -663,7 +663,7 @@ const myOrbit=(()=>{
   el.setAttribute('aria-label',el.title+(row.from&&kind==='songs'?' · '+connectionLabel(row):''));
   el.className=(row.entity?'orbitEntity '+kind:'orbitSong')+extra;
   const artist=!row.entity&&(!row.from||kind==='songs')?'<small>'+esc(row.v.artist)+'</small>':'';
-  el.innerHTML=(row.entity?ic(kind):row.layer?'':picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>';
+  el.innerHTML=(kind==='artists'?picture(row.v.a,row.name):row.entity?ic(kind):row.layer?'':picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>';
   if(row.best){
    el.classList.add('best');
    el.insertAdjacentHTML('beforeend','<span class="winner'+(row.starEligible?'':' relativeMatch')+'" aria-hidden="true">'+ic('star')+'</span>');
@@ -671,7 +671,7 @@ const myOrbit=(()=>{
   el.orbitItem=row;
   el.onclick=()=>explore(row);
   // Al cruzar el borde solo esta portada necesita imagen y estado de reproducción.
-  if(!row.entity&&!row.layer)loadArt(el,1);
+  if(kind==='artists'||!row.entity&&!row.layer)loadArt(el,1);
   syncPoint(el);
   return el;
  }

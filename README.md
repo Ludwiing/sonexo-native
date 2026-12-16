@@ -243,6 +243,14 @@ Desde una canción, **Artistas** abre el mapa del intérprete y **Géneros** abr
 
 Si cambia la lista, la interfaz busca en iTunes al intérprete que falte. Para cambiar automáticamente el centro, debe poder identificar sus canciones y seguir en la vista inicial de ese puesto, sin búsquedas, paneles ni desplazamientos en curso. El puesto de Billboard determina el punto de partida. Las conexiones dependen de las canciones disponibles y de tus ajustes.
 
+### Fotos de artistas
+
+En **Artistas**, el centro del **Top 10**, los resultados de artista en **Buscar** y **Mi Órbita → Artistas**, Sonexo muestra la foto de perfil que ofrece el catálogo. Abre **Canciones** y pulsa la foto junto al nombre para visitar el perfil de origen. Las canciones y los álbumes conservan sus propias carátulas. Si falta la imagen o hay dudas al identificar al artista se muestran sus iniciales.
+
+[El servidor](server/artist-portrait.js) usa el perfil público de Spotify cuando conoce su identificador. Si conoce el ID de Apple Music, prueba esa ficha antes de Deezer. Cuando solo dispone del nombre, busca una coincidencia exacta en Deezer y después en el directorio de Apple. No hace falta vincular una cuenta. Los servicios pueden usar fotos distintas o mantener una foto anterior. La aplicación no dispone de la fecha en que se tomó cada foto.
+
+[El navegador](src/shared/artwork.js) solicita retratos visibles, comparte resultados entre vistas y limita las consultas simultáneas a tres, o una con ahorro de datos. Las respuestas positivas se reutilizan hasta 12 horas por capa de caché y las negativas durante 15 minutos. Las historias de artistas pueden reutilizar fotos ya resueltas cuando el origen permite dibujarlas en el lienzo.
+
 ### Cobertura de esta versión
 
 | Datos incluidos | Alcance y procedencia |
@@ -668,6 +676,7 @@ La [exportación](src/services/youtube-export.js) usa [Google Identity Services]
 | [`/api/streams`](api/streams.js) | GET o HEAD con parámetro opcional `artist` | Reproducciones acumuladas de Spotify por artista y título, fuente y fecha. Solo se consultan informes individuales con un identificador registrado. |
 | [`/api/chart`](api/chart.js) | GET o HEAD | Los primeros 20 puestos de la lista global en `tracks` con `rank`, `title` y `artist`, junto con la fecha y la fuente. Se mantienen los campos del primer puesto para versiones anteriores. |
 | [`/api/galaxy`](api/galaxy.js) | POST o GET con `id` | Genera un código de mapa público o devuelve la órbita vinculada. |
+| [`/api/artists?portrait=NOMBRE`](server/artist-portrait.js) | GET o HEAD con nombre y `appleId` opcional | Devuelve `source`, `image` y `url` del perfil, o `image: null` si no hay coincidencia. |
 | [`/api/artists`](api/artists.js) | GET o HEAD | Devuelve `source`, `date` y `artists` en orden de puesto para los tres primeros del Artist 100. La respuesta incluye `snapshot: true` cuando se usa el respaldo. |
 | [`/api/story-audio`](api/story-audio.js) | GET o HEAD con `artist`, `title` y `album`. | Audio para video, 204 si no hay coincidencia y 502 si falla la fuente. Las obras de [Incompetech](https://incompetech.com/music/royalty-free/licenses/) llevan crédito en el video bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |

@@ -20,7 +20,7 @@ function networkChoices(kind,net,term){
 const genreCountId=key=>'genreCount-'+encodeURIComponent(key);
 function networkOption({networkKind,node,featured},i){
  const artist=networkKind==='artists';
- const art=artist&&node.tracks.length?picture(node.tracks[0].a):'<span class="networkGlyph">'+ic(networkKind)+'</span>';
+ const art=artist?picture(node.tracks[0]?.a,node.name):'<span class="networkGlyph">'+ic(networkKind)+'</span>';
  // Antes de consultar un género solo conocemos la selección de esta sesión.
  const count=node.tracks.length?networkTrackCount(node.tracks.length)+(artist?'':tr(' en la sesión',' in this session')):
   tr('Explorar conexiones','Explore connections');

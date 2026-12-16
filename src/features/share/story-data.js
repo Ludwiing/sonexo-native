@@ -211,6 +211,10 @@ const storyData=(()=>{
    if(kind==='artists'||kind==='genres'){
     entry.title=kind==='genres'?musicTerm(group.name):group.name;
     entry.artist=mixCount(group.members.length);
+    if(kind==='artists'){
+     const photo=artistPortraits.source(group.name);
+     if(photo){delete entry.seedId;entry.art=[photo,...entry.art].slice(0,2)}
+    }
    }
    return entry;
   }

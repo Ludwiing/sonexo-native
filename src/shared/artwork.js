@@ -40,7 +40,90 @@ async function recoverArt(a,img){
  }catch{img.remove()}
 }
 
-function picture(a){
+// Las fotos se resuelven por artista, fuera de la caché de álbumes y de
+// Media Session. Compartir solicitudes entre el mapa, la lista y el buscador.
+const artistPortraits=(()=>{
+ const cache=new Map(),pending=new Map(),queue=[];
+ const keyOfName=name=>name.normalize('NFKC').trim().toLowerCase();
+ let running=0;
+ function cached(key){
+  const entry=cache.get(key);
+  if(entry?.until>Date.now())return entry;
+  cache.delete(key);
+ }
+ function paint(node,row){
+  if(!row?.image||!node.isConnected||node.querySelector('img'))return;
+  const img=document.createElement('img');
+  img.alt='';img.draggable=false;img.decoding='async';img.referrerPolicy='no-referrer';
+  img.onload=()=>{
+   img.className='ready';
+   node.title=row.source;
+   node.dataset.provider=row.source;
+   const link=node.closest('a.artistProfile');
+   if(link&&validUrl(row.url)){
+    link.href=row.url;
+    link.setAttribute('aria-label',node.dataset.portrait+' · '+row.source);
+    link.title=node.title=tr('Foto de ','Photo from ')+row.source+' ↗';
+   }
+  };
+  img.onerror=()=>{img.remove();row.image=null;row.until=Date.now()+900000};
+  node.append(img);
+  img.src=row.image;
+ }
+ function drain(){
+  const max=navigator.connection?.saveData?1:3;
+  while(running<max&&queue.length){
+   const job=queue.shift(),{key,name,id,nodes}=job;
+   if(!nodes.some(n=>n.isConnected)){pending.delete(key);continue}
+   running++;
+   const params=new URLSearchParams({portrait:name});
+   if(id)params.set('appleId',id);
+   const endpoint=typeof location!=='undefined'&&location.hostname.endsWith('.chatgpt.site')?'https://sonexo-music.vercel.app/api/artists':'/api/artists';
+   jsonGet(endpoint+'?'+params,7600).catch(()=>null).then(data=>{
+    const image=validUrl(data?.image)?data.image:null;
+    const row={image,source:data?.source,url:data?.url,until:Date.now()+(image?43200000:900000)};
+    if(cache.size>=256)cache.delete(cache.keys().next().value);
+    cache.set(key,row);
+    for(const node of nodes)paint(node,row);
+   }).finally(()=>{pending.delete(key);running--;drain()});
+  }
+ }
+ function request(node){
+  const name=node.dataset.portrait,id=node.dataset.appleArtist,key=keyOfName(name);
+  const hit=cached(key);
+  if(hit)return paint(node,hit);
+  if(navigator.onLine===false)return;
+  if(pending.has(key)){pending.get(key).nodes.push(node);return}
+  const job={key,name,id,nodes:[node]};
+  pending.set(key,job);
+  if(node.closest('.center'))queue.unshift(job);else queue.push(job);
+  drain();
+ }
+ function observe(node){
+  if(typeof IntersectionObserver==='undefined'){
+   queueMicrotask(()=>{if(node.isConnected)request(node)});
+   return;
+  }
+  // No registrar los elementos en una lista global: al desmontar una
+  // vista, sus observadores sin referencias se pueden liberar con ella.
+  const observer=new IntersectionObserver(entries=>{
+   if(!entries.some(e=>e.isIntersecting))return;
+   observer.disconnect();
+   request(node);
+  });
+  observer.observe(node);
+ }
+ function markup(a,name){
+  const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+  const id=a?.storeArtist;
+  const apple=Number.isSafeInteger(id)&&id>0&&keyOfName(a.artist)===keyOfName(name)?' data-apple-artist="'+id+'"':'';
+  return '<span class="art artistPortrait" aria-hidden="true" data-portrait="'+esc(name)+'"'+apple+'><span>'+esc(initials)+'</span></span>';
+ }
+ return {markup,observe,source:name=>cached(keyOfName(name))?.image};
+})();
+
+function picture(a,artistName){
+ if(artistName)return artistPortraits.markup(a,artistName);
  const n=a.i??(Array.from(a.title).reduce((s,c)=>s+c.charCodeAt(0),0)%palettes.length);
  const [p,c]=palettes[n].split(' ');
  return '<span class="art v'+(n%4)+'" aria-hidden="true" data-art="'+esc(a.id)+'" style="--c1:#'+p+';--c2:#'+c+'"><span class="substitute"><small>'+esc(a.artist)+'</small><b>'+esc(a.title)+'</b></span></span>';
@@ -49,7 +132,12 @@ function artSources(a){
  return unique([readyArt.get(a.id),a.cover,a.group&&'https://coverartarchive.org/release-group/'+a.group+'/front-250',a.mbid&&'https://coverartarchive.org/release/'+a.mbid+'/front-250']).filter(u=>validUrl(u)&&!noArt.has(u));
 }
 function loadArt(root=document,depth=root.dataset?.depth){
- for(const node of root.querySelectorAll('[data-art]:not([data-loaded])')){
+ for(const node of root.querySelectorAll(':is([data-art],[data-portrait]):not([data-loaded])')){
+  if(node.dataset.portrait){
+   node.dataset.loaded='yes';
+   artistPortraits.observe(node);
+   continue;
+  }
   const a=byId.get(node.dataset.art);if(!a)continue;
   node.dataset.loaded='yes';
   const opts=artSources(a);
