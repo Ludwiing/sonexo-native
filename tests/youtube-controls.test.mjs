@@ -233,3 +233,18 @@ test('El selector del visor permite cambiar a la décima opción y muestra el vi
  for(const value of ['2','9'])box.onchange({target:{value}});
  assert.deepEqual(calls,[[v,'ID9'],[0,1,false,true]]);
 });
+
+test('El botón de Firefox abre la miniventana dentro de la cola de Sonexo',()=>{
+ const p=page(),v={t:'Yellow'},box=p.$('youtubeOptions'),button=p.$('youtubePip'),label={};
+ let clicks=0;
+ const youtubePlayback={supportsPopup:true};
+ Object.assign(button,{click(){clicks++},querySelector:()=>label,setAttribute(k,value){this[k]=value}});
+ const env={...p.env,currentSample:v,streaming:youtubePlayback,youtubePlayback,esc:x=>x,queue:[v],position:0};
+ const list=Function(...Object.keys(env),code+';return videoList')(...Object.values(env));
+ list.show(v,[],'yKNxeF4KMsY');
+ assert.match(box.innerHTML,/youtubeMinimize.*Abrir miniventana.*Volver al reproductor/);
+ assert.equal(button['aria-label'],'Abrir miniventana');
+ assert.equal(label.textContent,button['aria-label']);
+ box.onclick({target:{closest:selector=>selector==='#youtubeMinimize'}});
+ assert.equal(clicks,1);
+});

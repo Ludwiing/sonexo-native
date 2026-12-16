@@ -1932,3 +1932,117 @@ test('Un PLAYING tardío al minimizar no anula el regreso cuando el visor vuelva
   api.stop();assert.equal(timers.size,0);
  }
 });
+
+function firefoxFixture(){
+ const f=pipFixture(),{window,win}=f;
+ delete window.documentPictureInPicture;
+ window.navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0'};
+ const opened=[],handlers={};
+ window.open=(...args)=>{opened.push(args);return win};
+ win.document.addEventListener=(type,fn)=>handlers[type]=fn;
+ win.addEventListener=(type,fn)=>handlers[type]=fn;
+ return {...f,opened,handlers};
+}
+
+test('Firefox abre la miniventana solo al pulsar y respeta la visibilidad de cada ventana',async()=>{
+ const {api,callbacks,players,win,$,opened,handlers,document,listeners,timers}=firefoxFixture();
+ assert(api.supportsPopup);
+ assert(!api.supportsPipWindow);
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ document.hidden=true;listeners.visibilitychange();
+ assert.equal(opened.length,0);
+ assert.equal(main.calls.at(-1),'pause');
+ document.hidden=false;listeners.visibilitychange();main.state(1);
+ await $('youtubePip').onclick();
+ assert.equal(opened.length,1);
+ assert.match(opened[0][2],/popup/);
+ assert.equal(win.opener,null);
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();mini.state(1);
+ assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
+ document.hidden=true;listeners.visibilitychange();
+ assert.deepEqual(mini.calls,['play']);
+ win.document.hidden=true;handlers.visibilitychange();mini.state(2);
+ assert.equal(mini.calls.at(-1),'pause');
+ win.document.hidden=false;handlers.visibilitychange();mini.state(1);
+ assert.equal(mini.calls.at(-1),'play');
+ mini.getCurrentTime=()=>91;
+ handlers.pagehide();
+ assert.deepEqual(main.calls.at(-1),[91,true]);
+ document.hidden=false;listeners.visibilitychange();
+ assert.equal(main.calls.at(-1),'play');
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('Firefox conserva la pausa manual y la cola al cambiar de pestaña',async()=>{
+ const {api,callbacks,players,win,$,opened,handlers,document,listeners}=firefoxFixture();
+ api.assign(other,watch(custom));
+ await api.play(track,{...callbacks,ended(){api.stop(other);api.play(other,callbacks)}});
+ players[0].ready();players[0].state(1);
+ await $('youtubePip').onclick();
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.loadVideoById=id=>mini.calls.push(['load',id]);
+ mini.ready();mini.state(1);
+ document.hidden=true;listeners.visibilitychange();mini.state(0);
+ assert.equal(opened.length,1);
+ assert.deepEqual(mini.calls.at(-1),['load',custom]);
+ mini.state(1);mini.getCurrentTime=()=>27;
+ api.pause();mini.state(2);
+ win.document.hidden=true;handlers.visibilitychange();
+ win.document.hidden=false;handlers.visibilitychange();
+ assert.equal(mini.calls.at(-1),'pause');
+ document.hidden=false;listeners.visibilitychange();
+ assert(!win.closed);
+ await $('youtubePip').onclick();
+ assert(win.closed);
+ const url=new URL(players[2].frame.src);
+ assert.equal(url.searchParams.get('start'),'27');
+ assert.equal(url.searchParams.get('autoplay'),'0');
+ api.stop();
+});
+
+test('Firefox bloquea la ventana sin perder el video original y Android no recibe ventanas de escritorio',async()=>{
+ const {api,callbacks,players,window,$}=firefoxFixture();
+ window.open=()=>null;
+ const guide=$('pipGuide');
+ guide.showModal=()=>guide.open=true;guide.close=()=>guide.open=false;
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ await $('youtubePip').onclick();
+ assert(guide.open);
+ assert.equal($('pipContinue').href,watch(video)+'&t=60s');
+ assert(!main.calls.includes('pause'));
+ window.navigator.userAgent='Android Mobile Firefox/149.0';
+ assert(!api.supportsPopup);
+ api.stop();
+});
+
+test('Firefox solicita PiP antes de pausar y solo ofrece la ventana alternativa tras un clic',async()=>{
+ const {api,callbacks,players,window,opened,document,listeners,$,win}=firefoxFixture();
+ let before;
+ window.documentPictureInPicture={requestWindow:async()=>{
+  before=players[0].calls.at(-1);
+  throw Error('NotAllowedError');
+ }};
+ const guide=$('pipGuide');
+ guide.showModal=()=>guide.open=true;guide.close=()=>guide.open=false;
+ assert(!api.supportsPopup);
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ document.hidden=true;listeners.visibilitychange();await flush();
+ assert.equal(before,'play');
+ assert.equal(main.calls.at(-1),'pause');
+ assert(!guide.open);
+ assert.equal(opened.length,0);
+ document.hidden=false;listeners.visibilitychange();main.state(1);
+ await $('youtubePip').onclick();
+ assert(guide.open);
+ assert.equal($('pipScreen').textContent,'Abrir miniventana');
+ assert.equal(opened.length,0);
+ await $('pipScreen').onclick();
+ assert.equal(opened.length,1);
+ assert(!guide.open);
+ assert.equal(main.calls.at(-1),'pause');
+ api.stop();assert(win.closed);
+});

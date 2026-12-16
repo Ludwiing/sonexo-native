@@ -598,6 +598,8 @@ En escritorio, **Letra** abre una ventana que puedes arrastrar por el título. C
 
 Si tu navegador ofrece **Seguir al minimizar**, pulsa ese botón antes de minimizar Sonexo o cambiar de pestaña. El video y las siguientes canciones de YouTube de la cola o de Affinity Loop se reproducen en la misma ventana flotante. **Volver al reproductor** recupera la canción actual desde el segundo alcanzado y respeta la pausa. En la barra compacta, usa **Imagen en imagen**.
 
+En **Firefox de escritorio**, si el navegador pide un clic, pulsa **Seguir al minimizar** antes de cambiar de pestaña. Si la ventana siempre visible no está disponible, pulsa **Abrir miniventana** y mantén visible esa ventana normal. Si la minimizas, el video se pausa. Al restaurarla, solo continúa si estaba sonando. El inicio de sesión con Google en Sonexo no concede permisos de reproducción en segundo plano de YouTube Premium.
+
 Sonexo también solicita la ventana al minimizar si el navegador lo permite. Si el video queda oculto, las [condiciones de YouTube](https://developers.google.com/youtube/terms/developer-policies) obligan a pausarlo. Al volver se reanuda cuando el visor es visible, solo si estaba sonando. Para continuar en la app de YouTube, pulsa **Segundo plano ↗** cuando aparezca o el enlace junto al reloj.
 
 Antes de bloquear el teléfono o salir, toca el enlace **YouTube ↗** junto al reloj. El enlace lleva el identificador del video y el tiempo transcurrido en segundos. Una web que ya está suspendida no puede lanzar otra aplicación de forma fiable. Si el navegador avisó antes de ocultarse, **Tu música** ofrece el último punto guardado.

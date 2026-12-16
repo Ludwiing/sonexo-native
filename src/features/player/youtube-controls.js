@@ -176,9 +176,20 @@ const videoList=(()=>{
    'Continue from here in the YouTube app. Background play requires Premium.');
   // El enlace del reloj sigue disponible para abrir YouTube. Cuando hay
   // ventana flotante, el gesto aquí mantiene al oyente en la cola de Sonexo.
-  const background=youtubePlayback.supportsPipWindow?
-   '<button class="youtubeBackground" id="youtubeMinimize" title="'+tr('Imagen en imagen','Picture-in-Picture')+'">'+
-    ic('shrink')+'<span>'+tr('Seguir al minimizar','Play when minimized')+'</span>'+
+  const popup=youtubePlayback.supportsPopup;
+  const action=popup?tr('Abrir miniventana','Open mini window'):tr('Seguir al minimizar','Play when minimized');
+  const title=popup?tr('Mantén la miniventana visible al cambiar de pestaña','Keep the mini window visible when switching tabs'):
+   tr('Imagen en imagen','Picture-in-Picture');
+  if(popup){
+   const button=$('youtubePip');
+   button.title=title;
+   button.setAttribute('aria-label',action);
+   const label=button.querySelector('span');
+   if(label)label.textContent=action;
+  }
+  const background=youtubePlayback.supportsPipWindow||popup?
+   '<button class="youtubeBackground" id="youtubeMinimize" title="'+title+'">'+
+    ic('shrink')+'<span>'+action+'</span>'+
     '<span>'+tr('Volver al reproductor','Return to player')+'</span></button>':
    '<a class="youtubeBackground" href="'+esc(youtubePlayback.url)+'" target="_blank" rel="noopener noreferrer" title="'+tip+
     '" aria-label="'+tip+'">'+ic('share')+'<span>'+tr('Segundo plano ↗','Background play ↗')+'</span></a>';
