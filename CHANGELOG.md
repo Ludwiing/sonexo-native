@@ -1,40 +1,40 @@
-# Historial de Sonexo
+# Sonexo changelog
 
-[Aplicación](https://www.sonexo.app/) · [Compilación en producción](https://www.sonexo.app/version.json) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Cómo se publica una versión](docs/README.md#control-de-versiones)
+[Open Sonexo](https://www.sonexo.app/) · [Live build](https://www.sonexo.app/version.json) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Release process](docs/README.md#versioning)
 
-## Pendientes de numerar
+## Pending changes
 
-- **Menor** Conservar la reproducción al pasar a PiP en Chrome y Edge y ofrecer una miniventana automática opcional si el navegador rechaza PiP.
-- **Menor** Añadir Reproducción continua en Chrome y Edge para mantener una sola ventana de YouTube entre pestañas y evitar saltos al volver.
-- **Menor** Añadir el filtro opcional Otro artista a las recomendaciones automáticas de Affinity Loop.
-- **Menor** Permitir ajustar la afinidad en Mi Órbita y actualizar la próxima canción sin reiniciar la reproducción.
-- **Menor** Ampliar la portada de Apple Music, Spotify y SoundCloud al alto de los controles y mantener el título legible en móvil.
-- **Menor** Separar Guardados de Reproducción y agrupar los servicios de música, las preferencias y los enlaces externos.
-- **Menor** Mantener YouTube integrado al pulsar Play y usar solo PiP al salir o a petición. Activar la reproducción automática y continua por defecto y recuperar el visor al volver.
-- **Menor** Use Sonexo’s Spotify sign-in for playback and keep the embedded player available when account access is unavailable.
+- **Minor** Keep playback running during Picture-in-Picture handoff in Chrome and Edge and offer an optional automatic mini-window if the browser rejects PiP.
+- **Minor** Add continuous playback in Chrome and Edge to keep one YouTube window across tab changes and avoid jumps on return.
+- **Minor** Add an optional Different artist filter to automatic Affinity Loop recommendations.
+- **Minor** Allow affinity adjustments in My Orbit and update the next track without restarting playback.
+- **Minor** Expand Apple Music, Spotify and SoundCloud artwork to the height of the controls and keep the title readable on phones.
+- **Minor** Separate Saved from Playback and group music services, preferences and external links.
+- **Minor** Start YouTube inline and use only PiP on tab exit or by request. Enable autoplay and continuous playback by default and restore the embedded player on return. This supersedes the earlier pop-up fallback.
+- **Minor** Use Sonexo’s Spotify sign-in for playback and keep the embedded player available when account access is unavailable.
 
 ## 1.1.0 · 2026-12-16
 
-### Rendimiento
+### Performance
 
-- **Arranque.** La compilación de producción compacta JavaScript y CSS. Las ramas cargan portadas más pequeñas. El Sol de Mi Órbita prepara sus texturas en un hilo auxiliar cuando el navegador lo permite. [Cambios de carga y dibujo](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717).
-- **Búsqueda y afinidad.** El catálogo local indexa los discos por artista y título. El buscador evita crear fichas de pistas descartadas. El motor reutiliza los perfiles durante cada cálculo y genera las explicaciones de los resultados seleccionados.
-- **Galaxia y Mi Órbita.** El cielo se puede reutilizar entre cuadros. Las lunas comparten controles y crean sus rótulos al mostrarlos. Al cerrar la vista se liberan las referencias a la escena anterior. [Cambios del motor](https://github.com/sr3m/sonexo/commit/f19cef6bfae5fdb5062761c5c927e2ca8b35331a) · [Mediciones y límites](docs/README.md#mediciones-de-rendimiento).
-- **Audio y TV.** Al pausar Spotify se detiene el reloj de progreso. La cámara deja de enviar actualizaciones independientes mientras se duplica la pestaña o la página está oculta.
+- **Startup.** Production builds minify JavaScript and CSS. Map branches load smaller covers. My Orbit prepares Sun textures in a worker when supported. [Loading and rendering changes](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717).
+- **Search and affinity.** The local catalog indexes albums by artist and title. Search skips card creation for discarded tracks. The engine reuses profiles during each calculation and explains only the selected results.
+- **Galaxy and My Orbit.** The renderer can reuse the sky across frames. Moons share controls and create labels as needed. Closing the view releases references to the previous scene. [Engine changes](https://github.com/sr3m/sonexo/commit/f19cef6bfae5fdb5062761c5c927e2ca8b35331a) · [Measurements and limits](docs/README.md#performance-measurements).
+- **Audio and TV.** Pausing Spotify stops the progress timer. The camera stops sending separate updates while the tab is mirrored or the page is hidden.
 
-### Reproducción y navegación
+### Playback and navigation
 
-- [Spotify](https://github.com/sr3m/sonexo/commit/9c2d868df1ca43be700e64600ec4fbf0b1baab17) permite abrir una pista por URL o URI. La reproducción completa depende de la autorización, de la cuenta y del dispositivo. El visor oficial conserva sus propias condiciones.
-- [Firefox y YouTube](https://github.com/sr3m/sonexo/commit/4f9bdf502148eb14742b57b72d9763f418fb5db1) mejoran la continuidad del video al cambiar de pestaña y la recuperación de la animación al volver. La ventana flotante depende de los permisos del navegador.
-- Sonexo identifica los enlaces de YouTube Mix con canción de partida y ofrece la radio pública cuando la cola personalizada no está disponible. [Importación](https://github.com/sr3m/sonexo/commit/1a8186b2c1e6433a9c9ad0433fb3a548644e339a) · [Alternativa](https://github.com/sr3m/sonexo/commit/3613dcb8a87dafb2b61667ecfbbe56e56e9c2ab1).
-- En [Mi Órbita](https://github.com/sr3m/sonexo/commit/5e41b6615e805198e26e7b88587008a87e643e1d), abrir o cerrar la ficha **Siguiente** conserva el giro de los planetas.
-- El título de la pestaña muestra SONEXO. Los botones de Mi Órbita, 3D y Más tienen el mismo tamaño en la cabecera.
+- [Spotify](https://github.com/sr3m/sonexo/commit/9c2d868df1ca43be700e64600ec4fbf0b1baab17) tracks can open from a URL or URI. Full playback depends on authorization, account and device. The official embed has its own playback conditions.
+- [Firefox and YouTube](https://github.com/sr3m/sonexo/commit/4f9bdf502148eb14742b57b72d9763f418fb5db1) handle tab changes and animation recovery more reliably. Floating video depends on browser permissions.
+- Sonexo recognizes YouTube Mix links with a seed track and offers public radio when the personalized queue is unavailable. [Import](https://github.com/sr3m/sonexo/commit/1a8186b2c1e6433a9c9ad0433fb3a548644e339a) · [Fallback](https://github.com/sr3m/sonexo/commit/3613dcb8a87dafb2b61667ecfbbe56e56e9c2ab1).
+- In [My Orbit](https://github.com/sr3m/sonexo/commit/5e41b6615e805198e26e7b88587008a87e643e1d), planets keep rotating when you open or close the **Next** card.
+- The browser tab displays SONEXO. My Orbit, 3D and More now have equally sized header buttons.
 
-### Seguimiento
+### Build tracking
 
-- La página y la vista de TV identifican su versión en el HTML. Cada compilación genera un archivo estático con la versión, la revisión de Git cuando está disponible y las huellas de JavaScript y CSS.
-- Se comprueba que el número de versión de npm, el archivo de bloqueo y este historial coincidan.
+- The main page and TV view expose their version in HTML. Each build generates a static file with the version, Git revision when available, and JavaScript and CSS fingerprints.
+- The release checks verify that npm, the lockfile and this changelog agree on the current version.
 
-## Historial anterior
+## Earlier history
 
-El proyecto ya declaraba `1.0.0` en npm antes de iniciar este registro. No había una etiqueta pública para esa versión. El [historial de Git](https://github.com/sr3m/sonexo/commits/main/) conserva el detalle de las entregas previas.
+The npm package already declared `1.0.0` before this log began. That version had no public tag. See the [Git history](https://github.com/sr3m/sonexo/commits/main/) for earlier changes.

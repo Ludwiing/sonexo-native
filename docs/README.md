@@ -1,138 +1,131 @@
-[Sonexo](../README.md) · **Documentación** · [Historial](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Índice de código](#índice-de-código) · [Abrir la app](https://www.sonexo.app/)
+[Sonexo](../README.md) · **Documentation** · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
 
-# Sonexo por dentro
+# Inside Sonexo
 
-¿Por qué una canción con un 90 % de afinidad puede quedarse sin estrella? ¿Qué conserva un enlace compartido? ¿Qué pasa si dos dispositivos guardan listas a la vez? Este manual sigue las acciones de la interfaz hasta las funciones que deciden el resultado. Los enlaces con números de línea conservan la referencia histórica a [98f81b7](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). Para comparar con cambios posteriores, abre la misma ruta en [main](https://github.com/sr3m/sonexo).
+Why can a 90% match miss the star? What survives a shared link? What happens when two devices edit the same playlist? This guide traces interface actions to the functions that determine their outcomes. Numbered source links preserve the historical [98f81b7 snapshot](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). For later changes, compare the same path on [main](https://github.com/sr3m/sonexo).
 
-| Quiero entender | Ruta de lectura |
+| Task | Follow |
 |---|---|
-| Qué puedo hacer en la app | [Recorrido](#recorrido) · [Controles y gestos](../README.md#cómo-explorar) |
-| Cómo se importa una lista y se eligen sus lunas | [De la playlist a la galaxia](#de-la-playlist-a-la-galaxia) |
-| Qué se transmite a la TV | [Segunda pantalla](#segunda-pantalla) |
-| De dónde vienen las canciones | [Arranque y búsqueda](#arranque-y-búsqueda) |
-| Por qué se parecen | [Afinidad](#afinidad) · [Armonía y letras](#armonía-y-letras) |
-| Por qué cambian las conexiones | [Mapa y cámara](#mapa-y-cámara) · [Shuffle y Loop](#shuffle-y-loop) |
-| Qué sucede al escuchar y guardar | [Reproducción](#reproducción) · [Biblioteca y perfiles](#biblioteca-y-perfiles) |
-| Qué trabajo se ahorra y cómo medirlo | [Rendimiento](#mediciones-de-rendimiento) · [Cámara y memoria](https://github.com/sr3m/sonexo/wiki/Mapa) |
-| Qué versión está activa y cómo numerar cambios | [Control de versiones](#control-de-versiones) · [Compilación pública](https://www.sonexo.app/version.json) |
-| Cómo ejecutar y modificar el proyecto | [Servidor y pruebas](#servidor-y-pruebas) · [Índice de código](#índice-de-código) |
+| Learn the controls | [Walkthrough](#walkthrough) · [Gestures](../README.md#3d-navigation) |
+| Trace the catalog | [Startup and search](#startup-and-search) · [From playlist to galaxy](#from-playlist-to-galaxy) |
+| Explain a match | [Affinity](#affinity) · [Harmony and lyrics](#harmony-and-lyrics) |
+| Investigate rendering | [Map and camera](#map-and-camera) · [Performance measurements](#performance-measurements) |
+| Debug track changes | [Shuffle and Loop](#shuffle-and-loop) · [Playback](#playback) · [Second screen](#second-screen) |
+| Understand persistence | [Library and profiles](#library-and-profiles) |
+| Test a release | [Server and tests](#server-and-tests) · [Versioning](#versioning) · [Live build](https://www.sonexo.app/version.json) |
 
-## Recorrido
+## Walkthrough
 
-1. Abre [el ejemplo de Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights). El enlace abre el mapa de la canción de The Weeknd. Anota la edición y los pesos si quieres repetir la comparación.
-2. En **Canciones**, inspecciona la estrella y abre **Mayor afinidad**. La ficha explica qué criterios se cumplieron. Al elegir otra portada cambia el punto de referencia. Una conexión indirecta mide la relación con su padre y puede tener otro porcentaje respecto al centro.
-3. En **Comparar**, fija las dos canciones. Desactiva un criterio y observa el porcentaje y el número de criterios disponibles. Vuelve a los pesos anteriores antes de comparar la posición de las portadas.
-4. En **Álbumes**, haz doble clic o doble toque para ver las pistas. En **Artistas** y **Géneros**, el buscador cambia de entidad. Abre un artista para ver sus ramas y consulta sus canciones. La popularidad ayuda a ordenar los éxitos. La semejanza musical se calcula aparte.
-5. Pulsa **Mezclar afinidades** para cambiar las propuestas conservando el centro. **Restaurar afinidad** recupera la selección inicial. **Affinity Loop** sí avanza de canción. Para conservar el recorrido, crea una lista de escuchas. Para conservar una vista, guarda una galaxia.
+1. Open [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights). Fix the recording and edition before comparing two builds. A fresh launch can select a different track.
+2. Inspect the star. Compare the same pair and set one criterion to zero. Look for changes in the denominator, displayed percentage and eligibility.
+3. Zoom out and follow a branch. Compare its immediate parent with the original center. Go back to check camera restoration.
+4. Shuffle around the same track, restore the original and enable Loop. Watch the indicator, queue and confirmed player separately while the next track loads.
+5. Save a galaxy and open its public link signed out. Compare the center and first layer. The recipient's camera and available catalog may differ.
 
-## Arranque y búsqueda
+## Startup and search
 
 ~~~mermaid
 flowchart TD
-  A[Inicio] --> B{¿Galaxia válida?}
-  B -->|Sí| C[Reconstruir selección]
-  B -->|No| D[Inicio o ejemplo de guía]
-  D --> E[Búsqueda local y externa]
-  E --> F[Catálogo de sesión]
-  F --> G[Comparar candidatos]
-  G --> H[Distribuir y dibujar]
+  A["Start"] --> B{"Valid galaxy?"}
+  B -->|Yes| C["Restore selection"]
+  B -->|No| D["Chart or guide example"]
+  D --> E["Search local and external catalogs"]
+  E --> F["Update session catalog"]
+  F --> G["Compare candidates"]
+  G --> H["Lay out and draw"]
   C --> H
-  H --> I{Acción}
-  I -->|Cambiar centro| G
-  I -->|Escuchar| J[Cola y proveedor]
-  I -->|Compartir| K[Codificar primera órbita]
+  H --> I{"Action"}
+  I -->|Recenter| G
+  I -->|Play| J["Queue and provider"]
+  I -->|Share| K["Encode first orbit"]
 ~~~
 
-**Construcción.** [build.mjs L10–101](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L10-L101) declara el orden de carga. El motor precede a la interfaz y los módulos comparten ámbito. Una declaración global repetida puede romper todo el paquete. [build.mjs L154–174](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L154-L174) prepara los recursos y comprueba la sintaxis con `Script`. Las guías públicas se generan durante la compilación. El HTML contiene los controles que los módulos enlazan al arrancar.
+**Build.** The engine loads before the UI. Modules share a scope, so a duplicate global can break the bundle. The compiler generates guide pages and resources and checks syntax with Node's `Script`. HTML supplies the controls that client modules bind at startup.
 
-**Inicio.** [main.js L25–30](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/main.js#L25-L30) inicia el ranking, intenta restaurar una galaxia antes de abrir un ejemplo, registra los cambios de fragmento y recupera el servicio y la transferencia pendiente. El arranque automático recibe la promesa del ranking. La primera canción varía entre las del Top 20. Para depurar, fija una canción en vez de comparar dos aperturas aleatorias. La página con un fragmento queda fuera del contador de visitas.
+**Boot.** [main.js](../src/main.js) starts the chart, tries to restore a galaxy before opening a guide example, watches fragment changes and recovers the selected service and pending transfer. Autoplay receives the chart promise. URLs with fragments stay out of visit counts.
 
-**Consulta.** En [search.js L64–78](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/search/search.js#L64-L78), `++job` invalida el trabajo anterior y `clearTimeout` elimina la espera pendiente. El texto se limita a 140 caracteres. Si hay un atlas activo, la consulta pasa al buscador de redes. En la vista musical se muestran los resultados locales mientras llegan los externos. Sin búsqueda forzada, una sola letra no lanza la consulta remota.
+**Requests.** Search increments `job` and clears the pending timer. Input is limited to 140 characters. An active atlas delegates to network search. Normal music search shows local matches immediately and waits 420 ms for iTunes or MusicBrainz. A single letter usually stays local. `dead()` checks job identity and whether the list closed. If “Dr” returns after “Drake”, its results must be ignored. Clearing the timer alone cannot cancel a request already in flight.
 
-En [search.js L79–109](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/search/search.js#L79-L109) se consulta iTunes o MusicBrainz. La espera normal es de 420 ms. `dead()` detecta si cambió el trabajo o se cerró la lista. Por ejemplo, si la respuesta para «Dr» llega después de «Drake», ya no debe sustituir los resultados actuales. Cancelar el temporizador por sí solo sería insuficiente para las peticiones que ya salieron.
+**Identity.** `v.a` identifies an album and `v.t` its track when present. Inspect both the provider edition ID and `keyOf(v)` when diagnosing duplicates. The recording identity groups versions for recommendation purposes. UI language and the song language filter remain independent.
 
-**Identidad.** [network.js L1–9](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L1-L9) distingue la edición que reproduce el proveedor de la clave musical usada para evitar repeticiones. En los objetos de comparación `v.a` identifica el álbum y `v.t` la pista, si existe. Al investigar un duplicado, compara tanto el identificador exacto como `keyOf(v)` y las reglas de versiones. El filtro de idioma de las canciones opera independientemente del idioma de los botones.
+**Source references**
 
-## De la playlist a la galaxia
+[build.mjs L10–101](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L10-L101) · [build.mjs L154–174](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L154-L174) · [main.js L25–30](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/main.js#L25-L30) · [search.js L64–78](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/search/search.js#L64-L78) · [search.js L79–109](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/search/search.js#L79-L109) · [network.js L1–9](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L1-L9)
 
-[Uso paso a paso](../README.md#importar-una-playlist-de-youtube) · [Pruebas de importación](../tests/playlist-import.test.mjs)
+## From playlist to galaxy
 
-```mermaid
+[Import instructions](../README.md#import-a-youtube-playlist) · [Regression tests](../tests/playlist-import.test.mjs)
+
+~~~mermaid
 flowchart TD
-  A["Pegar enlace en Buscar"] --> B{"¿Tiene un ID de lista válido?"}
-  B -->|Sí| C["Confirmar importación"]
-  B -->|No| D["Corregir enlace o buscar música"]
-  C --> E["Consultar YouTube desde el servidor"]
-  E --> F["Identificar y deduplicar grabaciones"]
-  F --> G["Planetas en orden de aparición"]
-  G --> H["Calcular lunas y conexiones"]
-```
+  A["Paste a URL in Search"] --> B{"Valid playlist ID?"}
+  B -->|Yes| C["Confirm import"]
+  B -->|No| D["Edit the link or search for music"]
+  C --> E["Read YouTube on the server"]
+  E --> F["Identify unique recordings"]
+  F --> G["Keep planets in first-seen order"]
+  G --> H["Calculate moons and links"]
+~~~
 
-### Entrada, privacidad y respuesta
+### Input, privacy and response
 
-[El buscador](../src/features/search/search.js) acepta direcciones HTTP o HTTPS de YouTube, sus variantes www, móvil y Music, y youtu.be. Para playlists convencionales requiere un único parámetro `list` de 10 a 100 letras ASCII, dígitos, guiones o guiones bajos. Rechaza puertos no estándar, credenciales y dominios ajenos. Al confirmar una playlist convencional envía únicamente el identificador a `GET /api/youtube?playlist=ID`. El servidor recibe ese ID aunque la lista sea no listada. El enlace completo y los parámetros de seguimiento quedan fuera de la solicitud. Si cambia la consulta antes de recibir los datos, se descarta la respuesta.
+The client extracts a playlist ID and sends `GET /api/youtube?playlist=ID`. Even unlisted IDs reach the server. Tracking parameters and the full pasted URL stay out of this request. Editing the query invalidates a pending result.
 
-Para un Mix como `list=RDMM`, el importador conserva también el ID del video inicial. El servidor lee el panel de la mezcla en la página pública de reproducción. Si ese panel no ofrece varias canciones, consulta la radio pública asociada al video (`RD` seguido del ID del video). La respuesta `publicRadio` identifica esta cola como **Radio de YouTube**. Si solo puede identificar el video inicial, responde con `seedOnly`. Para identificarlo puede consultar oEmbed de YouTube y, como respaldo, Noembed con la URL pública del video. En ese caso la interfaz muestra una **Mezcla de Sonexo** con las canciones afines que encuentre.
+A Mix such as `list=RDMM` also carries the initial video ID in `seed`. The resolver reads the public watch panel. If it exposes too few songs, it tries public radio using `RD` followed by the video ID. A `publicRadio` response identifies that queue. With only the seed available, `seedOnly` allows a Sonexo mix of related tracks. Seed identification can use YouTube oEmbed and then Noembed with the public video URL.
 
-[El servidor](../api/youtube.js) utiliza `SONEXO_YOUTUBE_API_KEY` cuando está configurada. Solicita hasta dos páginas de 50 entradas de `playlistItems`. Sin clave, o ante determinados fallos de la API, intenta leer los datos iniciales de la página pública. El lector admite las variantes móvil y de escritorio. Si no encuentra entradas, consulta el feed Atom de la lista y marca el resultado como parcial. Estos respaldos dependen del formato que entregue YouTube. El servidor no ejecuta scripts de la página. Los límites son 4 MiB de HTML, 8,5 segundos de presupuesto de consulta y 30 solicitudes de listas por minuto por instancia. La respuesta lleva `Cache-Control: no-store`.
+With `SONEXO_YOUTUBE_API_KEY`, the server requests up to two pages of 50 `playlistItems`. Without a key or after certain API failures, it reads initial public desktop or mobile page data without running page scripts. Atom is the last fallback and always marks results partial. Provider markup can change. Limits include 4 MiB of HTML, an 8.5-second lookup budget and 30 playlist requests per minute per instance. Replies use `Cache-Control: no-store`.
 
-| HTTP | Qué recibe la interfaz | Cómo comprobarlo |
+| HTTP | Meaning | Check |
 |---|---|---|
-| 200 | `videos` con `id`, `title` y `channel`, más `partial` | Si quedan páginas o se pierde la segunda, se conservan las entradas leídas y se avisa. |
-| 400 | Parámetros inválidos | Envía `playlist` y, para un Mix con canción inicial, `seed` con el ID del video. |
-| 403 / 405 | Origen rechazado o método incorrecto | Prueba desde Sonexo con GET. |
-| 404 | Ninguna entrada accesible | Comprueba si la lista se puede abrir sin iniciar sesión. |
-| 429 / 503 | Límite temporal o fallo de lectura | Espera antes de repetir y revisa la disponibilidad de la fuente. |
+| 200 | `videos` with `id`, `title` and `channel`, plus `partial` | Remaining pages or a lost second page can leave a usable partial result. |
+| 400 | Invalid parameters | Send a playlist ID and a video seed for a seeded Mix. |
+| 403 / 405 | Origin or method rejected | Use GET from Sonexo. |
+| 404 | No usable public entries | Open the source signed out. |
+| 429 | Read limit reached | Wait before retrying. |
+| 503 | Temporary upstream problem | Check provider availability and connectivity. |
 
-### Identidad, reproducción y afinidad
+### Identity, playback and affinity
 
-1. El servidor descarta IDs repetidos y entradas sin título o canal. El navegador reconoce títulos del tipo **Artista – Canción**, limpia etiquetas de publicación y usa el canal cuando falta un intérprete explícito. Busca coincidencias en el catálogo. Para pistas desconocidas crea una ficha de sesión con miniatura de YouTube.
-2. La clave musical de [network.js](../src/features/map/network.js) conserva la primera aparición de cada grabación. El ID del video viaja en una copia de la ficha. [El reproductor](../src/services/youtube-playback.js) respeta las selecciones manuales anteriores y después prioriza el video importado. La coincidencia por texto es aproximada.
-3. [La vista orbital](../src/features/account/orbit.js) recibe una colección temporal con pesos iguales. [El motor](../src/core/orbit.js) compara los planetas para dibujar enlaces y excluye sus grabaciones del conjunto de lunas. Reparte recomendaciones por rondas, aplica el filtro de idioma y exige al menos 3,2 puntos sobre 24. Una canción sin evidencia suficiente puede quedar sin lunas.
-4. [La ampliación del catálogo](../src/features/account/orbit-catalog.js) consulta hasta cuatro artistas por tanda con dos solicitudes simultáneas. Para enriquecer una pista importada exige coincidencia normalizada de intérprete y título. Al recibir información nueva se recalculan conexiones conservando las lunas ya visibles.
-5. Cada importación tiene una cola independiente. **En orden** copia las pistas únicas. **Ruta de afinidad** empieza al azar y favorece las vecinas pendientes más afines. **Affinity Loop** emplea el grafo de la vista. El regreso desde **Explorar** recupera la cámara y la colección en memoria. [La restauración](../src/features/player/reload.js) excluye esta vista temporal. Escuchar o marcar una pista sigue las reglas normales del perfil.
+1. The server removes duplicate video IDs. The browser resolves artist and title and keeps the first occurrence of each recording. Text matching is approximate.
+2. The imported video ID travels on a track copy. A manual choice wins over the imported link.
+3. The temporary orbit gives every planet equal weight. The engine excludes planet recordings from the moon pool, distributes suggestions in rounds, applies the language filter and requires at least 3.2 out of 24. Sparse data can leave a planet without moons.
+4. Catalog expansion checks up to four artists per batch with two concurrent requests. Enrichment requires normalized artist and title matches. Recalculation preserves visible moons.
+5. Each import owns its queue. In order copies unique tracks. Affinity path starts randomly and favors pending neighbors. Loop follows the view's graph. Returning from Explore restores the in-memory collection and camera. Reload skips the temporary view. Individual plays and likes follow normal profile rules.
 
-## Segunda pantalla
+**Source references**
 
-[Instrucciones para vincular](../README.md#sonexo-en-tv) · [Sesión](../src/features/map/tv-session.js) · [Transporte](../src/features/map/tv-link.js) · [Servidor](../server/tv-signal.js)
+[playlist-import.test.mjs](../tests/playlist-import.test.mjs) · [search.js](../src/features/search/search.js) · [youtube.js](../api/youtube.js) · [network.js](../src/features/map/network.js) · [youtube-playback.js](../src/services/youtube-playback.js) · [orbit.js](../src/features/account/orbit.js) · [orbit.js](../src/core/orbit.js) · [orbit-catalog.js](../src/features/account/orbit-catalog.js) · [reload.js](../src/features/player/reload.js)
 
-El receptor abre `/tv` y muestra diez dígitos. Los dispositivos derivan las claves en el navegador. El canal `/api/galaxy?tv=1` conserva temporalmente la señalización cifrada (180 segundos) y, cuando se necesita compatibilidad, el último estado cifrado (30 segundos). La clave de descifrado permanece en los extremos.
+## Second screen
 
-- **Mapa directo.** [tv-map.js](../src/features/map/tv-map.js) valida los datos y la cámara antes de reconstruir la escena en escritorio. Mientras está activa la vista orbital, incluidas las listas importadas, se omite la actualización del mapa.
-- **Compatibilidad.** Si no se establece el canal WebRTC directo, los equipos intercambian estados cifrados a través del servidor. El mapa se actualiza con menor frecuencia. El audio y el video de la pestaña requieren otra vía.
-- **Pestaña completa.** [tv-tab.js](../src/features/map/tv-tab.js) requiere conexión directa, soporte de captura y una acción explícita. Se debe elegir la pestaña de Sonexo. El audio es opcional. Si se cancela la captura, la vista de mapa sigue disponible.
+[Pairing instructions](../README.md#sonexo-on-tv)
 
-Para diagnosticar, prueba primero una canción con el mapa abierto. Si ves el progreso pero faltan controles, comprueba el modo de transmisión. Si caduca el código, genera otro desde la TV. Para reproducir las pruebas ejecuta `node --test tests/tv-*.test.mjs`.
+The receiver opens `/tv` and displays ten digits. Browsers derive keys at both ends. `/api/galaxy?tv=1` temporarily stores encrypted signaling for 180 seconds and the latest encrypted compatibility state for 30 seconds. Decryption keys remain at the endpoints.
 
-## Afinidad
+- **Direct map.** The receiver validates the selection and camera before rebuilding the desktop scene. Orbital views, including imported lists, suspend map updates.
+- **Compatibility.** When direct WebRTC fails, devices exchange encrypted state through the server less frequently. Tab video and audio need a different transport.
+- **Entire tab.** Direct connectivity, capture support and an explicit user action are required. Select the Sonexo tab and optionally share audio. Canceling leaves the map available.
 
-El navegador calcula la afinidad con reglas y datos disponibles. Una coincidencia alta indica similitud bajo los pesos elegidos. No estima la probabilidad de que a alguien le guste una canción.
+Test a song with the map open first. If progress appears without controls, check the selected mode. Generate a new code on the TV if the previous one expired. Run `node --test tests/tv-*.test.mjs`.
 
-### Otro artista en Affinity Loop
+**Source references**
 
-Abre **Ajustar afinidad** en el mapa o en Mi Órbita. En pantallas pequeñas está en **Más opciones**. Pulsa **Aplicar** para guardar. El [panel](../src/features/settings/affinity.js) comparte el idioma, los pesos y el interruptor con ambas vistas. Guarda `affinityOtherArtist` como booleano en el navegador o en el perfil sincronizado. El valor inicial y el de **Restablecer** es `false`.
+[tv-session.js](../src/features/map/tv-session.js) · [tv-link.js](../src/features/map/tv-link.js) · [tv-signal.js](../server/tv-signal.js) · [tv-map.js](../src/features/map/tv-map.js) · [tv-tab.js](../src/features/map/tv-tab.js)
 
-- [El selector del mapa](../src/features/player/next-in-loop.js) toma como referencia la última pista confirmada. Con **Otro artista** activo elige la conexión directa válida de mayor puntuación de otro intérprete. Si faltan alternativas, comprueba también las pistas del catálogo que quedaron fuera del primer corte por álbum.
-- [Mi Órbita](../src/core/orbit.js) compara la pista actual con los planetas y las lunas de su recorrido, incluidas las ramas exteriores. Con el filtro activo gana la mayor puntuación positiva disponible de otro artista. Desactivarlo recupera el recorrido por lazos. El filtro de idioma se aplica también a los planetas guardados, que siguen visibles.
-- [La identidad del artista](../src/core/versions.js) usa el crédito principal normalizado de la grabación. Las mayúsculas, las tildes y los invitados identificados con «feat.» no crean un artista nuevo. Los créditos ambiguos pueden representar grupos o colaboraciones.
-- [El reproductor](../src/features/player/affinity-loop.js) descarta la precarga si cambia el destino y conserva el historial, el audio y las elecciones manuales. Si se agotan las coincidencias, el recorrido se detiene. El interruptor solo afecta a los saltos automáticos de Affinity Loop.
+## Affinity
 
-### De los datos al porcentaje
+### Different artist in Affinity Loop
 
-[affinity.js L1–10](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L1-L10) define los pesos iniciales y migra la antigua combinación predeterminada. [affinity.js L103–118](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L103-L118) construye los valores de cada pareja.
+The [settings panel](../src/features/settings/affinity.js) shares presets, language, weights and `affinityOtherArtist` between the map and My Orbit. The boolean defaults to false and Reset restores that value. Apply persists it locally or to the synchronized profile.
 
-| Criterio | Peso | Cómo se obtiene |
-|---|---:|---|
-| Estilo | 95 | Combina el perfil de estilo con un ajuste por coincidencia de artista. Si el género pesa al menos 70 y no coincide, ciertas coincidencias genéricas se reducen a la cuarta parte. |
-| Género | 90 | Coeficiente de Dice sobre géneros. Con dos conjuntos de tamaños 2 y 3 y una coincidencia, el valor es 2/5. |
-| Progresión | 75 | Compara las secuencias de progresión disponibles. |
-| Tempo | 60 | `exp(−ΔBPM/15)`. Con 15 BPM de diferencia aporta aproximadamente 0,368. |
-| Acordes | 30 | Compara las secuencias de acordes anotadas. |
-| Letra | 20 | Usa el parecido textual cuando existe y la afinidad temática como respaldo. |
-| Estructura | 18 | Compara el orden de las secciones musicales. |
-| Época | 8 | `max(0, 1 − Δaños/24)`. A 12 años de distancia aporta 0,5. |
+- The map uses the last confirmed recording. With filtering on, it takes the best valid direct match by another main artist and checks candidates excluded by the initial per-album cut if needed.
+- My Orbit compares the current song with planets and moons, including outer branches. It selects the highest positive eligible score by a different artist. Turning the filter off restores link traversal. Language restrictions affect playback eligibility while saved planets stay visible.
+- Artist identity normalizes case, accents and recognized featured credits. Ambiguous group and collaboration names may remain ambiguous.
+- A changed destination invalidates preloading while keeping playback, history and manual choices. The filter applies only to automatic steps. Exhausting eligible matches stops the route.
 
-Lectura de [affinity.js L119–124](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L119-L124) y [affinity.js L175–180](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L175-L180)
+### From data to a percentage
+
+The engine builds per-criterion similarities, then weights only comparable values. A zero weight disables a criterion and a null value means missing data. A numeric zero is measured evidence.
 
 ~~~js
  let sum=0,mass=0;
@@ -143,26 +136,24 @@ Lectura de [affinity.js L119–124](https://github.com/sr3m/sonexo/blob/98f81b7f
  const score=mass?24*sum/mass:0;
 ~~~
 
-- **119–120.** Se inician dos acumuladores y se recorre cada dimensión.
-- **121.** Un dato ausente o un peso desactivado se omite. El valor numérico cero sí participa. Significa que se pudo comparar y no hubo similitud.
-- **122.** `sum` acumula coincidencia ponderada y `mass` acumula solo los pesos utilizados.
-- **124.** El cociente se lleva a la escala interna de 0 a 24. Sin masa se devuelve cero.
-- **175–179.** Se separan elegibilidad, conexión y explicación. En modo detallado se redondea directamente `100 × sum / mass`. Sin evidencia el porcentaje es `null`.
+`mass` is the available weight. The sorting scale runs from 0 to 24. The detailed result rounds `100 × sum / mass` directly, returning `null` without evidence. Scores, eligibility, links and explanations are separate decisions.
 
-**Ejemplo calculado.** Activa solo género, tempo y acordes. Supón género idéntico, diferencia de 15 BPM y acordes desconocidos. La masa es 150 y la suma es `90 + 60 × exp(−1) ≈ 112,073`. El resultado interno es 17,932 y se muestra **75 %**. Si se conocen los acordes y su similitud es cero, la masa sube a 180 y se muestra **62 %**. [Ejemplo con dos grabaciones del catálogo](../README.md#ejemplo-reproducible-con-dos-canciones).
+With genre, tempo and chords enabled, identical genres, a 15 BPM gap and unknown chords give mass 150 and sum `90 + 60 × exp(−1) ≈ 112.073`. The internal result is 17.932 and the display reads **75%**. Known chords with zero similarity increase mass to 180, producing **62%**. [Reproduce an example with the bundled catalog](../README.md#a-reproducible-example)
 
-### Del porcentaje a la estrella
+### From percentage to star
 
-1. [affinity.js L125–135](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L125-L135) exige compatibilidad de género y una señal admitida. Los umbrales incluyen acordes o progresión ≥ 0,5, forma ≥ 0,6, letra medida ≥ 0,4 o diferencia de tempo ≤ 10 BPM. La época tiene una condición especial cuando están apagados estilo, letra y género.
-2. [affinity.js L162–176](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L162-L176) exige para la estrella plena al menos 12 sobre 24, dos criterios musicales sin contar la época y una señal fuerte de armonía, estilo o género. Cuando corresponde, exige evidencia de pista. La excepción `catalogOnly` admite dos ediciones externas distintas con datos escasos bajo condiciones estrictas, entre ellas estilo y género ≥ 0,75 y resultado ≥ 80 %.
-3. Por eso un **90 % basado solo en género** puede producir una conexión y no calificar para la estrella llena. La estrella de contorno distingue una alternativa disponible.
-4. [affinity.js L182–225](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L182-L225) reutiliza cálculos según identidad, idioma, pesos, tamaño del catálogo y revisión de letras. Al clasificar, prioriza conexión, elegibilidad y puntuación, elige una pista por disco y reserva artistas repetidos para después. Al final elimina claves repetidas y aplica el límite. Hay una vía adicional para pistas hermanas en ciertos álbumes externos o de metal.
+1. A link needs genre compatibility and a qualifying signal. Examples include sequence or progression ≥ 0.5, form ≥ 0.6, measured lyrics ≥ 0.4 or tempo difference ≤ 10 BPM. Era has a special case when style, lyrics and genre are disabled.
+2. A filled star needs at least 12 of 24 points, two musical criteria excluding era and a strong style, genre or harmonic signal. Track evidence may also be required. The `catalogOnly` exception for sparse, distinct external releases requires style and genre ≥ 0.75 each and a total of at least 80%. See [full thresholds](../README.md#links-and-stars).
+3. A **90% result based on genre alone** can form a link but lacks enough independent evidence for a filled star. An outline marks the best available fallback.
+4. Cache inputs include identity, language, weights, catalog size and lyrics revision. Ranking prioritizes connection, eligibility and score, selects one track per album, delays repeated artists, removes duplicate keys and applies the limit. Some external and metal albums allow an additional path for sibling tracks.
 
-## Armonía y letras
+**Source references**
 
-[harmony.js L8–41](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L8-L41) interpreta símbolos como `F#m` y `Bb`, normaliza la raíz módulo 12 y separa calidad, progresión y forma. Son anotaciones musicales. La disponibilidad de un video no implica que se conozcan sus acordes.
+[affinity.js](../src/features/settings/affinity.js) · [next-in-loop.js](../src/features/player/next-in-loop.js) · [orbit.js](../src/core/orbit.js) · [versions.js](../src/core/versions.js) · [affinity-loop.js](../src/features/player/affinity-loop.js) · [affinity.js L1–10](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L1-L10) · [affinity.js L103–118](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L103-L118) · [affinity.js L119–124](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L119-L124) · [affinity.js L175–180](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L175-L180) · [affinity.js L125–135](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L125-L135) · [affinity.js L162–176](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L162-L176) · [affinity.js L182–225](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L182-L225)
 
-[harmony.js L42–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L42-L54) calcula la distancia de edición normalizada.
+## Harmony and lyrics
+
+The harmony parser reads symbols such as `F#m` and `Bb`, reduces roots modulo 12 and separates quality, transitions and form. These are musical annotations independent of video availability.
 
 ~~~js
   function similarity(a,b) {
@@ -180,21 +171,23 @@ Lectura de [affinity.js L119–124](https://github.com/sr3m/sonexo/blob/98f81b7f
   }
 ~~~
 
-La fila inicial representa insertar todos los elementos de la segunda secuencia. En cada celda se elige el menor coste entre insertar, borrar y sustituir. `old` conserva la celda superior antes de sobrescribirla y `diagonal` conserva el coste de los prefijos anteriores. Una sustitución en cuatro acordes da `1 − 1/4 = 0,75`. Para longitudes m y n, el cálculo usa tiempo O(mn) y memoria auxiliar O(n).
+The initial row represents inserting every element of the second sequence. Each cell takes the cheapest insertion, deletion or substitution. `old` holds the overwritten upper cell and `diagonal` the previous prefix cost. One substitution in four chords gives 0.75. For lengths m and n this costs O(mn) time and O(n) auxiliary space.
 
-[harmony.js L64–94](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L64-L94) guarda resultados por pareja en mapas débiles. Para dos discos, cada pista de A busca su mejor pareja en B y viceversa. Se promedian los máximos disponibles por dimensión. Una misma pista puede ser la mejor pareja de varias otras.
+Weak maps cache pairwise results. For albums, compare each track to its best available partner in the other album in both directions. Average available maxima per dimension. A track can be the best match for several others.
 
-[lyric-profile.js L90–115](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L90-L115) genera el perfil textual. [lyric-profile.js L144–157](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L144-L157) exige al menos tres entradas de vocabulario por lado. El coseno compara la dirección de los vectores. El vocabulario pesa 45 %, los temas 30 %, las frases 10 %, la longitud 7,5 % y la repetición 7,5 %. Las señales ausentes se excluyen del divisor. Compartir idioma no añade puntos. Este resultado alimenta **un solo criterio** de la fórmula global.
+Text profiles need at least three vocabulary entries on each side. Cosine similarity compares vector direction. Missing components drop out and remaining weights are normalized. See [lyric features and caching](../README.md#lyrics) and [the transposition example](../README.md#chords-and-structure).
 
-Un ejemplo útil de transposición aparece en [harmony.js L26–31](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L26-L31). `C → G` y `D → A` tienen raíces distintas, pero ambos saltos avanzan siete semitonos entre acordes mayores. La progresión conserva ese parecido aunque cambie la secuencia absoluta.
+**Source references**
 
-## Mapa y cámara
+[harmony.js L8–41](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L8-L41) · [harmony.js L42–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L42-L54) · [harmony.js L64–94](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L64-L94) · [lyric-profile.js L90–115](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L90-L115) · [lyric-profile.js L144–157](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L144-L157) · [harmony.js L26–31](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L26-L31)
 
-**Datos.** [network.js L12–40](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L12-L40) ordena los lugares disponibles por distancia euclídea al centro. Cada vecino directo recibe `parent = −1` y `depth = 0`. Cuando la propuesta procede de ListenBrainz se recalcula la afinidad local. Así el número de escuchas no termina convertido en porcentaje. La asignación visual conserva el orden de reproducción.
+## Map and camera
 
-**Crecimiento.** [network.js L148–198](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L148-L198) prepara candidatos para las ramas y [network.js L198–260](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L198-L260) extiende el grafo. El padre registra de dónde viene cada elemento. [layout.js L1–55](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/layout.js#L1-L55) adapta la geometría al teléfono. [layout.js L85–150](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/layout.js#L85-L150) construye conexiones cruzadas, arcos y apariencia de los trazos. Si dos portadas parecen próximas al girar, consulta la ficha antes de deducir que están relacionadas.
+**Placement.** The network sorts slots by Euclidean distance. Direct neighbors have `parent = -1` and `depth = 0`. ListenBrainz candidates receive local scores, keeping play counts separate from percentages. Visual placement preserves playback order.
 
-**Proyección.** [explore3d.js L123–140](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L123-L140) transforma la posición del mapa en coordenadas de pantalla.
+**Growth.** Branch selection and graph extension retain each item's parent. Layout adapts to phone dimensions and builds arcs, cross-links and stroke styles. Inspect the card to distinguish musical affinity from projected closeness. [Layout and growth](../README.md#layout-and-growth)
+
+**Projection.** The camera rotates horizontally, applies pitch and computes a perspective multiplier from depth.
 
 ~~~js
  function project(x,y,z,rx=w,ry=h,offset=0){
@@ -205,86 +198,85 @@ Un ejemplo útil de transposición aparece en [harmony.js L26–31](https://gith
  }
 ~~~
 
-- **128.** El giro horizontal combina X y Z para obtener desplazamiento lateral y profundidad.
-- **129.** La inclinación mezcla la altura con esa profundidad.
-- **130.** El factor de perspectiva vale 1 en el plano central. Para `near = 1` vale aproximadamente 1,19 y para `near = −1` vale 0,86.
-- **131.** Los radios y el centro convierten las coordenadas a píxeles. El retorno conserva profundidad y escala para el dibujo.
+The same projected coordinates must reach the cover and both ends of its SVG links. At zero depth the multiplier is 1. A near point grows and a distant one shrinks. Changing yaw can swap apparent distances without affecting the scores. Check both endpoints while dragging, pinching and changing orientation.
 
-**Interacción.** [explore3d.js L246–282](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L246-L282) gestiona el enfoque y el giro. [explore3d.js L310–350](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L310-L350) inicia el dibujo de la vista. Durante un gesto rápido se reduce el trabajo visual. El historial guarda la vista y permite volver a ella. La [órbita automática](../src/features/motion/idle-orbit.js) arranca tras cinco segundos de inactividad, incluso sin reproducción o con el audio en pausa. Un solo temporizador atiende ese plazo y el de cinco segundos de reproducción de la canción central. El primero que se cumple inicia el movimiento. Solo la pista central en reproducción aporta su reloj musical. Los gestos de la cámara reinician ambos plazos. Leer la letra, mover el visor o ajustar el volumen mantiene la fase. Para aislar una caída de rendimiento, repite el mismo gesto con fondo desactivado y luego en 2D, manteniendo zoom y canción.
+**Automatic motion.** For progress p in the active motion interval, the expansion factor is `(1 − cos(2πp)) / 2`. At 0%, 25%, 50%, 75% and 100% it is 0, 0.5, 1, 0.5 and 0. Tempo adjusts orbital speed from 0.90× to 1.10×. Without duration, the camera cannot synchronize expansion to progress. Track trees preserve order as the camera moves. [Gesture handling and frame budget](../README.md#gestures-and-rendering-budget)
 
-**Otros modos.** El atlas de artistas y géneros parte del catálogo de sesión e incluye la referencia aunque haya salido de las importaciones recientes ([musical-network.js L1–24](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/musical-network.js#L1-L24)). El mapa de álbum despliega pistas y recomendaciones por dirección. Para cambiar la lista del panel revisa `features/library/album.js`. Para cambiar su disposición revisa `features/map/album.js`.
+**Source references**
 
-## Mediciones de rendimiento
+[network.js L12–40](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L12-L40) · [network.js L148–198](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L148-L198) · [network.js L198–260](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L198-L260) · [layout.js L1–55](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/layout.js#L1-L55) · [layout.js L85–150](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/layout.js#L85-L150) · [explore3d.js L123–140](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L123-L140) · [explore3d.js L246–282](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L246-L282) · [explore3d.js L310–350](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/explore3d/explore3d.js#L310-L350) · [idle-orbit.js](../src/features/motion/idle-orbit.js) · [musical-network.js L1–24](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/musical-network.js#L1-L24)
 
-La comparación del 16 de diciembre de 2026 parte de [e405bf0](https://github.com/sr3m/sonexo/tree/e405bf0a8bd6d021885581c4b13945e89d2781a5) y termina en [f19cef6](https://github.com/sr3m/sonexo/tree/f19cef6bfae5fdb5062761c5c927e2ca8b35331a). [El diff completo](https://github.com/sr3m/sonexo/compare/e405bf0a8bd6d021885581c4b13945e89d2781a5...f19cef6bfae5fdb5062761c5c927e2ca8b35331a) permite separar estos resultados de los cambios posteriores en Firefox y Spotify. La [compactación anterior](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717) ya estaba presente en ambas compilaciones.
+## Performance measurements
 
-### Tiempo del motor local
+The December 16, 2026 comparison runs from [e405bf0](https://github.com/sr3m/sonexo/tree/e405bf0a8bd6d021885581c4b13945e89d2781a5) to [f19cef6](https://github.com/sr3m/sonexo/tree/f19cef6bfae5fdb5062761c5c927e2ca8b35331a). The [full diff](https://github.com/sr3m/sonexo/compare/e405bf0a8bd6d021885581c4b13945e89d2781a5...f19cef6bfae5fdb5062761c5c927e2ca8b35331a) excludes later Firefox and Spotify work. Both builds already contained [minification](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717).
 
-Con Node.js 26.15 se añadieron 300 álbumes sintéticos de ocho pistas. Se alternó el orden de las dos revisiones, se descartaron las rondas de calentamiento y se tomó el valor central superior de los tiempos ordenados. La comparación de resultados se hizo fuera del cronómetro.
+### Local engine timing
 
-| Operación | Rondas medidas | Antes | Después | Reducción del tiempo |
-| --- | ---: | ---: | ---: | ---: |
-| Búsqueda local con 24 consultas distintas | 120 | 13,495 ms | 5,676 ms | 57,9 % |
-| Clasificación de hasta ocho recomendaciones | 40 | 29,997 ms | 7,141 ms | 76,2 % |
-| Generación de lunas cercanas y exteriores para 20 centros | 12 | 201,643 ms | 53,606 ms | 73,4 % |
+Node.js 26.15 ran a catalog augmented with 300 synthetic albums of eight tracks each. The benchmark alternated revision order, discarded warm-up rounds and reported the upper median of sorted times. Output comparisons ran outside the timed region.
 
-El ensayo comparó los identificadores en su orden de salida, las puntuaciones, los criterios y las marcas de afinidad cuando correspondía. En otro ensayo con el catálogo inicial, generar cinco niveles del mapa pasó de 25,94 ms a 14,96 ms en 50 rondas. Estos tiempos excluyen red, descargas de carátulas, dibujo y reproducción.
+| Operation | Timed rounds | Before | After | Time reduction |
+|---|---:|---:|---:|---:|
+| Local search with 24 distinct queries | 120 | 13.495 ms | 5.676 ms | 57.9% |
+| Rank up to eight recommendations | 40 | 29.997 ms | 7.141 ms | 76.2% |
+| Near and outer moons for 20 centers | 12 | 201.643 ms | 53.606 ms | 73.4% |
 
-| Área | Trabajo que se evita | Qué se conserva |
-| --- | --- | --- |
-| [Catálogo](../src/core/catalog.js) y [búsqueda](../src/features/search/local.js) | Buscar cada disco recorriendo todos los álbumes y construir la ficha de cada pista descartada. | La primera edición registrada, los créditos por pista y la búsqueda con o sin espacios. |
-| [Afinidad](../src/core/affinity.js) y [letras](../src/core/lyric-profile.js) | Preparar perfiles para cada pareja y redactar explicaciones de candidatos descartados. | La misma escala, filtros de idioma y género, motivos y criterios de estrella. La siguiente tanda lee las preferencias y letras vigentes. |
-| [Mi Órbita](../src/core/orbit.js) y [ramas](../src/features/map/network.js) | Ordenar toda la cola en cada salto y recalcular rasgos repetidos. | Los empates estables, las tres opciones de ruta afín y las posiciones de las ramas. |
+Checks covered ordered IDs, scores, criteria and affinity flags where applicable. In a separate 50-round seed catalog test, generating five map layers fell from 25.94 ms to 14.96 ms. Timings exclude network, artwork downloads, drawing and playback.
 
-### Dibujo y memoria
+| Area | Work avoided | Behavior preserved |
+|---|---|---|
+| Catalog and search | Repeated album scans and discarded track cards | First registered edition, per-track credits and spaced or unspaced queries |
+| Affinity and lyrics | Per-pair profile reconstruction and explanations for rejected candidates | Scale, language and genre filters, reasons and star criteria. Each new batch sees current preferences and lyrics. |
+| My Orbit and branches | Full queue sorting at each step and repeated features | Stable ties, three path choices and branch positions |
 
-En Chromium se usó una pantalla móvil simulada de 390 × 844 con densidad 2×, la canción [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), portadas de prueba y 20 canciones guardadas. Con el zoom inicial y giro automático se midieron unos 3,5 segundos en cada revisión.
+### Rendering and memory
 
-| Medida | Antes | Después |
-| --- | ---: | ---: |
-| Veces que se dibujaron las estrellas | 101 | 13 |
-| Cuadros completos del mapa | 101 | 105 |
-| Nodos de la página con 234 lunas montadas | 4.027 | 3.091 |
-| Manejadores de eventos con la vista abierta | 1.665 | 711 |
-| Nodos de la página después de cerrar la vista | 3.367 | 988 |
+Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), fixture artwork and 20 saved songs. Each initial-zoom automatic rotation sample lasted about 3.5 seconds.
 
-El [lienzo de la órbita](../src/features/motion/orbit-surface.js) admite una copia temporal del cielo de hasta 820.000 píxeles. La reutiliza mientras el cambio visual acumulado sea pequeño. Un cambio de tamaño o tema, o la llegada de la nebulosa, actualiza el fondo. Los enlaces y haces siguen dibujándose en cada cuadro. Al salir se libera la superficie auxiliar. Si el navegador no la admite, se usa el dibujo directo.
+| Metric | Before | After |
+|---|---:|---:|
+| Star redraws | 101 | 13 |
+| Complete map frames | 101 | 105 |
+| DOM nodes with 234 moons mounted | 4,027 | 3,091 |
+| Event handlers with the view open | 1,665 | 711 |
+| DOM nodes after closing | 3,367 | 988 |
 
-Para comprobar la liberación de memoria se repitieron tres ciclos de apertura, descubrimiento y cierre. Se forzó la recolección de basura y se consultaron los contadores del DOM y referencias débiles a la vista. La página partía de 978 nodos. [Separar las seis texturas del Sol](../src/features/account/sun.js) permite que el navegador libere la escena anterior. Las [lunas](../src/features/account/orbit.js) comparten eventos y mantienen su nombre accesible aunque aún falte dibujar el rótulo.
+The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
-Los recuentos de nodos y dibujos describen operaciones concretas. Medir el consumo en megabytes, la batería o la temperatura requiere instrumentación adicional en el equipo de destino.
+The memory test repeated three open, discover and close cycles. It forced garbage collection and inspected DOM counts and weak references from a 978-node baseline. Detaching six Sun textures allows the prior scene to be collected. Moons share handlers and retain accessible names before their visible labels mount.
 
-### Reproducción y tareas en segundo plano
+These are operation and node counts. Memory in megabytes, battery use and temperature require separate measurements on the target device.
 
-- [Affinity Loop](../src/features/player/loop-motion.js) mantiene el reloj de audio y los fundidos cuando Mi Órbita cubre el mapa. Al volver, proyecta de nuevo la posición de la pista.
-- [Spotify](../src/services/spotify-playback.js) detiene el temporizador durante la pausa, recibe saltos de posición del SDK y vuelve a usar un solo reloj al reproducir. El [visor oficial](../src/services/spotify-embed.js) también permite abrir el enlace de una pista.
-- [La sesión de TV](../src/features/map/tv-session.js) suspende los mensajes de cámara al ocultar la página o duplicar la pestaña completa. Cuando el mapa vuelve a estar visible se reactiva el envío si la conexión sigue abierta.
-- [La cámara automática](../src/features/motion/idle-orbit.js) recupera el movimiento cuando Firefox pierde la suelta del puntero sobre un visor. El [control de imagen en imagen](../src/features/player/picture-in-picture.js) y el inicio automático dependen de las capacidades y permisos del navegador.
+### Playback and background work
 
-Para comprobar la lógica de estos cambios sin cuentas externas, ejecuta desde la raíz del repositorio los siguientes grupos de pruebas.
+- Loop retains its audio clock and fades while My Orbit covers the map. Returning reprojects the current track.
+- Spotify suspends its timer on pause, accepts SDK seeks and resumes with one clock. The official embed also supports track URLs.
+- TV camera messages stop during full-tab mirroring and when the page is hidden. They resume with a visible paired map.
+- Idle motion recovers when Firefox loses a pointer release over a viewer. Video handoff and autoplay depend on browser capabilities and permissions.
 
 ~~~sh
 node --test tests/branch-performance.test.mjs tests/render-budget.test.mjs tests/orbit.test.mjs
 node --test tests/loop-motion.test.mjs tests/spotify-playback.test.mjs tests/tv-session.test.mjs tests/idle-orbit.test.mjs
 ~~~
 
-Las pruebas comprueban resultados, liberación de recursos y continuidad. Los milisegundos de la tabla son una referencia histórica y pueden cambiar entre equipos.
+These tests cover outputs, cleanup and continuity. The historical timings vary across machines.
 
-## Shuffle y Loop
+**Source references**
 
-### Reproducción en Mi Órbita
+[catalog.js](../src/core/catalog.js) · [local.js](../src/features/search/local.js) · [affinity.js](../src/core/affinity.js) · [lyric-profile.js](../src/core/lyric-profile.js) · [orbit.js](../src/core/orbit.js) · [network.js](../src/features/map/network.js) · [orbit-surface.js](../src/features/motion/orbit-surface.js) · [sun.js](../src/features/account/sun.js) · [orbit.js](../src/features/account/orbit.js) · [loop-motion.js](../src/features/player/loop-motion.js) · [spotify-playback.js](../src/services/spotify-playback.js) · [spotify-embed.js](../src/services/spotify-embed.js) · [tv-session.js](../src/features/map/tv-session.js) · [idle-orbit.js](../src/features/motion/idle-orbit.js) · [picture-in-picture.js](../src/features/player/picture-in-picture.js)
 
-[El generador de colas](../src/core/orbit.js) elige la primera pista entre todas las canciones de la colección. Cuando hay alternativas, excluye del sorteo inicial la última canción que abrió una cola en esa pestaña. La pista excluida puede aparecer en cualquier posición posterior.
+## Shuffle and Loop
 
-**Por afinidad** asigna a cada canción restante un tiempo aleatorio exponencial cuya tasa es su puntuación personal. Al ordenar esos tiempos de menor a mayor, cada pista tiene una probabilidad de salir proporcional a su puntuación entre las que quedan.
+### Playback in My Orbit
 
-**Ruta de afinidad** (*Affinity path*) recalcula las tres mejores conexiones de la canción anterior entre las pendientes. Si ninguna tiene conexión, usa las tres de mayor puntuación personal. Sortea el salto con pesos iguales al cuadrado de las puntuaciones.
+The queue generator draws the opening song from the collection, avoiding the previous queue opener in that tab when alternatives exist. The excluded opener can still appear later.
 
-[Los controles de Mi Órbita](../src/features/account/orbit.js) conservan la cola al pausar o reanudar. La lista permite elegir directamente la primera pista. Al recargar la página, [la restauración de la vista](../src/features/player/reload.js) recupera la pestaña, la cámara y el sistema que se estaba explorando.
+**By affinity** gives every remaining song an exponential draw with rate equal to its personal score. Sorting the draws gives each remaining track a probability proportional to its score. **Affinity path** recalculates the best three positive links from the previous song. Without links, it uses the three highest remaining personal scores. A draw with scores 3, 2 and 1 yields probabilities 9/14, 4/14 and 1/14.
 
-### Mezclar sin cambiar de canción
+Pause and resume retain the queue. The list can specify a starting track. Reload restores the personal view, camera and selected system. Temporary imported lists are excluded.
 
-[shuffle-affinity.js L41–68](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/shuffle-affinity.js#L41-L68) selecciona sin reemplazo. Primero considera títulos nuevos, después vistos y, si faltan alternativas, parte de la vista actual.
+### Shuffle without changing the song
+
+The selection is without replacement. Fresh titles come first, then seen ones and finally the current view when alternatives run out. This excerpt shows the inner selection loop.
 
 ~~~js
   while(rows.length&&selected.length<limit){
@@ -297,48 +289,48 @@ Las pruebas comprueban resultados, liberación de recursos y continuidad. Los mi
    const [next]=rows.splice(index,1);
    artists.set(next.artist,(artists.get(next.artist)||0)+1);
    selected.push(next);
+  }
 ~~~
 
-Cada candidato obtiene una muestra aleatoria. Gana el menor valor. Con el mismo número aleatorio, duplicar la puntuación divide el valor por ocho. Haber elegido ya una vez al artista multiplica el valor por nueve. `splice` retira al ganador y el contador modifica el siguiente sorteo. Al final se ordenan las elegidas y se vuelve a calcular su explicación. Para una prueba repetible, pasa una función determinista en el parámetro `random` de `shuffleAffinity`.
+For the same random draw, doubling the score divides the rank by eight. One prior use of the artist multiplies it by nine. The minimum wins. The original map stays recoverable across successive shuffles.
 
-### Avanzar sin repetir
-
-[next-in-loop.js L2–23](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/next-in-loop.js#L2-L23) distingue las canciones visitadas de las que no se pudieron reproducir. También excluye el centro, el origen y otras versiones por clave musical. Dentro de cada grupo busca la mejor puntuación válida.
+### Advance without repeats
 
 ~~~js
- // Nunca se recicla una canción para prolongar una rama agotada.
+ // Never recycle a song to extend an exhausted branch.
  const local=strongest(direct);
  if(local)return local;
  const visibleFallback=fallback;
  return strongest(related(seed,Math.max(32,albums.length)))??visibleFallback?.v??fallback?.v;
 ~~~
 
-La prioridad es una conexión directa que califique, una del catálogo ampliado que califique, la mejor alternativa visible y por último la alternativa del catálogo. El operador `??` conserva la primera opción disponible. Por eso una alternativa visible de contorno puede ceder el paso a una candidata que sí cumpla todos los criterios.
+The standard selector tries a qualifying direct link, a qualifying expanded-catalog match, the best visible fallback and finally the catalog fallback. The first available result wins. An outlined visible option can yield to a qualified candidate. [Different artist](#different-artist-in-affinity-loop) further restricts eligibility when enabled.
 
-[affinity-loop.js L66–76](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/affinity-loop.js#L66-L76) reserva la clave **al programar** la pista. Si el usuario la salta durante la carga, sigue excluida. El historial navegable conserva hasta 80 elementos. Quitar el más antiguo de la cola no lo saca del conjunto de visitados. Sin candidato se detiene el recorrido. Los fallos consecutivos también tienen límite.
+The player reserves a key **when scheduling**. A track skipped during loading stays excluded. Navigation keeps up to 80 items. Dropping an old queue entry leaves its visited key intact. Exhaustion ends the route and consecutive failures are bounded.
 
-## Reproducción
+**Source references**
 
-En [Más](../src/features/mobile/menu.js), el perfil y Guardados tienen accesos propios. [Reproducción](../src/features/account/account.js) agrupa los ajustes y los servicios. El selector de video carga sus resultados solo cuando se abre. La transmisión de pantalla aparece en el menú si el reproductor no muestra el acceso directo.
+[orbit.js](../src/core/orbit.js) · [orbit.js](../src/features/account/orbit.js) · [reload.js](../src/features/player/reload.js) · [shuffle-affinity.js L41–68](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/shuffle-affinity.js#L41-L68) · [next-in-loop.js L2–23](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/next-in-loop.js#L2-L23) · [affinity-loop.js L66–76](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/affinity-loop.js#L66-L76)
 
-El [reproductor](../src/features/player/transport-dock.css) agrupa las filas de transporte y herramientas en `#playerRows`. Cuando no hay video integrado, la portada ocupa su altura y queda fuera de los visores oficiales de Spotify y SoundCloud. Con YouTube integrado, `display: contents` conserva la cuadrícula original y el mismo iframe.
+## Playback
 
-La [barra de servicios](../src/features/player/music-services.js) decide si existe una sesión que pueda utilizar. Si YouTube falla, el [reproductor](../src/features/player/player.js) conserva pista y cola al probar el fragmento de Apple Music. [Otro video](../src/features/player/youtube-controls.js) amplía los resultados hasta diez. La [letra](../src/features/player/lyric-reader.js) se monta debajo del visor y mantiene visible el mapa. Las referencias con números de línea de este manual corresponden a la revisión indicada en cada enlace.
+**More** gives Profile and Saved separate entries. Playback groups providers and preferences. Change video loads results on demand. Screen sharing appears in the menu when its shortcut is missing from the player.
 
-El centro del mapa, la posición en la cola y el medio activo pueden diferir. Para diagnosticar «veo una canción y oigo otra», identifica primero cuál se eligió, cuál está en `queue[position]` y qué servicio está activo.
+The transport groups controls and tools in `#playerRows`. Without embedded video, the cover spans their height outside official Spotify and SoundCloud widgets. With YouTube, `display: contents` preserves the grid and the same iframe.
 
-[player.js L237–260](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L237-L260) comprueba el índice, decide si corresponde video, intenta reutilizar la transición de una muestra y reinicia el audio con un identificador de solicitud. Cuando cambia la pista, una resolución tardía de la solicitud anterior debe descartarse. [player.js L375–428](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L375-L428) conecta la selección del servicio, la cola y el final de reproducción.
+The service bar checks available sessions. A failed YouTube attempt can fall back to an Apple preview while preserving the track and queue. Change video can show up to ten results. Lyrics mount below the viewer to keep the map visible.
 
-| Fuente | Qué ocurre al pulsar reproducir | Dónde investigar |
+When the visible and audible songs differ, identify the map center, `queue[position]` and the actual provider separately. The player checks the index, chooses video or audio, reuses a preview transition when possible and assigns a request ID. Late responses for older tracks must be discarded.
+
+| Source | Playback path | First check |
 |---|---|---|
-| Muestra | Se busca la edición y el enlace de Apple. La ruta con `play=1` puede responder con una redirección 307. | [player.js L149–190](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L149-L190) y [preview.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/preview.js) |
-| Apple Music | MusicKit necesita un token de desarrollador y autorización del oyente. La edición debe estar disponible en su tienda. | [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/musickit.js), [apple-playback.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/apple-playback.js) y [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/musickit.js) |
-| Spotify | [Sign in through Spotify](#spotify-sign-in-and-playback) to play on the local browser device. Exporting playlists requires a separate permission. | [spotify.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/spotify.js) y [spotify-playback.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/spotify-playback.js) |
-| YouTube | Se resuelve un identificador y el reproductor oficial confirma si puede iniciarlo. Encontrar un ID y poder insertarlo son pasos distintos. | [youtube.js L323–400](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/youtube.js#L323-L400) y [youtube-playback.js L372–436](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L372-L436) |
+| Preview | Resolve edition and Apple URL. `play=1` can return 307. | Storefront, track ID and sample availability |
+| Apple Music | MusicKit uses developer signing, listener authorization and storefront matching. | Token expiry and edition availability |
+| Spotify | OAuth with PKCE authorizes the browser. Web Playback SDK creates the device. | Account eligibility, local device and playback scope |
+| YouTube | Resolve an ID, then wait for confirmation from the official viewer. | Embedding permission, autoplay and region |
+| SoundCloud | Load the public URL with oEmbed and the official widget. | Availability and user gesture requirements |
 
-Con YouTube, una elección guardada tiene prioridad. La búsqueda con clave toma candidatos de la API. Sin clave se combinan el índice incluido y enlaces públicos, con cobertura limitada. Ante un fallo previo al inicio se pueden intentar hasta cinco opciones. Una pausa voluntaria debe detener el avance. Si la búsqueda devuelve opciones pero no hay sonido, comprueba bloqueo de reproducción automática, disponibilidad regional y permisos de inserción.
-
-[youtube-playback.js L283–342](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L283-L342) gestiona posición, salida a YouTube, minimización y visibilidad. Separar o acoplar el video conserva el visor. Cerrar el reproductor detiene la reproducción. Si al salir de la app el video queda oculto, se pausa. El enlace externo transfiere ID y tiempo al servicio. La sesión de YouTube se gestiona allí. El lector de letras y el minirreproductor pueden permanecer visibles a la vez.
+A saved YouTube choice wins. Keyed searches use API candidates. Public links and the bundled index have limited coverage. Up to five alternatives can be tried before playback starts. A deliberate pause must stop advancement. Docking and detaching reuse the same viewer.
 
 ### Spotify sign-in and playback
 
@@ -350,42 +342,44 @@ The [Personal tier](https://developer.spotify.com/personal/documentation/web-api
 
 Run `node --test tests/spotify*.test.mjs tests/music-shortcuts.test.mjs tests/apple-playback.test.mjs` for simulated sign-in, rejection, renewal, device and playback checks. With approved access, verify a real track beyond preview length, pause, seek, reload and disconnect. The Spotify player does not feed lyrics, story audio or My Orbit listening counts.
 
-### YouTube al cambiar de pestaña
+### YouTube and tab changes
 
-El [control de PiP](../src/features/player/picture-in-picture.js) escucha la acción de Media Session. El [servicio de YouTube](../src/services/youtube-playback.js) también solicita la ventana al ocultarse la pestaña. [Chrome exige que el medio esté en el documento principal](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) para el inicio automático por Media Session. El visor de YouTube se carga en un iframe.
+**More → Playback** exposes automatic YouTube playback and, where Document PiP is supported, continuous playback. `youtubeAutoplay` and `youtubeContinuous` default to `on` and respect a stored `off`. The obsolete pop-up preference has no effect.
 
-**Más → Reproducción** muestra **YouTube automático** y, si hay Document PiP, **Reproducción continua**. Las claves `youtubeAutoplay` y `youtubeContinuous` usan `on` por defecto. Un valor guardado de `off` se respeta. La preferencia de ventanas emergentes queda sin efecto.
+Playback begins inline. An automatic request requires a hidden document and a playing track. Chrome and Edge allow 500 ms for a Media Session action before pausing a hidden viewer. Firefox allows 850 ms for native PiP handoff where available. A failed request preserves position. Video handoff never uses `window.open`.
 
-El video arranca integrado. Una solicitud automática requiere que el documento esté oculto y que la pista estuviera sonando. En Chrome y Edge hay una espera de 500 ms para recibir la acción de Media Session antes de pausar el visor oculto. Firefox dispone de 850 ms para transferir el video a su PiP nativo cuando está disponible. Si la petición falla, el reproductor conserva su posición. No se usa `window.open` para el video.
+On return, Sonexo cancels a pending automatic request or closes automatic PiP and restores the embedded viewer. Firefox also checks focus to detect a real return. Explicit PiP stays open until closed. The queue and Loop can switch tracks within the same PiP session.
 
-Al recuperar la visibilidad, se cancela una solicitud automática pendiente o se cierra el PiP automático y se devuelve la canción al visor integrado. En Firefox también se comprueba el foco para reconocer un regreso real. El PiP solicitado expresamente sigue abierto hasta que se cierre. La cola y Affinity Loop pueden cambiar de pista en el mismo PiP.
+An autoplay rejection before `onReady` leaves the SDK request pending. If that also fails, Sonexo closes blocked PiP and resumes the original visible viewer. A responsive viewer stuck loading for 14 seconds without confirmation follows the same recovery path. A failed start keeps volume and buffer. After successful playback, `seekTo` runs only when positions differ by more than 350 ms. A changed track rebuilds the viewer at the current selection. Manual pauses survive handoff.
 
-Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo cierra el PiP bloqueado y reanuda en el visor original cuando esté visible. Si el visor responde pero queda cargando durante 14 segundos sin confirmar la reproducción, Sonexo cierra esa ventana y recupera el reproductor de la página cuando está visible. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
+[Browser-specific controls](../README.md#youtube-picture-in-picture) · [Chrome automatic PiP](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback)
 
-[Pruebas de reproducción](../tests/youtube-playback.test.mjs) · [Pruebas de preferencias](../tests/youtube-controls.test.mjs)
+**Source references**
 
-## Biblioteca y perfiles
+[menu.js](../src/features/mobile/menu.js) · [account.js](../src/features/account/account.js) · [transport-dock.css](../src/features/player/transport-dock.css) · [music-services.js](../src/features/player/music-services.js) · [player.js](../src/features/player/player.js) · [youtube-controls.js](../src/features/player/youtube-controls.js) · [lyric-reader.js](../src/features/player/lyric-reader.js) · [player.js L237–260](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L237-L260) · [player.js L375–428](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L375-L428) · [player.js L149–190](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/player/player.js#L149-L190) · [preview.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/preview.js) · [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/musickit.js) · [apple-playback.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/apple-playback.js) · [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/musickit.js) · [spotify.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/spotify.js) · [spotify-playback.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/spotify-playback.js) · [youtube.js L323–400](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/youtube.js#L323-L400) · [youtube-playback.js L372–436](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L372-L436) · [youtube-playback.js L283–342](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L283-L342) · [picture-in-picture.js](../src/features/player/picture-in-picture.js) · [youtube-playback.js](../src/services/youtube-playback.js) · [youtube-playback.test.mjs](../tests/youtube-playback.test.mjs) · [youtube-controls.test.mjs](../tests/youtube-controls.test.mjs)
 
-| Acción | Qué se conserva |
+## Library and profiles
+
+| Action | Saved data |
 |---|---|
-| Guardar canción | Referencia musical de la biblioteca. |
-| Compartir galaxia | Centro, hasta ocho conexiones directas y sus indicadores en un enlace público. |
-| Playlist similar | Hasta 15 pistas comparadas con la referencia inicial. |
-| Lista de escuchas | Selección de 5, 10, 20 o 50 escuchas distintas en orden de reproducción. |
-| Exportar | Referencias que el servicio puede resolver. Comprueba el total confirmado antes de repetir una exportación parcial. |
+| Save a song | Musical reference in the library |
+| Share a galaxy | Center and up to eight direct connections with indicators in a public link |
+| Similar playlist | Up to 15 tracks scored against the original reference |
+| Listening history playlist | 5, 10, 20 or 50 distinct plays in playback order |
+| Export | References the destination can resolve. Check the confirmed total before retrying. |
 
-### Exportación de playlists a YouTube
+### YouTube playlist export
 
-[showMix](../src/features/playlist/playlist.js) pasa a [showTransfer](../src/features/playlist/transfer.js) una copia de la selección y las referencias del reproductor. La cola temporal usa los enlaces disponibles y la búsqueda pública. Guardar una lista privada requiere [configurar el cliente de Google](../README.md#enviar-a-youtube).
+`showMix` passes a selection copy and player references to `showTransfer`. The temporary queue uses available links and public lookup. Private export requires [Google client configuration](../README.md#export-to-youtube).
 
-1. [youtubeExport](../src/services/youtube-export.js) carga Google Identity Services al abrir este destino. Al pulsar **Crear playlist privada**, abre el selector de cuenta, solicita `youtube.force-ssl` y comprueba el permiso. El acceso es temporal y nunca llega al servidor de Sonexo.
-2. [playlistVideo](../src/services/youtube-playback.js) consulta el enlace elegido por el oyente, la reproducción activa, la caché y el catálogo. Para el envío directo, las pistas restantes se buscan por artista y título con `search.list`. Se conservan las posiciones originales y se valida la disponibilidad con `videos.list`.
-3. Si quedan videos y el panel sigue abierto, `playlists.insert` crea una lista privada. Cada `playlistItems.insert` agrega un video después de confirmar el anterior. Un video repetido se añade una sola vez. Una vez creada, la operación continúa si cierras el panel y la página sigue activa.
-4. Ante un error de red o cuota, la interfaz muestra el total confirmado y el enlace si ya existe. Revisa la lista antes de repetir el envío. Las [pruebas de exportación](../tests/youtube-export.test.mjs) usan respuestas simuladas y verifican el orden, las cancelaciones y la transferencia parcial.
+1. Opening the destination loads Google Identity Services. Creating a private playlist requests `youtube.force-ssl` and checks the grant. The temporary token stays out of Sonexo's server.
+2. `playlistVideo` checks the user's choice, active playback, cache and catalog. Direct export searches unresolved tracks by artist and title with `search.list` and validates availability with `videos.list` while preserving order.
+3. With videos available and the panel still open, `playlists.insert` creates a private list. Each `playlistItems.insert` waits for the previous confirmation. Duplicate IDs are inserted once. After creation the operation can continue with the panel closed while the page stays active.
+4. Quota or network failure leaves a confirmed count and a link when available. Inspect the destination before retrying. Mock tests cover order, cancellation and partial transfers.
 
-### Formato de una galaxia
+### Galaxy format
 
-[galaxies.js L37–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/library/galaxies.js#L37-L54) solo admite una canción fuera de las vistas de atlas y disco. Cada arista contiene seis campos.
+A snapshot requires a song outside atlas and expanded disc views. Each direct edge has six fields.
 
 ~~~js
  function snapshot(){
@@ -396,37 +390,41 @@ Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petici
  }
 ~~~
 
-El primer campo identifica la pista. El segundo guarda milésimas de la escala interna, de 0 a 24000. Por ejemplo, 18000 representa 18/24, equivalente al 75 %. Siguen los indicadores de origen y elegibilidad, los criterios conocidos y el estado de conexión. La validación limita la cantidad de aristas y comprueba tipos y rangos.
+The first field encodes the track. The second stores thousandths of the internal scale from 0 to 24,000. For example, 18,000 means 18/24 or 75%. Origin, star eligibility, known criteria and link status follow. Validation checks edge count, types and ranges.
 
-Los enlaces anteriores serializan JSON en UTF-8 y usan Base64 compatible con URL después de `#g=`. [El cliente](../src/features/library/galaxies.js) todavía los entiende. Para compartir una galaxia nueva se envía la selección a [`/api/galaxy`](../server/galaxy-links.js). Un código de trece caracteres identifica el mapa. La ruta pública abre la app y recupera los datos antes del inicio automático. El nombre editable y la posición de las portadas en la [miniatura](../src/features/library/galaxy-cards.js) se conservan aparte del enlace.
+Legacy links serialize UTF-8 JSON using URL-safe Base64 after `#g=`. New selections go to `/api/galaxy`. A thirteen-character public path token identifies the map. Startup resolves it before autoplay. The editable title and thumbnail layout stay separate.
 
-### Dos dispositivos editan el mismo perfil
+### Two devices edit one profile
 
-[session.js L1–25](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/account/session.js#L1-L25) define las preferencias sincronizables. La marca local evita consultas innecesarias de invitados. La cookie HttpOnly autentica la sesión. [profiles.js L55–105](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js#L55-L105) deriva el verificador de contraseña mediante scrypt y devuelve al cliente el nombre, las preferencias y la revisión.
+A local marker avoids unnecessary guest requests. An HttpOnly cookie authenticates the session. The server derives a password verifier with scrypt and returns the name, preferences and revision.
 
 ~~~mermaid
 sequenceDiagram
-  participant A as Dispositivo A
-  participant S as Servidor
-  participant B as Dispositivo B
-  A->>S: Guarda tema con revisión 7
-  S-->>A: Revisión 8
-  B->>S: Guarda lista con revisión 7
-  S-->>B: Conflicto 409
-  B->>S: Lee revisión actual
-  S-->>B: Preferencias y revisión 8
-  alt La lista sigue igual
-    B->>S: Reintenta solo la lista con revisión 8
-  else La lista también cambió
-    B->>B: Informa del conflicto
+  participant A as Device A
+  participant S as Server
+  participant B as Device B
+  A->>S: Save theme at revision 7
+  S-->>A: Revision 8
+  B->>S: Save playlist at revision 7
+  S-->>B: Conflict 409
+  B->>S: Read current revision
+  S-->>B: Preferences and revision 8
+  alt Playlist unchanged
+    B->>S: Retry playlist only at revision 8
+  else Playlist also changed
+    B->>B: Report conflict
   end
 ~~~
 
-[profiles.js L119–126](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js#L119-L126) comprueba la revisión y los conflictos del almacén. [session.js L40–59](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/account/session.js#L40-L59) compara las claves pendientes con la última lectura. Si alguien cambió la misma lista, se evita reemplazarla con una copia anterior. Dos cambios dentro de una misma lista cuentan como cambios de la misma clave. El servidor local usa memoria y pierde las cuentas de prueba al reiniciar. Producción utiliza almacenamiento privado de Vercel Blob.
+The server checks the revision and storage conflicts. The client compares pending keys with its last read. Two edits inside one playlist affect the same key, so a stale copy cannot silently replace it. Local test accounts disappear on restart. Production uses private Vercel Blob storage.
 
-## Servidor y pruebas
+**Source references**
 
-Usa Node.js 26 LTS actualizado. Desde la raíz del repositorio, ejecuta `npm ci` y `npm run dev`. En otra terminal puedes comprobar los contratos con estas solicitudes de lectura.
+[playlist.js](../src/features/playlist/playlist.js) · [transfer.js](../src/features/playlist/transfer.js) · [youtube-export.js](../src/services/youtube-export.js) · [youtube-playback.js](../src/services/youtube-playback.js) · [youtube-export.test.mjs](../tests/youtube-export.test.mjs) · [galaxies.js L37–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/library/galaxies.js#L37-L54) · [galaxies.js](../src/features/library/galaxies.js) · [galaxy-links.js](../server/galaxy-links.js) · [galaxy-cards.js](../src/features/library/galaxy-cards.js) · [session.js L1–25](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/account/session.js#L1-L25) · [profiles.js L55–105](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js#L55-L105) · [profiles.js L119–126](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js#L119-L126) · [session.js L40–59](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/account/session.js#L40-L59)
+
+## Server and tests
+
+Use Node.js 26. Run `npm ci` and `npm run dev` at the repository root. In another terminal try the read-only requests below.
 
 ~~~sh
 curl -i 'http://127.0.0.1:3000/api/search?term=Blinding%20Lights'
@@ -435,24 +433,11 @@ curl -i 'http://127.0.0.1:3000/api/chart'
 curl -i 'http://127.0.0.1:3000/api/artists'
 ~~~
 
-El servidor local y Vercel comparten las [cabeceras de seguridad](../vercel.json). Impiden que otro sitio incruste Sonexo, restringen la información de referencia al origen y desactivan el acceso a la cámara, el micrófono y la ubicación. Los reproductores integrados siguen disponibles. El retorno de autenticación usa `no-referrer` y las respuestas de perfil y autenticación llevan `private, no-store`. Compruébalo con `node --test tests/security-headers.test.mjs tests/identity.test.mjs`.
+The local server and Vercel share headers that prevent third-party framing, limit referrer information to the origin and disable camera, microphone and location access. Embedded players remain available. Auth callbacks use `no-referrer`. Profile and authentication responses use `private, no-store`. Run `node --test tests/security-headers.test.mjs tests/identity.test.mjs`.
 
-[search.js L6–18](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L6-L18) acepta exactamente un parámetro entre `term`, `artist`, `id` y `artistId`. El texto normalizado debe tener entre 2 y 140 caracteres. La segunda consulta debe devolver 400. En [search.js L97–110](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L97-L110) una búsqueda por término pide canciones y álbumes en paralelo con `Promise.allSettled`. Si responde una sola fuente se conserva el resultado con `partial: true`. Si fallan ambas se devuelve 502. Una respuesta completa con resultados permite 60 segundos de caché pública y 300 en la CDN de Vercel.
+Search accepts one of `term`, `artist`, `id`, `artistId` or `genre`. Normalized search or artist text must have 2–140 characters. The one-letter test should return 400. Term search requests songs and albums with `Promise.allSettled`. A single successful source returns `partial: true`. Both failing yields 502. A complete populated response allows 60 seconds of public caching and 300 seconds on the Vercel CDN.
 
-| Ruta | Entrada y resultado | Implementación |
-|---|---|---|
-| /api/chart | GET. Lista global, puesto, fecha y fuente. | [chart.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/chart.js) |
-| /api/artists | GET. Tres artistas y marca `snapshot` cuando se usa respaldo. | [artists.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/artists.js) |
-| /api/streams | GET. Artista opcional, cifras acumuladas y fecha. | [streams.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/streams.js) |
-| /api/lyrics | GET. Artista y título, álbum opcional. Un 404 indica ausencia de coincidencia. | [lyrics.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/lyrics.js) |
-| /api/preview | GET. Artista, título y opcionalmente tienda, álbum o ID. 404 sin muestra, 502 ante error externo. | [preview.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/preview.js) |
-| /api/youtube | GET. Artista y título, `details=1` para candidatos y `exclude` para retirar IDs probados. | [youtube.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/youtube.js) |
-| /api/musickit | GET. Token de desarrollador y caducidad. 503 si no hay firma disponible. | [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/musickit.js) |
-| /api/profile | POST JSON del mismo origen. Registro, inicio, lectura, actualización, cierre y eliminación de cuenta. | [profile.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/profile.js) y [profiles.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js) |
-
-**Configuración.** Consulta [variables y orígenes](../README.md#configuración-del-proyecto). El ID de Spotify es público. El token web fijo de MusicKit, si se utiliza, llega al navegador. La clave privada de Apple, la de YouTube y el token de Blob pertenecen al servidor. El paquete estático por sí solo no ejecuta las rutas de la API. [Despliegue en Vercel](../README.md#despliegue-en-vercel).
-
-**Verificación de cambios.** Ejecuta las pruebas del área y luego la suite y la compilación.
+[Route contracts](../README.md#server-api) · [Configuration and origins](../README.md#project-configuration) · [Deployment](../README.md#deploy-on-vercel)
 
 ~~~sh
 node --test tests/music.test.mjs tests/harmony.test.mjs tests/leader-affinity.test.mjs
@@ -461,38 +446,42 @@ npm test
 npm run build
 ~~~
 
-Para una regresión de afinidad, registra la pareja, edición, pesos, idioma, datos ausentes y disponibilidad de letra. Para un problema de reproducción, indica proveedor, navegador, país y si hubo interacción previa. Las pruebas simuladas no demuestran disponibilidad real en cada país. Para cambios de pantalla comprueba teclado, toque, ambas orientaciones, ES/EN y movimiento reducido.
+Test an anonymous startup, a guide deep link and a shared galaxy. Verify both UI languages, browser history, keyboard and touch, reduced motion and a hidden-tab return. Compare a missing value with a measured zero. Change the search before a request completes. Test queue recovery, unavailable tracks and concurrent edits using test profiles. Live audio permissions and provider availability require separate checks.
 
-## Control de versiones
+**Source references**
 
-Sonexo numera las entregas como `mayor.importante.menor`. [El historial](../CHANGELOG.md) conserva las entregas por fecha y una lista de cambios integrados pendientes de numerar. El [comando de registro](../scripts/version.mjs) calcula los contadores desde esa lista. Una corrección repartida en varios archivos o commits cuenta una vez. Sus pruebas y documentación forman parte de la misma corrección.
+[search.js L6–18](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L6-L18) · [search.js L97–110](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/search.js#L97-L110) · [chart.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/chart.js) · [artists.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/artists.js) · [streams.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/streams.js) · [lyrics.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/lyrics.js) · [preview.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/preview.js) · [youtube.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/youtube.js) · [musickit.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/musickit.js) · [profile.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/api/profile.js) · [profiles.js](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server/profiles.js)
 
-| Acción | Comando de ejemplo | Efecto |
-| --- | --- | --- |
-| Consultar | `npm run cambio` | Muestra versión, progreso de la decena y mejoras importantes pendientes. |
-| Registrar un ajuste | `npm run cambio -- menor "Corregir el foco al cerrar el buscador"` | El décimo ajuste sube el último número y abre otra decena. Las mejoras importantes se mantienen pendientes. |
-| Registrar una mejora importante | `npm run cambio -- importante "Añadir una fuente de reproducción"` | Queda anotada para cerrar el siguiente conjunto de mejoras. |
-| Cerrar una entrega importante | `npm run cambio -- grupo` | Al reunir varias mejoras importantes, el equipo decide cuándo cerrar el grupo. Sube el número central, reinicia el último y conserva la decena incompleta. |
-| Iniciar una serie nueva | `npm run cambio -- radical "Sustituir el modelo de navegación completo"` | Sube el primer número y reinicia los demás. La entrega incluye todos los pendientes. |
+## Versioning
 
-Los comandos son ejemplos independientes. Una edición de texto o una revisión de la misma corrección no generan un segundo registro. El equipo clasifica el cambio por su alcance. Contar archivos o commits produciría resultados distintos al fusionar ramas.
+Sonexo uses three numbers for a fundamental redesign, a group of important improvements and a batch of minor adjustments. The [changelog](../CHANGELOG.md) holds dated releases and **Pending changes**. The [version script](../scripts/version.mjs) reads counters from that list. Write GitHub documentation, descriptions and release notes in English. The existing command names remain valid.
 
-### Cómo publicar y comprobar una entrega
+| Action | Example | Effect |
+|---|---|---|
+| Inspect | `npm run cambio` | Show version, batch progress and pending important changes. |
+| Record a fix | `npm run cambio -- menor "Restore focus after closing search"` | The tenth fix increments the last number. Important changes stay pending. |
+| Record an important improvement | `npm run cambio -- importante "Add a playback source"` | Hold it for the next group. |
+| Close a group | `npm run cambio -- grupo` | With at least two important changes, increment the middle number, reset the last and keep incomplete minor progress. |
+| Start a new series | `npm run cambio -- radical "Replace the navigation model"` | Increment the first number, reset the others and close all pending entries. |
 
-1. Registra cada cambio una vez. Revisa el apartado **Pendientes de numerar** al integrar ramas. Al cambiar de versión, el comando actualiza juntos [package.json](../package.json), [package-lock.json](../package-lock.json) y el historial.
-2. Actualiza el [README principal](../README.md), este manual y las páginas afectadas de la [wiki](https://github.com/sr3m/sonexo/wiki). Ejecuta `npm test` y `npm run build`. Las [pruebas de numeración](../tests/versioning.test.mjs) simulan los tres tipos de salto en archivos de prueba.
-3. Publica los cambios revisados en `main`. Comprueba en [version.json](https://www.sonexo.app/version.json) que `version` y `commit` coinciden con la revisión desplegada. Al estrenar un número, crea la etiqueta `vX.Y.Z` sobre ese commit y publica sus notas en [GitHub Releases](https://github.com/sr3m/sonexo/releases). Conserva las etiquetas anteriores.
-4. La wiki mantiene su propio historial. Enlaza la entrega desde su portada y verifica que las guías y los enlaces abran la revisión correcta.
+Each command is an independent example. Count a change once across all files, commits, tests and documentation. Copy edits do not create additional functional changes.
 
-La [compilación](../build.mjs) genera `version.json` como recurso estático. `pending.minor` y `pending.important` muestran los dos contadores. `commit` toma el SHA de Git que aporta Vercel o vale `null` si falta una revisión válida. `assets.js` y `assets.css` son los primeros 12 caracteres hexadecimales del SHA-256 de los archivos finales y coinciden con el parámetro `v` de sus URL.
+### Publish and verify a release
 
-Una pestaña que siga abierta puede conservar una edición anterior. Para identificarla consulta la etiqueta `meta[name="application-version"]` en el HTML de la página o de la TV y revisa las huellas de sus recursos. Este diagnóstico no genera solicitudes periódicas.
+1. Reconcile pending entries when merging branches. A version change updates [package.json](../package.json), [package-lock.json](../package-lock.json) and the changelog together.
+2. Update the [main README](../README.md), this guide and affected [wiki pages](https://github.com/sr3m/sonexo/wiki). Run `npm test` and `npm run build`. [Versioning tests](../tests/versioning.test.mjs) exercise all three increments in temporary files.
+3. Publish reviewed changes to `main`. Check `version` and `commit` in [version.json](https://www.sonexo.app/version.json). For a new version, tag that deployed commit `vX.Y.Z` and publish English notes in [GitHub Releases](https://github.com/sr3m/sonexo/releases). Preserve old tags.
+4. The wiki has independent history. Link the release from Home and verify the guides and source links.
 
-## Índice de código
+The [build](../build.mjs) emits static `version.json`. `pending.minor` and `pending.important` report the counters. `commit` is the Vercel Git SHA or `null` without a valid revision. `assets.js` and `assets.css` hold the first twelve hexadecimal digits of each final file's SHA-256, matching the `v` query parameters.
 
-Cada ruta abre la versión estudiada. Los enlaces de funciones llevan a su declaración. Los archivos de datos y las funciones anónimas se consultan desde la ruta del archivo. Para añadir módulos, respeta el orden de [build.mjs](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs) y actualiza los enlaces de esta guía cuando cambie la lógica.
+An open tab may run an older build. Inspect `meta[name="application-version"]` in the app or TV page and compare asset fingerprints. This check needs no periodic requests.
 
-### Raíz
+## Code index
+
+Each path opens the studied revision. Function links jump to declarations. For data files and anonymous functions, follow the file link. Respect [build order](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs) when adding modules and refresh source references when behavior changes.
+
+### Repository root
 
 - [server.mjs](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/server.mjs)
 - [build.mjs](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs) · [serviceConfig](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L133) · [versionUrls](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L147) · [compile](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L154) · [headerMark](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L177) · [build](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/build.mjs#L214)

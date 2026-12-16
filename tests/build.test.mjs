@@ -286,8 +286,8 @@ test('La web y la TV identifican la compilación sin descargar el diagnóstico a
   const files = compile({minify:true, commit});
   const info = JSON.parse(files['version.json']);
   const history = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-  const queue = history.split('## Pendientes de numerar')[1].split('\n## ')[0];
-  const pending = {minor:queue.split('- **Menor** ').length-1, important:queue.split('- **Importante** ').length-1};
+  const queue = history.split('## Pending changes')[1].split('\n## ')[0];
+  const pending = {minor:queue.split('- **Minor** ').length-1, important:queue.split('- **Important** ').length-1};
   assert.deepEqual(info, {version, commit, pending, assets:{
     js:createHash('sha256').update(files['assets/sonexo.js']).digest('hex').slice(0,12),
     css:createHash('sha256').update(files['assets/sonexo.css']).digest('hex').slice(0,12)

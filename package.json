@@ -13,7 +13,7 @@
     "cambio": "node scripts/version.mjs",
     "test": "node --test tests/*.test.mjs"
   },
-  "description": "Sonexo — mapa de afinidad musical en 2D y 3D. Proyecto open source asistido por Codex GPT 6.3-Astra.",
+  "description": "Sonexo — an open-source 2D and 3D music affinity map developed with assistance from Codex GPT 6.3-Astra.",
   "license": "MIT",
   "repository": {
     "type": "git",
