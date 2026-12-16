@@ -8,7 +8,7 @@ const spotifyExport=(()=>{
  const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const random=()=>base64url(crypto.getRandomValues(new Uint8Array(32)));
  const validId=id=>/^[a-z0-9]{32}$/i.test(id);
- const callback=()=>location.origin+location.pathname;
+ const callback=()=>location.origin+'/';
  const validList=list=>typeof list?.title==='string'&&Array.isArray(list.tracks)&&list.tracks.length&&
   list.tracks.every(t=>typeof t?.artist==='string'&&t.artist.trim()&&typeof t.title==='string'&&t.title.trim());
  const normalize=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -33,9 +33,8 @@ const spotifyExport=(()=>{
   return request(api+path,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(data)});
  }
  async function authorize(list,clientId){
-  if(!validId(clientId))throw new ExportError(tr('Para conectar Spotify falta un Client ID válido de Spotify for Developers.','Connecting Spotify requires a valid Client ID from Spotify for Developers.'));
-  if(location.protocol!=='https:'&&!(location.protocol==='http:'&&['127.0.0.1','[::1]'].includes(location.hostname))){
-   throw new ExportError(tr('Spotify requiere HTTPS o una dirección local como http://127.0.0.1:3000/.','Spotify requires HTTPS or a local address such as http://127.0.0.1:3000/.'));
+  if(!validId(clientId)||(location.protocol!=='https:'&&!(location.protocol==='http:'&&['127.0.0.1','[::1]'].includes(location.hostname)))){
+   throw new ExportError(tr('La conexión con Spotify no está disponible aquí.','Spotify sign-in is unavailable here.'));
   }
   const verifier=random(),state='sonexo_'+random(),redirect=callback();
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
@@ -131,7 +130,7 @@ const spotifyExport=(()=>{
    for(const name of ['code','state','error','error_description'])q.delete(name);
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
    const pending=JSON.parse(sessionStorage.getItem(key)||'null');
-   if(!pending||pending.state!==state||pending.redirect!==callback())throw new ExportError(tr('Esta conexión de Spotify no pertenece a la sesión actual. Vuelve a iniciarla.','This Spotify connection belongs to another session. Connect again.'));
+   if(!pending||pending.state!==state||pending.clientId!==services.spotifyId||pending.redirect!==callback()||location.pathname!=='/')throw new ExportError(tr('Esta conexión de Spotify no pertenece a la sesión actual. Vuelve a iniciarla.','This Spotify connection belongs to another session. Connect again.'));
    sessionStorage.removeItem(key);
    if(!validList(pending.list)||!validId(pending.clientId)||!pending.verifier)throw new ExportError(tr('Vuelve a iniciar la exportación desde Sonexo.','Start the export again from Sonexo.'));
    list=pending.list;

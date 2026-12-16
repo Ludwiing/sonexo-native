@@ -164,7 +164,8 @@ const styles = [
 
 // Todo lo que se incluya aquí será público en el navegador.
 function serviceConfig() {
-  const spotifyId = process.env.SONEXO_SPOTIFY_CLIENT_ID || '';
+  // Keep embeds available while Spotify sign-in is suspended.
+  const spotifyId = process.env.SONEXO_SPOTIFY_PAUSED === '1' ? '' : process.env.SONEXO_SPOTIFY_CLIENT_ID || '';
   const appleToken = process.env.SONEXO_MUSICKIT_WEB_TOKEN || '';
   if (spotifyId && !/^[a-zA-Z0-9]{32}$/.test(spotifyId))
     throw Error('ID público de Spotify incorrecto');
@@ -213,6 +214,7 @@ export function compile({minify=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}
 const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer.transferToImageBitmap());
 self.postMessage(textures,textures);`);
   new Script(solarWorker, {filename:'solar-worker.js'});
+  const config = serviceConfig();
   const js = compact([
     "(async () => {\n'use strict';",
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
@@ -222,7 +224,10 @@ self.postMessage(textures,textures);`);
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
-    'const services = ' + JSON.stringify(serviceConfig()) + ';',
+    'const services = ' + JSON.stringify(config) + ';',
+    // Production OAuth is registered only for the canonical origin.
+    process.env.VERCEL_ENV==='production' && config.spotifyId
+      ? "if(location.origin!=='https://www.sonexo.app')services.spotifyId='';" : '',
     bundle(scripts),
     '})();',
   ].join('\n'));

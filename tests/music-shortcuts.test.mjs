@@ -104,14 +104,14 @@ test('Un álbum se conserva completo al autorizar Spotify y una pista identifica
  assert.deepEqual(login,[{a:album.id,t:''},{a:album.id,t:track.t,spotifyTrack:'a'.repeat(22)}]);
  assert.equal(app.$('playSpotify').href,'https://open.spotify.com/track/'+'a'.repeat(22));
 });
-test('Spotify sin configurar ofrece enlaces y la conexión en vez de iniciar otro audio',async()=>{
+test('Spotify without login offers a track link and no developer settings',async()=>{
  let body='';
- const app=setup({spotifyEmbed:{identify:()=>''},spotifyPlayback:{connected:false,canConfigure:true,redirect:()=>'https://www.sonexo.app/'},
+ const app=setup({spotifyEmbed:{identify:()=>''},spotifyPlayback:{connected:false},
   showPanel:(_title,_icon,content)=>{body=content;return 1},anchor:()=>''});
  app.bindMusicLinks(track);await app.click('playSpotify');
  assert.deepEqual(app.calls,['prevent']);
  assert.match(body,/id="spotifyLinkForm"/);
- assert.match(body,/id="spotifyClientForm"/);
+ assert.doesNotMatch(body,/spotifyClient|spotifySetup|spotifyAuthorize|Client ID|developer.spotify/);
  assert.doesNotMatch(body,/Apple Music/);
 });
 

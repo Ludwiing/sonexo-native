@@ -194,7 +194,7 @@ test('Una edición ausente en otra tienda permite buscar por artista y título',
 const accountSource=['settings/appearance','account/account'].map(path=>
  readFileSync(new URL('../src/features/'+path+'.js',import.meta.url),'utf8')
 ).join('\n');
-function accountUI({advanced=false,configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
+function accountUI({advanced=false,spotifyId="",configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
  const icon={href:brand.src};
@@ -202,7 +202,7 @@ function accountUI({advanced=false,configured=false,server=false,id='11',spotify
  const $=name=>nodes.get(name);
  nodes.set('musicAccount',make());nodes.set('prevAudio',make());
  const song={...track,a:{...track.a,storeIds:{'canción':id}}};
- const services={appleServer:server,appleToken:configured?'developer':''};
+ const services={spotifyId,appleServer:server,appleToken:configured?'developer':''};
  const applePlayback={async connect(){calls.push('connect');this.connected=true;return true}};
  const panel={
   querySelector:()=> $('apple'),
@@ -314,17 +314,20 @@ test('Una sesión de Spotify vencida conserva el proveedor y pide una decisión 
  assert.equal(f.problem(),'');
 });
 
-test('Tu música muestra la URI exacta de Spotify y el envío de ID público conserva la selección',async()=>{
- const calls=[];
- const f=accountUI({advanced:true,spotifyPlayback:{canConfigure:true,redirect:()=>'https://www.sonexo.app/',
-  useClient:id=>{calls.push(id);return true},connect:async selection=>calls.push(selection)}});
- f.open();
- assert.match(f.shown[0],/<code>https:\/\/www.sonexo.app\/<\/code>/);
- assert.match(f.shown[0],/Nunca introduzcas el Client Secret/);
- f.$('spotifyClientId').value='a'.repeat(32);
- const form=f.$('spotifyClientForm');form.querySelector=()=>({});
- await form.onsubmit({preventDefault(){}});
- assert.deepEqual(calls,['a'.repeat(32),{t:'Canción'}]);
+test('Playback offers Spotify sign-in without any developer controls',async()=>{
+ for(const advanced of [false,true]){
+  const calls=[];
+  const f=accountUI({advanced,spotifyId:'a'.repeat(32),spotifyPlayback:{connect:async selection=>calls.push(selection)}});
+  f.open();
+  assert.match(f.shown[0],/Iniciar sesión con Spotify/);
+  assert.doesNotMatch(f.shown[0],/spotifyClient|spotifySetup|Client ID|Client Secret|developer.spotify/);
+  await f.$('spotifyChoice').onclick();
+  assert.deepEqual(calls,[{t:'Canción'}]);
+ }
+ const offline=accountUI({advanced:true});
+ offline.open();
+ assert.match(offline.shown[0],/Reproductor integrado/);
+ assert.doesNotMatch(offline.shown[0],/spotifyClient|spotifySetup|Client ID|Iniciar sesión con Spotify/);
 });
 
 test('El volumen de MusicKit se ajusta sin interrumpir el fundido',async()=>{

@@ -83,7 +83,15 @@ function restoreService() {
         }
         return;
       }
-    } catch (e) { reason=e.message; }
+    } catch (e) {
+      reason=e.message;
+      const selected=returned&&spotifyPlayback.takeSelection?.();
+      if(selected && initial===renderId && !currentSample && overlay.hidden && results.hidden){
+        const song=selected.link?null:restore(selected);
+        if(song)go(song);
+        if(song||selected.link)spotifyPanel(song,selected.link||'',reason);
+      }
+    }
     if (name === 'apple' || name==='spotify' && preference==='spotify') {
       restoreChoice=name;
       appleRestoreError=reason;
@@ -110,38 +118,6 @@ function musicDestinations(v) {
     (known?'https://open.spotify.com/track/'+known:'https://open.spotify.com/search/'+term);
   return {country,appleId,applePage,spotifyPage};
 }
-function spotifySetup(open=false){
-  if(!spotifyPlayback.canConfigure || spotifyPlayback.connected)return '';
-  return '<details id="spotifySetup"'+(open?' open':'')+'><summary>'+
-    (services.spotifyId?tr('Cambiar el Client ID de Spotify','Change Spotify Client ID'):tr('Configurar mi app de Spotify para pruebas','Set up my Spotify app for testing'))+
-    '</summary><p class="note">'+tr('Activa Web API y Web Playback SDK en ','Enable Web API and Web Playback SDK in ')+
-    anchor('https://developer.spotify.com/dashboard','Spotify for Developers ↗')+
-    tr(' y registra esta URL de retorno.',' and register this redirect URI.')+'</p><code>'+esc(spotifyPlayback.redirect())+'</code>'+
-    '<form id="spotifyClientForm"><label for="spotifyClientId">Client ID</label>'+
-    '<input id="spotifyClientId" required pattern="[a-zA-Z0-9]{32}" maxlength="32" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="spotifyClientHint">'+
-    '<p id="spotifyClientHint" class="note">'+tr('Solo el ID público de tu propia app. Nunca introduzcas el Client Secret. El ID se guarda en esta pestaña.','Only use the public ID of your own app. Never enter your Client Secret. The ID stays in this tab.')+'</p>'+
-    '<button type="submit" class="chip">'+tr('Conectar Spotify','Connect Spotify')+'</button></form></details>';
-}
-function bindSpotifySetup(selection,status,version,busy=()=>{}){
-  const setup=$('spotifyClientForm');
-  if(!setup)return;
-  setup.onsubmit=async event=>{
-    event.preventDefault();
-    const submit=setup.querySelector('button');
-    if(submit.disabled)return;
-    try {
-      if(!spotifyPlayback.useClient($('spotifyClientId').value)){
-        status.textContent=tr('Comprueba el Client ID de Spotify.','Check your Spotify Client ID.');
-        return;
-      }
-      submit.disabled=true;
-      busy(true);
-      await spotifyPlayback.connect(selection());
-    }catch(error){
-      if(version===panelVersion){submit.disabled=false;busy(false);status.textContent=error.message}
-    }
-  };
-}
 function accountPanel(action) {
   const videoMode=action==='video';
   const auto=typeof automaticVideo!=='undefined'?automaticVideo:null;
@@ -153,8 +129,8 @@ function accountPanel(action) {
   const spotifyChoice=!restoring?
     '<button class="provider spotify" id="spotifyChoice">'+ic('spotify')+'<span><b>Spotify</b><small>'+
       (connected===spotifyPlayback?tr('Reproducir un enlace de canción','Play a track link'):
-       spotifyPlayback.connected?tr('Usar mi cuenta','Use my account'):services.spotifyId?tr('Conectar con Spotify Premium','Connect to Spotify Premium'):
-      tr('Escuchar con un enlace o configurar Spotify Premium','Play a link or set up Spotify Premium'))+'</small></span>'+ic('next')+'</button>':'';
+       spotifyPlayback.connected?tr('Usar mi cuenta','Use my account'):services.spotifyId?tr('Iniciar sesión con Spotify · Premium','Sign in with Spotify · Premium'):
+      tr('Reproductor integrado','Embedded player'))+'</small></span>'+ic('next')+'</button>':'';
   const choices = '<button class="provider youtube" data-service="youtube">'+ic('youtube')+
       '<span><b>YouTube</b><small>'+tr('Reproducir videos completos en el mapa','Play full videos on the map')+'</small></span>'+ic('next')+'</button>'+
     (services.appleToken?'<button class="provider apple" data-service="apple">'+
@@ -203,7 +179,6 @@ function accountPanel(action) {
     (selected||loading||choices)+quickVideo+spotifyChoice+
     '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span><b>SoundCloud</b><small>'+
     tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button></div>'+
-    (spotifyChoice&&new URLSearchParams(location.search).has('advanced')?spotifySetup(true):'')+
     (appleSessionProblem()?'<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>':'')+
     '<details class="playbackExtra"><summary>'+tr('Enlaces y cuentas externas','External links and accounts')+'</summary>'+
     (resume&&(!resume.id||!ytUrl.includes(resume.id))?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
@@ -268,9 +243,15 @@ function accountPanel(action) {
       button.disabled=value;
     }
   }
-  bindSpotifySetup(()=>spotifySelection(v),status,version,busy);
   if($('spotifyChoice'))$('spotifyChoice').onclick=()=>{
     if(!services.spotifyId||connected===spotifyPlayback)return spotifyPanel(v);
+    if(!spotifyPlayback.connected){
+      busy(true);
+      status.textContent=tr('Conectando con Spotify…','Connecting to Spotify…');
+      return spotifyPlayback.connect(spotifySelection(v)).catch(error=>{
+        if(version===panelVersion){busy(false);status.textContent=error.message}
+      });
+    }
     dismiss();
     return playFromService(v,'spotify');
   };

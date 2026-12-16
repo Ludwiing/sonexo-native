@@ -313,7 +313,7 @@ El navegador utiliza las siguientes claves cuando el almacenamiento está dispon
 | Local | `chart`, `chartRotation`, `harmony` | Última lista global, canciones que ya han aparecido en la ronda y correcciones personales de acordes y estructura. |
 | Local | `mapDimension`, `mapDrag`, `youtubeAutoplay` | Vista y gesto del mapa e inicio automático de YouTube. |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Servicio elegido, indicador para intentar recuperar la sesión de Apple Music y hasta 200 asociaciones manuales de canción y video. |
-| Sesión | `sonexo.playback.pkce`, `sonexo.playback.session`, `sonexo.playback.client` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
+| Sesión | `sonexo.playback.pkce`, `sonexo.playback.session` | Estado y verificador de autorización, tokens de acceso y renovación y vencimiento para [reproducir con Spotify](src/services/spotify-playback.js). |
 | Sesión | `sonexo.spotify.pending.v1` | [Exportación a Spotify](src/services/spotify.js) guarda la lista y los datos de autorización pendientes durante la redirección. |
 
 Las consultas en línea pueden enviar texto de búsqueda, títulos, artistas e identificadores a los servicios correspondientes. Las letras pegadas en [Comparar](src/features/compare/vocabulary.js) se procesan en el dispositivo y se descartan al cerrar el panel. Sonexo guarda referencias a las grabaciones. Los archivos de audio y video se reproducen desde sus proveedores.
@@ -585,19 +585,11 @@ La [integración de MusicKit](src/services/apple-playback.js) espera a que se re
 
 ### Spotify
 
-Selecciona una canción o un álbum y pulsa **Spotify** en la barra inferior. En móvil, abre primero el selector de fuentes. Si la app tiene un Client ID, autoriza la reproducción en Spotify. Al volver, Sonexo recupera la selección. Si el navegador exige un gesto para iniciar el audio, pulsa ▶. Para borrar la sesión de esta pestaña, abre **Más → Reproducción → Desconectar**.
+Select a song or album and choose **Spotify** in the player, or go to **More → Playback → Spotify**. When sign-in is available, sign in on Spotify and allow playback. Sonexo restores the selection in the same tab and requests playback on this browser. Tap **Play** if the browser requires a gesture. Choose **More → Playback → Disconnect** to end the session.
 
-También puedes pegar el enlace de una canción de `open.spotify.com/track/…` o una URI `spotify:track:…` en el buscador y elegir **Escuchar en Sonexo**. El panel reproduce esa edición y se detiene al cerrarlo. Sin conexión a una cuenta, Spotify controla la disponibilidad y la duración del audio en su [reproductor integrado](src/services/spotify-embed.js). Si falta una coincidencia, puedes pegar un enlace preciso. Elegir Spotify nunca inicia automáticamente una muestra de Apple.
+Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Spotify determines availability and playback length in the embed. Signing into the embed does not link the Sonexo player.
 
-#### Prueba con Spotify Premium
-
-1. En el [panel de Spotify for Developers](https://developer.spotify.com/dashboard), selecciona la aplicación con acceso a **Web API** y **Web Playback SDK**. Registra la raíz exacta del origen desde el que abrirás Sonexo, por ejemplo `https://www.sonexo.app/` o `http://127.0.0.1:3000/`. Registra `https://sonexo.app/` aparte si también atiende la app. Spotify [exige HTTPS o una IP de loopback](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri).
-2. Para una prueba sin recompilar, abre **Más → Reproducción → Spotify → Configurar mi app de Spotify para pruebas**. Introduce el **Client ID** público de tu app. Solo se guarda en esa pestaña. Para configurar el entorno de prueba, define `SONEXO_SPOTIFY_CLIENT_ID` antes de compilar y vuelve a desplegar. El ID del entorno tiene prioridad. El Client Secret nunca se introduce en Sonexo.
-3. En el [nivel Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) pueden probar la app el propietario y hasta cinco cuentas añadidas en **User Management**. La reproducción completa requiere Premium. Una autorización correcta puede ir seguida de un error 403 si falta el permiso de la cuenta. Antes de ofrecer el servicio al público, revisa el acceso necesario y la [política de Spotify](https://developer.spotify.com/policy), en particular los límites de integración con otros servicios y de uso comercial.
-
-El [cliente de reproducción](src/services/spotify-playback.js) solicita por OAuth con PKCE solo `streaming` y `user-modify-playback-state`. Solicita una ficha con `GET /v1/tracks/{id}` al abrir un enlace autenticado. Para canciones del mapa usa el identificador conocido o busca por título y artista con `GET /v1/search`. Si hay varias grabaciones distintas, evita elegir una al azar. La orden `PUT /v1/me/player/play` siempre incluye el dispositivo local creado por el Web Playback SDK. La reproducción se mantiene separada de los permisos de exportación de playlists.
-
-En Spotify, la barra de progreso controla la canción sin sincronizar el movimiento del mapa ni aplicar fundidos de Sonexo. El lector de letras se mantiene cerrado y las reproducciones no se agregan a los contadores de Mi Órbita. El reproductor no descarga el audio ni lo usa para historias.
+Sonexo handles the application registration centrally. Listeners never enter developer credentials. See [Spotify sign-in and playback](docs/README.md#spotify-sign-in-and-playback) for deployment settings, permissions and test cases.
 
 ### SoundCloud
 
@@ -671,7 +663,8 @@ Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. 
 | --- | --- |
 | `BLOB_READ_WRITE_TOKEN` | Token privado de Vercel Blob para las cuentas de producción. Vincula un almacén privado al proyecto. La variable solo se usa en el servidor. |
 | `SONEXO_BLOB_READER` | Marca aleatoria de servidor para instalaciones donde [la protección contra bots también afecta a Blob](https://vercel.com/docs/vercel-blob/security#firewall-and-waf-integration). Usa un valor sensible independiente del token de Blob. Limita la excepción de navegador al host exacto del almacén privado, método GET, rutas de documentos de [perfiles y galaxias](server/private-json.js) y coincidencia exacta de la cabecera `x-sonexo-reader`. Blob sigue exigiendo autenticación. |
-| `SONEXO_SPOTIFY_CLIENT_ID` | ID público de [Spotify for Developers](https://developer.spotify.com/dashboard). Registra cada retorno exacto que uses, como `https://www.sonexo.app/`, `https://sonexo-music.vercel.app/` o `http://127.0.0.1:3000/`. |
+| `SONEXO_SPOTIFY_CLIENT_ID` | Public identifier for the Sonexo application. Production uses the registered return URL `https://www.sonexo.app/`. |
+| `SONEXO_SPOTIFY_PAUSED` | Set to `1` to keep the embedded player available while suspending Spotify sign-in and direct playlist export. |
 | `SONEXO_MUSICKIT_TEAM_ID` | Identificador del equipo de Apple Developer. |
 | `SONEXO_MUSICKIT_KEY_ID` | Identificador de la clave de Media Services asociada a MusicKit. |
 | `SONEXO_MUSICKIT_PRIVATE_KEY` | Contenido PEM del archivo `.p8` P-256, con saltos reales o escritos como `\n`. En Vercel usa una variable sensible. |

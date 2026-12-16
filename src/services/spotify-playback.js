@@ -1,13 +1,9 @@
 // OAuth y dispositivo local de Spotify. La autorización de playlists es independiente.
 const spotifyPlayback = (() => {
- // El ID público de una aplicación propia es opcional y solo dura esta pestaña.
- // Nunca sustituye al ID elegido por el servidor ni se acepta desde la URL.
- const clientKey = 'sonexo.playback.client';
- const supplied = Boolean(services.spotifyId);
+ // Only the deployment selects the OAuth client. Discard legacy per-tab overrides.
+ remove('sonexo.playback.client');
+ const client = services.spotifyId;
  const validClient = value => typeof value==='string' && /^[a-z0-9]{32}$/i.test(value);
- const stored = !supplied && read(clientKey);
- let client = services.spotifyId || (validClient(stored) ? stored : '');
- if (client) services.spotifyId = client;
  let returnTo = null;
  const accounts = 'https://accounts.spotify.com';
  const scopes = ['streaming', 'user-modify-playback-state'];
@@ -32,18 +28,10 @@ const spotifyPlayback = (() => {
  function remove(key) {
   try { sessionStorage.removeItem(key); } catch {}
  }
- function useClient(value) {
-  if(supplied || session) return false;
-  const id=String(value||'').trim();
-  if(!validClient(id))return false;
-  save(clientKey,id);
-  client=services.spotifyId=id;
-  return true;
- }
  async function connect(selection) {
-  if (!validClient(client)) throw Error(tr('Falta configurar el Client ID de Spotify en Sonexo.','The Spotify Client ID is not configured in Sonexo.'));
-  if (location.protocol !== 'https:' && !(location.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(location.hostname))) {
-   throw Error(tr('Abre Sonexo con HTTPS o desde http://127.0.0.1:3000/ para conectar Spotify.','Open Sonexo over HTTPS or at http://127.0.0.1:3000/ to connect Spotify.'));
+  if (!validClient(client) || (location.protocol !== 'https:' &&
+      !(location.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(location.hostname)))) {
+   throw Error(tr('La conexión con Spotify no está disponible aquí.','Spotify sign-in is unavailable here.'));
   }
   const verifier = random(), state = 'sx-play-' + random(), uri = redirect();
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -71,6 +59,7 @@ const spotifyPlayback = (() => {
   });
   const data = await response.json().catch(() => ({}));
   if (generation !== epoch) throw Error(expired());
+  if (response.status === 403) throw Error(tr('Spotify no ha autorizado la conexión con Sonexo.','Spotify has not authorized this connection to Sonexo.'));
   if (response.status === 400 || response.status === 401) {
    session = null;
    remove(sessionKey);
@@ -108,10 +97,19 @@ const spotifyPlayback = (() => {
     throw Error(tr('La autorización de Spotify no corresponde a esta sesión.','This Spotify authorization belongs to another session.'));
    }
    remove(pendingKey);
-   if (denied) throw Error(tr('Se canceló la conexión con Spotify.','Spotify connection canceled.'));
    if (!Number.isFinite(pending.at) || pending.at>Date.now() || Date.now() - pending.at >= 900000) throw Error(expired());
-   await exchange({grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
    returnTo=pending.selection;
+   if (denied) throw Error(tr('Se canceló la conexión con Spotify.','Spotify connection canceled.'));
+   try {
+    await exchange({grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
+    // Wait for a usable browser device before switching away from the previous source.
+    await prepare();
+    return true;
+   } catch (error) {
+    session = null;
+    remove(sessionKey);
+    throw error;
+   }
   } else {
    const saved = read(sessionKey);
    if (!saved) return false;
@@ -149,9 +147,9 @@ const spotifyPlayback = (() => {
   if (response.status === 403) {
    const message=await response.text().catch(()=>'');
    if(/not be registered|not registered|allowlist/i.test(message))
-    throw Error(tr('Tu cuenta no está autorizada para esta app. El propietario debe añadirla en User Management de Spotify.','Your account is not authorized for this app. Ask the owner to add it in Spotify User Management.'));
+    throw Error(tr('Spotify aún no permite conectar esta cuenta a Sonexo.','Spotify does not yet allow this account to connect to Sonexo.'));
    if(/premium/i.test(message))throw Error(premium());
-   throw Error(tr('Spotify denegó el acceso. Comprueba tu cuenta Premium y los permisos de la aplicación.','Spotify denied access. Check your Premium account and app permissions.'));
+   throw Error(tr('Spotify no autorizó la reproducción en Sonexo.','Spotify did not authorize playback in Sonexo.'));
   }
   if (response.status === 429) {
    const wait=Number(response.headers.get('Retry-After'));
@@ -457,11 +455,10 @@ const spotifyPlayback = (() => {
   remove(sessionKey);
   remove(pendingKey);
   returnTo=null;
-  if(!supplied){remove(clientKey);client=services.spotifyId=''}
  }
  return {
   service:'spotify',connect,resume,play,stop,disconnect,setLoopGain,getVolume,setVolume,trackById,
-  allowPreviewFallback:false,redirect,useClient,canConfigure:!supplied,
+  allowPreviewFallback:false,
   takeSelection(){const result=returnTo;returnTo=null;return result},
   pause:() => control('pause'),
   resumeAudio,

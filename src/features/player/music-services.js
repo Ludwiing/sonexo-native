@@ -1,6 +1,6 @@
 // Un toque cambia la fuente dentro del reproductor. Los enlaces conservan
 // su URL para abrir una pestaña con el menú contextual o el teclado.
-async function playFromService(v,name){
+async function playFromService(v,name,embedded=false){
  if(!v)return;
  const service=providers[name];
  const same=currentSample?.id===v.id&&queue[position];
@@ -10,7 +10,7 @@ async function playFromService(v,name){
   await pendingService;
   if(token!==sampleRequest)return;
  }
- if(name==='spotify'&&!service.connected&&services.spotifyId){
+ if(name==='spotify'&&!embedded&&!service.connected&&services.spotifyId){
   try{return await service.connect(spotifySelection(v))}catch(e){notify(e.message);return}
  }
  if(!v.t)return currentService()===service?playSample(v):playAlbum(v,name);
@@ -72,26 +72,30 @@ function spotifyPanel(v,id='',message=''){
   (!id&&v?'<h3 dir="auto">'+esc(v.title)+'</h3><p dir="auto">'+esc(v.artist)+'</p>':'')+
   (message?'<p class="playbackWarning" role="alert">'+esc(message)+'</p>':'')+
   '<div id="spotifyLinkPlayer"></div>'+
-  (known&&!linked&&!message&&!id?'<button class="provider spotify" id="spotifyWidget">'+ic('spotify')+
-    '<span>'+tr('Escuchar en Sonexo','Listen in Sonexo')+'</span>'+ic('play')+'</button>':'')+
+  (!linked&&services.spotifyId?'<button id="spotifyAuthorize" class="provider spotify">'+ic('spotify')+
+   '<span><b>'+tr('Iniciar sesión con Spotify','Sign in with Spotify')+'</b><small>'+
+   tr('Canciones completas con Premium','Full songs with Premium')+'</small></span>'+ic('next')+'</button>':'')+
+  (known&&!linked&&!id?'<button class="provider spotify" id="spotifyWidget">'+ic('spotify')+
+    '<span>'+tr('Usar el reproductor integrado','Use the embedded player')+'</span>'+ic('play')+'</button>':'')+
   (target?anchor(target,known||id?tr('Abrir en Spotify ↗','Open in Spotify ↗'):tr('Buscar en Spotify ↗','Search on Spotify ↗')):'')+
   '<form id="spotifyLinkForm"><label for="spotifyLink">'+caption+'</label><div>'+
   '<input id="spotifyLink" type="text" inputmode="url" autocapitalize="none" spellcheck="false" required autocomplete="off" placeholder="'+tr('Pega el enlace aquí','Paste your link here')+'">'+
   '<button class="icon" type="submit" aria-label="'+tr('Reproducir enlace','Play link')+'">'+ic('play')+'</button></div></form>'+
-  (!linked?'<p class="note">'+tr('Spotify decide cuánto puedes escuchar en el reproductor integrado. Para canciones completas necesitas Premium y una cuenta autorizada para esta app.',
-   'Spotify controls playback length in the embedded player. Full tracks require Premium and an account authorized for this app.')+'</p>'+
-   (services.spotifyId?'<button id="spotifyAuthorize" class="chip">'+tr('Conectar Spotify Premium','Connect Spotify Premium')+'</button>':'')+
-   spotifySetup():'')+
+  (!linked?'<p class="note">'+tr('Spotify decide cuánto puedes escuchar en el reproductor integrado.',
+   'Spotify controls how much you can hear in the embedded player.')+'</p>':'')+
   '<p id="spotifyStatus" role="status"></p></div>';
  const version=showPanel('Spotify','spotify',body);
  const status=$('spotifyStatus'),host=$('spotifyLinkPlayer');
  const active=()=>version===panelVersion;
  const selection=()=>id?{link:id}:spotifySelection(v);
- bindSpotifySetup(selection,status,version);
- if($('spotifyAuthorize'))$('spotifyAuthorize').onclick=async()=>{
-  try{await api.connect(selection())}catch(error){status.textContent=error.message}
+ const authorize=$('spotifyAuthorize');
+ if(authorize)authorize.onclick=async()=>{
+  if(authorize.disabled)return;
+  authorize.disabled=true;
+  status.textContent=tr('Conectando con Spotify…','Connecting to Spotify…');
+  try{await api.connect(selection())}catch(error){if(active()){authorize.disabled=false;status.textContent=error.message}}
  };
- if($('spotifyWidget'))$('spotifyWidget').onclick=()=>{dismiss();playFromService(v,'spotify')};
+ if($('spotifyWidget'))$('spotifyWidget').onclick=()=>{dismiss();return playFromService(v,'spotify',true)};
  $('spotifyLinkForm').onsubmit=event=>{
   event.preventDefault();
   const track=spotifyEmbed.linkId($('spotifyLink').value);

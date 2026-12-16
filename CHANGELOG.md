@@ -11,6 +11,7 @@
 - **Menor** Ampliar la portada de Apple Music, Spotify y SoundCloud al alto de los controles y mantener el título legible en móvil.
 - **Menor** Separar Guardados de Reproducción y agrupar los servicios de música, las preferencias y los enlaces externos.
 - **Menor** Mantener YouTube integrado al pulsar Play y usar solo PiP al salir o a petición. Activar la reproducción automática y continua por defecto y recuperar el visor al volver.
+- **Menor** Use Sonexo’s Spotify sign-in for playback and keep the embedded player available when account access is unavailable.
 
 ## 1.1.0 · 2026-12-16
 

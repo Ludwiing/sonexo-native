@@ -4,7 +4,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const code=readFileSync(new URL('../src/services/spotify.js', import.meta.url), 'utf8');
-const create=spanishModule('fetch','crypto','location','sessionStorage','history',code+'\nreturn spotifyExport');
+const create=spanishModule('services','fetch','crypto','location','sessionStorage','history',code+'\nreturn spotifyExport');
 const client='a'.repeat(32),scope='playlist-modify-private',origin='https://sonexo.example/';
 const song={artist:'Rosalía',title:'Saoko',album:'Motomami'};
 const list={title:'Sonexo · Prueba',tracks:[song,song,{artist:'Otro',title:'Sin coincidencia'}]};
@@ -36,7 +36,7 @@ function fixture(){
    Response.json({},{status:429,headers:{'Retry-After':'30'}}):Response.json({snapshot_id:'1'},{status:201});
   throw Error('Ruta inesperada');
  };
- const load=()=>create(fetch,webcrypto,location,storage,history);
+ const load=()=>create({spotifyId:client},fetch,webcrypto,location,storage,history);
  async function redirect(playlist=list){
   await load().start(playlist,client,report);
   assert.equal(login.origin+login.pathname,'https://accounts.spotify.com/authorize');
@@ -46,7 +46,7 @@ function fixture(){
   assert.equal(q.get('scope'),scope);
   assert.equal(q.get('code_challenge_method'),'S256');
   assert(!q.has('code_verifier'));
-  location.search='?code=example&state='+q.get('state');
+  location.href=origin+'?code=example&state='+q.get('state');
   return q;
  }
  return {load,redirect,location,events,requests,report,options,data};
@@ -54,6 +54,7 @@ function fixture(){
 {
  const {load,redirect,events,requests,location,report,data}=fixture();
  assert.equal(await load().resume(report),null);
+ location.pathname='/g123456789012';
  const q=await redirect();
  const app=load();
  assert.deepEqual(await app.resume(report),list);
@@ -108,10 +109,10 @@ for(const mode of ['state','decline','scope','noMatch','addError']){
 {
  const {load,events,report,location,data}=fixture();
  await load().start(list,'',report);
- assert.match(events.at(-1).message,/Client ID/);
+ assert.match(events.at(-1).message,/no está disponible/);
  location.href='http://localhost:3000/';
  await load().start(list,client,report);
- assert.match(events.at(-1).message,/127\.0\.0\.1/);
+ assert.match(events.at(-1).message,/no está disponible/);
  assert.equal(data.size,0);
 }
 console.log('Spotify · pruebas con respuestas simuladas de PKCE, permisos, búsqueda y exportación privada correctas.');

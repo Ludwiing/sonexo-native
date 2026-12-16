@@ -20,7 +20,7 @@ function setup(spotifyId=id) {
   constructor(options){this.options=options;this.handlers={};settings.player=this;}
   addListener(name,cb){this.handlers[name]=cb;}
   send(name,data){this.handlers[name](data);}
-  async connect(){this.options.getOAuthToken(v=>{settings.auth=v});this.send('ready',{device_id:'web-device'});return true;}
+  async connect(){if(settings.denied){this.send("account_error",{});return false}this.options.getOAuthToken(v=>{settings.auth=v});this.send('ready',{device_id:'web-device'});return true;}
   async activateElement(){events.push('activate');}
   async pause(){state(2000,true);}
   async resume(){state(2000,false);}
@@ -141,7 +141,7 @@ test('Spotify distingue el acceso personal, Premium y la espera de cuota, sin in
  const f=setup();await f.begin();
  const app=f.load();t.after(()=>app.disconnect());await app.resume();
  f.settings.response=()=>new Response('the user may not be registered',{status:403});
- await assert.rejects(app.play(song),/User Management/);
+ await assert.rejects(app.play(song),/esta cuenta a Sonexo/);
  f.settings.response=()=>new Response('PREMIUM_REQUIRED',{status:403});
  await assert.rejects(app.play(song),/Premium/);
  f.settings.response=()=>new Response(null,{status:429,headers:{'Retry-After':'32'}});
@@ -281,30 +281,51 @@ test('Spotify aplica el fundido relativo al volumen de la sesión y lo restablec
  assert.equal(volume,.8);
  assert.deepEqual(values,[.2,.1,.4,.2,.8]);
 });
-test('Un Client ID propio funciona sin credenciales de servidor y se limita a la sesión de esa pestaña',async t=>{
- const f=setup(''),initial=f.load();
- assert.equal(initial.canConfigure,true);
+test('Only the deployment can select the Spotify client, even for older tabs',async t=>{
+ const legacy='sonexo.playback.client';
+ const f=setup('');
+ f.cache.set(legacy,JSON.stringify(id));
+ f.location.search='?advanced&client_id='+id;
+ const initial=f.load();
+ assert.equal(initial.useClient,undefined);
  assert.equal(initial.allowPreviewFallback,false);
- assert.equal(initial.redirect(),'https://sonexo.example/');
- assert.equal(initial.useClient('unvalor'),false);
- assert.equal(initial.useClient(id),true);
- const song={a:'r',t:'Canción'};
- await initial.connect(song);
- const q=f.settings.login.searchParams;
+ assert.equal(f.cache.has(legacy),false);
+ await assert.rejects(initial.connect(),/no está disponible/);
+ assert.equal(f.settings.login,undefined);
+ const live=setup();
+ live.cache.set(legacy,JSON.stringify('d'.repeat(32)));
+ const selection={a:'r',t:'Canción'};
+ await live.load().connect(selection);
+ const q=live.settings.login.searchParams;
  assert.equal(q.get('client_id'),id);
- assert(!f.settings.login.href.includes('Canción'));
- f.location.search='?state='+q.get('state')+'&code=test';
- const app=f.load();t.after(()=>app.disconnect());
+ assert.equal(q.get('redirect_uri'),'https://sonexo.example/');
+ assert(!q.has('client_secret'));
+ assert(!decodeURIComponent(live.settings.login.href).includes('Canción'));
+ live.location.search='?state='+q.get('state')+'&code=test';
+ const app=live.load();t.after(()=>app.disconnect());
  assert(await app.resume());
- assert.deepEqual(app.takeSelection(),song);
+ assert.deepEqual(app.takeSelection(),selection);
  assert.equal(app.takeSelection(),null);
- assert.equal(app.useClient('f'.repeat(32)),false);
  app.disconnect();
- assert.equal(f.cache.size,0);
- await assert.rejects(f.load().connect(),/Client ID/);
- const deployed=setup().load();
- assert.equal(deployed.canConfigure,false);
- assert(!deployed.useClient('f'.repeat(32)));
+ assert.equal(live.cache.size,0);
+});
+test('Rejected authorization retains the selection without creating a playback session',async()=>{
+ for(const mode of ['token','device','cancel']){
+  const f=setup();
+  const selection={link:trackId};
+  await f.load().connect(selection);
+  const state=f.settings.login.searchParams.get('state');
+  f.location.search='?state='+state+(mode==='cancel'?'&error=access_denied':'&code=test');
+  if(mode==='token')f.settings.response=()=>new Response(null,{status:403});
+  if(mode==='device')f.settings.denied=true;
+  const app=f.load();
+  await assert.rejects(app.resume(),/Premium|autorizado|canceló/);
+  assert.equal(app.connected,false);
+  assert.deepEqual(app.takeSelection(),selection);
+  assert.equal(f.location.search,'');
+  assert.equal(f.cache.size,0);
+  assert(!f.events.includes('playing'));
+ }
 });
 test('Spotify reconoce el invitado en los créditos y reintenta el dispositivo en preparación una vez',async t=>{
  const f=setup();await f.begin();
