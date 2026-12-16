@@ -40,7 +40,7 @@ const youtubePlayback=(()=>{
  // El selector y el inicio automático comparten el orden, incluso cuando
  // se combinan resultados de búsqueda con referencias del catálogo local.
  function ranked(v){
-  const saved=manual.get(key(v)),row=cached(v),song=videoIdentity(v.artist,v.title);
+  const saved=manual.get(key(v))||(valid(v.playlistVideo)?v.playlistVideo:null),row=cached(v),song=videoIdentity(v.artist,v.title);
   const ids=new Set((row?.ids||[]).filter(valid));
   function describe(id){
    const info=row?.details.get(id),fallback=catalogVideoInfo.get(id);
@@ -57,7 +57,7 @@ const youtubePlayback=(()=>{
  // Una elección guardada sigue teniendo prioridad. Cuando el servicio está
  // configurado, consultar el orden actual incluso para temas del catálogo.
  function needsSearch(v){
-  if(cached(v)||manual.has(key(v)))return false;
+  if(cached(v)||manual.has(key(v))||valid(v.playlistVideo))return false;
   return (typeof services!=='undefined'&&services.youtubeSearch)||!catalog(v).length;
  }
  function failedIds(v){

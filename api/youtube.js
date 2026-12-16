@@ -324,15 +324,7 @@ function videoMatches(title,channelTitle,song) {
 async function publicVideos(terms,deadline){
   const response=await request('https://www.youtube.com/results?'+new URLSearchParams({search_query:terms}),
     {Accept:'text/html'},deadline,2500);
-  const decoder=new TextDecoder();
-  let html='',bytes=0;
-  for await(const chunk of response.body){
-    if((bytes+=chunk.length)>4*1024*1024)return [];
-    html+=decoder.decode(chunk,{stream:true});
-  }
-  const match=/var\s+ytInitialData\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/i.exec(html+decoder.decode());
-  if(!match)return [];
-  const {contents}=JSON.parse(match[1]);
+  const {contents}=await initialData(response)||{};
   const main=contents?.twoColumnSearchResultsRenderer?.primaryContents??contents?.singleColumnSearchResultsRenderer;
   const text=field=>label(field?.simpleText??field?.runs?.map(part=>part.text).join(''));
   const results=new Map();
@@ -448,6 +440,8 @@ export default async function handler(req,res) {
   } else if (req.headers?.['sec-fetch-site']==='cross-site') return send(403);
   let input;
   try {
+    const params=new URL(req.url,"http://localhost").searchParams;
+    if(params.has("playlist"))return playlistResponse(params,res);
     // El adaptador de Node suministra req.url. Algunos adaptadores de
     // funciones separan la consulta de la ruta en req.query.
     if(req.query&&!req.url?.includes('?')) {
@@ -456,6 +450,7 @@ export default async function handler(req,res) {
         if(typeof value!=='string')return send(400);
         params.set(k,value);
       }
+      if(params.has('playlist'))return playlistResponse(params,res);
       input=query('/api/youtube?'+params);
     } else input=query(req.url);
   } catch {}
@@ -521,4 +516,78 @@ export default async function handler(req,res) {
     if(!candidates.length&&details&&publicOnly)append(await fromWikipedia(song,deadline+1400));
   }
   return respond(candidates);
+}
+
+async function initialData(response){
+  const decoder=new TextDecoder();
+  let html='',bytes=0;
+  for await(const chunk of response.body){
+    if((bytes+=chunk.length)>4*1024*1024)return null;
+    html+=decoder.decode(chunk,{stream:true});
+  }
+  const match=/var\s+ytInitialData\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/i.exec(html+decoder.decode());
+  if(!match)return null;
+  return JSON.parse(match[1]);
+}
+
+// Leer sólo la lista compartida, nunca el historial ni las credenciales del visitante.
+const playlistRequests=[];
+async function readPlaylist(id){
+  const deadline=Date.now()+8500;
+  const key=process.env.SONEXO_YOUTUBE_API_KEY?.trim();
+  const videos=new Map();
+  function add(id,title,channel){
+    title=label(title);channel=label(channel).slice(0,160);
+    if(typeof id==='string'&&videoId.test(id)&&title&&channel&&!videos.has(id)&&
+       !/^\[?(private|deleted) video\]?$/i.test(title))videos.set(id,{id,title,channel});
+  }
+  if(key){
+    let pageToken='';
+    try{
+      for(let page=0;page<2;page++){
+        const params=new URLSearchParams({part:'snippet',playlistId:id,maxResults:'50',
+          fields:'nextPageToken,items(snippet(title,videoOwnerChannelTitle,resourceId/videoId))'});
+        if(pageToken)params.set('pageToken',pageToken);
+        const data=await json('https://www.googleapis.com/youtube/v3/playlistItems?'+params,
+          {'X-Goog-Api-Key':key},deadline,3500);
+        for(const {snippet:s} of data.items||[])add(s?.resourceId?.videoId,s?.title,s?.videoOwnerChannelTitle);
+        pageToken=data.nextPageToken;
+        if(!pageToken)break;
+      }
+      return {videos:[...videos.values()],partial:!!pageToken};
+    }catch(error){
+      if(videos.size)return {videos:[...videos.values()],partial:true};
+      if(error.status===404)return {videos:[]};
+    }
+  }
+  const response=await request('https://www.youtube.com/playlist?hl=en&list='+id,{Accept:'text/html'},deadline,4500);
+  const data=await initialData(response);
+  const tabs=data?.contents?.twoColumnBrowseResultsRenderer?.tabs||[];
+  const sections=(tabs.find(t=>t.tabRenderer?.selected)||tabs[0])?.tabRenderer?.content?.sectionListRenderer?.contents||[];
+  const text=field=>field?.simpleText??field?.runs?.map(r=>r.text).join('');
+  let partial=false;
+  for(const section of sections)for(const part of section.itemSectionRenderer?.contents||[]){
+    for(const row of part.playlistVideoListRenderer?.contents||[]){
+      const v=row.playlistVideoRenderer;
+      if(row.continuationItemRenderer||videos.size>=100){partial=true;break}
+      if(v&&v.isPlayable!==false)add(v.videoId,text(v.title),text(v.shortBylineText));
+    }
+  }
+  return {videos:[...videos.values()],partial};
+}
+async function playlistResponse(params,res){
+  function finish(status,data={}){
+    res.statusCode=status;
+    res.end(JSON.stringify(data));
+  }
+  const id=params.get('playlist');
+  if(params.size!==1||!/^[\w-]{10,100}$/.test(id))return finish(400);
+  const now=Date.now();
+  while(playlistRequests.length&&playlistRequests[0]<now-60000)playlistRequests.shift();
+  if(playlistRequests.length>=30)return finish(429);
+  playlistRequests.push(now);
+  try{
+    const data=await readPlaylist(id);
+    return finish(data.videos.length?200:404,data);
+  }catch{return finish(503)}
 }

@@ -79,7 +79,7 @@ function orbitRadii(rows){
 // puesto personal. En la vista general se priorizan los más fuertes.
 const minOrbitAffinity=3.2;
 function orbitBonds(rows,focus=-1){
- const saved=rows.map((row,i)=>row.liked||row.bookmark?i:-1).filter(i=>i>=0);
+ const saved=rows.map((row,i)=>row.imported||row.liked||row.bookmark?i:-1).filter(i=>i>=0);
  const candidates=[];
  function compare(i,j){
   const score=linkedScore(rows[i].v,rows[j].v);

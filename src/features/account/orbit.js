@@ -9,14 +9,17 @@ const myOrbit=(()=>{
  const discover=$('orbitDiscover');
  const active=()=>!root.hidden;
  const playingTrack=()=>currentSample||(!graph?.atlas&&cur);
- const title=()=>tr('Mi Órbita','My Orbit');
+ let playlist=null,playlistNumber=0;
+ const title=()=>playlist?'YouTube':tr('Mi Órbita','My Orbit');
+ const sunTitle=()=>playlist?'Playlist':tr('Tú','You');
+ const sunLabel=()=>playlist?tr('Centrar playlist','Center playlist'):tr('Tu sol · Centrar','Your sun · Center');
  const entry=v=>v?.t&&orbitEntry(profileSession.orbit,keyOf(v),galaxies.encodeTrack(v));
  const liked=v=>!!entry(v)?.liked;
  const label=v=>liked(v)?tr('Quitar Me gusta','Unlike'):tr('Me gusta','Like');
- const counts=(plays,searches)=>plays+(plays===1?tr(' escucha',' play'):tr(' escuchas',' plays'))+
+ const counts=(plays,searches)=>playlist?tr('De la playlist','From playlist'):plays+(plays===1?tr(' escucha',' play'):tr(' escuchas',' plays'))+
   ' · '+searches+(searches===1?tr(' búsqueda',' search'):tr(' búsquedas',' searches'));
  const button=(id,glyph,name,text='')=>'<button id="'+id+'" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+ic(glyph)+text+'</button>';
- const modeLabel=path=>path?tr('Ruta de afinidad','Affinity path'):tr('Por afinidad','By affinity');
+ const modeLabel=path=>path?tr('Ruta de afinidad','Affinity path'):playlist?tr('En orden','In order'):tr('Por afinidad','By affinity');
  const pendingKey='sonexo.orbit.intent';
  function record(v,kind,like){
   if(!profileSession.name||!v?.t)return false;
@@ -229,15 +232,15 @@ const myOrbit=(()=>{
   for(const [id,mode] of [['orbitPlay','rank'],['orbitShuffle','path']]){
    const el=$(id);
    if(!el)continue;
-   const on=queueId==='orbit:'+mode;
+   const on=queueId===queueName(mode);
    const icon=on&&isRunning()?'pause':mode==='rank'?'play':'affinityPath';
    el.setAttribute('aria-pressed',String(on&&isRunning()));
    const path=mode==='path';
-   const name=path?modeLabel(true):tr('Reproducir por afinidad','Play by affinity');
+   const name=path||playlist?modeLabel(path):tr('Reproducir por afinidad','Play by affinity');
    const action=icon==='pause'?tr('Pausar','Pause')+' · '+modeLabel(path):name;
    el.setAttribute('aria-label',action);
    el.title=action+' · '+(path?tr('Empieza al azar y sigue con canciones afines a la anterior','Start at random and follow connections between songs'):
-    tr('Empieza al azar y da prioridad a tus favoritas','Start at random and prioritize your favorites'));
+    playlist?tr('Reproducir en orden','Play in playlist order'):tr('Empieza al azar y da prioridad a tus favoritas','Start at random and prioritize your favorites'));
    if(el.dataset.icon!==icon){el.dataset.icon=icon;el.firstElementChild.outerHTML=ic(icon)}
   }
  }
@@ -248,7 +251,7 @@ const myOrbit=(()=>{
   if(!v?.t)return;
   // Capturar la cámara antes de que go cierre la órbita. El regreso
   // muestra el mapa sin volver a abrir la ficha que inició la visita.
-  if(active())originView=snapshot();
+  if(active())originView={...snapshot(),playlist};
   const canReturn=!!originView||orbitRanking(profileSession.orbit,saved).some(row=>keyOf(row.v)===keyOf(v));
   go(v,true,start,false,null,true);
   back.hidden=!canReturn;
@@ -259,8 +262,14 @@ const myOrbit=(()=>{
   if(back.hidden)return open();
   open(originView?.kind||'songs',originView);
  };
- function open(preferred,view){
+ function importPlaylist(songs){
+  if(active())close();
+  open('songs',null,{songs,id:++playlistNumber});
+ }
+ const queueName=mode=>'orbit:'+mode+(playlist?':yt'+playlist.id:'');
+ function open(preferred,view,source=null){
   if(active())return dismiss();
+  playlist=source||view?.playlist||null;
   originView=null;
   back.hidden=true;
   kind=orbitTabs.includes(preferred)?preferred:orbitTabs.find(id=>$(id).getAttribute('aria-pressed')==='true')||'songs';
@@ -285,6 +294,7 @@ const myOrbit=(()=>{
  }
  function close(){
   if(!active())return;
+  playlist=null;
   finishGesture();
   observer.disconnect();clearTimeout(windowTimer);cancelAnimationFrame(frame);frame=0;pointers.clear();hovered=null;
   root.hidden=true;root.replaceChildren();app.classList.remove('orbitMode','orbitSideControls');
@@ -298,9 +308,9 @@ const myOrbit=(()=>{
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
  }
  function play(path){
-  const id=path?'orbit:path':'orbit:rank';
+  const id=queueName(path?'path':'rank');
   if(queueId===id&&currentSample)return toggleAudio();
-  const songs=orbitQueue(ranked,path,lastOpener);
+  const songs=playlist&&!path?playlist.songs.slice():orbitQueue(ranked,path,lastOpener);
   if(songs.length)lastOpener=keyOf(songs[0]);
   playQueue(songs,id);
  }
@@ -318,8 +328,9 @@ const myOrbit=(()=>{
   clearSystem();
   const focus=root.contains(document.activeElement)?document.activeElement.id:'';
   hovered=null;
-  ranked=orbitRanking(profileSession.orbit,saved);
-  groups=orbitGroups(kind,ranked,saved);
+  ranked=playlist?playlist.songs.map(v=>({v,key:keyOf(v),score:3,plays:0,searches:0,liked:liked(v),imported:true})):
+   orbitRanking(profileSession.orbit,saved);
+  groups=orbitGroups(kind,ranked,playlist?[]:saved);
   links=null;
   const total=groups.length;
   radii=kind==='songs'?orbitRadii(groups):[];
@@ -336,7 +347,7 @@ const myOrbit=(()=>{
     button('orbitStory','share',tr('Compartir Mi Órbita en redes','Share My Orbit on social media')):'')+
    button('orbitClose','x',tr('Volver al mapa','Back to map'))+'</div>'+
    '<div id="orbitSky"><div id="orbitWorld"><svg id="orbitWires" aria-hidden="true"></svg>'+
-   '<button id="orbitSun" aria-label="'+tr('Tu sol · Centrar','Your sun · Center')+'"><span></span><b>'+tr('Tú','You')+'</b></button>'+
+   '<button id="orbitSun" aria-label="'+sunLabel()+'"><span></span><b>'+sunTitle()+'</b></button>'+
    '<div id="orbitPlanets" data-depth="1"></div></div></div>'+
    (total?'':
     '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta y tus canciones más escuchadas.','Sign in to build your orbit from your likes and most played songs.'))+
@@ -493,8 +504,8 @@ const myOrbit=(()=>{
   $('orbitSky').classList.remove('systemScroll','shortSystem');
   $('orbitWorld').style.removeProperty('--system-height');
   sun.style.removeProperty('transform');
-  sun.lastElementChild.textContent=tr('Tú','You');
-  sun.setAttribute('aria-label',tr('Tu sol · Centrar','Your sun · Center'));
+  sun.lastElementChild.textContent=sunTitle();
+  sun.setAttribute('aria-label',sunLabel());
   sun.onclick=reset;
   measure();
   ($('orbitPlanets').mounted.get(index)||sun).focus({preventScroll:true});
@@ -618,6 +629,7 @@ const myOrbit=(()=>{
   const dead=()=>!active()||links!==snapshot;
   expandOrbitCatalog(groups,snapshot.systems,dead).then(changed=>{
    if(!changed||dead())return;
+   if(playlist)bonds=orbitBonds(groups);
    links=songLinks(indices,snapshot.systems);
    // Si la órbita aún no tenía otra canción, incorporar las sugerencias
    // recién recibidas sin sustituir una pista que ya se anunció.
@@ -1376,5 +1388,5 @@ const myOrbit=(()=>{
   else return;
   activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,close,exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
+ return {open,close,importPlaylist,get imported(){return !!playlist},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

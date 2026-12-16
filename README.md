@@ -26,6 +26,8 @@ Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6
 
 | Si quieres saber… | Empieza aquí |
 | --- | --- |
+| Cómo convertir una lista de YouTube en una galaxia | [Importar una playlist](#importar-una-playlist-de-youtube) · [Guía técnica](docs/README.md#de-la-playlist-a-la-galaxia) |
+| Cómo usar otra pantalla | [Sonexo en TV](#sonexo-en-tv) |
 | Cómo cambiar el idioma, navegar y escuchar | [Idioma y navegación](#idioma-y-navegación) · [Cómo explorar](#cómo-explorar) |
 | Cuándo se actualiza la lista y qué falta en el catálogo | [Fuentes y cobertura](#de-dónde-salen-los-datos) · [Privacidad](#almacenamiento-y-privacidad) |
 | De dónde sale un 86 % de afinidad | [Fórmula y pesos](#cómo-se-calcula-la-afinidad) · [Ejemplo reproducible](#ejemplo-reproducible-con-dos-canciones) |
@@ -120,6 +122,31 @@ Para conservar una copia en el iPhone, pulsa **Guardar en Fotos** y elige **Guar
 Elige **Instagram**, **WhatsApp**, **X**, **Facebook** o **TikTok** y confirma la aplicación en el menú del dispositivo. Si la aplicación no aparece o el navegador no permite compartir archivos, usa **Descargar** y carga el archivo desde la aplicación si admite su formato. Tú confirmas la publicación.
 
 En la vista previa de la galaxia, solo **Enlace** crea una URL pública para pegar en una publicación o historia. **Mi Órbita** se comparte como imagen o video, sin generar un enlace público a tu colección.
+
+### Importar una playlist de YouTube
+
+1. En YouTube o YouTube Music, copia el enlace de una playlist pública o no listada. También sirve el enlace de un video dentro de la lista si incluye `list=`.
+2. Abre **Buscar** en [Sonexo](https://sonexo.app/), pega la dirección completa y pulsa **Importar playlist de YouTube** o **Enter**.
+3. El sol **Playlist** identifica la lista. Cada planeta corresponde a una grabación y las lunas son recomendaciones externas. Acércate para explorar un planeta o aléjate para recorrer las conexiones de varios.
+4. Abre **Ver lista** para revisar los resultados. **En orden** respeta la primera aparición de cada canción. **Ruta de afinidad** reordena las canciones de la lista. **Affinity Loop** también puede seguir las recomendaciones de la galaxia.
+
+Por ejemplo, si una lista incluye dos videos de la misma grabación y otra canción, verás dos planetas cuando el motor reconozca la coincidencia. Las lunas quedan fuera de la cola **En orden**. Al reproducir con YouTube, un enlace elegido manualmente tiene prioridad sobre el video importado.
+
+La vista es temporal. Puedes entrar a una canción con **Explorar** y regresar a la galaxia durante la sesión. Si cierras la vista o recargas, vuelve a pegar el enlace. La importación por sí sola no marca favoritos ni crea una lista en tu cuenta. Para crear una lista en YouTube, consulta [Enviar a YouTube](#enviar-a-youtube).
+
+Sonexo procesa hasta 100 videos por importación. **Lista parcial** indica que quedan páginas o se interrumpió la lectura. Las listas privadas, los videos ocultos o eliminados y las entradas sin datos suficientes pueden quedar fuera. Los títulos ambiguos pueden producir errores de identificación. YouTube decide si cada video admite reproducción integrada.
+
+### Sonexo en TV
+
+Abre [sonexo.app/tv](https://sonexo.app/tv) en el navegador del televisor. Con ambos equipos en la misma red Wi-Fi, abre **Sonexo en TV** en el dispositivo de control, introduce los diez dígitos y pulsa **Vincular TV**.
+
+| Qué quieres mostrar | Cómo hacerlo |
+|---|---|
+| Mapa de una canción o álbum y progreso | La TV reconstruye el mapa en formato de escritorio. Si falla el enlace directo, el modo de compatibilidad transmite actualizaciones cifradas cada pocos segundos. |
+| Mi Órbita, una playlist importada o todos los controles | Con conexión directa y un navegador compatible, pulsa **Mostrar la pestaña completa** y elige la pestaña de Sonexo. El audio es opcional y debes habilitarlo también en la TV. |
+| La pantalla sin usar navegador en la TV | Usa la duplicación del sistema con un receptor compatible. La vinculación por código requiere abrir la página de TV. |
+
+Al compartir la pestaña se ve todo su contenido. Pulsa **Volver al mapa de TV** para dejar de capturar o **Desconectar TV** para terminar la sesión. [Detalles de conexión y diagnóstico](docs/README.md#segunda-pantalla).
 
 ### Mi Órbita
 
@@ -585,7 +612,7 @@ Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. 
 | `SONEXO_MUSICKIT_ORIGINS` | Opcional. Orígenes HTTPS separados por comas y sin barra final. Por defecto admite `https://www.sonexo.app`, `https://sonexo.app` y `https://sonexo-music.vercel.app`. Fuera de Vercel añade `http://127.0.0.1` con el puerto del servidor. |
 | `SONEXO_MUSICKIT_WEB_TOKEN` | Alternativa pública a la firma en servidor. Usa un token de desarrollador firmado para los orígenes permitidos y renuévalo antes de que caduque. |
 | `SONEXO_YOUTUBE_CLIENT_ID` | Identificador público del cliente OAuth web de Google para [guardar playlists privadas](#enviar-a-youtube). Se configura antes de compilar. |
-| `SONEXO_YOUTUBE_API_KEY` | Clave del servidor para buscar directamente en YouTube. Opcional. Se lee al ejecutar la función. |
+| `SONEXO_YOUTUBE_API_KEY` | Clave del servidor para buscar videos y leer playlists con YouTube Data API. Opcional. Se lee al ejecutar la función. |
 
 Cuando están presentes el Team ID, el Key ID y la clave privada, la firma en servidor tiene prioridad sobre el token fijo. [`/api/musickit`](api/musickit.js) firma un JWT ES256 por 24 horas y lo renueva al recibir una solicitud si queda menos de una hora. El [cliente](src/services/musickit.js) vuelve a pedirlo cuando quedan cinco minutos o menos. En un alojamiento puramente estático se necesita el token fijo para MusicKit.
 
@@ -646,6 +673,8 @@ La [exportación](src/services/youtube-export.js) usa [Google Identity Services]
 | [`/api/preview`](api/preview.js) | GET o HEAD con `artist` y `title`. Opcionales `album`, `appleId`, `country` y `play=1`. | Metadatos de la muestra o una redirección 307 a la URL de Apple. Una consulta inválida devuelve 400, una muestra ausente 404 y un error del catálogo 502. |
 | [`/api/musickit`](api/musickit.js) | GET desde la app | Token de desarrollador firmado y fecha de vencimiento. Si la firma no está disponible devuelve 503. La clave de firma se queda en el servidor. |
 | [`/api/profile`](api/profile.js) | POST JSON del mismo origen | Registro, sesión y preferencias privadas por usuario. Las escrituras comprueban la revisión para evitar sobrescribir cambios de otro dispositivo. |
+| [`/api/youtube?playlist=ID`](api/youtube.js) | GET con un único identificador. Devuelve `videos` y `partial`. [Estados y límites](docs/README.md#de-la-playlist-a-la-galaxia). |
+| [`/api/galaxy?tv=1`](server/tv-signal.js) | Señalización cifrada y último mapa cifrado para el modo de compatibilidad. |
 | [`/api/youtube`](api/youtube.js) | GET con `artist`, `title` y, opcionalmente, `artistId` (artista de Apple Music), `mbid`, `details=1` y `exclude` (hasta cinco IDs separados por coma) | Devuelve el ID preferido, si existe, y alternativas. Con `details=1` añade hasta cinco candidatos con título y canal cuando están disponibles. Valida la entrada, rechaza consultas marcadas como externas al sitio y comparte solicitudes idénticas en curso. |
 
 Con el servidor iniciado, consulta `curl -i http://127.0.0.1:3000/api/chart` y `curl -i http://127.0.0.1:3000/api/artists`. Comprueba la fecha de corte de cada lista y si la semanal procede del archivo.
@@ -674,6 +703,7 @@ Desde la raíz, `npm test` ejecuta las pruebas con el módulo nativo de Node. Pa
 ```sh
 node --test tests/music.test.mjs tests/harmony.test.mjs tests/leader-affinity.test.mjs
 node --test tests/gestures.test.mjs tests/song-zoom.test.mjs tests/3d.test.mjs
+node --test tests/playlist-import.test.mjs tests/orbit*.test.mjs tests/tv-*.test.mjs
 node --test tests/locale.test.mjs tests/music-terms.test.mjs tests/playlist-affinity.test.mjs tests/youtube-export.test.mjs
 node --test tests/header.test.mjs tests/artists.test.mjs tests/musical-network.test.mjs tests/network-search.test.mjs tests/affinity-presets.test.mjs
 npm run build

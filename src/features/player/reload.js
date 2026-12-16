@@ -9,7 +9,7 @@ const playbackReload=(()=>{
   // La vista personal puede estar abierta incluso sin una pista cargada.
   try{
    sessionStorage.removeItem(orbitKey);
-   if(!authorizing()&&typeof myOrbit!=='undefined'&&myOrbit.active){
+   if(!authorizing()&&typeof myOrbit!=='undefined'&&myOrbit.active&&!myOrbit.imported){
     sessionStorage.setItem(orbitKey,JSON.stringify({path:path(),profile:profile(),view:myOrbit.snapshot()}));
    }
   }catch{}

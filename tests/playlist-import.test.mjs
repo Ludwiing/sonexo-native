@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import youtube from '../api/youtube.js';
+
+const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+const id='PL1234567890';
+async function call(query){
+ const res={setHeader(){},end(body){this.data=JSON.parse(body)}};
+ await youtube({method:'GET',url:'/api/youtube?'+query},res);
+ return res;
+}
+test('YouTube pagination, video order and omissions',async t=>{
+ const old=process.env.SONEXO_YOUTUBE_API_KEY;
+ t.after(()=>{if(old===undefined)delete process.env.SONEXO_YOUTUBE_API_KEY;else process.env.SONEXO_YOUTUBE_API_KEY=old});
+ process.env.SONEXO_YOUTUBE_API_KEY='fixture';
+ const video=n=>({snippet:{title:'Track '+n,videoOwnerChannelTitle:'Artist',resourceId:{videoId:String(n).padStart(11,'0')}}});
+ const mock=t.mock.method(globalThis,'fetch',async url=>{
+  const params=new URL(url).searchParams;
+  assert.equal(params.get('playlistId'),id);
+  const second=params.get('pageToken')==='next';
+  return Response.json({items:second?[video(1),video(2)]:[video(1),{}],nextPageToken:'next'});
+ });
+ assert.equal((await call('playlist=bad')).statusCode,400);
+ assert.equal((await call('playlist='+id+'&artist=a')).statusCode,400);
+ assert.equal(mock.mock.callCount(),0);
+ const result=await call('playlist='+id);
+ assert.equal(result.statusCode,200);
+ assert.equal(result.data.partial,true);
+ assert.deepEqual(result.data.videos.map(v=>v.title),['Track 1','Track 2']);
+ assert.equal(mock.mock.callCount(),2);
+ delete process.env.SONEXO_YOUTUBE_API_KEY;
+ const row={playlistVideoRenderer:{videoId:'abcdefghijk',title:{simpleText:'One'},shortBylineText:{runs:[{text:'Artist'}]}}};
+ const contents=[{playlistVideoListRenderer:{contents:[row,{continuationItemRenderer:{}}]}}];
+ const sectionListRenderer={contents:[{itemSectionRenderer:{contents}}]};
+ const tabs=[{tabRenderer:{content:{sectionListRenderer}}}];
+ const page={contents:{twoColumnBrowseResultsRenderer:{tabs}}};
+ mock.mock.mockImplementation(async()=>new Response('<script>var ytInitialData = '+JSON.stringify(page)+';</script>'));
+ const fallback=await call('playlist='+id);
+ assert.equal(fallback.data.videos[0].title,'One');
+ assert.equal(fallback.data.partial,true);
+});
+
+test('Playlist songs are distinct planets and recommendations exclude all centers',()=>{
+ const search=read('src/features/search/search.js');
+ const engine=read('build.mjs').split('export const engineFiles = [')[1].split('];')[0];
+ const source=[read('src/core/orbit.js').replace('export function','function'),
+  ...Array.from(engine.matchAll(/'([^']+)'/g),m=>read('src/'+m[1])),
+  read('src/features/search/local.js'),search.slice(search.indexOf('function youtubePlaylistId'),search.indexOf('function playlistPrompt')),
+  '({youtubePlaylistId,playlistTracks,orbitGroups,orbitSongSystems,keyOf,orbitBonds})'].join('\n');
+ const api=runInNewContext(source,{URL,SEED:JSON.parse(read('src/data/catalog.json')),matchMedia:()=>({matches:false})});
+ for(const host of ['www.youtube.com','music.youtube.com','youtu.be']){
+  assert.equal(api.youtubePlaylistId('https://'+host+'/watch?v=abc&list='+id+'&si=secret'),id);
+ }
+ assert.equal(api.youtubePlaylistId('https://youtube.com.example.org/?list='+id),'');
+ const songs=api.playlistTracks(['Let It Happen','Let It Happen (Official Audio)','The Less I Know The Better','New Artist - New Song'].map((title,i)=>({title,channel:'Tame Impala - Topic',id:'0000000000'+i})));
+ assert.equal(songs.length,3);
+ assert.equal(songs[0].playlistVideo,'00000000000');
+ assert.equal(songs[2].artist,'New Artist');
+ const groups=api.orbitGroups('songs',songs.map(v=>({key:api.keyOf(v),v,imported:true,score:3})));
+ assert.ok(api.orbitBonds(groups).length);
+ const systems=api.orbitSongSystems(groups);
+ assert.ok(systems.get(0).near.length);
+ for(const {near,outer} of systems.values())for(const moon of [...near,...outer])assert.ok(!groups.some(g=>g.key===moon.key));
+});
+
+test('Import sends only the playlist ID and ignores stale results',async()=>{
+ const search=read('src/features/search/search.js');
+ const control={},opened=[],requests=[];
+ let resolve;
+ const context={
+  job:1,$:()=>control,tr:es=>es,display(){},notify(){},
+  playlistTracks:videos=>videos,
+  myOrbit:{importPlaylist:songs=>opened.push(songs)},
+  jsonGet:url=>{requests.push(url);return new Promise(done=>{resolve=done})}
+ };
+ const prompt=runInNewContext(search.slice(search.indexOf('function playlistPrompt'),search.indexOf('function search(force'))+';playlistPrompt',context);
+ prompt(id,1);
+ const first=control.onclick();
+ context.job++;
+ resolve({videos:['stale']});
+ await first;
+ assert.deepEqual(opened,[]);
+ prompt(id,2);
+ const next=control.onclick();
+ resolve({videos:['active']});
+ await next;
+ assert.deepEqual(opened,[['active']]);
+ assert.ok(requests.every(url=>url==='/api/youtube?playlist='+id));
+});

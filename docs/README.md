@@ -2,11 +2,13 @@
 
 # Sonexo por dentro
 
-¿Por qué una canción con un 90 % de afinidad puede quedarse sin estrella? ¿Qué conserva un enlace compartido? ¿Qué pasa si dos dispositivos guardan listas a la vez? Este manual sigue las acciones de la interfaz hasta las funciones que deciden el resultado. Los enlaces de código corresponden a [98f81b7](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). Para comparar con cambios posteriores, abre la misma ruta en [main](https://github.com/sr3m/sonexo).
+¿Por qué una canción con un 90 % de afinidad puede quedarse sin estrella? ¿Qué conserva un enlace compartido? ¿Qué pasa si dos dispositivos guardan listas a la vez? Este manual sigue las acciones de la interfaz hasta las funciones que deciden el resultado. Los enlaces con números de línea conservan la referencia histórica a [98f81b7](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). Para comparar con cambios posteriores, abre la misma ruta en [main](https://github.com/sr3m/sonexo).
 
 | Quiero entender | Ruta de lectura |
 |---|---|
 | Qué puedo hacer en la app | [Recorrido](#recorrido) · [Controles y gestos](../README.md#cómo-explorar) |
+| Cómo se importa una lista y se eligen sus lunas | [De la playlist a la galaxia](#de-la-playlist-a-la-galaxia) |
+| Qué se transmite a la TV | [Segunda pantalla](#segunda-pantalla) |
 | De dónde vienen las canciones | [Arranque y búsqueda](#arranque-y-búsqueda) |
 | Por qué se parecen | [Afinidad](#afinidad) · [Armonía y letras](#armonía-y-letras) |
 | Por qué cambian las conexiones | [Mapa y cámara](#mapa-y-cámara) · [Shuffle y Loop](#shuffle-y-loop) |
@@ -48,6 +50,55 @@ flowchart TD
 En [search.js L79–109](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/search/search.js#L79-L109) se consulta iTunes o MusicBrainz. La espera normal es de 420 ms. `dead()` detecta si cambió el trabajo o se cerró la lista. Por ejemplo, si la respuesta para «Dr» llega después de «Drake», ya no debe sustituir los resultados actuales. Cancelar el temporizador por sí solo sería insuficiente para las peticiones que ya salieron.
 
 **Identidad.** [network.js L1–9](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/features/map/network.js#L1-L9) distingue la edición que reproduce el proveedor de la clave musical usada para evitar repeticiones. En los objetos de comparación `v.a` identifica el álbum y `v.t` la pista, si existe. Al investigar un duplicado, compara tanto el identificador exacto como `keyOf(v)` y las reglas de versiones. El filtro de idioma de las canciones opera independientemente del idioma de los botones.
+
+## De la playlist a la galaxia
+
+[Uso paso a paso](../README.md#importar-una-playlist-de-youtube) · [Pruebas de importación](../tests/playlist-import.test.mjs)
+
+```mermaid
+flowchart TD
+  A["Pegar enlace en Buscar"] --> B{"¿Tiene un ID de lista válido?"}
+  B -->|Sí| C["Confirmar importación"]
+  B -->|No| D["Corregir enlace o buscar música"]
+  C --> E["Consultar YouTube desde el servidor"]
+  E --> F["Identificar y deduplicar grabaciones"]
+  F --> G["Planetas en orden de aparición"]
+  G --> H["Calcular lunas y conexiones"]
+```
+
+### Entrada, privacidad y respuesta
+
+[El buscador](../src/features/search/search.js) acepta direcciones HTTP o HTTPS de YouTube, sus variantes www, móvil y Music, y youtu.be. Requiere un único parámetro `list` de 10 a 100 letras ASCII, dígitos, guiones o guiones bajos. Rechaza puertos no estándar, credenciales y dominios ajenos. Al confirmar envía únicamente el identificador a `GET /api/youtube?playlist=ID`. El servidor recibe ese ID aunque la lista sea no listada. El enlace completo y los parámetros de seguimiento quedan fuera de la solicitud. Si cambia la consulta antes de recibir los datos, se descarta la respuesta.
+
+[El servidor](../api/youtube.js) utiliza `SONEXO_YOUTUBE_API_KEY` cuando está configurada. Solicita hasta dos páginas de 50 entradas de `playlistItems`. Sin clave, o ante determinados fallos de la API, intenta leer los datos iniciales de la página pública. Este respaldo depende del formato que entregue YouTube. El servidor no ejecuta scripts de la página. Los límites son 4 MiB de HTML, 8,5 segundos de presupuesto de consulta y 30 solicitudes de listas por minuto por instancia. La respuesta lleva `Cache-Control: no-store`.
+
+| HTTP | Qué recibe la interfaz | Cómo comprobarlo |
+|---|---|---|
+| 200 | `videos` con `id`, `title` y `channel`, más `partial` | Si quedan páginas o se pierde la segunda, se conservan las entradas leídas y se avisa. |
+| 400 | Parámetros inválidos | Envía únicamente `playlist` con el ID, sin adjuntar el enlace completo. |
+| 403 / 405 | Origen rechazado o método incorrecto | Prueba desde Sonexo con GET. |
+| 404 | Ninguna entrada accesible | Comprueba si la lista se puede abrir sin iniciar sesión. |
+| 429 / 503 | Límite temporal o fallo de lectura | Espera antes de repetir y revisa la disponibilidad de la fuente. |
+
+### Identidad, reproducción y afinidad
+
+1. El servidor descarta IDs repetidos y entradas sin título o canal. El navegador reconoce títulos del tipo **Artista – Canción**, limpia etiquetas de publicación y usa el canal cuando falta un intérprete explícito. Busca coincidencias en el catálogo. Para pistas desconocidas crea una ficha de sesión con miniatura de YouTube.
+2. La clave musical de [network.js](../src/features/map/network.js) conserva la primera aparición de cada grabación. El ID del video viaja en una copia de la ficha. [El reproductor](../src/services/youtube-playback.js) respeta las selecciones manuales anteriores y después prioriza el video importado. La coincidencia por texto es aproximada.
+3. [La vista orbital](../src/features/account/orbit.js) recibe una colección temporal con pesos iguales. [El motor](../src/core/orbit.js) compara los planetas para dibujar enlaces y excluye sus grabaciones del conjunto de lunas. Reparte recomendaciones por rondas, aplica el filtro de idioma y exige al menos 3,2 puntos sobre 24. Una canción sin evidencia suficiente puede quedar sin lunas.
+4. [La ampliación del catálogo](../src/features/account/orbit-catalog.js) consulta hasta cuatro artistas por tanda con dos solicitudes simultáneas. Para enriquecer una pista importada exige coincidencia normalizada de intérprete y título. Al recibir información nueva se recalculan conexiones conservando las lunas ya visibles.
+5. Cada importación tiene una cola independiente. **En orden** copia las pistas únicas. **Ruta de afinidad** empieza al azar y favorece las vecinas pendientes más afines. **Affinity Loop** emplea el grafo de la vista. El regreso desde **Explorar** recupera la cámara y la colección en memoria. [La restauración](../src/features/player/reload.js) excluye esta vista temporal. Escuchar o marcar una pista sigue las reglas normales del perfil.
+
+## Segunda pantalla
+
+[Instrucciones para vincular](../README.md#sonexo-en-tv) · [Sesión](../src/features/map/tv-session.js) · [Transporte](../src/features/map/tv-link.js) · [Servidor](../server/tv-signal.js)
+
+El receptor abre `/tv` y muestra diez dígitos. Los dispositivos derivan las claves en el navegador. El canal `/api/galaxy?tv=1` conserva temporalmente la señalización cifrada (180 segundos) y, cuando se necesita compatibilidad, el último estado cifrado (30 segundos). La clave de descifrado permanece en los extremos.
+
+- **Mapa directo.** [tv-map.js](../src/features/map/tv-map.js) valida los datos y la cámara antes de reconstruir la escena en escritorio. Mientras está activa la vista orbital, incluidas las listas importadas, se omite la actualización del mapa.
+- **Compatibilidad.** Si no se establece el canal WebRTC directo, los equipos intercambian estados cifrados a través del servidor. El mapa se actualiza con menor frecuencia. El audio y el video de la pestaña requieren otra vía.
+- **Pestaña completa.** [tv-tab.js](../src/features/map/tv-tab.js) requiere conexión directa, soporte de captura y una acción explícita. Se debe elegir la pestaña de Sonexo. El audio es opcional. Si se cancela la captura, la vista de mapa sigue disponible.
+
+Para diagnosticar, prueba primero una canción con el mapa abierto. Si ves el progreso pero faltan controles, comprueba el modo de transmisión. Si caduca el código, genera otro desde la TV. Para reproducir las pruebas ejecuta `node --test tests/tv-*.test.mjs`.
 
 ## Afinidad
 

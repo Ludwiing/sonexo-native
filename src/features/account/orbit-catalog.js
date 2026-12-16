@@ -40,6 +40,10 @@ const expandOrbitCatalog=(()=>{
   // repetidas, álbumes ya completos o simples cambios de metadatos.
   const count=()=>albums.reduce((sum,a)=>sum+a.tracks.length,0);
   const before=count();
+  // Sólo incorporar el género si coinciden título e intérprete.
+  const imports=new Map(groups.filter(g=>g.imported&&g.v.a.origin==='youtube')
+   .map(({v})=>[clean(v.artist)+'|'+clean(v.t),v]));
+  let enriched=false;
   for(const [i,[key,{id}]] of selected.entries()){
    const rows=results[i];
    if(!rows)continue;
@@ -49,8 +53,14 @@ const expandOrbitCatalog=(()=>{
     if(r?.kind!=='song'||!r.trackName||clean(r.collectionArtistName||r.artistName)!==key)continue;
     if(id&&r.artistId&&clean(r.artistName)===key&&r.artistId!==id)continue;
     fromStore(r);
+    const v=imports.get(clean(r.artistName)+'|'+clean(r.trackName));
+    if(v&&r.primaryGenreName&&!v.a.storeGenres){
+     v.a.storeGenres=Object.assign(Object.create(null),{[clean(v.t)]:r.primaryGenreName});
+     v.a.tags=storeStyles(r.primaryGenreName);
+     enriched=true;
+    }
    }
   }
-  return count()>before;
+  return enriched||count()>before;
  };
 })();

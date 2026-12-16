@@ -22,12 +22,13 @@ function saveSearches(songs){
  save('recentSearches',recentSearches.map(pack));
 }
 function showSearchStart(){
+ const hint=tr('Pega un enlace de playlist de YouTube','Paste a YouTube playlist link');
  const songs=searchedSongs();
  if(!songs.length){
-  display(chartSearchSongs(),tr('Top 20 global de Spotify','Spotify Global Top 20')+' · '+chartDate(homeChart.date),'','','chart');
+  display(chartSearchSongs(),tr('Top 20 global de Spotify','Spotify Global Top 20')+' · '+chartDate(homeChart.date),hint,'','chart');
   return;
  }
- display(songs,tr('Búsquedas recientes','Recent searches'),'',tr('Borrar búsquedas recientes','Clear recent searches'));
+ display(songs,tr('Búsquedas recientes','Recent searches'),hint,tr('Borrar búsquedas recientes','Clear recent searches'));
  $('otherSource').onclick=()=>{saveSearches([]);query.focus();search()};
 }
 function syncInput(){
@@ -115,9 +116,66 @@ function orderByQuery(vs,term,external=[]){
  const rows=chart([...vs.filter(v=>v.a.origin!=='kworb'),...vs.filter(v=>v.a.origin==='kworb')]);
  return rows.map(v=>({v,score:searchScore(v,q,positions.get(searchKey(v)))})).sort((a,b)=>b.score-a.score).map(r=>r.v);
 }
+// El enlace completo (incluidos si, index y v) nunca sale del navegador.
+function youtubePlaylistId(value){
+ try{
+  const url=new URL(value.trim());
+  if(!/^https?:$/.test(url.protocol)||url.port||url.username||url.password||
+    !['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com','youtu.be'].includes(url.hostname))return '';
+  const ids=url.searchParams.getAll('list');
+  return ids.length===1&&/^[\w-]{10,100}$/.test(ids[0])?ids[0]:'';
+ }catch{return ''}
+}
+function playlistTracks(videos){
+ const known=new Map(),songs=new Map();
+ for(const a of albums)if(a.origin!=='youtube')for(const t of a.tracks){
+  const v=item(a,t);
+  if(!known.has(searchKey(v)))known.set(searchKey(v),v);
+ }
+ for(const {id,title,channel} of videos.slice(0,100)){
+  if(!/^[\w-]{11}$/.test(id)||!title||!channel)continue;
+  const artistName=channel.replace(/(?:\s*-\s*Topic|VEVO)$/i,'').trim()||channel;
+  const parts=title.replace(/\s*[(\[]\s*(?:(?:official|oficial|full|hd|4k|music|video|audio|lyrics?|visualizer|letra|vídeo)\s*)+[)\]]/gi,'').trim().split(/\s+[-–—]\s+/);
+  const artist=parts.length>1?parts.shift().slice(0,160):artistName;
+  const t=parts.join(' - ').trim()||title;
+  const match=known.get(clean(artist)+'|'+clean(t));
+  const v=match||item(addAlbum({id:'yt-'+id,title:t,tracks:[t],artist,tags:[],origin:'youtube',
+   complete:false,cover:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}),t);
+  const key=keyOf(v);
+  if(!songs.has(key))songs.set(key,{...v,playlistVideo:id});
+ }
+ return [...songs.values()];
+}
+function playlistPrompt(id,current){
+ const prompt=tr('Cada canción será un planeta y sus afines aparecerán como lunas. Hasta 100 videos.','Each song becomes a planet with related songs as moons. Up to 100 videos.');
+ function offer(message){
+  display([],message,'',tr('Importar playlist de YouTube','Import YouTube playlist'),'playlist');
+  $('otherSource').onclick=run;
+ }
+ async function run(){
+  if(current!==job)return;
+  display([],tr('Creando tu galaxia…','Building your galaxy…'),'','','playlist');
+  try{
+   const data=await jsonGet('/api/youtube?playlist='+id,11000);
+   if(current!==job)return;
+   const songs=playlistTracks(data.videos);
+   if(!songs.length)throw Error();
+   myOrbit.importPlaylist(songs);
+   notify(songs.length+tr(' canciones únicas',' unique songs')+(data.partial?tr(' · Lista parcial',' · Partial playlist'):''));
+  }catch(error){
+   if(current===job)offer(error.message==='HTTP 404'?
+    tr('No encontramos videos accesibles. Comprueba que la lista sea pública o no listada.','No accessible videos. Check that the playlist is public or unlisted.'):
+    tr('No se pudo leer la playlist. Inténtalo de nuevo.','Could not load this playlist. Try again.'));
+  }
+ }
+ offer(prompt);
+}
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
+ const playlist=youtubePlaylistId(query.value);
+ if(playlist)return playlistPrompt(playlist,current);
+ if(/^https?:\/\/\S+[?&]list=/i.test(query.value.trim()))return display([],tr('Pega un enlace válido de una playlist de YouTube.','Paste a valid YouTube playlist link.'),'','','playlist');
  if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
  if(!q)return showSearchStart();
  const base=searchLocal(term),parsed=musicQuery(term);
@@ -196,6 +254,7 @@ query.onkeydown=ev=>{
  if(ev.key==='Enter'){
   ev.preventDefault();
   if(results.hidden){search();return}
+  if(youtubePlaylistId(query.value)){$('otherSource')?.click();return}
   if(index>=0){choose(options[index]);return}
   const first=options[0],term=query.value.trim().slice(0,140);
   if(first?.featured){choose(first);return}
