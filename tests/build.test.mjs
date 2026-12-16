@@ -139,6 +139,14 @@ test('Los iconos de inicio tienen la resolución anunciada, fondo opaco y onda b
   }
 });
 
+test('La máscara de la corona se carga desde el CSS del mapa y pesa menos de 6 KiB',()=>{
+ const files=compile(),mask=files['assets/song-corona.webp'];
+ assert.equal(mask.toString('ascii',8,12),'WEBP');
+ assert(mask.length<6144);
+ assert.match(files['assets/sonexo.css'],/url\("\.\/song-corona\.webp"\)/);
+ assert.doesNotMatch(files['index.html'],/song-corona/);
+});
+
 test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{
  const output=compile();
  for(const file of ['nebula-soft.webp','nebula-mist.webp'])assert.equal(output['assets/'+file].toString('ascii',8,12),'WEBP');

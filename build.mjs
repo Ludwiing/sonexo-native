@@ -236,7 +236,7 @@ export function compile() {
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
-      'nebula-soft.webp', 'nebula-mist.webp',
+      'nebula-soft.webp', 'nebula-mist.webp', 'song-corona.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];

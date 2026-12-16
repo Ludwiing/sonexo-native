@@ -73,6 +73,21 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
 });
 
+test('El móvil comparte la textura solar sin otra animación y el ahorro conserva solo el brillo',()=>{
+ const f=fixture({mobile:true});
+ assert(f.app.classList.contains('solarDetail'));
+ assert(!f.app.classList.contains('drifting'));
+ assert.equal(f.canvases(),0);
+ f.reduced.matches=true;f.reduced.emit();
+ assert(!f.app.classList.contains('flowing'));
+ assert(f.app.classList.contains('solarDetail'));
+ f.connection.saveData=true;f.connection.emit();
+ assert(!f.app.classList.contains('solarDetail'));
+ f.connection.saveData=false;f.connection.emit();
+ assert(f.app.classList.contains('solarDetail'));
+ assert(!fixture({memory:2}).app.classList.contains('solarDetail'));
+});
+
 test('Los haces se alternan sin recrearse ni reiniciar su reloj en cada actualización',()=>{
  const f=fixture({mobile:true});
  const [a,b]=f.lights;

@@ -44,7 +44,7 @@ function menu(visualViewport,phone=false,orbit=false,locale='en'){
  const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c),toggle(c,v){this[c]=v}},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
   $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>locale==='es'?es:en,
-  collection:which=>calls.push('collection:'+which),
+  collection:which=>calls.push('collection:'+which),showPlaylistImport:()=>calls.push('importPlaylist'),
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
   setTimeout(fn){view.timeout=fn;return 1},clearTimeout(){view.timeout=null},
@@ -96,18 +96,20 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','saved','musicAccount','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['bookmarks','saved','musicAccount','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','mix','history','compare','shuffleAffinity','lucky','tune','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['bookmarks','mix','importPlaylist','history','compare','shuffleAffinity','lucky','tune','in','out','displayMode','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','history','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['bookmarks','importPlaylist','history','in','out','displayMode','help']);
+ view.buttons[actions().indexOf('importPlaylist')].onclick();
+ assert.deepEqual(calls.slice(-2),['close','importPlaylist']);
 });
 
 test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{

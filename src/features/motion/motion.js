@@ -165,7 +165,8 @@ const motion=(()=>{
  const tints=palettes.map(haloTint),lit=new WeakSet();
  function illuminate(lightweight){
   if(!graph||!plane.classList.contains('wide'))return;
-  if(!lit.has(graph.centerEl)){
+  // La corona de la canción ya ilumina el centro, incluso al alejarse.
+  if((!graph.root.t||graph.disc||graph.atlas)&&!lit.has(graph.centerEl)){
    addHalo(graph.centerEl,graph.root.a,tints,lightweight);
    lit.add(graph.centerEl);
   }
@@ -226,9 +227,10 @@ const motion=(()=>{
   if(offscreen()){deferred=true;return}
   deferred=false;
   const lightweight=compact()||graph?.w<681;
-  const animate=active()&&!saving();
+  const saveData=saving(),animate=active()&&!saveData;
   illuminate(lightweight);
   app.classList.toggle('flowing',active());
+  app.classList.toggle('solarDetail',!saveData&&!limited);
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
   paced=animate&&typeof requestAnimationFrame==='function';

@@ -65,6 +65,18 @@ test('Una sola muestra de la imagen externa al alejarse y ninguna descarga ni le
  assert.doesNotMatch(code,/getImageData|toDataURL|\bfetch\(/);
 });
 
+test('Al alejarse la corona sustituye al halo central sin volver a muestrear la canción',()=>{
+ const {motion,plane,graph,art,tiles,local}=setup();
+ graph.centerEl.querySelector=()=>art;
+ graph.root={a:{},t:'Obsesión'};
+ graph.records[1].v.a.i=1;
+ plane.classList.add('wide');
+ motion.refresh();
+ assert(!graph.centerEl.classList.contains('coverGlow'));
+ assert.equal(tiles.length,0);
+ assert(local.classList.contains('coverGlow'));
+});
+
 test('El género aporta su matiz, el artista conserva su portada y las pistas numeradas quedan libres',()=>{
  const {motion,art,external,local,graph,plane,tiles}=setup();
  plane.classList.add('wide');

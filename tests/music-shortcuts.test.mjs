@@ -27,6 +27,17 @@ function setup(options={}){
  return {...app,$,calls,locale,render,click,samples:env.samples};
 }
 
+test('La corona sigue solo a la canción central, aunque se explore sin audio o suene otra pista',()=>{
+ for(const currentSample of [null,track,{...track,id:'otra'}]){
+  const {render}=setup({currentSample});
+  const center=render(track);
+  assert.equal(center.match(/class="songCorona"/g)?.length,1);
+  assert.match(center,/class="songCorona" aria-hidden="true"/);
+  assert.doesNotMatch(render(track,0)+render(record),/songCorona/);
+ }
+ assert.doesNotMatch(setup({graph:{disc:true}}).render(track),/songCorona/);
+});
+
 test('Solo el origen aparece junto a Play y los tres accesos están en la barra inferior',()=>{
  const {render,locale,$,syncMusicServices}=setup({currentSample:null});
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
@@ -155,19 +166,19 @@ test('Explorar permite volver al encuadre anterior o a Canciones si la pista ya 
  let inside=true;
  const env={
   $:id=>{assert.equal(id,'orbitReturn');return back},home,
-  active:()=>inside,snapshot:()=>{assert(inside);return view},
+  active:()=>inside,snapshot:()=>{assert(inside);return view},playlist:null,
   go:(v,push,start,disc,via,reset)=>{assert(push&&reset);inside=false},
   open:(...args)=>opened.push(args),profileSession:{orbit:[]},saved:[track],
   orbitRanking:(_,saved)=>saved.map(v=>({v})),keyOf:v=>v.t
  };
  const explore=Function(...Object.keys(env),
-  code.slice(code.indexOf(" const back=$('orbitReturn')"),code.indexOf(' function open(preferred,view)'))+
+  code.slice(code.indexOf(" const back=$('orbitReturn')"),code.indexOf(' function open('))+
   '\nreturn exploreSong');
  const fromOrbit=explore(...Object.values(env));
  fromOrbit(track);
  assert.equal(back.hidden,false);
  back.onclick();
- assert.deepEqual(opened.pop(),['artists',view]);
+ assert.deepEqual(opened.pop(),['artists',{...view,playlist:null}]);
  const fromPlayer=explore(...Object.values(env));
  fromPlayer({...track,id:'otra-edición'});
  assert.equal(back.hidden,false);
