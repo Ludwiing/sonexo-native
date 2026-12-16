@@ -5,7 +5,7 @@ import {engineFiles} from '../build.mjs';
 
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const engine=Function('SEED','matchMedia','limit','innerHeight',engineFiles.map(read).join('\n')+
- '\nreturn {item,match,weights,linkedScore,branchItem,branchOptions,keyOf,expandPool,branchChoices,SEED}');
+ '\nreturn {item,match,weights,linkedScore,branchItem,branchOptions,keyOf,expandPool,branchChoices,SEED,prepareSong,songScore,allowsSong,registerLyrics,rankNeighbors,setFilter:v=>affinityLanguage=v}');
 const create=()=>engine(JSON.parse(read('data/catalog.json')),()=>({matches:true}),
  (x,a,b)=>Math.max(a,Math.min(b,x)),844);
 
@@ -56,4 +56,43 @@ test('La caché de pistas externas se reutiliza y se renueva al recibir crédito
  const album=branchItem(a,'');
  a.tracks.push('Otra');
  assert.notEqual(branchItem(a,''),album);
+});
+
+test('Las tandas de afinidad conservan letras, filtros, estrellas y explicaciones al cambiar preferencias',()=>{
+ const {SEED,item,match,weights,rankNeighbors,songScore,allowsSong,prepareSong,registerLyrics,setFilter}=create();
+ const tracks=SEED.flatMap(a=>a.tracks.slice(0,3).map(t=>item(a,t)));
+ const root=tracks[1];
+ for(const filter of ['any','es','en','same','es-en']){
+  setFilter(filter);
+  if(filter==='es'){
+   for(const song of tracks.slice(0,6))registerLyrics(song,'La luna y el sol llenan de luz mis días y mis noches de amor');
+  }
+  for(const genre of [0,69,70,100]){
+   weights.genre=genre;
+   const left=prepareSong(root);
+   for(const v of tracks){
+    const right=prepareSong(v),m=match(root,v),score=m.linked?m.score:0;
+    assert.equal(songScore(left,right),allowsSong(root,v)?score:0);
+    assert.equal(songScore(left,right,false),score);
+   }
+   for(const row of rankNeighbors(root,8))assert.deepEqual(row,match(root,row.v));
+  }
+ }
+});
+
+test('La búsqueda compacta respeta los créditos actualizados y el índice conserva la primera edición',()=>{
+ const {searchLocal,addAlbum,catalogAlbum}=Function('SEED',read('core/catalog.js')+read('features/search/local.js')+
+  ';return {searchLocal,addAlbum,catalogAlbum}')(JSON.parse(read('data/catalog.json')));
+ const first={id:'abc',title:'Luz del Día',artist:'Dúo Solar',tags:['pop'],tracks:['Amanecer Azul','Cielo']};
+ addAlbum(first);
+ addAlbum({...first,id:'def',title:'Luz del dia'});
+ assert.equal(catalogAlbum('duo solar','LUZ DEL DÍA'),first);
+ const titles=q=>searchLocal(q,[first]).map(v=>v.title);
+ assert.deepEqual(titles('amanecerazulduosolar'),['Amanecer Azul']);
+ assert.deepEqual(titles('duosolaramanecerazul'),['Amanecer Azul']);
+ assert.deepEqual(titles('duosolaramanecerazu'),[]);
+ first.artists={'amanecer azul':'Alma Mía'};
+ assert.deepEqual(titles('AlmaMíaAmanecerAzul'),['Amanecer Azul']);
+ assert.deepEqual(titles('amanecerazulduosolar'),[]);
+ assert.deepEqual(titles('amanecer de alma mía'),['Amanecer Azul']);
 });

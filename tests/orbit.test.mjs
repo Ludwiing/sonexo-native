@@ -426,7 +426,7 @@ test('El giro plano conserva las portadas enfrentadas y no cambia su tamaño',()
 });
 test('Mi Órbita tiene su propio botón a la izquierda del grupo de 3D y deja Guardados en Más',()=>{
  const html=read('index.html');
- assert.match(html,/<title>sonexo — /);
+ assert.match(html,/<title>SONEXO — /);
  assert.equal(html.match(/id="saved"/g).length,1);
  assert.match(html,/id="saved"[^>]*aria-label="Mi Órbita"[^>]*aria-controls="orbit"/);
  assert.doesNotMatch(read('features/account/orbit.js'),/orbitSaved/);

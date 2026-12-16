@@ -172,14 +172,15 @@ function expandPool(net,depth){
 const branchChoices=7;
 function branchOptions(net,origin,pool,depth,capacity){
  const parent=origin.v,parentKey=keyOf(parent),options=[];
+ const left=parent.t&&prepareSong(parent);
  function score(candidate){
   const {v,key,last}=candidate;
   if((parent.a.id===v.a.id&&parent.t)||parentKey===key)return;
   // Un título ya visto alcanza como máximo 12 + 20 + 18 + 19.
   // Si el corte ya es superior, no hace falta calcular su perfil.
   if(last!=null&&options.length===capacity&&options[capacity-1].rank>=69)return;
-  if(!allowsSong(parent,v))return;
-  const affinity=linkedScore(parent,v);
+  const affinity=left&&v.t?songScore(left,candidate.prepared??=prepareSong(v)):
+   allowsSong(parent,v)?linkedScore(parent,v):0;
   if(!affinity)return;
   const link=last==null?null:relationId(parent,v),prev=link&&net.links.get(link);
   const freshness=last==null?100:Math.min(12,(depth-last)*.18);

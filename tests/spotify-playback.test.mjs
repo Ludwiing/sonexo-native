@@ -205,3 +205,23 @@ test('Spotify mantiene el último volumen solicitado al mover el deslizador dura
  assert.equal(await app.setVolume(.7),false);
  assert.equal(await app.getVolume(),.4);
 });
+
+test('En pausa Spotify detiene el reloj, acepta saltos y reanuda con un solo temporizador',async t=>{
+ const f=setup(),running=new Set();
+ t.mock.method(globalThis,'setInterval',fn=>{running.add(fn);return fn});
+ t.mock.method(globalThis,'clearInterval',fn=>running.delete(fn));
+ await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());
+ await app.resume();
+ await app.play(song,f.callbacks);
+ assert.equal(running.size,1);
+ await app.pause();
+ assert.equal(running.size,0);
+ f.state(75000,true);
+ assert.equal(f.settings.progress,.5);
+ assert.equal(running.size,0);
+ await app.resumeAudio();f.state(78000,false);
+ assert.equal(running.size,1);
+ app.stop();
+ assert.equal(running.size,0);
+});

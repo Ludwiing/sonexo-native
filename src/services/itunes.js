@@ -23,7 +23,7 @@ function storeStyles(label){
 function fromStore(x){
  if(!Number.isSafeInteger(x.collectionId)||!x.collectionName||!x.artistName)return null;
  const id=String(x.collectionId),artist=x.collectionArtistName||x.artistName,g=x.primaryGenreName||'';
- let a=byId.get(id)||albums.find(a=>clean(a.artist)===clean(artist)&&clean(a.title)===clean(x.collectionName));
+ let a=byId.get(id)||catalogAlbum(artist,x.collectionName);
  if(!a){
   const tags=storeStyles(g);
   a=addAlbum({id,artist,title:x.collectionName,origin:'apple',storeGenre:g,year:0,tags:[g||'otros',...tags],cover:artUrl(x),url:'https://music.apple.com/us/album/'+id,complete:false});

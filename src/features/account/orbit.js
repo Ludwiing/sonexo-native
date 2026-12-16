@@ -164,6 +164,7 @@ const myOrbit=(()=>{
  function syncPoint(node){
   if(node.orbitItem.layer&&(node.orbitItem.key===loopFrom||node.orbitItem.key===loopTo))revealCover(node);
   const selected=orbitSounding(node.orbitItem,loopFrom);
+  if(selected&&node.mini)orbitMoonLabel(node);
   node.classList.toggle('sounding',selected);
   node.classList.toggle('orbitNext',orbitSounding(node.orbitItem,loopTo));
   // La selección se conserva en pausa. Solo la pista que suena emite luz.
@@ -296,13 +297,14 @@ const myOrbit=(()=>{
   playlist=null;
   finishGesture();
   observer.disconnect();clearTimeout(windowTimer);cancelAnimationFrame(frame);frame=0;pointers.clear();hovered=null;
+  detachSun();
   root.hidden=true;root.replaceChildren();app.classList.remove('orbitMode','orbitSideControls');
   app.style.removeProperty('--orbit-floor');
   discover.hidden=true;$('out').disabled=false;syncMapZoom();playerTools.syncExplore();
   home.setAttribute('aria-expanded','false');$('stage').inert=false;
   ranked=[];groups=[];links=null;radii=[];bonds=[];highlight=-1;highlightMoon=null;syncMapTabs(graph?.disc);idleOrbit.setPersonal(null);
   clearSystem();following=loopFrom=loopTo=null;
-  if(loopOn)syncLoop();
+  if(loopOn){syncLoop();loopMotion.project()}
   explorer3d.restoreBackground();
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
  }
@@ -665,14 +667,18 @@ const myOrbit=(()=>{
   el.title=row.name+' · '+(row.entity?tabName():row.v.artist);
   el.setAttribute('aria-label',el.title+(row.from&&kind==='songs'?' · '+connectionLabel(row):''));
   el.className=(row.entity?'orbitEntity '+kind:'orbitSong')+extra;
-  const artist=!row.entity&&(!row.from||kind==='songs')?'<small>'+esc(row.v.artist)+'</small>':'';
-  el.innerHTML=(kind==='artists'?picture(row.v.a,row.name):row.entity?ic(kind):row.layer?'':picture(row.v.a,null,mini))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>';
+  el.mini=mini;
+  if(mini){
+   if(!row.layer)el.innerHTML=picture(row.v.a,null,true);
+  }else{
+   const artist=!row.entity&&(!row.from||kind==='songs')?'<small>'+esc(row.v.artist)+'</small>':'';
+   el.innerHTML=(kind==='artists'?picture(row.v.a,row.name):row.entity?ic(kind):picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>';
+  }
   if(row.best){
    el.classList.add('best');
    el.insertAdjacentHTML('beforeend','<span class="winner'+(row.starEligible?'':' relativeMatch')+'" aria-hidden="true">'+ic('star')+'</span>');
   }
   el.orbitItem=row;
-  el.onclick=()=>explore(row);
   // Al cruzar el borde solo esta portada necesita imagen y estado de reproducción.
   if(kind==='artists'||!row.entity&&!row.layer)loadArt(el,1);
   syncPoint(el);
@@ -722,27 +728,37 @@ const myOrbit=(()=>{
   slot.orbitItem=like.orbitItem=row;
   like.className='heart moonHeart';
   like.setAttribute('aria-label',label(row.v)+' · '+moon.title);
-  like.onclick=e=>{
-   e.stopPropagation();cancelClick();toggle(row.v);
-   if(!e.detail&&!like.isConnected){
-    const key=entry(row.v)?.key,index=groups.findIndex(g=>g.key===key);
-    (root.querySelector('[data-point="'+index+'"]')||$('orbitDiscover'))?.focus({preventScroll:true});
-   }
-  };
-  const placeHeart=()=>{
-   if(!like.firstChild)like.innerHTML=ic('heart');
-   if(!local)revealCover(moon);
-   const box=slot.getBoundingClientRect(),sky=$('orbitSky').getBoundingClientRect();
-   slot.classList.toggle('heartLeft',box.right+40>innerWidth);
-   slot.classList.toggle('labelAbove',box.bottom+60>Math.min(innerHeight,sky.bottom));
-   const half=Math.min(94,innerWidth*.25);
-   slot.style.setProperty('--label-shift',limit(0,half-box.x,innerWidth-half-box.right)+'px');
-  };
-  slot.onpointerenter=placeHeart;
-  slot.addEventListener('focusin',placeHeart);
   slot.append(moon,like);
   return slot;
  }
+ // Un juego de controles por vista, incluso al añadir o retirar lunas.
+ // Mantener los botones en el orden de tabulación y medir solo al entrar.
+ function placeHeart(slot){
+  const box=slot.getBoundingClientRect(),sky=$('orbitSky').getBoundingClientRect();
+  const half=Math.min(94,innerWidth*.25);
+  const like=slot.lastElementChild;
+  if(!like.firstChild)like.innerHTML=ic('heart');
+  orbitMoonLabel(slot.moon);
+  if(slot.orbitItem.layer)revealCover(slot.moon);
+  slot.classList.toggle('heartLeft',box.right+40>innerWidth);
+  slot.classList.toggle('labelAbove',box.bottom+60>Math.min(innerHeight,sky.bottom));
+  slot.style.setProperty('--label-shift',limit(0,half-box.x,innerWidth-half-box.right)+'px');
+ }
+ root.addEventListener('pointerover',e=>{
+  const slot=e.target.closest('.moonSlot');
+  if(slot&&!(e.relatedTarget instanceof Node&&slot.contains(e.relatedTarget)))placeHeart(slot);
+ });
+ root.addEventListener('click',e=>{
+  const point=e.target.closest('button[data-point],button.moonHeart');
+  if(!point)return;
+  if(!point.classList.contains('moonHeart'))return explore(point.orbitItem);
+  const {v}=point.orbitItem;
+  e.stopPropagation();cancelClick();toggle(v);
+  if(!e.detail&&!point.isConnected){
+   const key=entry(v)?.key,index=groups.findIndex(g=>g.key===key);
+   (root.querySelector('[data-point="'+index+'"]')||$('orbitDiscover'))?.focus({preventScroll:true});
+  }
+ });
  // Proyectar también los centros fuera de pantalla. Sus lunas y la
  // cámara de reproducción usan las mismas coordenadas en 2D y en 3D.
  function projectSystem(arm,point,size,scene){
@@ -861,8 +877,20 @@ const myOrbit=(()=>{
     slot.diameter=width;
     slot.style.width=width.toFixed(2)+'px';
    }
-   if(center)slot.guide.style.transform='rotate('+spot.plane.angle+'rad) scaleY('+spot.plane.ratio+')';
-   slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%) scale('+(width/slot.diameter).toFixed(3)+')';
+   // El giro de la elipse y la escala de una luna suelen cambiar mucho
+   // menos que su posición. Comparar con el último dibujo, sin acumular error.
+   if(center){
+    const {angle,ratio}=spot.plane;
+    if(!scene.automatic||slot.angle==null||(Math.abs(angle-slot.angle)+Math.abs(ratio-slot.ratio))*width>.06){
+     slot.angle=angle;slot.ratio=ratio;
+     slot.guide.style.transform='rotate('+angle+'rad) scaleY('+ratio+')';
+    }
+   }
+   const scale=width/slot.diameter;
+   if(!scene.automatic||slot.x==null||Math.abs(x-slot.x)+Math.abs(y-slot.y)+Math.abs(scale-slot.scale)*slot.diameter>.08){
+    slot.x=x;slot.y=y;slot.scale=scale;
+    slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%) scale('+scale.toFixed(3)+')';
+   }
    const alpha=Math.round(opacity*fade*(1+Math.min(0,depth)*.34)*100);
    const order=local?(row.best?72:z+(depth>=0?1:-1)):center?24+Math.round(6*depth):32;
    if(slot.alpha!==alpha){slot.alpha=alpha;slot.style.opacity=alpha/100}
@@ -901,6 +929,12 @@ const myOrbit=(()=>{
   const [p,q]=orbitHandles(a,b,peer,mix);
   return 'M'+coordinatePair(a)+' C'+coordinatePair(p)+' '+coordinatePair(q)+' '+coordinatePair(b);
  }
+ function setOrbitPath(path,d){
+  // Las tandas de portadas y las bandas vacías mantienen el mismo trazado.
+  if(path.orbitD===d)return;
+  path.orbitD=d;
+  path.setAttribute('d',d);
+ }
  function drawBonds(wires,slots){
   if(wires.focusIndex!==highlight){
    wires.focusIndex=highlight;
@@ -918,7 +952,7 @@ const myOrbit=(()=>{
    markRoute(wires);
   }
   for(const {i,j,wire} of wires.connections){
-   wire.setAttribute('d',spiralLink(slots[i],slots[j],true));
+   setOrbitPath(wire,spiralLink(slots[i],slots[j],true));
   }
  }
  function connection(a,b,projection,view){
@@ -933,11 +967,11 @@ const myOrbit=(()=>{
   wires.expanded=!!scene.unfold;
   wires.bands.forEach((g,i)=>{
    const {alpha,strong,faint}=scene.bands[i]||{alpha:0,strong:'',faint:''};
-   g.firstElementChild.setAttribute('d',faint);
-   g.lastElementChild.setAttribute('d',strong);
+   setOrbitPath(g.firstElementChild,faint);
+   setOrbitPath(g.lastElementChild,strong);
    g.style.strokeOpacity=alpha*(1-.09*i)*(highlight>=0?.48:1);
   });
-  wires.focusPath.setAttribute('d',scene.focus);
+  setOrbitPath(wires.focusPath,scene.focus);
   wires.focusPath.style.opacity=scene.unfold;
  }
  function moveWorld(sky,world){
@@ -1012,7 +1046,7 @@ const myOrbit=(()=>{
    strong:'',faint:''
   })):[];
   const labels=songs&&unfold===1&&w>=720&&h>=390;
-  const scene={remaining:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
+  const scene={automatic,remaining:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
    labels,labelHalf:Math.min(108,screenWidth*.3),favorites:[],candidates:[],covers:[{x:0,y:0,r:diameter/2+22}],focus:'',trace:''};
   visibleSongs=0;
   planets.classList.toggle('captions',labels);
@@ -1088,7 +1122,9 @@ const myOrbit=(()=>{
    if(labels)scene.covers.push({x:px,y:py,r:size/2});
    const position='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px)';
    const paint=el.paint??={},diameter=size.toFixed(1);
-   if(paint.diameter!==diameter){paint.diameter=diameter;el.style.setProperty('--orbit-size',diameter+'px')}
+   if(paint.diameter!==diameter&&(!automatic||!paint.diameter||Math.abs(size-paint.diameter)>.24)){
+    paint.diameter=diameter;el.style.setProperty('--orbit-size',diameter+'px');
+   }
    const blur=space?coverDefocus(point.depth,px,py,(unit*zoom+size)/2):(zoom<.5 ? .4:0);
    focusCover(el,paint,blur);
    el.style.transform=position+' translate(-50%,-50%)';
@@ -1114,11 +1150,10 @@ const myOrbit=(()=>{
   if(labels)orbitCaptions(scene.favorites.concat(scene.candidates),scene.covers,view,panY);
   if(!scene.pending&&songs&&groups.length>orbitWindowSize&&!pointers.size&&!automatic&&!target?.spot&&blend===1)updateWindow(slots);
   if(groups.length){
-   wires.sun.setAttribute('d',sunLinks);
-   wires.outer.setAttribute('d',outerLinks);
+   setOrbitPath(wires.sun,sunLinks);
+   setOrbitPath(wires.outer,outerLinks);
    drawBranches(wires,scene);
-   if(scene.trace)wires.trace.setAttribute('d',scene.trace);
-   else if(wires.trace.hasAttribute('d'))wires.trace.removeAttribute('d');
+   setOrbitPath(wires.trace,scene.trace);
    if(radii.length)drawBonds(wires,slots);
   }
   for(const [i,el] of mounted){
@@ -1224,6 +1259,8 @@ const myOrbit=(()=>{
   hovered=point;inspect(point);
  }
  root.addEventListener('focusin',e=>{
+  const slot=e.target.closest('.moonSlot');
+  if(slot)placeHeart(slot);
   if(e.target.matches(':focus-visible'))inspect(e.target);
   activity();
  });

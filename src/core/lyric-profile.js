@@ -1,6 +1,6 @@
 // Perfil local por grabación. Guarda frecuencias numéricas y rasgos agregados,
 // sin guardar el texto ni pasarlo por clean(), que memoriza las entradas.
-const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision}=(()=>{
+const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,compareLyricVectors}=(()=>{
  const profiles=new Map(),maxProfiles=128;
  let revision=0;
  function key(v){
@@ -141,10 +141,17 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision}=(()=>{
   for(const [k,n] of a)dot+=n*(b.get(k)||0);
   return Math.min(1,dot);
  }
+ function lyricVector(v){
+  if(!profiles.size)return;
+  const profile=profiles.get(key(v));
+  if(profile?.vocab.size>=3)return profile;
+ }
  function compareLyrics(a,b){
-  if(!profiles.size)return null;
-  const x=profiles.get(key(a)),y=profiles.get(key(b));
-  if(!x||!y||x.vocab.size<3||y.vocab.size<3)return null;
+  const x=lyricVector(a);
+  return x?compareLyricVectors(x,lyricVector(b)):null;
+ }
+ function compareLyricVectors(x,y){
+  if(!x||!y)return null;
   // No dar puntos por coincidir en idioma. El fraseo y la repetición
   // por sí solos tampoco alcanzan el umbral de afinidad de letra (0,40).
   let value=.45*cosine(x.vocab,y.vocab),weight=.45;
@@ -155,5 +162,5 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision}=(()=>{
   if(x.repeat!=null&&y.repeat!=null)add(.075,1-Math.abs(x.repeat-y.repeat));
   return Math.min(1,value/weight);
  }
- return {registerLyrics,lyricLanguage,compareLyrics,lyricRevision:()=>revision};
+ return {registerLyrics,lyricLanguage,compareLyrics,lyricVector,compareLyricVectors,lyricRevision:()=>revision};
 })();

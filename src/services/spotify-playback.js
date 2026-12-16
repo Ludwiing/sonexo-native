@@ -296,12 +296,19 @@ const spotifyPlayback = (() => {
    clearTimeout(t.deadline);
    t.started = true;
    t.done(true);
-   t.interval = setInterval(() => tick(t), 500);
   }
   if (t.playing !== !state.paused) {
    t.playing = !state.paused;
-   if (t.playing) t.callbacks.playing?.();
-   else t.callbacks.pause?.();
+   // El SDK informa incluso de los saltos en pausa. Interpolar únicamente
+   // entre dos avisos de reproducción y mantener un solo reloj por pista.
+   if (t.playing) {
+    t.interval = setInterval(() => tick(t), 500);
+    t.callbacks.playing?.();
+   } else {
+    clearInterval(t.interval);
+    t.interval = null;
+    t.callbacks.pause?.();
+   }
   }
   tick(t);
  }

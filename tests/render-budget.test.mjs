@@ -174,7 +174,7 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
   document:{createElement:()=>({style:{setProperty(){}},getContext:()=>({drawImage:img=>received.push(img)})})},
  };
  const api=Function(...Object.keys(env),source('features/account/solar-texture')+source('features/account/sun')+
-  ';return {paintSun,ready:()=>solarReady}')(...Object.values(env));
+  ';return {paintSun,detachSun,ready:()=>solarReady}')(...Object.values(env));
  const host={isConnected:true,replaceChildren(...layers){this.layers=layers}};
  api.paintSun({isConnected:false,replaceChildren:()=>assert.fail('Vista cerrada')});
  api.paintSun(host);
@@ -185,9 +185,40 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
  assert.ok(workers[0].stopped);
  assert.deepEqual(received,data);
  assert.deepEqual(released,[0,1,2,3,4,5]);
- const previous=host.layers;
+ const previous=host.layers,removed=[];
+ for(const layer of previous)layer.remove=()=>removed.push(layer);
+ api.detachSun();
+ assert.deepEqual(removed,previous);
  assert.equal(previous.filter(layer=>layer.className==='solarWave').length,4);
  api.paintSun(host);
  assert.equal(workers.length,1);
  assert.ok(previous.every((layer,i)=>layer===host.layers[i]));
+});
+
+test('El fondo comparte cuadros cercanos, se renueva al cambiar la vista y libera el lienzo temporal',()=>{
+ const stars={getContext(){}},cloud={},buffers=[],dataset={};
+ let renders=0,copies=0,lost=false;
+ const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(){},
+  drawImage(image){if(image===stars)renders++;if(image===buffers[0])copies++}};
+ const env={graph:{w:390,h:720,mounted:new Map()},window:{devicePixelRatio:2,innerHeight:844},
+  document:{documentElement:{dataset},createElement:()=>({style:{},setAttribute(){},addEventListener(){},remove(){},getContext:()=>ctx})},
+  app:{classList:{contains:name=>['orbitMoving','orbitLite'].includes(name),add(){},remove(){}}},
+  stage:{prepend(){}},plane:{classList:{contains:()=>false}},zoom:1,tx:0,ty:0,quickMap:false,
+  OffscreenCanvas:class{
+   constructor(width,height){Object.assign(this,{width,height});buffers.push(this)}
+   getContext(){return {...ctx,isContextLost:()=>lost}}
+  }};
+ const surface=Function(...Object.keys(env),source('features/motion/orbit-surface')+';return orbitSurface')(...Object.values(env))(stars,cloud,{});
+ const paint=(yaw=0)=>{surface.paint(null,yaw,0);assert.ok(surface.active)};
+ paint();paint(.00001);paint(.00002);
+ assert.deepEqual([renders,copies],[1,3]);
+ cloud.naturalWidth=100;paint();
+ dataset.theme='neon';paint();
+ env.graph.w=350;paint();
+ paint(.2);paint(.2);
+ assert.deepEqual([renders,copies,buffers.length],[5,8,1]);
+ lost=true;paint(.2);paint(.2);
+ assert.deepEqual([renders,copies],[7,8]);
+ surface.clear();
+ assert.deepEqual([buffers[0].width,buffers[0].height],[0,0]);
 });

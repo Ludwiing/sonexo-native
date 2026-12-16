@@ -9,6 +9,11 @@ function clean(s){
 }
 const unique=arr=>[...new Set(arr)], range=(a,b)=>Math.min(a,Math.max(b,0));
 const albums=[],byId=new Map(),trackTags=new Map();
+// iTunes y MusicBrainz pueden referirse al mismo disco con IDs distintos.
+// Mantener la primera edición igual que al recorrer el catálogo en orden.
+const albumByName=new Map();
+const albumNameKey=(artist,title)=>clean(artist)+'|'+clean(title);
+const catalogAlbum=(artist,title)=>albumByName.get(albumNameKey(artist,title));
 const idFor=(a,t='')=>a.id+':'+clean(t);
 function catalogYear(date){
  return /^\d{4}(?:-|$)/.test(date)?parseInt(date,10):0;
@@ -25,6 +30,8 @@ function addAlbum(a){
   if(years.size>1&&years.has(a.year)){a.year=0;a.complete=false}
  }
  a.tags=unique(a.tags.map(v=>v.toLowerCase()));a.tracks=a.tracks||[];
+ const name=albumNameKey(a.artist,a.title);
+ if(!albumByName.has(name))albumByName.set(name,a);
  byId.set(a.id,a);albums.push(a);return a;
 }
 const profiles=[

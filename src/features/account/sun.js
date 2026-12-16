@@ -30,6 +30,11 @@ function solarTexture(){
   };
  });
 }
+// La caché solo debe conservar los seis lienzos. Si quedan montados,
+// sus padres retienen también las lunas, los eventos y las carátulas.
+function detachSun(){
+ for(const layer of solarLayers||[])layer.remove();
+}
 function paintSun(host){
  if(solarLayers){host.replaceChildren(...solarLayers);return}
  solarReady??=solarTexture().catch(()=>drawSolarLayers(solarCanvas)).then(layers=>{

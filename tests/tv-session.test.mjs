@@ -63,3 +63,30 @@ test('Envía una escena inicial, solo cambios de cámara y ningún dato musical 
  t.context.window.dispatchEvent(new Event('pagehide'));
  assert.equal(t.channel.readyState,'closed');
 });
+
+test('La cámara deja de consultar la escena durante la duplicación y con la página en segundo plano',async()=>{
+ const t=setup(),running=new Set(),tab={active:false,close(){}};
+ let changed;
+ t.context.setInterval=fn=>{running.add(fn);return fn};
+ t.context.clearInterval=fn=>running.delete(fn);
+ t.context.tvTab.create=hooks=>{changed=hooks.changed;return tab};
+ const visible=show=>{
+  t.context.document.hidden=!show;
+  t.context.document.dispatchEvent(new Event('visibilitychange'));
+ };
+ await t.submit('0012345678');
+ assert.equal(running.size,1);
+ visible(false);
+ assert.equal(running.size,0);
+ visible(true);visible(true);
+ assert.equal(running.size,1);
+ tab.active=true;changed(true);
+ visible(false);visible(true);
+ assert.equal(running.size,0);
+ assert.equal(t.channel.readyState,'open');
+ tab.active=false;changed(false);
+ assert.equal(running.size,1);
+ t.context.window.dispatchEvent(new Event('pagehide'));
+ visible(true);
+ assert.equal(running.size,0);
+});

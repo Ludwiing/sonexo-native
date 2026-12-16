@@ -80,9 +80,11 @@ function orbitRadii(rows){
 const minOrbitAffinity=3.2;
 function orbitBonds(rows,focus=-1){
  const saved=rows.map((row,i)=>row.imported||row.liked||row.bookmark?i:-1).filter(i=>i>=0);
- const candidates=[];
+ // Las guardadas conservan sus lazos aunque el filtro de idioma cambie.
+ const candidates=[],profiles=[];
+ const profile=i=>profiles[i]??=prepareSong(rows[i].v);
  function compare(i,j){
-  const score=linkedScore(rows[i].v,rows[j].v);
+  const score=songScore(profile(i),profile(j),false);
   if(score>=minOrbitAffinity)candidates.push({i,j,score});
  }
  if(focus>=0){
@@ -178,10 +180,18 @@ function orbitQueue(ranked,path,previous,random=Math.random){
  }
  // Cada salto sortea entre las tres mejores conexiones que quedan.
  // Sin evidencia musical se vuelve a las preferencias del oyente.
+ const profiles=new Map(ranked.map(({v})=>[v,prepareSong(v)]));
  while(rest.length){
-  const last=order.at(-1);
-  const links=rest.map((row,i)=>({i,score:linkedScore(last,row.v)}))
-   .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+  const from=profiles.get(order.at(-1)),links=[];
+  // Mantener los tres primeros en orden estable, incluidos los empates.
+  for(let i=0;i<rest.length;i++){
+   const score=songScore(from,profiles.get(rest[i].v),false);
+   if(!score||links.length===3&&score<=links[2].score)continue;
+   let k=links.length;
+   while(k>0&&links[k-1].score<score)k--;
+   links.splice(k,0,{i,score});
+   if(links.length>3)links.pop();
+  }
   const choices=links.length?links:rest.slice(0,3).map(({score},i)=>({i,score}));
   let draw=random()*choices.reduce((sum,r)=>sum+r.score**2,0);
   const pick=choices.find(r=>(draw-=r.score**2)<=0)||choices.at(-1);
@@ -260,10 +270,10 @@ function orbitSongSystems(groups,indices=groups.keys(),{discover=false,previous}
   systems.set(parent,{near,outer});
  }
  function choicesFor(from){
-  const options=[];
+  const options=[],left=prepareSong(from.v);
   for(const song of pool){
-   if(seen.has(song.title)||!allowsSong(from.v,song.v))continue;
-   const score=linkedScore(from.v,song.v);
+   if(seen.has(song.title))continue;
+   const score=songScore(left,song.prepared??=prepareSong(song.v));
    if(score>=minOrbitAffinity)options.push({song,score});
   }
   // Intercalar discos antes de repetir una portada. En empate, favorecer

@@ -162,7 +162,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  };
  let now=10,frame,running=true;
  const env={
-  graph,plane,loopOn:true,loopSeed:seed,queuedNext:null,cur:seed,currentSample:seed,idleOrbit:{moving:true},
+  graph,plane,stage:{inert:false},loopOn:true,loopSeed:seed,queuedNext:null,cur:seed,currentSample:seed,idleOrbit:{moving:true},
   $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
   motion:{enabled:true},explorer3d:{enabled:false},document:{hidden:false},
   zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
@@ -183,7 +183,13 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  env.motion.suspended=true;
  controller.seek(.25,180);
  assert(!frame);assert.equal(route.d,firstPose);
- env.motion.suspended=false;controller.project();
+ // Al cubrir el mapa con Mi Órbita, el audio sigue avanzando incluso
+ // en equipos donde normalmente se interpola la ruta en cada fotograma.
+ env.motion.suspended=false;env.motion.lightweight=false;env.stage.inert=true;
+ controller.seek(.35,180);
+ assert(!frame);assert.equal(route.d,firstPose);
+ assert(Math.abs(controller.elapsed(now)-63)<.0001);
+ env.stage.inert=false;env.motion.lightweight=true;controller.project();
  assert(!frame);assert.notEqual(route.d,firstPose);
  controller.sync();controller.seek(.95,30);
  assert(frame);

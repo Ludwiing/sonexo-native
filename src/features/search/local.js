@@ -42,14 +42,26 @@ function searchRank(key){
  }
  return searchRanks.get(key);
 }
-function searchScore(v,{q,joined,compact,tokens,words},position){
- const name=clean(v.title),artist=clean(v.artist),both=name+' '+artist;
- const all=v.t&&v.a.artist!==v.artist?both+' '+clean(v.a.artist):both;
+function searchScore(v,query,position){
+ return scoreTitle(v.a,clean(v.title),v.artist,v.t,query,position);
+}
+// Comparar sin espacios solo si coinciden las primeras letras. Evitar
+// construir dos cadenas compactas por pista y por tecla.
+function compactMatch(left,right,compact){
+ if(left.length+right.length<compact.length)return false;
+ let i=0;
+ for(let k=0;k<left.length;k++)if(left[k]!==' '&&left[k]!==compact[i++])return false;
+ for(let k=0;k<right.length;k++)if(right[k]!==' '&&right[k]!==compact[i++])return false;
+ return i===compact.length;
+}
+function scoreTitle(a,name,credit,track,{q,joined,compact,tokens,words},position){
+ const artist=clean(credit),both=name+' '+artist;
+ const all=track&&a.artist!==credit?both+' '+clean(a.artist):both;
  const reverse=artist+' '+name;
  let score=0;
  if(both===q||reverse===q)score=650;
- else if(name===q&&(v.t||artist!==q))score=600;
- else if(both===joined||reverse===joined||both.replace(/ /g,'')===compact||reverse.replace(/ /g,'')===compact)score=550;
+ else if(name===q&&(track||artist!==q))score=600;
+ else if(both===joined||reverse===joined||compactMatch(name,artist,compact)||compactMatch(artist,name,compact))score=550;
  else if(artist===q)score=searchPopularity.artists.has(q)?600:500;
  else if(name.startsWith(q))score=400;
  else if(both.startsWith(q)||reverse.startsWith(q))score=360;
@@ -57,12 +69,12 @@ function searchScore(v,{q,joined,compact,tokens,words},position){
  else if(joined!==q&&words.every(t=>all.includes(t)))score=250;
  if(!score)return 0;
  const key=artist+'|'+name;
- const count=v.t&&searchPopularity.tracks.get(key);
- const rank=v.t&&!count&&searchRank(key);
+ const count=track&&searchPopularity.tracks.get(key);
+ const rank=track&&!count&&searchRank(key);
  const provider=position==null?0:10/(1+position*.15);
  const fame=count?14+Math.log10(count)*2:rank?14+12/rank:provider;
  const derivative=/\b(karaoke|tribute to|in the style of|originally performed by|homenaje a)\b/.test(both)&&!q.includes('karaoke');
- return score+(v.t?5:0)+fame+(v.a.i!=null ? .1 : 0)-(derivative?42:0);
+ return score+(track?5:0)+fame+(a.i!=null ? .1 : 0)-(derivative?42:0);
 }
 // Reutilizar las pistas ya encontradas. La red completa solo se construye
 // al abrir el artista, nunca por cada pulsación del teclado.
@@ -87,7 +99,17 @@ function searchLocal(str,scope=albums){
   const score=searchScore(v,query);
   if(score)out.push({v,score});
  }
- for(const a of scope){check(item(a));for(const t of a.tracks)check(item(a,t))}
+ // Los resultados ajenos a la consulta no necesitan fichas, perfiles
+ // instrumentales ni identificadores. Leer los créditos actuales de cada disco.
+ for(const a of scope){
+  check(item(a));
+  for(const t of a.tracks){
+   if(!t){check(item(a,t));continue}
+   const name=clean(t),artist=a.artists?.[name]||a.artist;
+   const score=scoreTitle(a,name,artist,t,query);
+   if(score)out.push({v:item(a,t),score});
+  }
+ }
  if(typeof artistHits==='function')for(const name of searchPopularity.hits.get(query.q)||searchPopularity.hits.get(query.joined)||[]){
   const tracks=out.filter(({v})=>v.t&&clean(v.artist)===clean(name)).map(({v})=>v);
   for(const {v} of artistHits({name,tracks})){

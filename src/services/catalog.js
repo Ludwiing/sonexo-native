@@ -70,13 +70,9 @@ async function mb(endpoint,params={},aborted=()=>false,refresh=false){
  });
 }
 function artistName(credit){return (credit||[]).map(t=>(t.name||t.artist?.name||'')+(t.joinphrase||'')).join('').trim()}
-function getAlbum(artist,title){
- const key=clean(title),by=clean(artist);
- return albums.find(a=>clean(a.title)===key&&clean(a.artist)===by);
-}
 function albumFromMB({artist,title,year,release,group,tags=[],origin='mb',cover=''}){
  if(!artist||!title||!uuid(release))return null;
- let a=getAlbum(artist,title)||byId.get('mb-'+release);
+ let a=catalogAlbum(artist,title)||byId.get('mb-'+release);
  if(!a){
   const labels=unique(tags.map(t=>t.name||t).filter(t=>typeof t==='string').slice(0,6));
   const aliases=labels.flatMap(l=>genres.find(([re])=>re.test(clean(l)))?.[1]||[]);

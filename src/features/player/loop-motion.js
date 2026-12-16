@@ -126,6 +126,9 @@ const loopMotion=(()=>{
  let binding=null,frame=0,last=0,progress=0,held=false;
  let branchFrame=0,deferred=false;
  const offscreen=()=>document.hidden||(typeof motion!=='undefined'&&motion.backgrounded);
+ // La cámara personal cubre el mapa. Seguir preparando la pista y el
+ // fundido, sin repintar la portada que está detrás de Mi Órbita.
+ const covered=()=>motion.suspended||(typeof stage!=='undefined'&&stage.inert);
  function visibility(hidden){
   if(hidden){
    if(frame)cancelAnimationFrame(frame);
@@ -242,7 +245,7 @@ const loopMotion=(()=>{
  // Usar sus puntos numéricos directamente, sin buscar ni analizar de nuevo
  // el SVG ni invalidar las clases que controlan el fundido en cada cuadro.
  function reproject(){
-  if(!binding?.projected||!canMove()||offscreen()||motion.suspended||
+  if(!binding?.projected||!canMove()||offscreen()||covered()||
      binding.center!==graph.centerEl||binding.bands!==graph.mounted.size||
      binding.el!==graph.records[graph.loopIndex].el)return;
   const state=binding;
@@ -268,7 +271,7 @@ const loopMotion=(()=>{
     node.style.removeProperty('--loop-'+key);
  }
  function paint(f){
-  if(offscreen()||typeof motion!=='undefined'&&motion.suspended)return;
+  if(offscreen()||typeof motion!=='undefined'&&covered())return;
   if(!canMove()){release();return}
   binding??=bind();
   if(!binding||binding.f===f)return;
@@ -347,7 +350,7 @@ const loopMotion=(()=>{
   // La órbita ya proyecta la llegada en su propio fotograma. Mantener
   // el reloj independiente para el audio durante los fundidos.
   const orbiting=typeof idleOrbit!=='undefined'&&idleOrbit.moving;
-  const interpolate=binding&&!orbiting&&!motion.suspended&&(!streaming||!motion.lightweight);
+  const interpolate=binding&&!orbiting&&!covered()&&(!streaming||!motion.lightweight);
   const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
   if(!frame&&running&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
    frame=requestAnimationFrame(tick);

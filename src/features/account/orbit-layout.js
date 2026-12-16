@@ -243,6 +243,19 @@ function orbitBandLight(zoom,layer,unfold){
  return Math.min(unfold,orbitReveal(zoom,1.01-layer*.09,.91-layer*.09));
 }
 
+// El nombre accesible ya está en el botón. Materializar el rótulo visual
+// al mostrarlo por primera vez, sea por foco, puntero, reproducción o espacio.
+function orbitMoonLabel(moon){
+ if(moon.hasLabel)return;
+ const row=moon.orbitItem;
+ const label=document.createElement('span'),artist=document.createElement('small');
+ label.className='orbitLabel';
+ artist.textContent=row.v.artist;
+ label.append(row.name,artist);
+ moon.append(label);
+ moon.hasLabel=true;
+}
+
 // Solo rotular los cruces principales que tienen espacio. Todas las
 // medidas proceden de la proyección, sin consultar la geometría del DOM.
 function orbitCaptions(candidates,covers,view,panY){
@@ -254,6 +267,7 @@ function orbitCaptions(candidates,covers,view,panY){
    !captions.some(c=>Math.abs(c.y-cy)<24&&Math.abs(c.x-x)<136);
   if(clear)captions.push({x,y:cy});
   if(slot.caption!==clear){
+   if(clear&&slot.moon)orbitMoonLabel(slot.moon);
    slot.caption=clear;
    slot.classList.toggle('caption',clear);
   }

@@ -54,7 +54,17 @@ const tvSession=(()=>{
   }
  }
  window.addEventListener('pagehide',disconnect);
- document.addEventListener('visibilitychange',wake);
+ // La duplicación ya envía la pestaña completa. Suspender solo los
+ // mensajes de cámara mientras estén ocultos o se esté enviando video.
+ function scheduleSync(){
+  clearInterval(timer);timer=null;
+  const connection=pair;
+  if(receiver||!connection||document.hidden||connection.tab.active)return;
+  const {relay}=connection.link;
+  if(relay)sync(connection);
+  timer=setInterval(()=>sync(connection),relay?2800:125);
+ }
+ document.addEventListener('visibilitychange',()=>{wake();scheduleSync()});
  // La vista de música nunca transmite paneles de cuenta ni el historial.
  function music(){
   const song=currentSample?.t?galaxies.encodeTrack(currentSample):null;
@@ -117,6 +127,7 @@ const tvSession=(()=>{
    }
    else{
     lastState=null;connection.scene=null;
+    scheduleSync();
     refresh?.();
     if(error)notify(error,5000);
    }
@@ -149,10 +160,7 @@ const tvSession=(()=>{
   document.documentElement.classList.add('tvLinked');
   cast.setAttribute('aria-pressed','true');
   wake();
-  if(!receiver){
-   if(link.relay)sync(connection);
-   timer=setInterval(()=>sync(connection),link.relay?2800:125);
-  }
+  scheduleSync();
  }
  function unlink(){
   pair?.send({end:true});
