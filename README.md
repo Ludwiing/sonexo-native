@@ -150,13 +150,18 @@ Al compartir la pestaña se ve todo su contenido. Pulsa **Volver al mapa de TV**
 
 ### Mi Órbita
 
+En [**My Orbit (Mi Órbita)**](https://github.com/sr3m/sonexo/wiki/Mi-Orbita), tú eres el Sol. Cada canción que atraes a tu sistema es un planeta y las canciones afines pueden aparecer como lunas. Cada planeta gira a tu alrededor, pero **la órbita que da nombre a esta vista es la tuya**. Es el camino que recorres por el universo musical de Sonexo con las canciones que te acompañan.
+
+> *Tu gravedad. Tu trayectoria. Tu música.*  
+> *Your gravity. Your journey. Your music.*
+
 Para abrir **Mi Órbita**, pulsa el icono dorado de una persona rodeada por una órbita. En el ordenador tiene su propio botón circular a la izquierda del cubo **3D**. En el teléfono está a la izquierda de los tres puntos. Pasa el puntero por la portada de la canción o tócala para mostrar el corazón. Marcar una canción con Me gusta o guardarla la incorpora de inmediato.
 
 Con la sesión iniciada, una canción también entra automáticamente al comenzar la **reproducción 21**, sin marcar el corazón ni añadirla a Guardados. Las búsquedas influyen en el orden de las canciones que ya están en tu órbita. Pausar y reanudar la misma reproducción cuenta como una sola escucha.
 
 También puedes marcar canciones desde el buscador. Al pasar el puntero sobre un resultado, la nota musical cambia a un corazón. En pantallas táctiles el corazón está siempre visible. Pulsa el corazón para añadir o quitar el Me gusta sin abrir la canción ni cerrar los resultados.
 
-El sol te representa. Cada canción sigue una órbita propia. Cuanto mayor sea tu puntuación personal para esa canción, más cerca girará del sol. Si varias empatan, se distribuyen en el orden de la lista. Los lazos azules conectan canciones que guardaste o marcaste con Me gusta y que comparten rasgos musicales. La vista general muestra hasta dos lazos por canción. Para ver todas sus conexiones, pasa el puntero por la portada, mantenla pulsada o enfócala con el teclado.
+Cuanto mayor sea tu puntuación personal para una canción, más cerca girará del Sol. Si varias empatan, se distribuyen en el orden de la lista. Los lazos azules conectan canciones que guardaste o marcaste con Me gusta y que comparten rasgos musicales. La vista general muestra hasta dos lazos por canción. Para ver todas sus conexiones, pasa el puntero por la portada, mantenla pulsada o enfócala con el teclado.
 
 Ambos modos empiezan con una canción al azar de toda tu órbita y reproducen cada pista una sola vez. Si tienes varias canciones, cada cola nueva en la misma sesión empieza con una distinta de la que abrió la anterior. Al pausar y reanudar se conserva el orden.
 
