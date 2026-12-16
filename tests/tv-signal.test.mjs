@@ -65,3 +65,53 @@ test('Los fallos del proveedor no filtran mensajes ni claves',async()=>{
  assert.equal(result.statusCode,503);
  assert.deepEqual(result.json,{});
 });
+
+const frame={action:'frame',key,data:'a'.repeat(48000)},poll={action:'poll',key},clear={action:'clear',key};
+test('La última vista de TV sustituye la anterior sin modificar señales y vence en 30 segundos',async()=>{
+ const {call,tick}=setup();
+ await call(put);
+ assert.deepEqual((await call(poll)).json,{data:null});
+ assert.equal((await call(frame)).statusCode,200);
+ assert.deepEqual((await call(poll)).json,{data:frame.data});
+ tick(25000);
+ const next={...frame,data:'b'.repeat(40)};
+ assert.equal((await call(next)).statusCode,200);
+ assert.deepEqual((await call(read)).json,{data});
+ tick(29999);
+ const result=await call(poll);
+ assert.equal(result['Cache-Control'],'private, no-store');
+ assert.deepEqual(result.json,{data:next.data});
+ tick(1);
+ assert.deepEqual((await call(poll)).json,{data:null});
+ assert.equal((await call(frame)).statusCode,200);
+ assert.equal((await call(clear)).statusCode,200);
+ assert.deepEqual((await call(poll)).json,{data:null});
+ assert.deepEqual((await call(read)).json,{data});
+ await call(next);
+ await call(remove);
+ assert.deepEqual((await call(poll)).json,{data:next.data});
+});
+
+test('Los estados cifrados rechazan mensajes malformados y solicitudes cruzadas',async()=>{
+ const {call}=setup();
+ for(const message of [frame,poll,clear]){
+  assert.equal((await call(message,{origin:'https://example.org'})).statusCode,403);
+  assert.equal((await call({...message,key:'frame:'+key})).statusCode,400);
+ }
+ for(const body of [{...frame,data:'x'.repeat(48001)},{...frame,data:'x'.repeat(39)},
+    {...frame,data:'<img>'+data},{...frame,data:{}},{...frame,account:'a'},{...poll,data},{...clear,data},
+    {...frame,action:'put'},JSON.stringify(frame)+' '.repeat(1024)]){
+  assert.equal((await call(body)).statusCode,400);
+ }
+ assert.deepEqual((await call(poll)).json,{data:null});
+});
+
+test('Cada IP puede publicar 48 vistas por minuto sin usar la cuota de señalización',async()=>{
+ const {call,tick}=setup();
+ for(let i=0;i<48;i++)assert.equal((await call({...frame,data})).statusCode,200);
+ assert.equal((await call(frame)).statusCode,429);
+ assert.equal((await call(put)).statusCode,200);
+ assert.equal((await call(frame,{'x-real-ip':'192.0.2.88'})).statusCode,200);
+ tick(60000);
+ assert.equal((await call(frame)).statusCode,200);
+});

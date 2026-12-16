@@ -1,22 +1,29 @@
-// El buzón contiene solo ofertas y respuestas cifradas. El contenido de la
-// sesión viaja directamente entre los navegadores una vez conectados.
-const ttl=180,maxBytes=20480;
-const ciphertext=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{40,20000}$/.test(value);
+// Buzones independientes para el enlace y para el último estado cifrado
+// cuando no hay canal directo. El servidor nunca recibe la clave de cifrado.
+const ttl=180,frameTtl=30,maxBytes=20480,maxFrameBytes=48512;
+const ciphertext=(value,frame)=>typeof value==='string'&&value.length>=40&&
+ value.length<=(frame?48000:20000)&&/^[A-Za-z0-9_-]+$/.test(value);
 
 async function parse(req){
- if(Number(req.headers['content-length'])>maxBytes)throw Error();
+ const size=Number(req.headers['content-length']||0);
+ if(size>maxFrameBytes)throw Error();
+ let json;
  if(req.body!=null){
-  const json=typeof req.body==='string'?req.body:JSON.stringify(req.body);
-  if(Buffer.byteLength(json)>maxBytes)throw Error();
-  return JSON.parse(json);
+  json=typeof req.body==='string'?req.body:JSON.stringify(req.body);
+ }else{
+  const parts=[];
+  let bytes=0;
+  for await(const chunk of req){
+   if((bytes+=chunk.length)>maxFrameBytes)throw Error();
+   parts.push(chunk);
+  }
+  json=Buffer.concat(parts).toString();
  }
- const parts=[];
- let bytes=0;
- for await(const chunk of req){
-  if((bytes+=chunk.length)>maxBytes)throw Error();
-  parts.push(chunk);
- }
- return JSON.parse(Buffer.concat(parts).toString());
+ const bytes=Math.max(size,Buffer.byteLength(json));
+ if(bytes>maxFrameBytes)throw Error();
+ const body=JSON.parse(json);
+ if(body?.action!=='frame'&&bytes>maxBytes)throw Error();
+ return body;
 }
 
 // El servidor de desarrollo nunca escribe en el entorno de producción.
@@ -26,7 +33,7 @@ export function localSignals(){
   get:key=>rows.get(key),
   delete:key=>rows.delete(key),
   set(key,row,{ttl}){
-   if(rows.size>=512)throw Error();
+   if(rows.size>=512&&!rows.has(key))throw Error();
    rows.set(key,row);
    setTimeout(()=>{if(rows.get(key)===row)rows.delete(key)},ttl*1000).unref();
   }
@@ -54,26 +61,34 @@ export function withTvSignal(galaxy,cache,{local=false,now=Date.now}={}){
   if(!client||client.until<=time){
    if(clients.size>=2048)for(const [id,c] of clients)if(c.until<=time)clients.delete(id);
    if(clients.size>=2048)return send(429);
-   client={calls:0,writes:0,until:time+60000};
+   client={calls:0,writes:0,frames:0,until:time+60000};
    clients.set(ip,client);
   }
   if(++client.calls>240)return send(429);
   let body;
   try{body=await parse(req)}catch{return send(400)}
   if(typeof body?.key!=='string'||!/^[a-f0-9]{64}$/.test(body.key))return send(400);
-  const {key,action,data}=body;
-  if(!['put','read','remove'].includes(action)||Object.keys(body).length!==(action==='put'?3:2)||
-      action==='put'&&!ciphertext(data))return send(400);
+  const {action,data}=body;
+  const frame=['frame','poll','clear'].includes(action);
+  const write=action==='put'||action==='frame';
+  if(!frame&&!['put','read','remove'].includes(action)||Object.keys(body).length!==(write?3:2)||
+      write&&!ciphertext(data,frame))return send(400);
+  const key=frame?'frame:'+body.key:body.key;
   try{
-   if(action==='remove'){
+   if(action==='frame'){
+    if(++client.frames>48)return send(429);
+    await cache.set(key,{expires:now()+frameTtl*1000,data},{ttl:frameTtl,name:'sonexo-tv-frame'});
+    return send(200);
+   }
+   if(action==='remove'||action==='clear'){
     await cache.delete(key);
     return send(200);
    }
    if(action==='put'&&++client.writes>24)return send(429);
    const row=await cache.get(key);
    // Comprobar también la fecha del servidor si la caché devuelve una entrada vencida.
-   const fresh=row?.expires>now()&&ciphertext(row.data);
-   if(action==='read')return send(200,{data:fresh?row.data:null});
+   const fresh=row?.expires>now()&&ciphertext(row.data,frame);
+   if(action==='read'||action==='poll')return send(200,{data:fresh?row.data:null});
    if(fresh||pending.has(key))return send(409);
    // La caché no ofrece inserción condicional entre instancias.
    pending.add(key);

@@ -25,7 +25,8 @@ function setup({host=true,stall=false,corrupt=false,expire=false,conflict=false}
    rows.set(key,data);
    resolveOffer();
   }
-  if(action==='remove')rows.delete(key);
+  if(action==='frame')rows.set(key,data);
+  if(action==='remove'||action==='clear')rows.delete(key);
   const value=rows.get(key);
   return {ok:true,json:async()=>({data:corrupt&&value?(value[0]==='a'?'b':'a')+value.slice(1):value||null})};
  }
@@ -65,8 +66,8 @@ function setup({host=true,stall=false,corrupt=false,expire=false,conflict=false}
   }
   close(){this.closed=true}
  }
- const clock=(fn,ms)=>setTimeout(fn,expire&&ms===120000?1:ms===2500?10:ms===1200?1:ms===4500?50:ms===6500?100:ms);
- const link=vm.runInNewContext(script+';tvLink',{RTCPeerConnection:Peer,crypto,btoa,atob,DOMException,
+ const clock=(fn,ms)=>setTimeout(fn,expire&&ms===120000?1:ms===2500?10:ms===1200?1:ms===4500?50:ms===900?5:ms===1750?10:ms);
+ const link=vm.runInNewContext(script+';tvLink',{RTCPeerConnection:Peer,crypto,btoa,atob,DOMException,Event,EventTarget,
   TextEncoder,TextDecoder,AbortController,setTimeout:clock,clearTimeout,fetch});
  return {link,rows,posted,events,peers};
 }
@@ -128,11 +129,20 @@ test('Un extremo sin candidatos puede aprovechar los del otro cuando se detiene 
   side.close();
  }
 });
-test('Si ninguno descubre rutas ICE se cancelan ambas esperas tras enviar la respuesta',async()=>{
- const {link,posted,rows}=setup({host:false});
+test('Sin rutas locales la TV recibe un mapa cifrado sin autorizar la pestaña',async()=>{
+ const {link,posted,rows,events}=setup({host:false});
  const tv=link.connect({code:pin,receiver:true});
  await posted;
- const pair=await Promise.allSettled([tv,link.connect({code:pin})]);
- for(const side of pair)assert.equal(side.reason.name,'NetworkError');
+ const [screen,phone]=await Promise.all([tv,link.connect({code:pin})]);
+ try{
+  assert.ok(screen.relay&&phone.relay);
+  const received=new Promise(resolve=>{screen.channel.onmessage=e=>resolve(e.data)});
+  phone.channel.send('mapa de prueba');
+  assert.equal(await received,'mapa de prueba');
+  assert.ok(events.every(e=>!e.data?.includes('mapa de prueba')));
+ }finally{
+  screen.close();
+  phone.close();
+ }
  assert.equal(rows.size,0);
 });

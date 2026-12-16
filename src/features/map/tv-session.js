@@ -86,7 +86,7 @@ const tvSession=(()=>{
   const {channel}=connection.link;
   if(channel.readyState!=='open'||channel.bufferedAmount>65536||connection.tab.active||document.hidden)return;
   const view=tvMap.snapshot();
-  const full=connection.scene!==view?.map||performance.now()-connection.last>5000;
+  const full=connection.link.relay||connection.scene!==view?.map||performance.now()-connection.last>5000;
   // Durante la animación solo cambian la cámara y el reloj.
   const state=view?{...view,music:music()}:null;
   if(state&&!full)delete state.map;
@@ -106,7 +106,7 @@ const tvSession=(()=>{
    try{channel.send(JSON.stringify(payload));return true}catch{return false}
   }
   connection.send=send;
-  const tab=connection.tab=tvTab.create({receiver,peer,video,send:tab=>send({tab}),changed(active,error,hasAudio){
+  const tab=connection.tab=link.relay?{active:false,close(){}}:tvTab.create({receiver,peer,video,send:tab=>send({tab}),changed(active,error,hasAudio){
    if(pair!==connection)return;
    if(receiver){
     video.hidden=!active;
@@ -126,7 +126,7 @@ const tvSession=(()=>{
    try{
     const data=JSON.parse(event.data);
     if(data.end===true){ended();return}
-    if(data.tab){tab.receive(data.tab);return}
+    if(data.tab){tab.receive?.(data.tab);return}
     if(!receiver||tab.active||!Object.hasOwn(data,'state'))return;
     const state=data.state;
     if(state){
@@ -143,14 +143,15 @@ const tvSession=(()=>{
    }catch{} // Ignorar paquetes incompletos de clientes antiguos.
   };
   channel.addEventListener('close',()=>{if(pair===connection)ended()});
-  peer.addEventListener('connectionstatechange',()=>{
+  peer?.addEventListener('connectionstatechange',()=>{
    if(pair===connection&&['failed','closed'].includes(peer.connectionState))ended();
   });
   document.documentElement.classList.add('tvLinked');
   cast.setAttribute('aria-pressed','true');
   wake();
   if(!receiver){
-   timer=setInterval(()=>sync(connection),125);
+   if(link.relay)sync(connection);
+   timer=setInterval(()=>sync(connection),link.relay?2800:125);
   }
  }
  function unlink(){
@@ -161,7 +162,8 @@ const tvSession=(()=>{
   const heading='<h3>'+ic('cast')+tr('Sonexo en TV','Sonexo on TV')+'</h3>';
   if(!tvLink.available())return '<p>'+unavailable()+'</p>';
   if(pair)return '<section class="tvCard">'+heading+'<p class="connected">'+tr('TV vinculada','TV paired')+'</p>'+
-   (tvTab.available()?'<label id="tvAudioChoice"><input type="checkbox" id="tvAudio"> '+tr('Incluir audio de la pestaña','Include tab audio')+'</label>'+
+   (pair.link.relay?'<small>'+tr('Modo de compatibilidad. El mapa se actualiza cada pocos segundos. Para ver la app completa, duplica la pantalla del dispositivo.',
+    'Compatibility mode. The map refreshes every few seconds. Mirror your device screen to see the entire app.')+'</small>':tvTab.available()?'<label id="tvAudioChoice"><input type="checkbox" id="tvAudio"> '+tr('Incluir audio de la pestaña','Include tab audio')+'</label>'+
    '<button id="tvShare"></button><small>'+tr('Elige esta pestaña. Todo su contenido será visible en la TV. Si compartes el audio, actívalo también en la TV.',
     'Select this tab. Its entire contents will be visible on your TV. If you share audio, enable it on your TV too.')+'</small>':'')+
    '<button id="tvUnlink">'+tr('Desconectar TV','Disconnect TV')+'</button></section>';
@@ -170,8 +172,8 @@ const tvSession=(()=>{
    '<label for="tvPin">'+tr('Código de la TV','TV code')+'</label>'+
    '<input id="tvPin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="14" placeholder="000 000 0000" required>'+
    '<button id="tvConnect" type="submit">'+tr('Vincular TV','Pair TV')+'</button><p id="tvStatus" role="status"></p>'+
-   '<small>'+tr('La TV muestra la galaxia y el progreso de la canción. Controla la música y el audio desde aquí.',
-   'Your TV shows the galaxy and song progress. Control music and audio here.')+'</small></form>';
+   '<small>'+tr('La TV muestra la galaxia y el progreso de la canción. Si falla la conexión directa, el mapa se envía cifrado a través de Sonexo.',
+   'Your TV shows the galaxy and song progress. If direct connection fails, Sonexo relays the encrypted map.')+'</small></form>';
  }
  function bind(version){
   if($('tvUnlink')){
@@ -215,10 +217,11 @@ const tvSession=(()=>{
     if(attempt!==pending||panelVersion!==version){link.close();return}
     pending=null;
     connected(link);
-    if(tvTab.available()&&!navigator.maxTouchPoints)displayMode.open();
+    if(!link.relay&&tvTab.available()&&!navigator.maxTouchPoints)displayMode.open();
     else{
      dismiss();
-     notify(tr('TV vinculada · Pulsa el icono de TV para desconectar.','TV paired · Tap the TV icon to disconnect.'));
+     notify(link.relay?tr('TV vinculada · Mapa en modo de compatibilidad','TV paired · Map in compatibility mode'):
+      tr('TV vinculada · Pulsa el icono de TV para desconectar.','TV paired · Tap the TV icon to disconnect.'));
     }
    }catch(error){
     if(pending!==attempt)return;
