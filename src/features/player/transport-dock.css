@@ -16,7 +16,7 @@
 :is(
   #player.servicesOnly.withSong:not(.minimized),
   #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached) + #player.withSong:not(.minimized)
-) {
+):not(:has(> #spotifyFrame:not([hidden]))) {
   --cover-size: 100px;
   --cover-gap: 12px;
   padding: 8px 10px 8px 8px;
@@ -343,6 +343,7 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
 #transportDock #player.withSong:has(> #spotifyFrame:not([hidden])) #playerRows {
   display: flex;
   flex-flow: row wrap;
+  width: 100%;
   align-items: center;
   min-height: 0;
   padding: 0;

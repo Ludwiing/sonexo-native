@@ -436,7 +436,7 @@ test('Spotify embed advances once on a near-end reset, but not on pause or seeki
  update(0,true);update(40000);update(40000,true);update(0,true);
  update(115990);embed.seek(0);update(0,true);
  assert.equal(ends,0);
- update(115900);update(0,true);update(0,true);
+ update(112000);update(0);update(0,true);update(0,true);
  assert.equal(ends,1);
  await play();
  update(29000,false,30000);update(0,true,0);

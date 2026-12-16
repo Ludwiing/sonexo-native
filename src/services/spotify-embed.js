@@ -96,23 +96,26 @@ const spotifyEmbed=(()=>{
     controller.play();
    });
    controller.addListener('playback_update',({data})=>{
-    if(current!==run||run.ended||data.isBuffering)return;
+    if(current!==run||run.ended)return;
     const {position,duration,isPaused}=data;
     // Spotify puede enviar el último avance y luego volver directamente
     // a cero en pausa. Un salto manual al inicio no debe terminar la pista.
     const length=duration>0?duration:run.duration*1000;
-    const reset=position===0&&run.nearEnd&&!run.seeking;
+    const reset=position===0&&!run.seeking&&run.nearEnd&&Date.now()-run.nearEnd<8500;
     if(isPaused&&run.started&&length>0&&(position>=length-150||reset)){
      run.ended=true;
      cb.progress(1,length/1000);
      cb.ended();return;
     }
+    if(data.isBuffering)return;
     if(duration>0){
      run.duration=duration/1000;
      cb.progress(position/duration,run.duration);
     }
     if(!isPaused&&!run.started){run.started=true;clearTimeout(run.timer)}
-    run.nearEnd=position>0&&position>=length-Math.min(2000,length*.1);
+    // El widget puede notificar un cero transitorio antes de confirmar
+    // la pausa. Conservar el último avance real hasta la confirmación.
+    if(position>0)run.nearEnd=position>=length-Math.min(6500,length*.2)?Date.now():0;
     run.seeking=false;
     if(run.playing===!isPaused)return;
     run.playing=!isPaused;

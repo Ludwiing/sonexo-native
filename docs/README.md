@@ -342,7 +342,7 @@ The [embedded player](../src/services/spotify-embed.js) calls `play()` once when
 
 The embed checks the selected ID, current chart and bundled track index first. For missing IDs it reuses artist and global reports from `/api/streams`. Only 22-character IDs from recognized track links qualify. Starred guest entries and conflicting matches are excluded. A manual miss retains the current queue and offers a link form. An automatic miss uses the existing ten-miss limit and ranks again from the last track that played.
 
-A final paused update at the duration or a paused reset to zero after progress within the final two seconds advances the queue once. A seek, loading state or stale controller cannot trigger the reset path. Automatic YouTube playback does not take over Spotify transitions. If a browser requires a gesture, press Play in the Spotify card.
+A final paused update at the duration or a paused reset to zero after progress within the final 6.5 seconds (capped at 20% of the track) advances the queue once. A seek, loading state or stale controller cannot trigger the reset path. Automatic YouTube playback does not take over Spotify transitions. If a browser requires a gesture, press Play in the Spotify card.
 
 The [Personal tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) requires a Premium owner and supports up to five additional authorized accounts. Before public rollout, verify the appropriate tier and seek Spotify approval for the multi-service experience under the [developer policy](https://developer.spotify.com/personal/documentation/policy). A successful OAuth redirect alone does not confirm playback access.
 
