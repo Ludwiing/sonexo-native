@@ -238,6 +238,13 @@ function showPlaylistImport(){
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
+ if(/^(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?track\/|spotify:track:)/i.test(term)){
+  const id=spotifyEmbed.linkId(query.value);
+  if(!id)return display([],tr('Enlace de canción de Spotify no válido.','Invalid Spotify track link.'),'','','spotify');
+  display([],tr('Canción de Spotify','Spotify track'),'',tr('Escuchar en Sonexo','Listen in Sonexo'),'spotify');
+  $('otherSource').onclick=()=>{if(current===job){closeSearch(true);spotifyPanel(null,id)}};
+  return;
+ }
  const playlist=youtubePlaylistLink(query.value);
  if(playlist)return playlistPrompt(playlist,current);
  if(/^https?:\/\/\S+[?&]list=/i.test(query.value.trim()))return display([],tr('Pega un enlace válido de una playlist de YouTube.','Paste a valid YouTube playlist link.'),'','','playlist');
@@ -319,7 +326,7 @@ query.onkeydown=ev=>{
  if(ev.key==='Enter'){
   ev.preventDefault();
   if(results.hidden){search();return}
-  if(youtubePlaylistLink(query.value)){$('otherSource')?.click();return}
+  if(youtubePlaylistLink(query.value)||typeof spotifyEmbed!=='undefined'&&spotifyEmbed.linkId(query.value)){$('otherSource')?.click();return}
   if(index>=0){choose(options[index]);return}
   const first=options[0],term=query.value.trim().slice(0,140);
   if(first?.featured){choose(first);return}

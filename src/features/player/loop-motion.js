@@ -323,7 +323,7 @@ const loopMotion=(()=>{
   project(now);
  }
  function project(now=performance.now()){
-  if(!loopOn){release();return}
+  if(!loopOn||streaming?.service==='spotify'){release();return}
   if(held){paint(1);return}
   const f=readPosition(now);
   const fade=loopEnvelope(f,duration,arriving);
@@ -379,7 +379,7 @@ const loopMotion=(()=>{
    progress=readPosition(now);
    reportedAt=now;running=isRunning();
   }
-  if(!loopOn){
+  if(!loopOn||streaming?.service==='spotify'){
    held=arriving=false;applyGain(1);
   }else if(held){
    // La portada queda en el centro hasta confirmar el audio de destino.

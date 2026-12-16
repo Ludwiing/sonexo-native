@@ -12,13 +12,16 @@ const spotifyPlayback = (() => {
  const accounts = 'https://accounts.spotify.com';
  const scopes = ['streaming', 'user-modify-playback-state'];
  const pendingKey = 'sonexo.playback.pkce', sessionKey = 'sonexo.playback.session';
- const redirect = () => location.origin + location.pathname;
+ // Los enlaces /g… no son retornos registrados. La selección viaja solo en esta pestaña.
+ const redirect = () => location.origin + '/';
+ const profile = () => typeof profileSession==='undefined'?'':profileSession.name||'';
+ const validTrack = id => typeof id==='string' && /^[A-Za-z0-9]{22}$/.test(id);
  const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
  const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
  const expired = () => tr('La sesión de Spotify venció. Vuelve a conectarte.','Your Spotify session expired. Connect again.');
  const premium = () => tr('La reproducción completa requiere Spotify Premium.','Playing full songs requires Spotify Premium.');
  const unavailable = () => tr('No se pudo iniciar Spotify en este navegador.','Could not start Spotify in this browser.');
- let session, refresh, sdk, device, current, deviceError, generation = 0;
+ let session, refresh, sdk, device, current, deviceError, generation = 0, retryAt = 0;
  function read(key) {
   try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
  }
@@ -48,7 +51,7 @@ const spotifyPlayback = (() => {
    client_id: client, redirect_uri: uri, response_type: 'code', scope: scopes.join(' '),
    state, code_challenge_method: 'S256', code_challenge: encode(new Uint8Array(digest))
   });
-  save(pendingKey, {state, verifier, uri, client, at: Date.now(), selection});
+  save(pendingKey, {state, verifier, uri, client, profile:profile(), at: Date.now(), selection});
   location.assign(accounts + '/authorize?' + query);
  }
  async function request(url, init) {
@@ -77,7 +80,7 @@ const spotifyPlayback = (() => {
   if ((data.scope != null || params.code) && !scopes.every(s => data.scope?.split(' ').includes(s))) {
    throw Error(tr('Autoriza el acceso a la reproducción de Spotify.','Allow Sonexo to control Spotify playback.'));
   }
-  const next = {client, access: data.access_token, until: Date.now() + 1000 * data.expires_in,
+  const next = {client, profile:profile(), access: data.access_token, until: Date.now() + 1000 * data.expires_in,
    refresh: data.refresh_token || params.refresh_token};
   save(sessionKey, next);
   session = next;
@@ -100,17 +103,22 @@ const spotifyPlayback = (() => {
    for (const k of ['code','state','error','error_description']) params.delete(k);
    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
    const pending = read(pendingKey);
-   if (!pending || state !== pending.state || !client || pending.client !== client || pending.uri !== redirect()) {
+   if (!pending || state !== pending.state || !client || pending.client !== client || pending.profile!==profile() ||
+       pending.uri !== redirect() || url.origin+url.pathname!==pending.uri) {
     throw Error(tr('La autorización de Spotify no corresponde a esta sesión.','This Spotify authorization belongs to another session.'));
    }
    remove(pendingKey);
    if (denied) throw Error(tr('Se canceló la conexión con Spotify.','Spotify connection canceled.'));
-   if (!(Date.now() - pending.at < 900000)) throw Error(expired());
+   if (!Number.isFinite(pending.at) || pending.at>Date.now() || Date.now() - pending.at >= 900000) throw Error(expired());
    await exchange({grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
    returnTo=pending.selection;
   } else {
    const saved = read(sessionKey);
-   if (!client || !saved || saved.client !== client || !saved.access) return false;
+   if (!saved) return false;
+   if (!client || saved.client !== client || saved.profile!==profile() || !saved.access) {
+    remove(sessionKey);
+    return false;
+   }
    session = saved;
    await access();
   }
@@ -118,11 +126,18 @@ const spotifyPlayback = (() => {
   prepare().catch(() => {});
   return true;
  }
+ function rateLimit(){
+  const wait = Math.max(1,Math.ceil((retryAt-Date.now())/1000));
+  return Error(tr('Spotify alcanzó el límite de solicitudes. Reintenta en ','Spotify reached its request limit. Try again in ')+wait+' s.');
+ }
  async function api(path, init = {}, retry = true, owner = null) {
+  if (retryAt>Date.now()) throw rateLimit();
+  const epoch=generation;
   const bearer = await access();
-  if (owner && owner !== current) return;
+  if (epoch!==generation || owner && owner !== current) throw Error(expired());
   const response = await request('https://api.spotify.com/v1' + path,
    {...init,headers:{...init.headers,Authorization:'Bearer ' + bearer}});
+  if (epoch!==generation || owner && owner !== current) throw Error(expired());
   if (response.status === 401 && session && retry) {
    if (session.access === bearer) session.until = 0;
    return api(path, init, false, owner);
@@ -131,13 +146,37 @@ const spotifyPlayback = (() => {
    if(session?.access===bearer){session=null;remove(sessionKey)}
    throw Error(expired());
   }
-  if (response.status === 403) throw Error(tr('Spotify denegó el acceso. Comprueba tu cuenta Premium y los permisos de la aplicación.','Spotify denied access. Check your Premium account and app permissions.'));
-  if (response.status === 429) throw Error(tr('Spotify alcanzó su límite de solicitudes. Espera un momento.','Spotify reached its request limit. Please wait a moment.'));
+  if (response.status === 403) {
+   const message=await response.text().catch(()=>'');
+   if(/not be registered|not registered|allowlist/i.test(message))
+    throw Error(tr('Tu cuenta no está autorizada para esta app. El propietario debe añadirla en User Management de Spotify.','Your account is not authorized for this app. Ask the owner to add it in Spotify User Management.'));
+   if(/premium/i.test(message))throw Error(premium());
+   throw Error(tr('Spotify denegó el acceso. Comprueba tu cuenta Premium y los permisos de la aplicación.','Spotify denied access. Check your Premium account and app permissions.'));
+  }
+  if (response.status === 429) {
+   const wait=Number(response.headers.get('Retry-After'));
+   retryAt=Date.now()+1000*(Number.isFinite(wait)&&wait>0?wait:30);
+   throw rateLimit();
+  }
   if (!response.ok) throw Object.assign(Error(tr('Spotify no pudo reproducir esta canción.','Spotify could not play this song.')),{status:response.status});
   return response;
  }
  const norm = s => String(s || '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
- async function resolve(v) {
+ // Las pistas abiertas por enlace usan únicamente la ficha de la Web API.
+ async function trackById(id) {
+  if(!validTrack(id))throw Error(tr('Enlace de Spotify no válido.','Invalid Spotify link.'));
+  const song=await (await api('/tracks/'+id)).json();
+  const artist=song.artists?.map(a=>a.name).filter(Boolean).join(', ');
+  if(!song.name || !artist || song.is_local || song.is_playable===false || song.restrictions?.reason ||
+     !validTrack(song.id) || song.id!==id && song.linked_from?.id!==id)
+   throw Error(tr('Esta canción no está disponible para tu cuenta de Spotify.','This track is unavailable for your Spotify account.'));
+  const album=song.album||{},cover=album.images?.find(img=>/^https:\/\/i\.scdn\.co\/image\/[a-z0-9]+$/i.test(img.url))?.url;
+  return {spotifyTrack:song.id,title:song.name,artist,cover,
+   explicit:!!song.explicit,url:'https://open.spotify.com/track/'+song.id};
+ }
+ async function resolve(v,owner) {
+  const id=v.spotifyTrack || (typeof spotifyEmbed!=='undefined' && spotifyEmbed.identify(v));
+  if(validTrack(id))return 'spotify:track:'+id;
   // Varias tiendas incluyen los invitados en el título y otras en el crédito.
   // Conservar el nombre del invitado y no borrar descriptores de otra versión.
   const split = value => {
@@ -149,7 +188,7 @@ const spotifyPlayback = (() => {
   const lead=norm(String(v.artist||'').split(/\s+(?:&|feat\.?|ft\.?)\s+|,\s+/i)[0]);
   if (!title || !artist) throw Error(tr('Faltan el título o el artista.','The song title or artist is missing.'));
   const q = new URLSearchParams({q:'track:' + title + ' artist:' + lead,type:'track',limit:10});
-  const data = await (await api('/search?' + q)).json();
+  const data = await (await api('/search?' + q,{},true,owner)).json();
   const matches = (data.tracks?.items || []).filter(track => {
    if (!track || track.is_local || track.is_playable === false || track.restrictions?.reason ||
      !/^spotify:track:[a-zA-Z0-9]+$/.test(track.uri)) return false;
@@ -163,9 +202,9 @@ const spotifyPlayback = (() => {
    if(credit)return norm([names[0],credit].join(' '))===credits;
    return names.join(' ')===credits;
   });
-  const exact = album && matches.find(t => norm(t.album?.name) === album);
-  if (exact) return exact.uri;
-  if (new Set(matches.map(t => t.external_ids?.isrc || t.uri)).size === 1) return matches[0].uri;
+  const exact = album && matches.filter(t => norm(t.album?.name) === album);
+  const editions=exact?.length?exact:matches;
+  if (new Set(editions.map(t => t.external_ids?.isrc || t.uri)).size === 1) return editions[0].uri;
   throw Error(tr('No se encontró una coincidencia segura en Spotify.','No reliable match found on Spotify.'));
  }
  function loadSDK() {
@@ -218,10 +257,24 @@ const spotifyPlayback = (() => {
     });
     player.addListener('not_ready', () => abort(tr('El dispositivo de Spotify se desconectó.','The Spotify device disconnected.')));
     player.addListener('account_error', () => { if (device === target) { deviceError = premium; abort(deviceError()); } });
-    player.addListener('authentication_error', () => abort(expired()));
+    player.addListener('authentication_error', () => {
+     if(device!==target)return;
+     generation++;session=refresh=null;remove(sessionKey);
+     abort(expired());
+    });
     player.addListener('initialization_error', () => { if (device === target) { deviceError = unavailable; abort(deviceError()); } });
     player.addListener('playback_error', () => { if (device === target) failTrack(tr('Spotify no pudo reproducir esta canción.','Spotify could not play this song.')); });
-    player.addListener('autoplay_failed', () => { if (device === target) failTrack(tr('Pulsa reproducir para activar el audio en este navegador.','Press play to enable audio in this browser.')); });
+    player.addListener('autoplay_failed', () => {
+     const t=current;
+     if(device!==target || !t?.sent)return;
+     if(!t.callbacks.blocked)return failTrack(tr('Pulsa reproducir para activar el audio en este navegador.','Press play to enable audio in this browser.'));
+     // Tras OAuth algunos navegadores exigen un nuevo gesto sobre esta página.
+     clearTimeout(t.deadline);
+     clearInterval(t.interval);
+     t.blocked=true;t.playing=false;
+     t.done(false);
+     t.callbacks.blocked();
+    });
     player.addListener('player_state_changed', state => { if (device === target) update(state); });
     return player.connect();
    }).then(success => { if (success === false) abort(unavailable()); }).catch(() => abort(unavailable()));
@@ -276,7 +329,11 @@ const spotifyPlayback = (() => {
  }
  function update(state) {
   const t = current;
-  if (!t || !t.sent || !state) return;
+  if (!t || !t.sent) return;
+  if (!state) {
+   if(t.started)failTrack(tr('Spotify cambió de dispositivo. Pulsa ▶ para volver a Sonexo.','Spotify switched devices. Press ▶ to return to Sonexo.'));
+   return;
+  }
   const track = state.track_window?.current_track;
   const same = track?.uri === t.uri || track?.linked_from?.uri === t.uri;
   const nearEnd = t.started && t.duration > 0 && position(t) >= t.duration - 1800;
@@ -288,10 +345,15 @@ const spotifyPlayback = (() => {
    t.callbacks.ended?.();
    return;
   }
+  if (!same && t.started && track && !state.loading) {
+   failTrack(tr('La pista cambió en Spotify. Pulsa ▶ para volver a la selección de Sonexo.','Spotify changed tracks. Press ▶ to return to the Sonexo selection.'));
+   return;
+  }
   if (!same || state.loading) return;
   t.at = state.position || 0;
   t.time = Date.now();
   t.duration = state.duration || track.duration_ms || t.duration;
+  if (!state.paused) t.blocked=false;
   if (!state.paused && !t.started) {
    clearTimeout(t.deadline);
    t.started = true;
@@ -325,9 +387,13 @@ const spotifyPlayback = (() => {
   try { device?.player?.pause().catch(() => {}); } catch {}
  }
  function stop() {
-  const sent = current?.sent;
+  const t = current;
   finish();
-  if (sent) silence();
+  if (!t?.sent)return;
+  silence();
+  // Una orden PUT en tránsito podría arrancar después de la pausa. Retirar
+  // ese destino sin tocar el dispositivo activo de la cuenta del usuario.
+  if(!t.started&&!t.blocked)closeDevice(unavailable());
  }
  function failTrack(message) {
   const t = current;
@@ -339,6 +405,7 @@ const spotifyPlayback = (() => {
  async function play(v, callbacks = {}) {
   if (!session) throw Error(tr('Conecta Spotify primero.','Connect Spotify first.'));
   if (deviceError) throw Error(deviceError());
+  if (retryAt>Date.now())throw rateLimit();
   stop();
   const t = current = {callbacks, at:0, time:Date.now(), duration:0, playing:false};
   const started = new Promise((ok, fail) => { t.done = ok; t.reject = fail; });
@@ -347,10 +414,11 @@ const spotifyPlayback = (() => {
   const activate = async p => {
    try { await p.activateElement?.(); } catch { throw Error(tr('Activa el audio en el navegador para escuchar Spotify.','Enable audio in your browser to listen to Spotify.')); }
   };
-  Promise.all([prepare(),resolve(v),player && activate(player)]).then(async ([local,uri]) => {
+  Promise.all([prepare(),resolve(v,t),player && activate(player)]).then(async ([local,uri]) => {
    if (current !== t) return;
    if (!player) await activate(local.player);
    if (current !== t) return;
+   if(!local.id)throw Error(unavailable());
    t.uri = uri;
    t.sent = true;
    t.deadline = setTimeout(() => { if (current === t) failTrack(tr('Spotify tardó demasiado en iniciar el audio.','Spotify took too long to start playback.')); }, 15000);
@@ -367,6 +435,13 @@ const spotifyPlayback = (() => {
    }
   }).catch(e => { if (current === t) failTrack(e.message); });
   return started;
+ }
+ function resumeAudio(){
+  const t=current;
+  if(!t?.blocked)return control('resume');
+  // play llama a activateElement de inmediato y conserva la URI ya resuelta.
+  return play({spotifyTrack:t.uri.slice('spotify:track:'.length)},t.callbacks)
+   .catch(error=>t.callbacks.error?.(error.message));
  }
  async function control(method, ...args) {
   const t = current;
@@ -385,11 +460,11 @@ const spotifyPlayback = (() => {
   if(!supplied){remove(clientKey);client=services.spotifyId=''}
  }
  return {
-  connect,resume,play,stop,disconnect,setLoopGain,getVolume,setVolume,
+  service:'spotify',connect,resume,play,stop,disconnect,setLoopGain,getVolume,setVolume,trackById,
   allowPreviewFallback:false,redirect,useClient,canConfigure:!supplied,
   takeSelection(){const result=returnTo;returnTo=null;return result},
   pause:() => control('pause'),
-  resumeAudio:() => control('resume'),
+  resumeAudio,
   seek:fraction => control('seek',Math.round((current?.duration || 0) * Math.min(1,Math.max(0,Number(fraction) || 0)))),
   get connected(){ return Boolean(session && (session.refresh || session.until > Date.now())); },
   get url(){ return current?.uri ? 'https://open.spotify.com/track/' + current.uri.split(':')[2] : ''; }

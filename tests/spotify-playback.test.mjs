@@ -5,11 +5,11 @@ import {readFileSync} from 'node:fs';
 import {createHash, webcrypto} from 'node:crypto';
 
 const source=readFileSync(new URL('../src/services/spotify-playback.js', import.meta.url),'utf8');
-const create=spanishModule('services','window','location','history','sessionStorage','fetch','crypto',source+'\nreturn spotifyPlayback;');
+const create=spanishModule('services','window','location','history','sessionStorage','fetch','crypto','profileSession','spotifyEmbed',source+'\nreturn spotifyPlayback;');
 const id='c'.repeat(32);
 const song={title:'Saoko',artist:'Rosalía',a:{title:'Motomami'}};
 function setup(spotifyId=id) {
- const requests=[],events=[],cache=new Map(),settings={};
+ const requests=[],events=[],cache=new Map(),settings={},profile={name:''};
  const location=new URL('https://sonexo.example/');
  location.assign=url=>{settings.login=new URL(url)};
  const history={replaceState:(_,__,path)=>{location.href=new URL(path,location).href}};
@@ -30,6 +30,8 @@ function setup(spotifyId=id) {
  async function fetch(url,init){
   const uri=new URL(url);
   requests.push({url:uri,init});
+  const override=settings.response?.(uri,init);
+  if(override)return override;
   if(uri.origin==='https://accounts.spotify.com'){
    const response={scope:'streaming user-modify-playback-state',access_token:'valid',expires_in:3600};
    if(init.body.get('grant_type')==='authorization_code')Object.assign(response,{refresh_token:'renew',expires_in:settings.early?2:3600});
@@ -48,7 +50,7 @@ function setup(spotifyId=id) {
   }
   throw Error('Petición inesperada');
  }
- const load=()=>create({spotifyId},{Spotify:{Player}},location,history,storage,fetch,webcrypto);
+ const load=()=>create({spotifyId},{Spotify:{Player}},location,history,storage,fetch,webcrypto,profile,{identify:()=>settings.known});
  const callbacks={playing:()=>events.push('playing'),pause:()=>events.push('pause'),progress:x=>settings.progress=x,
   ended:()=>events.push('ended'),error:m=>events.push(m)};
  async function begin(){
@@ -57,8 +59,141 @@ function setup(spotifyId=id) {
   location.search='?state='+q.get('state')+'&code=test';
   return q;
  }
- return {load,begin,settings,requests,events,state,location,cache,callbacks,track};
+ return {load,begin,settings,requests,events,state,location,cache,callbacks,track,profile};
 }
+const trackId='5hM5arv9KDbCHS0k9uqwjr';
+test('El reproductor solo acepta enlaces HTTPS y URI de pistas de Spotify sin parámetros de seguimiento',()=>{
+ const embed=readFileSync(new URL('../src/services/spotify-embed.js',import.meta.url),'utf8');
+ const app=spanishModule('spotifyTracks','clean',embed+'\nreturn spotifyEmbed;')(
+  [['Dos','Pista',trackId],['Dos','Pista','a'.repeat(22)],['Otro','Pista',trackId]],s=>s.toLowerCase());
+ for(const link of ['spotify:track:'+trackId,'https://open.spotify.com/track/'+trackId+'?si=test',
+  'https://open.spotify.com/intl-es/track/'+trackId+'/','https://open.spotify.com/embed/track/'+trackId])
+  assert.equal(app.linkId(link),trackId);
+ for(const link of ['http://open.spotify.com/track/','https://open.spotify.com.example/track/',
+  'https://user@open.spotify.com/track/','https://open.spotify.com/album/','spotify:playlist:','spotify:track:1'])
+  assert.equal(app.linkId(link+trackId),'');
+ assert.equal(app.identify({artist:'Dos',t:'Pista',title:'Pista'}),'');
+ assert.equal(app.identify({artist:'Otro',t:'Pista',title:'Pista'}),trackId);
+ assert.equal(app.allowPreviewFallback,false);
+});
+test('Un enlace de galaxia vuelve a la raíz registrada y conserva la canción solo para su perfil',async t=>{
+ const f=setup();
+ f.location.href='https://sonexo.example/g123456789012?other=1#fragment';
+ f.profile.name='user1';
+ await f.load().connect({link:trackId});
+ const q=f.settings.login.searchParams;
+ assert.equal(q.get('redirect_uri'),'https://sonexo.example/');
+ assert(!f.settings.login.href.includes(trackId));
+ f.location.href=q.get('redirect_uri')+'?code=test&state='+q.get('state');
+ f.profile.name='user2';
+ await assert.rejects(f.load().resume(),/esta sesión/);
+ assert.equal(f.requests.length,0);
+ f.profile.name='user1';
+ await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());
+ assert(await app.resume());
+ f.profile.name='user2';
+ assert.equal(await f.load().resume(),false);
+ assert(!f.cache.has('sonexo.playback.session'));
+});
+test('Se reproduce el ID exacto en el navegador sin búsqueda y el segundo toque desbloquea el audio',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ f.track.uri='spotify:track:'+trackId;
+ f.settings.known=trackId;
+ f.settings.response=uri=>{
+  if(uri.pathname!=='/v1/me/player/play')return;
+  f.settings.player.send('autoplay_failed');
+  return new Response(null,{status:204});
+ };
+ assert.equal(await app.play(song,{...f.callbacks,blocked:()=>f.events.push('blocked')}),false);
+ assert.deepEqual(f.events,['activate','blocked']);
+ f.settings.response=null;f.settings.known=null;
+ await app.resumeAudio();
+ assert.deepEqual(f.events,['activate','blocked','activate','playing']);
+ assert.equal(f.requests.filter(r=>r.url.pathname==='/v1/search').length,0);
+ const starts=f.requests.filter(r=>r.init.method==='PUT');
+ assert.equal(starts.length,2);
+ for(const request of starts){
+  assert.equal(request.url.searchParams.get('device_id'),'web-device');
+  assert.deepEqual(JSON.parse(request.init.body),{uris:[f.track.uri]});
+ }
+});
+test('Un enlace de Spotify consulta una sola ficha y rechaza otra edición o una pista no disponible',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ const row={...f.track,id:trackId,album:{images:[{url:'https://unrelated.example/image'}]}};
+ f.settings.response=url=>url.pathname==='/v1/tracks/'+trackId?Response.json(row):null;
+ const track=await app.trackById(trackId);
+ assert.equal(track.spotifyTrack,trackId);
+ assert.equal(track.artist,'ROSALIA');assert.equal(track.cover,undefined);
+ assert.equal(track.url,'https://open.spotify.com/track/'+trackId);
+ row.is_playable=false;
+ await assert.rejects(app.trackById(trackId),/disponible/);
+ row.is_playable=true;row.id='z'.repeat(22);
+ await assert.rejects(app.trackById(trackId),/disponible/);
+ row.linked_from={id:trackId};
+ assert.equal((await app.trackById(trackId)).spotifyTrack,row.id);
+ await assert.rejects(app.trackById('../me'),/válido/);
+ assert.equal(f.requests.filter(r=>r.url.origin==='https://api.spotify.com').length,4);
+});
+test('Spotify distingue el acceso personal, Premium y la espera de cuota, sin iniciar otra fuente',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ f.settings.response=()=>new Response('the user may not be registered',{status:403});
+ await assert.rejects(app.play(song),/User Management/);
+ f.settings.response=()=>new Response('PREMIUM_REQUIRED',{status:403});
+ await assert.rejects(app.play(song),/Premium/);
+ f.settings.response=()=>new Response(null,{status:429,headers:{'Retry-After':'32'}});
+ await assert.rejects(app.play(song),/32 s/);
+ const total=f.requests.length;
+ await assert.rejects(app.play(song),/límite/);
+ assert.equal(f.requests.length,total);
+ assert.equal(f.requests.filter(r=>r.init.method==='PUT').length,0);
+ assert.equal(app.allowPreviewFallback,false);
+});
+test('Una sesión de SDK inválida se puede volver a conectar y no deja tokens locales',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ await app.play(song,f.callbacks);
+ f.settings.player.send('authentication_error');
+ assert.equal(app.connected,false);
+ assert(!f.cache.has('sonexo.playback.session'));
+ assert.match(f.events.at(-1),/venció/);
+});
+test('Al cerrar durante el inicio se retira el dispositivo pendiente y se ignoran sus respuestas tardías',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ const sent=Promise.withResolvers(),release=Promise.withResolvers();
+ f.settings.response=url=>{
+  if(url.pathname!=='/v1/me/player/play')return;
+  sent.resolve();
+  return release.promise;
+ };
+ const starting=app.play(song,f.callbacks);
+ await sent.promise;
+ app.stop();
+ release.resolve(new Response(null,{status:204}));
+ assert.equal(await starting,false);
+ f.state(0,false);
+ assert.deepEqual(f.events,['activate','disconnect']);
+ assert.equal(app.url,'');
+});
+test('Si el SDK pierde el dispositivo, la barra deja de indicar que la canción avanza',async t=>{
+ const f=setup();await f.begin();
+ const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ await app.play(song,f.callbacks);
+ f.settings.player.send('player_state_changed',null);
+ assert.match(f.events.at(-1),/cambió de dispositivo/);
+ assert.equal(app.url,'');
+ assert(app.connected);
+});
+test('Dos grabaciones del mismo álbum con distinto ISRC no se eligen al azar',async t=>{
+ const f=setup();await f.begin();const app=f.load();t.after(()=>app.disconnect());await app.resume();
+ f.settings.response=()=>Response.json({tracks:{items:[f.track,{...f.track,uri:'spotify:track:other'}]}});
+ await assert.rejects(app.play(song),/coincidencia segura/);
+ assert(!f.requests.some(r=>r.init.method==='PUT'));
+});
 test('Spotify reproduce en el dispositivo local, renueva la sesión PKCE y reconoce el final',async t=>{
  const f=setup();f.settings.early=true;
  const q=await f.begin();

@@ -2,11 +2,29 @@
 // Una coincidencia ambigua nunca debe abrir una canción de otro artista.
 const spotifyEmbed=(()=>{
  const key=(artist,title)=>clean(artist)+'|'+clean(title);
- const ids=new Map(spotifyTracks.map(([a,t,id])=>[key(a,t),id]));
+ const ids=new Map();
+ const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9]{22}$/.test(id);
+ for(const [artist,title,id] of spotifyTracks){
+  if(!valid(id))continue;
+  const song=key(artist,title);
+  ids.set(song,ids.has(song)&&ids.get(song)!==id?'':id);
+ }
+ function linkId(value){
+  const raw=String(value||'').trim();
+  // Aceptar solo pistas del reproductor oficial. No reenviar parámetros de enlaces compartidos.
+  const uri=raw.match(/^spotify:track:([a-zA-Z0-9]{22})$/);
+  if(uri)return uri[1];
+  try{
+   const url=new URL(raw);
+   if(url.origin!=='https://open.spotify.com'||url.username||url.password)return '';
+   return url.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(?:embed\/)?track\/([a-zA-Z0-9]{22})\/?$/)?.[1]||'';
+  }catch{return ''}
+ }
  function identify(v){
   if(!v?.t)return '';
-  if(typeof topSong!=='undefined'&&topSong?.id===v.id&&/^[a-zA-Z0-9]{22}$/.test(topChart?.spotifyTrack||''))return topChart.spotifyTrack;
-  return ids.get(key(v.artist,v.title))||ids.get(key(v.a.artist,v.t))||'';
+  if(valid(v.spotifyTrack))return v.spotifyTrack;
+  if(typeof topSong!=='undefined'&&topSong?.id===v.id&&valid(topChart?.spotifyTrack))return topChart.spotifyTrack;
+  return ids.get(key(v.artist,v.title))||'';
  }
  let loading,current;
  function api(){
@@ -34,8 +52,8 @@ const spotifyEmbed=(()=>{
  async function play(v,cb){
   stop();
   const run=current={id:identify(v)};
-  if(!run.id)throw Error('Spotify');
-  const sdk=await api();
+  if(!run.id)throw Error(tr('No se encontró la pista en Spotify.','Spotify track not found.'));
+  const sdk=await api().catch(()=>{throw Error(tr('No se pudo cargar el reproductor de Spotify.','Could not load the Spotify player.'))});
   if(current!==run)return;
   const host=$('spotifyFrame'),target=document.createElement('div');
   host.hidden=false;host.replaceChildren(target);
@@ -65,7 +83,7 @@ const spotifyEmbed=(()=>{
    });
   });
  }
- return {identify,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.play(),
+ return {service:'spotify',allowPreviewFallback:false,identify,linkId,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.play(),
   seek:f=>{if(current?.duration)current.controller?.seek(f*current.duration)},
   get url(){return current?'https://open.spotify.com/track/'+current.id:''}};
 })();

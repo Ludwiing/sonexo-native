@@ -564,7 +564,19 @@ La [integración de MusicKit](src/services/apple-playback.js) espera a que se re
 
 ### Spotify
 
-La [reproducción con Spotify](src/services/spotify-playback.js) utiliza OAuth con PKCE y Web Playback SDK. Solicita los permisos `streaming` y `user-modify-playback-state`, guarda la sesión en `sessionStorage` y activa el tema verde. Requiere Spotify Premium y una cuenta autorizada para la aplicación. La conexión se pide al seleccionar Spotify si hace falta. Cuando falta la configuración de Sonexo, el [reproductor integrado](src/services/spotify-embed.js) utiliza identificadores públicos de los informes de Kworb o de la lista diaria. Spotify controla la disponibilidad y la duración del audio. Si no se identifica la pista, Sonexo avisa e intenta la muestra de Apple. Para desarrollo, `?advanced` permite configurar el Client ID público en la pestaña. Registra la URL de retorno indicada. Nunca compartas el secreto del cliente.
+Selecciona una canción o un álbum y pulsa **Spotify** en la barra inferior. En móvil, abre primero el selector de fuentes. Si la app tiene un Client ID, autoriza la reproducción en Spotify. Al volver, Sonexo recupera la selección. Si el navegador exige un gesto para iniciar el audio, pulsa ▶. Para borrar la sesión de esta pestaña, abre **Más → Tu música → Desconectar**.
+
+También puedes pegar el enlace de una canción de `open.spotify.com/track/…` o una URI `spotify:track:…` en el buscador y elegir **Escuchar en Sonexo**. El panel reproduce esa edición y se detiene al cerrarlo. Sin conexión a una cuenta, Spotify controla la disponibilidad y la duración del audio en su [reproductor integrado](src/services/spotify-embed.js). Si falta una coincidencia, puedes pegar un enlace preciso. Elegir Spotify nunca inicia automáticamente una muestra de Apple.
+
+#### Prueba con Spotify Premium
+
+1. En el [panel de Spotify for Developers](https://developer.spotify.com/dashboard), selecciona la aplicación con acceso a **Web API** y **Web Playback SDK**. Registra la raíz exacta del origen desde el que abrirás Sonexo, por ejemplo `https://www.sonexo.app/` o `http://127.0.0.1:3000/`. Registra `https://sonexo.app/` aparte si también atiende la app. Spotify [exige HTTPS o una IP de loopback](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri).
+2. Para una prueba sin recompilar, abre **Más → Tu música → Spotify → Configurar mi app de Spotify para pruebas**. Introduce el **Client ID** público de tu app. Solo se guarda en esa pestaña. Para configurar el entorno de prueba, define `SONEXO_SPOTIFY_CLIENT_ID` antes de compilar y vuelve a desplegar. El ID del entorno tiene prioridad. El Client Secret nunca se introduce en Sonexo.
+3. En el [nivel Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) pueden probar la app el propietario y hasta cinco cuentas añadidas en **User Management**. La reproducción completa requiere Premium. Una autorización correcta puede ir seguida de un error 403 si falta el permiso de la cuenta. Antes de ofrecer el servicio al público, revisa el acceso necesario y la [política de Spotify](https://developer.spotify.com/policy), en particular los límites de integración con otros servicios y de uso comercial.
+
+El [cliente de reproducción](src/services/spotify-playback.js) solicita por OAuth con PKCE solo `streaming` y `user-modify-playback-state`. Solicita una ficha con `GET /v1/tracks/{id}` al abrir un enlace autenticado. Para canciones del mapa usa el identificador conocido o busca por título y artista con `GET /v1/search`. Si hay varias grabaciones distintas, evita elegir una al azar. La orden `PUT /v1/me/player/play` siempre incluye el dispositivo local creado por el Web Playback SDK. La reproducción se mantiene separada de los permisos de exportación de playlists.
+
+En Spotify, la barra de progreso controla la canción sin sincronizar el movimiento del mapa ni aplicar fundidos de Sonexo. El lector de letras se mantiene cerrado y las reproducciones no se agregan a los contadores de Mi Órbita. El reproductor no descarga el audio ni lo usa para historias.
 
 ### SoundCloud
 

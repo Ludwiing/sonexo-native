@@ -66,6 +66,7 @@ const idleOrbit=(()=>{
   orbitZoom(0,expansion(target.fraction,1),target.fraction>=.5,duration,true);
  }
  function playingHere(){
+  if(typeof streaming!=='undefined'&&streaming?.service==='spotify')return false;
   if(personal)return personal.playing;
   if(!currentSample?.t||currentSample.id!==graph?.root?.id)return false;
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;

@@ -95,6 +95,25 @@ test('Spotify solo solicita autorización cuando es necesaria',async()=>{
  app.bindMusicLinks(track);await app.click('playSpotify');
  assert.deepEqual(login,[track.id]);assert.deepEqual(app.calls,['prevent']);
 });
+test('Un álbum se conserva completo al autorizar Spotify y una pista identificada conserva su ID',async()=>{
+ const login=[];
+ const app=setup({services:{spotifyId:'app'},pack:v=>({a:v.a.id,t:v.t}),
+  spotifyEmbed:{identify:v=>v.t?'a'.repeat(22):''},spotifyPlayback:{connected:false,connect:selection=>login.push(selection)}});
+ app.bindMusicLinks(record);await app.click('playSpotify');
+ app.bindMusicLinks(track);await app.click('playSpotify');
+ assert.deepEqual(login,[{a:album.id,t:''},{a:album.id,t:track.t,spotifyTrack:'a'.repeat(22)}]);
+ assert.equal(app.$('playSpotify').href,'https://open.spotify.com/track/'+'a'.repeat(22));
+});
+test('Spotify sin configurar ofrece enlaces y la conexión en vez de iniciar otro audio',async()=>{
+ let body='';
+ const app=setup({spotifyEmbed:{identify:()=>''},spotifyPlayback:{connected:false,canConfigure:true,redirect:()=>'https://www.sonexo.app/'},
+  showPanel:(_title,_icon,content)=>{body=content;return 1},anchor:()=>''});
+ app.bindMusicLinks(track);await app.click('playSpotify');
+ assert.deepEqual(app.calls,['prevent']);
+ assert.match(body,/id="spotifyLinkForm"/);
+ assert.match(body,/id="spotifyClientForm"/);
+ assert.doesNotMatch(body,/Apple Music/);
+});
 
 test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube',()=>{
  const app=setup({applePlayback:{connected:true},spotifyPlayback:{connected:true}});

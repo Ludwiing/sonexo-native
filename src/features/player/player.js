@@ -20,7 +20,7 @@ function planNextVideo(fraction,seconds){
  // Resolver la pista una vez. El reproductor activo sigue siendo el único.
  Promise.resolve(youtubePlayback.prepare?.(next)).catch(()=>{});
 }
-const playbackSource=()=>streaming?.service==='soundcloud'?'soundcloud':streaming&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed?'spotify':singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName;
+const playbackSource=()=>streaming?.service||(singleVideo?'youtube':typeof playbackChoice==='function'?playbackChoice():serviceName);
 function videoFailureText(issue){
  let text;
  switch(issue?.reason){
@@ -299,6 +299,12 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
  // También se puede llegar a la canción reservada al navegar a mano.
  if(queuedNext?.id===queue[index].id)queuedNext=null;
  fullProblem='';previewIssue=issue;
+ // La cola de un disco abierto en el widget no debe cambiar a YouTube
+ // automático al llegar al final de la primera pista.
+ if(!directProvider&&!video&&!previewOnly&&typeof spotifyEmbed!=='undefined'&&streaming===spotifyEmbed&&
+    index!==position&&queue[position]===currentSample){
+  directProvider=spotifyEmbed;
+ }
  if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
  // Una cola que ya suena con fragmentos puede avanzar sin abrir un video
  // oculto. Volver a aplicar la preferencia al avanzar con la app visible.
@@ -345,6 +351,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
   }
   if(provider){
    streaming=provider;
+   if(provider.service==='spotify'&&typeof lyricTrack!=='undefined'&&lyricTrack)closeLyricReader();
    if(provider===youtubePlayback&&typeof audioSessionControls!=='undefined')audioSessionControls.sync();
    syncMusicServices();
    setPlayerNote('Conectando con '+names[playbackSource()]+'…','Connecting to '+names[playbackSource()]+'…');
@@ -352,6 +359,10 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    const preview=issue=>playAt(index,dir,true,false,issue,null,startFraction,listenId);
    const fallback=(message,reason,code)=>{
     if(!valid())return;
+    if(typeof spotifyEmbed!=='undefined'&&provider===spotifyEmbed){
+     stopSample();
+     return spotifyPanel(v,'',message||tr('No se pudo iniciar Spotify.','Could not start Spotify.'));
+    }
     if(provider.service==='soundcloud'){
      stopSample();
      return soundcloudLibrary.open(v,v.a.url,tr('No se pudo reproducir en SoundCloud. Comprueba el enlace o elige otra canción.',
@@ -375,7 +386,8 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
      blocked(){
       if(!valid())return;
       loadingSample=false;streamPlaying=false;
-      setPlayerNote('Toca ▶ para iniciar YouTube','Tap ▶ to start YouTube');syncPlayer();
+      const name=names[playbackSource()];
+      setPlayerNote('Toca ▶ para iniciar '+name,'Tap ▶ to start '+name);syncPlayer();
      },
      ready(message,english){
       if(!valid()||streamPlaying)return;
@@ -520,11 +532,14 @@ async function playAlbum(v,service){
 }
 bindPreview();
 function followPlayback(restored,listenId){
- if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
-  openLyricReader(currentSample,true);
- if(typeof myOrbit!=='undefined')myOrbit.played(currentSample,listenId,restored);
- rememberRecording(currentSample);
- if(typeof rememberListen==='function')rememberListen(currentSample);
+ // Spotify solo aporta audio al reproductor. El perfil y la letra son independientes.
+ if(streaming?.service!=='spotify'){
+  if(typeof lyricTrack!=='undefined'&&lyricTrack&&lyricTrack.id!==currentSample?.id)
+   openLyricReader(currentSample,true);
+  if(typeof myOrbit!=='undefined')myOrbit.played(currentSample,listenId,restored);
+  rememberRecording(currentSample);
+  if(typeof rememberListen==='function')rememberListen(currentSample);
+ }
  if(!loopOn&&!queueId?.startsWith('orbit:')&&streaming?.service==='soundcloud'&&!restored&&
     !(typeof myOrbit!=='undefined'&&myOrbit.active)&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
@@ -602,8 +617,10 @@ const nextSongPeek=(()=>{
 $('playerLoop').onclick=()=>toggleLoop(currentSample||cur);
 $('queuedNext').onclick=()=>toggleQueuedNext(queuedNext);
 function playbackEnded(){
- loopMotion.finish();
- if(!personalLoop&&typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
+ if(streaming?.service!=='spotify'){
+  loopMotion.finish();
+  if(!personalLoop&&typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
+ }
  advanceAudio();
 }
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el
@@ -621,11 +638,12 @@ function setPlaybackPosition(fraction,seconds){
  // Los SDK solo aceptan el salto una vez conocida la duración.
  if(resumeFraction&&seconds>0&&Number.isFinite(seconds)){
   fraction=resumeFraction;resumeFraction=0;
-  if(typeof idleOrbit!=='undefined')idleOrbit.seek(fraction);
+  if(streaming?.service!=='spotify'&&typeof idleOrbit!=='undefined')idleOrbit.seek(fraction);
   if(streaming)streaming.seek(fraction);
   else audio.currentTime=seconds*fraction;
  }
  updateSeek(fraction*100);
+ if(streaming?.service==='spotify')return;
  if(loopOn&&streaming)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
 }
@@ -659,13 +677,13 @@ seekBar.oninput=()=>{
  resumeFraction=0;
  updateSeek(seekBar.value);
  const f=seekBar.value/100;
- if(typeof idleOrbit!=='undefined')idleOrbit.seek(f);
+ if(streaming?.service!=='spotify'&&typeof idleOrbit!=='undefined')idleOrbit.seek(f);
  if(streaming)streaming.seek(f);
  else if(Number.isFinite(audio.duration)){
   cancelPreviewPlan();
   audio.currentTime=audio.duration*f;
  }
- loopMotion.seek(f);
+ if(streaming?.service!=='spotify')loopMotion.seek(f);
 };
 $('toggleAudio').onclick=toggleAudio;
 $('prevAudio').onclick=()=>playAt(position-1,-1);

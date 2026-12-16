@@ -100,6 +100,26 @@ function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=f
   prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
+test('La barra de Spotify conserva el control del audio sin fundidos, animación sincronizada ni conteos de escucha',async()=>{
+ const changes=[],orbit=[];
+ const player=setup({myOrbit:{sync(){},played(){orbit.push('listen')}},idleOrbit:{sync(){},seek(){orbit.push('seek')},cancelSeek(){}}});
+ const {provider,startAlbum,calls,$,loopMotion,finished}=player;
+ provider.service='spotify';
+ provider.setLoopGain=n=>changes.push(n);
+ startAlbum();await flush();
+ $('playerLoop').onclick();
+ calls[0].cb.progress(.99,180);
+ assert.equal($('seek').value,99);
+ assert.equal(loopMotion.duration,0);
+ $('seek').value=50;$('seek').oninput();
+ assert.deepEqual(player.seek,[.5]);
+ assert.deepEqual(changes,[]);
+ assert.deepEqual(orbit,[]);
+ $('playerLoop').onclick();
+ calls[0].cb.ended();
+ assert.deepEqual(finished,[]);
+});
+
 test('Cerrar YouTube recupera la barra en reposo sin iniciar otro video',async()=>{
  const {tapYouTube,videos,$,current}=setup({auto:true});
  tapYouTube();await flush();

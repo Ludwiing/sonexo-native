@@ -13,6 +13,7 @@ function closeLyricReader(){
 }
 async function openLyricReader(v,refresh=false){
  if(!v?.t)return;
+ if(streaming?.service==='spotify')return notify(tr('Cierra el reproductor de Spotify para consultar la letra.','Close the Spotify player to view lyrics.'));
  if(!refresh&&(lyricTrack===v||v.id&&lyricTrack?.id===v.id))return closeLyricReader();
  closeSearch(false);
  const title=tr('Letra','Lyrics'),view=++lyricReaderRevision,dock=$('lyricDock');
