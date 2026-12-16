@@ -455,7 +455,7 @@ header .barEnd .side-tools button:not(.logo):not(:disabled):hover,
 header .barStart .pager button:not(.logo):not(:disabled):hover { background: #ffffff1c }
 header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
 header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
-body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity,#tune) { display:none }
+body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity) { display:none }
 body:has(main.orbitMode) header :is(.segmented,.pager,.side-tools) {
   background-color: var(--neon-surface,#171820);
   pointer-events: auto;

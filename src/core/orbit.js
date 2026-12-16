@@ -129,7 +129,10 @@ function orbitLoopRoute(groups,bonds,systems){
  }
  function next(seed,visited,missing){
   const origin=keyOf(seed),pending=[origin],seen=new Set(pending);
-  const playable=key=>!visited.has(key)&&!missing.has(key);
+  const fresh=key=>key!==origin&&!visited.has(key)&&!missing.has(key);
+  if(affinityOtherArtist)return bestOtherArtist(seed,songs.values(),v=>fresh(keyOf(v)));
+  // Las canciones guardadas siguen visibles aunque el idioma las descarte.
+  const playable=key=>fresh(key)&&(affinityLanguage==='any'||allowsSong(seed,songs.get(key)));
   let outer;
   // Desde una luna se puede regresar por su planeta y salir por otro
   // trazo sin tener que volver a reproducir el planeta intermedio.

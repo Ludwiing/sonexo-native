@@ -1,6 +1,6 @@
 // Identidad para recomendaciones. No modifica los títulos, las ediciones ni los
 // identificadores que el reproductor necesita para abrir la grabación exacta.
-const {recordingKey, affinityKey} = (() => {
+const {recordingKey, affinityKey, primaryArtistKey} = (() => {
   const cache = new WeakMap();
   const fold = text => String(text || '').normalize('NFKD').toLowerCase()
     .replace(/[\u0300-\u036f'’]/g, '').replace(/\s+/g, ' ').trim();
@@ -60,7 +60,7 @@ const {recordingKey, affinityKey} = (() => {
     const name = baseTitle(fold(title), guests);
     const who = leadArtist(fold(artist), fold(albumArtist), guests);
     const key = who && name ? who + '|' + name : '';
-    const entry = {title, artist, albumArtist, key, name};
+    const entry = {title, artist, albumArtist, key, name, who};
     cache.set(v, entry);
     return entry;
   }
@@ -69,6 +69,7 @@ const {recordingKey, affinityKey} = (() => {
   // créditos pueden cambiar entre un sencillo, una recopilación y el álbum.
   // La identidad de la grabación sigue distinguiendo a los intérpretes.
   return {
+    primaryArtistKey: v => identity(v)?.who || '',
     recordingKey: v => identity(v)?.key || '',
     affinityKey: v => (v.t && identity(v)?.name) || keyOf(v)
   };

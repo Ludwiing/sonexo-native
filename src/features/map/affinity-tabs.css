@@ -94,6 +94,43 @@
   font-size: .87rem;
   line-height: 1.4;
 }
+.prefs .artistFilter {
+  margin: 10px 0 16px;
+  border: 1px solid #ffffff20;
+  background: #ffffff07;
+  border-radius: 13px;
+  padding: 0 13px 12px;
+}
+.artistFilter label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.artistFilter input {
+  appearance: none;
+  order: 1;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 20px;
+  background: #545461;
+  cursor: pointer;
+}
+.artistFilter input::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.artistFilter input:checked { background: var(--fill) }
+.artistFilter input:checked::before { transform: translateX(18px) }
+.artistFilter small { display: block; font-size: .84rem; line-height: 1.4; color: var(--muted) }
 .prefs .songFilter {
   display: grid;
   gap: 6px;

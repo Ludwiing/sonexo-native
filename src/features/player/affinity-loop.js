@@ -68,14 +68,23 @@ function toggleQueuedNext(v){
  // el medio, cambiar el centro del mapa ni reanudar una pausa.
  if(!loopOn){startLoop(currentSample);credit(currentSample)}
  queuedNext=queuedNext?.id===v.id?null:v;
+ syncLoopChoice();
+ $('toast').hidden=true;
+ $('live').textContent=queuedNext?tr('Siguiente en cola · ','Up next · ')+v.title+' · '+v.artist:
+  tr('Affinity Loop vuelve a elegir la siguiente canción.','Affinity Loop will choose the next song again.');
+}
+function refreshLoopAffinity(){
+ if(!loopOn)return;
+ loopPlan=null;
+ if(personalLoop&&myOrbit.active)personalLoop=myOrbit.songRoute()||personalLoop;
+ syncLoopChoice();
+}
+function syncLoopChoice(){
  const next=loopCandidate();
  if(previewPlan&&previewPlan.id!==next?.id)cancelPreviewPlan();
  if(preparedVideo&&preparedVideo!==next?.id)cancelVideoPlan();
  syncPlayer();
  if(streaming)planNextVideo(playbackFraction,loopMotion.duration);
- $('toast').hidden=true;
- $('live').textContent=queuedNext?tr('Siguiente en cola · ','Up next · ')+v.title+' · '+v.artist:
-  tr('Affinity Loop vuelve a elegir la siguiente canción.','Affinity Loop will choose the next song again.');
 }
 function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
@@ -128,7 +137,10 @@ function advanceAudio(manual=false){
  if(manual&&!queuedNext&&position<queue.length-1){playAt(position+1);return}
  const next=loopCandidate();
  if(!next){
-  const message=personalLoop?tr('Terminó el recorrido de Mi Órbita.','My Orbit playback has finished.'):
+  const message=affinityOtherArtist&&consecutiveMisses<10?
+   tr('No quedan canciones afines de otro artista. Puedes cambiar el filtro en Ajustar afinidad.',
+    'No matches by a different artist remain. You can change the filter in Adjust affinity.'):
+   personalLoop?tr('Terminó el recorrido de Mi Órbita.','My Orbit playback has finished.'):
    tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.');
   stopSample();notify(message);return;
  }

@@ -108,6 +108,15 @@ Para diagnosticar, prueba primero una canción con el mapa abierto. Si ves el pr
 
 El navegador calcula la afinidad con reglas y datos disponibles. Una coincidencia alta indica similitud bajo los pesos elegidos. No estima la probabilidad de que a alguien le guste una canción.
 
+### Otro artista en Affinity Loop
+
+Abre **Ajustar afinidad** en el mapa o en Mi Órbita. En pantallas pequeñas está en **Más opciones**. Pulsa **Aplicar** para guardar. El [panel](../src/features/settings/affinity.js) comparte el idioma, los pesos y el interruptor con ambas vistas. Guarda `affinityOtherArtist` como booleano en el navegador o en el perfil sincronizado. El valor inicial y el de **Restablecer** es `false`.
+
+- [El selector del mapa](../src/features/player/next-in-loop.js) toma como referencia la última pista confirmada. Con **Otro artista** activo elige la conexión directa válida de mayor puntuación de otro intérprete. Si faltan alternativas, comprueba también las pistas del catálogo que quedaron fuera del primer corte por álbum.
+- [Mi Órbita](../src/core/orbit.js) compara la pista actual con los planetas y las lunas de su recorrido, incluidas las ramas exteriores. Con el filtro activo gana la mayor puntuación positiva disponible de otro artista. Desactivarlo recupera el recorrido por lazos. El filtro de idioma se aplica también a los planetas guardados, que siguen visibles.
+- [La identidad del artista](../src/core/versions.js) usa el crédito principal normalizado de la grabación. Las mayúsculas, las tildes y los invitados identificados con «feat.» no crean un artista nuevo. Los créditos ambiguos pueden representar grupos o colaboraciones.
+- [El reproductor](../src/features/player/affinity-loop.js) descarta la precarga si cambia el destino y conserva el historial, el audio y las elecciones manuales. Si se agotan las coincidencias, el recorrido se detiene. El interruptor solo afecta a los saltos automáticos de Affinity Loop.
+
 ### De los datos al porcentaje
 
 [affinity.js L1–10](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L1-L10) define los pesos iniciales y migra la antigua combinación predeterminada. [affinity.js L103–118](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/affinity.js#L103-L118) construye los valores de cada pareja.

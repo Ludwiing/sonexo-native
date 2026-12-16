@@ -154,8 +154,8 @@ test('Mi Órbita conserva los controles comunes de cámara en Más en el teléfo
  const {$,actions}=menu(undefined,true,true);
  $('explore3d').setAttribute('aria-pressed','true');
  $('mobileMore').onclick();
- for(const id of ['in','out','fit','explore3d','rotateMap'])assert.equal(actions().filter(a=>a===id).length,1);
- for(const id of ['shuffleAffinity','restoreAffinity','compare','mix','lucky','tune'])assert.ok(!actions().includes(id));
+ for(const id of ['in','out','fit','explore3d','rotateMap','tune'])assert.equal(actions().filter(a=>a===id).length,1);
+ for(const id of ['shuffleAffinity','restoreAffinity','compare','mix','lucky'])assert.ok(!actions().includes(id));
 });
 test('Más ofrece los controles del mapa en móvil y reserva el giro para la vista 3D',()=>{
  const {$,view,actions,calls}=menu(undefined,true);

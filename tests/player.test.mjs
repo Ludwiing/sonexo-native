@@ -82,7 +82,7 @@ function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=f
   $,document,Audio,videoList,innerWidth:1200,innerHeight:720,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
   services:{appleToken},location:{hostname},apple,fetchTracks,clean,idFor,app:{classList:{toggle(){}}},
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
-  allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:compare||(()=>({criteria:["style","tempo"]})),
+  affinityOtherArtist:false,allowsSong:()=>true,qualifies:m=>m.criteria.length>=2,match:compare||(()=>({criteria:["style","tempo"]})),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
   validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube',soundcloud:'SoundCloud'},serviceName:'apple',youtubePlayback,
   automaticVideo:auto==null?undefined:{enabled:()=>auto},currentService:()=>connected?provider:null,pendingService,appleSessionProblem

@@ -189,7 +189,11 @@ Ambos modos empiezan con una canción al azar de toda tu órbita y reproducen ca
 
 Cuando empieza una canción en **Mi Órbita**, un resplandor destaca la portada y la cámara la sigue mientras gira. Al pausar, la órbita sigue girando y el zoom se queda fijo. Al recargar la pestaña se recuperan la vista y el encuadre. En las otras pestañas enfoca el álbum, el artista o el género correspondiente. Puedes mover el mapa o cambiar el zoom para explorar libremente hasta que empiece otra canción.
 
-**Affinity Loop (∞)** inicia un recorrido desde la barra de Mi Órbita o desde el reproductor. Si la canción actual pertenece a tu órbita, se conserva el progreso. En otro caso, comienza por la primera de tu lista. Se abre **Canciones** y un contorno dorado señala la siguiente pista. Sonexo elige entre los lazos y las lunas más afines, vuelve por conexiones ya recorridas sin repetir canciones y deja las ramas exteriores para el final. Al agotarse el recorrido se detiene. Pulsa ∞ otra vez para desactivarlo y seguir escuchando la canción actual.
+**Otro artista** está en **Ajustar afinidad**, también dentro de **Mi Órbita**. En el teléfono entra por **Más opciones**. Activa el interruptor y pulsa **Aplicar** para que Affinity Loop elija la canción más afín de otro artista principal. Por ejemplo, si suena Tame Impala y las dos primeras opciones son otra canción suya y una de MGMT, sonará MGMT. En el salto siguiente se excluye a MGMT y Tame Impala vuelve a ser elegible. La opción viene desactivada.
+
+El mapa y Mi Órbita comparten los preajustes, los ocho pesos, el idioma y el interruptor. Puedes cambiarlos mientras escuchas música. **Siguiente** se actualiza sin interrumpir la pista. Si elegiste una canción manualmente, se respeta tu elección y el filtro vuelve a actuar desde esa canción. Si no hay otra coincidencia válida, el recorrido termina.
+
+**Affinity Loop (∞)** inicia un recorrido desde la barra de Mi Órbita o desde el reproductor. Si la canción actual pertenece a tu órbita, se conserva el progreso. En otro caso, comienza por la primera de tu lista. Se abre **Canciones** y un contorno dorado señala la siguiente pista. Con el filtro de artista desactivado, Sonexo elige entre los lazos y las lunas más afines, vuelve por conexiones ya recorridas sin repetir canciones y deja las ramas exteriores para el final. Al agotarse el recorrido se detiene. Pulsa ∞ otra vez para desactivarlo y seguir escuchando la canción actual.
 
 En **Canciones**, las lunas giran en elipses alrededor de cada canción desde la vista inicial. Cada grupo muestra cinco sugerencias cuando hay suficientes coincidencias. Gana una luna al llegar a cinco escuchas, otra al llegar a 21 y una más si la mejor afinidad alcanza el 80 %. Sonexo descarta las canciones personales y las versiones repetidas. Si faltan opciones, busca más música de los artistas relacionados cuando hay conexión y el ahorro de datos está desactivado.
 
@@ -303,7 +307,7 @@ El navegador utiliza las siguientes claves cuando el almacenamiento está dispon
 | Almacenamiento | Claves | Uso |
 | --- | --- | --- |
 | Local | `theme`, `covers` | Paleta y forma de las portadas en este navegador. |
-| Local | `language`, `stillMap`, `weights`, `affinityPreset` | Idioma automático o elegido, preferencia de movimiento y perfil con sus pesos de afinidad. |
+| Local | `language`, `stillMap`, `weights`, `affinityPreset`, `affinityLanguage`, `affinityOtherArtist` | Idioma automático o elegido, preferencia de movimiento y perfil con sus pesos de afinidad. |
 | Local | `saved`, `recent`, `lastMix` | Guardados, hasta 50 mapas recientes y última playlist con nombre, referencia y pistas. Las referencias externas pueden incluir metadatos del álbum para reconstruir la vista. |
 | Local para invitados, sesión de pestaña para cuentas | `recentSearches` | Hasta diez canciones seleccionadas tras escribir en el buscador. Se guarda la ficha de la canción y se descarta el texto de la consulta. |
 | Local | `chart`, `chartRotation`, `harmony` | Última lista global, canciones que ya han aparecido en la ronda y correcciones personales de acordes y estructura. |

@@ -200,7 +200,7 @@ $('mobileMore').onclick=()=>{
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
   ]),
   ...group(tr('Vista','View'),[
-   ...camera,...(!orbit?[['tune','tune']]:[]),['in','plus'],['out','minus'],
+   ...camera,['tune','tune'],['in','plus'],['out','minus'],
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
   ['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()],

@@ -6,6 +6,8 @@
 
 - **Menor** Conservar la reproducción al pasar a PiP en Chrome y Edge y ofrecer una miniventana automática opcional si el navegador rechaza PiP.
 - **Menor** Añadir Reproducción continua en Chrome y Edge para mantener una sola ventana de YouTube entre pestañas y evitar saltos al volver.
+- **Menor** Añadir el filtro opcional Otro artista a las recomendaciones automáticas de Affinity Loop.
+- **Menor** Permitir ajustar la afinidad en Mi Órbita y actualizar la próxima canción sin reiniciar la reproducción.
 
 ## 1.1.0 · 2026-12-16
 

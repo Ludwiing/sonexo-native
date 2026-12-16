@@ -10,7 +10,7 @@ function setup(language='es',mode='style',store={}){
  const atlas=['genres','artists'].includes(mode)?{kind:mode,key:'rock'}:null;
  const state={draws:[],errors:[],store,trail:[{atlas}],options:[],inputs:[]};
  const els={};
- const env={mode,appearance:{controls:()=>'',bind:()=>{}},graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
+ const env={mode,refreshLoopAffinity:()=>state.refreshed=true,appearance:{controls:()=>'',bind:()=>{}},graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
   cur:atlas?null:{t:mode==='tracks'?'':'Song',a:{tracks:['Song']}},active:atlas?null:[],
   read:(k,def)=>store[k]??def,save:(k,val)=>store[k]=val,
   $:k=>els[k],panel:{querySelectorAll:q=>q==='input[data-w]'?state.inputs:q==='[data-preset]'?state.options:[]},
@@ -104,4 +104,23 @@ test('El idioma de canciones es independiente de los pesos y de la interfaz y se
  assert.equal(state.store.affinityLanguage,'es');
  spanish.els.apply.onclick();assert.equal(state.store.affinityLanguage,'any');
  assert.equal(setup('en','style',{affinityLanguage:'??'}).els.songFilter.value,'any');
+});
+
+test('Otro artista se guarda al aplicar y se desactiva al restablecer en ambos idiomas',()=>{
+ const {state,els}=setup('es');
+ assert.match(state.html,/Otro artista/);
+ assert.equal(els.otherArtist.checked,false);
+ els.otherArtist.checked=true;
+ assert.deepEqual(state.store,{});
+ els.apply.onclick();
+ assert.equal(state.store.affinityOtherArtist,true);
+ assert.equal(state.refreshed,true);
+ assert.equal(state.draws.length,0);
+ const next=setup('en','style',state.store);
+ assert.match(next.state.html,/Different artist/);
+ assert.equal(next.els.otherArtist.checked,true);
+ next.els.defaults.onclick();
+ assert.equal(next.els.otherArtist.checked,false);
+ next.els.apply.onclick();
+ assert.equal(state.store.affinityOtherArtist,false);
 });

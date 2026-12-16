@@ -4,7 +4,7 @@ const profileSession=(()=>{
  const marker='sonexo.session',outbox='sonexo.orbit.pending',pending=new Map();
  const events=[];
  const signIn=location.hash.match(/^#signin=(ok|deleted|error|linked|conflict|unavailable)$/)?.[1];
- const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage',
+ const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage','affinityOtherArtist',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,orbitTimer,issue=0;
  async function request(action,params={}){

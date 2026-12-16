@@ -5,7 +5,7 @@ import test from 'node:test';
 import {engineFiles} from '../build.mjs';
 
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
-const source=[...engineFiles,'features/player/next-in-loop.js','features/player/affinity-loop.js'].map(read).join('\n');
+const source=[...engineFiles,'core/orbit.js','features/player/next-in-loop.js','features/player/affinity-loop.js'].map(read).join('\n').replace('export function applyOrbit','function applyOrbit');
 
 // Un reproductor de prueba distingue entre solicitar una pista y confirmar
 // el audio. Así podemos simular errores sin esperar a un servicio musical.
@@ -36,6 +36,9 @@ function session(storage=new Map()){
   }
   go(cur);
   return {
+   filter(on){affinityOtherArtist=on;refreshLoopAffinity()},
+   track:(i,n)=>item(SEED[i],SEED[i].tracks[n]),primaryArtistKey,
+   orbitLoopRoute,language:value=>affinityLanguage=value,match,albums,
    seed:cur, related, keyOf, rememberRecording, recentRecordings, confirm, missing, alerts, show, advanceAudio, loopCandidate,
    start:()=>toggleLoop(cur), previous:()=>playAt(position-1), toggleQueuedNext, canQueueNext,
    visited:v=>loopVisited.has(keyOf(v)), seedNow:()=>loopSeed,
@@ -182,4 +185,55 @@ test('Se importan las escuchas anteriores y se conservan 500 claves distintas po
  assert(keys.has('grupo|uno'));
  assert(!keys.has('grupo|tema 0'));
  assert.equal([...keys].at(-1),'grupo|final');
+});
+
+test('Otro artista cambia la propuesta en curso, conserva la cola manual y se reevalúa después de cada salto',()=>{
+ const loop=session(),a=loop.seed,b=loop.track(2,1),c=loop.track(3,1);
+ const same={...loop.track(1,1),artist:'TÁME IMPALA feat. Ana'};
+ const row=(v,score)=>({v,score,starEligible:true,criteria:['style','tempo']});
+ loop.show([row(same,24),row(c,16),row(b,20)]);
+ loop.start();loop.confirm();
+ assert.equal(loop.loopCandidate(),same);
+ loop.filter(true);
+ assert.equal(loop.loopCandidate(),b);
+ assert.equal(loop.now(),a);
+ loop.toggleQueuedNext(same);
+ assert.equal(loop.loopCandidate(),same);
+ loop.toggleQueuedNext(same);
+ loop.filter(false);assert.equal(loop.loopCandidate(),same);
+ loop.filter(true);loop.advanceAudio();loop.confirm();
+ assert.equal(loop.now(),b);
+ loop.show([row(loop.track(2,2),23),row(same,20),row(c,18)]);
+ assert.equal(loop.loopCandidate(),same);
+});
+
+test('La ampliación del catálogo descarta al artista en curso incluso al agotar las alternativas',()=>{
+ const loop=session(new Map([['sonexo.v1.affinityOtherArtist','true']]));
+ loop.start();loop.confirm();loop.show([]);
+ const next=loop.loopCandidate();
+ assert.ok(next);assert.notEqual(loop.primaryArtistKey(next),loop.primaryArtistKey(loop.seed));
+ loop.albums.length=2;
+ loop.show([]);
+ assert.equal(loop.loopCandidate(),undefined);
+ loop.advanceAudio();assert.match(loop.alerts.at(-1),/otro artista/);
+});
+
+test('Mi Órbita compara cada candidata con la canción actual y filtra también los planetas sin enlace',()=>{
+ const loop=session(),a=loop.seed,same=loop.track(1,1);
+ const [best,second]=loop.related(a).filter(m=>m.v.artist!==a.artist).sort((x,y)=>y.score-x.score).map(m=>m.v);
+ const route=loop.orbitLoopRoute([a,same,second].map(v=>({v})),[{i:0,j:1,score:24}],
+  new Map([[2,{near:[{v:best,score:8}],outer:[]}]]));
+ const seen=new Set([loop.keyOf(a)]),failed=new Set();
+ assert.equal(route.next(a,seen,failed),same);
+ loop.filter(true);
+ assert.equal(route.next(a,seen,failed),best);
+ failed.add(loop.keyOf(best));
+ assert.equal(route.next(a,seen,failed),second);
+ seen.add(loop.keyOf(second));
+ assert.equal(route.next(a,seen,failed),undefined);
+ loop.filter(false);
+ loop.language('es');
+ assert.equal(route.next(a,seen,failed),undefined);
+ loop.language('any');
+ assert.equal(route.next(a,seen,failed),same);
 });

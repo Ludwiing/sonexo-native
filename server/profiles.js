@@ -10,7 +10,7 @@ const derive=promisify(scrypt);
 const secret=()=>randomBytes(32).toString('hex');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const life=30*24*3600, maxBytes=512*1024;
-const permitted=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage','mapDimension',
+const permitted=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage','affinityOtherArtist','mapDimension',
   'mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
 const path=id=>'profiles/v1/'+id+'.json';
 

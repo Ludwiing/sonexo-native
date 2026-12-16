@@ -15,6 +15,25 @@ let weights=initialWeights();
 const songFilters=['any','same','es','en','es-en'];
 function validSongFilter(value){return songFilters.includes(value)?value:'any'}
 let affinityLanguage=validSongFilter(read('affinityLanguage','any'));
+// Solo restringir los saltos automáticos. Conservar las portadas, las
+// búsquedas y los porcentajes de la comparación manual.
+let affinityOtherArtist=read('affinityOtherArtist',false)===true;
+function otherArtist(seed,v){
+ const from=primaryArtistKey(seed),to=primaryArtistKey(v);
+ return !!(from&&to&&from!==to);
+}
+// Comparar con la pista que suena, incluso cuando una luna pertenece a
+// otro planeta. Una sola pasada, sin ordenar ni guardar una matriz.
+function bestOtherArtist(seed,songs,available){
+ const left=prepareSong(seed);
+ let best,highest=0;
+ for(const v of songs){
+  if(!otherArtist(seed,v)||!available(v))continue;
+  const score=songScore(left,prepareSong(v));
+  if(score>highest){highest=score;best=v}
+ }
+ return best;
+}
 function allowsSong(seed,v){
  if(!genreCompatible(seed,v))return false;
  if(affinityLanguage==='any')return true;
