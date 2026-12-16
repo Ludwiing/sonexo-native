@@ -2353,3 +2353,37 @@ test('Cerrar PiP con menos de un tercio de segundo de diferencia no vacía el b�
  assert.deepEqual(main.calls,['play','pause','play']);
  api.stop();
 });
+
+test('Un PiP que solo confirma onReady no queda cargando indefinidamente ni interrumpe una escucha válida',async()=>{
+ for(const outcome of ['stalled','away','started','paused','blocked','stop']){
+  const {api,players,playing,win,hide,back}=chromiumFixture();
+  let deadline;
+  win.setTimeout=(fn,ms)=>{if(ms===14000)deadline=fn;return fn};
+  const main=await playing();
+  if(outcome==='away'||outcome==='blocked')hide();
+  else api.setContinuous(true);
+  await flush();win.onYouTubeIframeAPIReady();
+  const mini=players[1];mini.getPlayerState=()=>3;mini.ready();
+  assert.equal(typeof deadline,'function');
+  if(outcome==='started')mini.state(1);
+  if(outcome==='paused')api.pause();
+  if(outcome==='blocked')mini.events.onAutoplayBlocked({target:mini});
+  if(outcome==='stop')api.stop();
+  deadline();
+  if(outcome==='stalled'||outcome==='away'){
+   assert(win.closed);
+   if(outcome==='away'){
+    assert.equal(main.calls.at(-1),'pause');
+    back();
+   }
+   assert.deepEqual(main.calls,['play','pause','play']);
+   assert.deepEqual(mini.calls,['destroy']);
+  }else if(outcome==='stop')assert.equal(main.calls.at(-1),'destroy');
+  else{
+   assert(!win.closed);
+   assert.equal(main.calls.at(-1),'pause');
+   assert.equal(api.reloadPlaying,outcome==='started');
+  }
+  api.stop();
+ }
+});

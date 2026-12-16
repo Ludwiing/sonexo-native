@@ -970,7 +970,8 @@ const youtubePlayback=(()=>{
  }
  function cancelPipStart(state){
   if(state.retry!=null)state.win.clearTimeout?.(state.retry);
-  state.retry=null;
+  if(state.startDeadline!=null)state.win.clearTimeout?.(state.startDeadline);
+  state.retry=state.startDeadline=null;
  }
  // El iframe puede quedar preparado o pausado antes del primer PLAYING.
  // Comprobarlo una sola vez en la ventana visible. Después del arranque
@@ -978,12 +979,22 @@ const youtubePlayback=(()=>{
  function watchPipStart(state,run,target){
   if(!target.getPlayerState||state.started||state.blocked||!state.playing)return;
   cancelPipStart(state);
+  const waiting=()=>pip===state&&state.run===run&&current===run&&!state.started&&!run.ended&&
+   !state.blocked&&!state.pauseRequested&&state.playing&&!state.popupDocument?.hidden;
   state.retry=state.win.setTimeout(()=>{
    state.retry=null;
-   if(pip!==state||state.run!==run||current!==run||state.started||run.ended||
-      state.blocked||state.pauseRequested||!state.playing||state.popupDocument?.hidden)return;
-   if([-1,2,5].includes(playerState(target)))target.playVideo();
+   if(waiting()&&[-1,2,5].includes(playerState(target)))target.playVideo();
   },850);
+  // onReady solo confirma la conexión con el SDK. Si YouTube se queda
+  // cargando en 0:00, recuperar el visor anterior sin reiniciar la cola.
+  state.startDeadline=state.win.setTimeout(()=>{
+   state.startDeadline=null;
+   if(!waiting()||playerState(target)===1)return;
+   closePip(true);
+   if(current===run&&!document.hidden&&typeof notify==='function')notify(tr(
+    'YouTube no inició el video en la ventana. Volvimos al reproductor de Sonexo.',
+    'YouTube did not start in the window. Returned to the Sonexo player.'),5500);
+  },14000);
  }
  function closePip(restore=false){
   const state=pip;
@@ -1065,6 +1076,11 @@ const youtubePlayback=(()=>{
    // La pausa del visor de origen es interna. Algunos reproductores
    // notifican PAUSED en la propia llamada y otros lo hacen más tarde.
    const state=pip={win,run,id,start,playing,automatic,continuous:request.continuous};
+   if(play&&!run.started){
+    bindPip(true);
+    soundControl(false);
+    run.cb.ready?.('Cargando YouTube en la ventana…','Loading YouTube in the window…');
+   }
    run.resumeOnReturn=false;
    if(!run.paused){
     clearTimeout(run.kick);clearStall(run);

@@ -337,7 +337,7 @@ En **Más opciones → Tu música → Reproducción continua**, Chrome y Edge de
 
 Una vez que YouTube confirma `PLAYING` en Document PiP, Sonexo conserva esa ventana en Chrome y Edge aunque la pestaña vuelva al frente. Esto también se aplica al PiP que se abrió automáticamente. Al salir y volver varias veces, el mismo visor sigue a cargo de la canción y de la cola. El navegador puede cerrar la ventana por su cuenta. Para volver a la página manualmente, usa **Volver al reproductor** o cierra PiP.
 
-Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo respeta el bloqueo. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
+Un bloqueo del parámetro `autoplay` antes de `onReady` deja pendiente la petición de reproducción del SDK. Si el navegador también la rechaza, Sonexo respeta el bloqueo. Si el visor responde pero queda cargando durante 14 segundos sin confirmar la reproducción, Sonexo cierra esa ventana y recupera el reproductor de la página cuando está visible. Al regresar de una ventana que nunca arrancó, conserva el volumen y el búfer originales. Al cerrar una ventana que sí reprodujo, solo sincroniza mediante `seekTo` si la posición difiere en más de 350 ms. Al cambiar de pista, reconstruye el visor en la canción actual. Una pausa manual se conserva.
 
 [Pruebas de reproducción](../tests/youtube-playback.test.mjs) · [Pruebas de preferencias](../tests/youtube-controls.test.mjs)
 
