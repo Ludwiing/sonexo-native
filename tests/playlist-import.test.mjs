@@ -72,6 +72,9 @@ test('Playlist songs are distinct planets and recommendations exclude all center
  for(const link of ['youtube.com/playlist?list=RDMM',url+'&v='+seed,url+'&list=RDMM',url.replace(seed,'bad'),url.replace('youtube.com','youtube.com.evil.test')]){
   assert.equal(api.youtubePlaylistLink(link),null);
  }
+ const [realSeed]=api.playlistTracks([{id:seed,title:'La honda (Official Lyrics) |  Envueltos en su presencia',channel:'Envueltos en Su Presencia'}]);
+ assert.equal(realSeed.title,'La honda');
+ assert.equal(realSeed.artist,'Envueltos en Su Presencia');
  const songs=api.playlistTracks(['Let It Happen','Let It Happen (Official Audio)','The Less I Know The Better','New Artist - New Song'].map((title,i)=>({title,channel:'Tame Impala - Topic',id:'0000000000'+i})));
  assert.equal(songs.length,3);
  assert.equal(songs[0].playlistVideo,'00000000000');
@@ -166,6 +169,14 @@ test('Mix imports only the visible watch queue and falls back to verified seed m
  assert.equal(mix.statusCode,200);
  assert.deepEqual(mix.data.videos.map(v=>v.id),[seed,second]);
  assert.equal(mix.data.partial,true);
+ mock.mock.mockImplementation(async url=>{
+  const panel=new URL(url).searchParams.get('list')==='RD'+seed?contents:[row(seed)];
+  const data={contents:{twoColumnWatchNextResults:{playlist:{playlist:{contents:panel}}}}};
+  return new Response('<script>var ytInitialData = '+JSON.stringify(data)+';</script>');
+ });
+ const radio=await call(query);
+ assert.equal(radio.data.publicRadio,true);
+ assert.deepEqual(radio.data.videos.map(v=>v.id),[seed,second]);
  mock.mock.mockImplementation(async url=>{
   if(!url.startsWith('https://noembed.com/embed?'))return new Response('',{status:403});
   assert.equal(new URL(url).searchParams.get('url'),'https://www.youtube.com/watch?v='+seed);

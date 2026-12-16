@@ -538,12 +538,11 @@ function addPlaylistVideo(videos,id,title,channel){
      !/^\[?(private|deleted) video\]?$/i.test(title))videos.set(id,{id,title,channel});
 }
 
-async function readMix(id,seed,deadline){
+async function readMixPanel(id,watch,deadline){
   const videos=new Map();
-  const watch='https://www.youtube.com/watch?v='+seed;
   try{
     const response=await request(watch+'&list='+id+'&start_radio=1',
-      {Accept:'text/html','Accept-Language':'en-US,en;q=0.8'},deadline,3500);
+      {Accept:'text/html','Accept-Language':'en-US,en;q=0.8'},deadline,2800);
     const data=await initialData(response);
     const main=data?.contents;
     const next=main?.twoColumnWatchNextResults||main?.singleColumnWatchNextResults;
@@ -556,7 +555,21 @@ async function readMix(id,seed,deadline){
       if(videos.size>=100)break;
     }
   }catch{}
-  if(videos.size&&!(videos.size===1&&videos.has(seed)))return {videos:[...videos.values()],partial:true};
+  return videos;
+}
+
+async function readMix(id,seed,deadline){
+  const watch='https://www.youtube.com/watch?v='+seed;
+  const videos=await readMixPanel(id,watch,deadline);
+  if(videos.size>1)return {videos:[...videos.values()],partial:true};
+  // RDMM depende del oyente. La radio pública del video tiene su propia cola.
+  const radioId='RD'+seed;
+  if(id!==radioId){
+    const radio=await readMixPanel(radioId,watch,deadline);
+    if(radio.size>1)return {videos:[...radio.values()],partial:true,publicRadio:true};
+    if(!videos.size&&radio.has(seed))videos.set(seed,radio.get(seed));
+  }
+  if(videos.size&&!videos.has(seed))return {videos:[...videos.values()],partial:true};
   if(!videos.has(seed)){
     // Una radio personalizada puede carecer de panel fuera de la sesión del oyente.
     // Resolver la canción de partida sin enviar cookies ni el enlace de la mezcla.

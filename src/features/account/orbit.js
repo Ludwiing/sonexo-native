@@ -10,7 +10,7 @@ const myOrbit=(()=>{
  const active=()=>!root.hidden;
  const playingTrack=()=>currentSample||(!graph?.atlas&&cur);
  let playlist=null,playlistNumber=0;
- const title=()=>playlist?.source==='sonexo'?tr('Mezcla de Sonexo','Sonexo mix'):playlist?.source==='youtubeMix'?'YouTube Mix':playlist?'YouTube':tr('Mi Órbita','My Orbit');
+ const title=()=>playlist?.source==='sonexo'?tr('Mezcla de Sonexo','Sonexo mix'):playlist?.source==='publicRadio'?tr('Radio de YouTube','YouTube radio'):playlist?.source==='youtubeMix'?'YouTube Mix':playlist?'YouTube':tr('Mi Órbita','My Orbit');
  const sunTitle=()=>playlist&&playlist.source!=='playlist'?tr('Mezcla','Mix'):playlist?'Playlist':tr('Tú','You');
  const sunLabel=()=>playlist?tr('Centrar playlist','Center playlist'):tr('Tu sol · Centrar','Your sun · Center');
  const entry=v=>v?.t&&orbitEntry(profileSession.orbit,keyOf(v),galaxies.encodeTrack(v));

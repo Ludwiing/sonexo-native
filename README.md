@@ -130,7 +130,7 @@ En la vista previa de la galaxia, solo **Enlace** crea una URL pública para peg
 3. El sol **Playlist** identifica la lista. Cada planeta corresponde a una grabación y las lunas son recomendaciones externas. Acércate para explorar un planeta o aléjate para recorrer las conexiones de varios.
 4. Abre **Ver lista** para revisar los resultados. **En orden** respeta la primera aparición de cada canción. **Ruta de afinidad** reordena las canciones de la lista. **Affinity Loop** también puede seguir las recomendaciones de la galaxia.
 
-También puedes pegar el enlace de un **YouTube Mix**, incluido `watch?v=…&list=RDMM&start_radio=1`. Sonexo importa las canciones que YouTube muestra públicamente. Si solo está disponible la canción inicial, abre una **Mezcla de Sonexo** y busca canciones afines a partir de ella.
+También puedes pegar el enlace de un **YouTube Mix**, incluido `watch?v=…&list=RDMM&start_radio=1`. Sonexo importa las canciones que YouTube muestra públicamente. Si YouTube reserva la cola para tu sesión, Sonexo intenta abrir la **Radio de YouTube** de esa canción. Si solo está disponible la canción inicial, abre una **Mezcla de Sonexo** y busca canciones afines a partir de ella.
 
 Por ejemplo, si una lista incluye dos videos de la misma grabación y otra canción, verás dos planetas cuando el motor reconozca la coincidencia. Las lunas quedan fuera de la cola **En orden**. Al reproducir con YouTube, un enlace elegido manualmente tiene prioridad sobre el video importado.
 

@@ -141,7 +141,9 @@ function playlistTracks(videos){
  for(const {id,title,channel} of videos.slice(0,100)){
   if(!/^[\w-]{11}$/.test(id)||!title||!channel)continue;
   const artistName=channel.replace(/(?:\s*-\s*Topic|VEVO)$/i,'').trim()||channel;
-  const parts=title.replace(/\s*[(\[]\s*(?:(?:official|oficial|full|hd|4k|music|video|audio|lyrics?|visualizer|letra|vídeo)\s*)+[)\]]/gi,'').trim().split(/\s+[-–—]\s+/);
+  const credits=title.split(/\s+\|\s+/);
+  if(credits.length>1&&clean(credits.at(-1))===clean(artistName))credits.pop();
+  const parts=credits.join(' | ').replace(/\s*[(\[]\s*(?:(?:official|oficial|full|hd|4k|music|video|audio|lyrics?|visualizer|letra|vídeo)\s*)+[)\]]/gi,'').trim().split(/\s+[-–—]\s+/);
   const artist=parts.length>1?parts.shift().slice(0,160):artistName;
   const t=parts.join(' - ').trim()||title;
   const match=known.get(clean(artist)+'|'+clean(t));
@@ -163,7 +165,7 @@ function playlistPrompt(link,current){
   display([],tr('Creando tu galaxia…','Building your galaxy…'),'','','playlist');
   return importYouTubePlaylist(link,()=>current===job,offer);
  }
- offer(link.seed?tr('Importa las canciones públicas del Mix. Si YouTube solo comparte la inicial, Sonexo buscará canciones afines.','Import the public tracks in this Mix. If YouTube only shares the starting track, Sonexo will look for related songs.'):prompt);
+ offer(link.seed?tr('Importa las canciones públicas del Mix. Si la cola es personal, se abrirá la radio pública de la canción o una mezcla de Sonexo.','Import the public tracks in this Mix. If the queue is personal, open the track’s public radio or a Sonexo mix.'):prompt);
 }
 async function importYouTubePlaylist({id,seed},active,onError){
  try{
@@ -185,7 +187,11 @@ async function importYouTubePlaylist({id,seed},active,onError){
     tr('Solo está disponible la canción inicial.','Only the starting track is available.'));
    return;
   }
-  myOrbit.importPlaylist(songs,seed?'youtubeMix':'playlist');
+  myOrbit.importPlaylist(songs,data.publicRadio?'publicRadio':seed?'youtubeMix':'playlist');
+  if(data.publicRadio){
+   notify(tr('Radio pública de YouTube desde la canción inicial','Public YouTube radio from the starting track')+' · '+songs.length);
+   return;
+  }
   notify(songs.length+tr(' canciones únicas',' unique songs')+(data.partial?tr(' · Lista parcial',' · Partial playlist'):''));
  }catch(error){
   if(active())onError(seed&&error.message==='HTTP 404'?
