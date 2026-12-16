@@ -83,7 +83,7 @@ const spotifyEmbed=(()=>{
    });
   });
  }
- return {service:'spotify',allowPreviewFallback:false,identify,linkId,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.play(),
+ return {service:'spotify',allowPreviewFallback:false,identify,linkId,play,stop,pause:()=>current?.controller?.pause(),resumeAudio:()=>current?.controller?.resume(),
   seek:f=>{if(current?.duration)current.controller?.seek(f*current.duration)},
   get url(){return current?'https://open.spotify.com/track/'+current.id:''}};
 })();

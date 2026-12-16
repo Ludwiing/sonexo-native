@@ -338,6 +338,8 @@ The deployment supplies `SONEXO_SPOTIFY_CLIENT_ID` at build time. Register the e
 
 The [playback client](../src/services/spotify-playback.js) requests `streaming` and `user-modify-playback-state` through authorization code with PKCE. It checks the state, origin, client, tab, profile and 15-minute time limit. After authorization, the [account panel](../src/features/account/account.js) waits for the Web Playback SDK device before selecting Spotify. It restores the song, album or track link unless the listener has already moved on. The play request targets that local device. A canceled or rejected connection offers the original selection without starting another service. Playlist export requests its own permission separately.
 
+The [embedded player](../src/services/spotify-embed.js) calls `play()` once when a track is ready. After a pause, Sonexo calls [`resume()`](https://developer.spotify.com/personal/documentation/embeds/references/iframe-api) on the existing controller to keep the playback position.
+
 The [Personal tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) requires a Premium owner and supports up to five additional authorized accounts. Before public rollout, verify the appropriate tier and seek Spotify approval for the multi-service experience under the [developer policy](https://developer.spotify.com/personal/documentation/policy). A successful OAuth redirect alone does not confirm playback access.
 
 Run `node --test tests/spotify*.test.mjs tests/music-shortcuts.test.mjs tests/apple-playback.test.mjs` for simulated sign-in, rejection, renewal, device and playback checks. With approved access, verify a real track beyond preview length, pause, seek, reload and disconnect. The Spotify player does not feed lyrics, story audio or My Orbit listening counts.
@@ -350,7 +352,7 @@ Playback begins inline. An automatic request requires a hidden document and a pl
 
 On return, Sonexo cancels a pending automatic request or closes automatic PiP and restores the embedded viewer. Firefox also checks focus to detect a real return. Explicit PiP stays open until closed. The queue and Loop can switch tracks within the same PiP session.
 
-An autoplay rejection before `onReady` leaves the SDK request pending. If that also fails, Sonexo closes blocked PiP and resumes the original visible viewer. A responsive viewer stuck loading for 14 seconds without confirmation follows the same recovery path. A failed start keeps volume and buffer. After successful playback, `seekTo` runs only when positions differ by more than 350 ms. A changed track rebuilds the viewer at the current selection. Manual pauses survive handoff.
+An autoplay rejection before `onReady` leaves the SDK request pending. A confirmed autoplay block cancels retries and keeps the official player visible with a prompt below it. Pressing Play in the video clears the prompt. Returning before playback starts restores the original position unless the listener explicitly paused. A viewer stuck loading for 14 seconds without a blocking event returns to the original player. A failed start keeps volume and buffer. After successful playback, `seekTo` runs only when positions differ by more than 350 ms. A changed track rebuilds the viewer at the current selection. Manual pauses survive handoff.
 
 [Browser-specific controls](../README.md#youtube-picture-in-picture) · [Chrome automatic PiP](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback)
 

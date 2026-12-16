@@ -360,7 +360,7 @@ const youtubePlayback=(()=>{
   cancelNativeWait(current);
   if(pip){
    cancelPipStart(pip);
-   pip.blocked=false;
+   clearPipPrompt(pip);
    pip.playing=false;
    pip.pauseRequested=true;
    clearTimeout(current.watchdog);
@@ -457,7 +457,8 @@ const youtubePlayback=(()=>{
  function resumeAudio(){
   if(pip){
    if(!current||pip.run!==current)return;
-   pip.pauseRequested=pip.blocked=false;
+   pip.pauseRequested=false;
+   clearPipPrompt(pip);
    pip.playing=true;
    if(pip.ready)pip.player.playVideo();
    return;
@@ -963,10 +964,28 @@ const youtubePlayback=(()=>{
     'YouTube did not start in the window. Returned to the Sonexo player.'),5500);
   },14000);
  }
- function explainBlockedAudio(){
-  if(typeof notify==='function')notify(tr(
-   'El navegador bloqueó el sonido en PiP. Revisa el permiso de reproducción automática de Sonexo.',
-   'Your browser blocked audio in PiP. Check the autoplay permission for Sonexo.'),6500);
+ function clearPipPrompt(state){
+  state.blocked=false;
+  if(state.prompt)state.prompt.hidden=true;
+ }
+ function waitForPipGesture(state,run){
+  if(state.blocked)return;
+  cancelPipStart(state);
+  clearTimeout(run.watchdog);
+  state.blocked=true;
+  state.playing=false;
+  // Keep the official controls reachable without moving or covering the iframe.
+  const doc=state.win.document;
+  if(!state.prompt){
+   const note=state.prompt=doc.createElement('div');
+   note.role='status';
+   note.style.cssText='font:500 12px/24px system-ui;color:#fff;background:#181818;text-align:center;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+   doc.body.style.gridTemplateRows='minmax(200px,1fr) auto';
+   doc.body.append(note);
+  }
+  state.prompt.hidden=false;
+  state.prompt.textContent=tr('Pulsa ▶ en el video para continuar','Press ▶ in the video to continue');
+  run.cb.pause();
  }
  function closePip(restore=false){
   const state=pip;
@@ -1003,7 +1022,6 @@ const youtubePlayback=(()=>{
   }
   if(playing&&visible(run)){
    run.resume();
-   if(state.blocked)explainBlockedAudio();
   }
   else{
    run.resumeOnReturn=playing;
@@ -1072,7 +1090,7 @@ const youtubePlayback=(()=>{
     clearInterval(state.timer);
     run.started=true;
     run.blocked=false;
-    state.blocked=false;
+    clearPipPrompt(state);
     state.started=state.playing=true;
     run.cb.playing();
     if(pip!==state||state.run!==run)return;
@@ -1140,14 +1158,9 @@ const youtubePlayback=(()=>{
        // autoplay=1 puede fallar durante la carga del iframe. Dejar que
        // onReady haga su única solicitud con el visor ya preparado.
        if(!state.ready)return;
-       cancelPipStart(state);
-       clearTimeout(run.watchdog);
-       state.blocked=true;
-       state.playing=false;
-       // No dejar un PiP en pausa si el navegador rechaza el sonido.
-       // Con la pestaña oculta, conservar el búfer hasta que vuelva a verse.
-       if(document.hidden)run.pipAudioBlocked=true;
-       closePip(true);
+       // An earlier autoplay rejection can arrive after playback has begun.
+       if(playerState(event?.target)===1)return playingInWindow(run,event.target);
+       waitForPipGesture(state,run);
       },
       onError(event){
        const run=activeTrack(event?.target);
@@ -1172,10 +1185,7 @@ const youtubePlayback=(()=>{
    if(!run.resumeOnReturn||run.ended||pip)return;
    run.resumeOnReturn=false;
    run.resume();
-   if(run.pipAudioBlocked){
-    run.pipAudioBlocked=false;
-    explainBlockedAudio();
-   }else if(continuous()&&!pipHintShown&&typeof notify==='function'){
+   if(continuous()&&!pipHintShown&&typeof notify==='function'){
     pipHintShown=true;
     notify(
      presentation.desktopFirefox()&&document.pictureInPictureEnabled?

@@ -381,3 +381,37 @@ test('En pausa Spotify detiene el reloj, acepta saltos y reanuda con un solo tem
  app.stop();
  assert.equal(running.size,0);
 });
+
+test('The Spotify embed starts once and resumes at the paused position',async t=>{
+ const source=readFileSync(new URL('../src/services/spotify-embed.js',import.meta.url),'utf8');
+ const listeners={},calls=[],win={},positions=[];
+ const frame={replaceChildren(){}};
+ const controller={
+  addListener(event,handler){listeners[event]=handler},
+  play(){calls.push('play')},
+  pause(){calls.push('pause')},
+  resume(){calls.push('resume')},
+  destroy(){calls.push('destroy')}
+ };
+ const document={createElement:()=>({}),head:{append(){
+  win.onSpotifyIframeApiReady({createController(el,options,done){
+   assert.equal(options.uri,'spotify:track:'+trackId);
+   done(controller);
+  }});
+ }}};
+ const embed=spanishModule('spotifyTracks','window','document','$',source+'\nreturn spotifyEmbed;')([],win,document,()=>frame);
+ t.after(()=>embed.stop());
+ await embed.play({t:'Song',spotifyTrack:trackId},{
+  ready(){},playing(){},pause(){},progress:f=>positions.push(f)
+ });
+ listeners.ready();
+ const update=(position,isPaused)=>listeners.playback_update({data:{position,isPaused,duration:200000}});
+ update(12000,false);
+ embed.pause();update(12000,true);
+ embed.resumeAudio();update(13000,false);
+ assert.deepEqual(calls,['play','pause','resume']);
+ assert.deepEqual(positions,[.06,.06,.065]);
+ embed.stop();
+ embed.resumeAudio();
+ assert.deepEqual(calls,['play','pause','resume','destroy']);
+});

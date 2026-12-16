@@ -1460,7 +1460,7 @@ test('PiP automático abre el visor en el segundo actual y respeta la pausa al v
   const {api,callbacks,players,document,listeners,window,$}=setup();
   let enter,closed=false;
   const win={YT:window.YT,addEventListener(){},setTimeout(){},close(){closed=true},
-   document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
+   document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){},append(node){this.note=node}},head:{append(){}}}};
   window.documentPictureInPicture={requestWindow:async()=>win};
   window.navigator={mediaSession:{setActionHandler:(name,fn)=>{if(name==='enterpictureinpicture')enter=fn}}};
   await api.play(track,callbacks);
@@ -1669,7 +1669,7 @@ function pipFixture(options){
  const f=setup(options),{window,document}=f;
  let calls=0;
  const win={YT:window.YT,addEventListener(){},setTimeout(){},close(){this.closed=true},
-  document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){}},head:{append(){}}}};
+  document:{...document,createElement:tag=>({tag,style:{}}),body:{style:{},replaceChildren(){},append(node){this.note=node}},head:{append(){}}}};
  window.documentPictureInPicture={requestWindow:async()=>{calls++;return win}};
  return {...f,win,requests:()=>calls};
 }
@@ -2011,7 +2011,7 @@ test('PiP acepta el arranque previo al SDK, espera el búfer y respeta la pausa 
   retry?.();
   if(['started','loading','paused'].includes(mode))assert.deepEqual(mini.calls,[]);
   if(mode==='latePause')assert.deepEqual(mini.calls,['play','pause']);
-  if(mode==='blocked'){assert(win.closed);assert.deepEqual(mini.calls,['play','destroy'])}
+  if(mode==='blocked'){assert(!win.closed);assert.deepEqual(mini.calls,['play']);assert.match(win.document.body.note.textContent,/Pulsa/)}
   if(mode==='paused')await $('youtubePip').onclick();
   else{document.hidden=false;listeners.visibilitychange()}
   assert(win.closed);
@@ -2152,14 +2152,46 @@ test('Denegar PiP nunca abre una ventana emergente, ni con la preferencia anteri
  }
 });
 
-test('Si se bloquea el sonido en PiP manual la página visible recupera el audio',async()=>{
- const {api,playing,win,players,$}=chromiumFixture();
- const main=await playing();
- await $('youtubePip').onclick();win.onYouTubeIframeAPIReady();
- const mini=players[1];mini.ready();mini.events.onAutoplayBlocked({target:mini});
- assert(win.closed);assert.deepEqual(main.calls.slice(-2),['pause','play']);
- assert.equal($('youtubePip')['aria-pressed'],'false');
- api.stop();
+test('Blocked PiP keeps one visible viewer and resumes from the listener’s last position',async()=>{
+ for(const mode of ['manual','automatic','return','pause','late','stop']){
+  const {api,playing,win,players,$,hide,back,popups,events}=chromiumFixture();
+  const main=await playing();
+  if(mode==='manual')await $('youtubePip').onclick();
+  else {hide();await flush()}
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  mini.ready();
+  if(mode==='late')mini.getPlayerState=()=>1;
+  mini.events.onAutoplayBlocked({target:mini});
+  assert(!win.closed);
+  assert.equal($('youtubePip')['aria-pressed'],'true');
+  assert.equal(main.calls.at(-1),'pause');
+  assert.deepEqual(popups,[]);
+  const note=win.document.body.note;
+  if(mode==='late'){
+   assert(!note);assert(api.reloadPlaying);
+  }else{
+   assert.match(note.textContent,/Pulsa ▶/);
+   assert(!api.reloadPlaying);
+   const count=events.length;
+   mini.events.onAutoplayBlocked({target:mini});
+   assert.equal(events.length,count);
+   if(mode==='pause'){api.pause();assert(note.hidden)}
+   if(mode==='stop'){api.stop();assert(win.closed);continue}
+   if(mode==='manual'||mode==='automatic'){
+    mini.getCurrentTime=()=>83;
+    mini.state(1);assert(note.hidden);assert(api.reloadPlaying);
+    assert.equal(main.calls.at(-1),'pause');
+   }
+  }
+  if(mode==='manual')await $('youtubePip').onclick();
+  else back();
+  assert(win.closed);
+  assert.equal($('youtubePip')['aria-pressed'],'false');
+  if(mode==='manual'||mode==='automatic')assert.deepEqual(main.calls.slice(-2),[[83,true],'play']);
+  else assert.deepEqual(main.calls,mode==='pause'?['play','pause']:['play','pause','play']);
+  api.stop();
+ }
 });
 
 test('PiP distingue el bloqueo de la URL antes del SDK del bloqueo definitivo y evita rebobinar',async()=>{
@@ -2271,9 +2303,17 @@ test('Un PiP que solo confirma onReady no queda cargando indefinidamente ni inte
   if(outcome==='blocked')mini.events.onAutoplayBlocked({target:mini});
   if(outcome==='stop')api.stop();
   deadline();
-  if(outcome==='stalled'||outcome==='away'||outcome==='blocked'){
+  if(outcome==='blocked'){
+   assert(!win.closed);
+   assert.equal(main.calls.at(-1),'pause');
+   assert.deepEqual(mini.calls,[]);
+   back();
    assert(win.closed);
-   if(outcome==='away'||outcome==='blocked'){
+   assert.deepEqual(main.calls,['play','pause','play']);
+   assert.deepEqual(mini.calls,['destroy']);
+  }else if(outcome==='stalled'||outcome==='away'){
+   assert(win.closed);
+   if(outcome==='away'){
     assert.equal(main.calls.at(-1),'pause');
     back();
    }

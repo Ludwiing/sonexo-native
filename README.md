@@ -36,6 +36,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.1.1
+
+The Spotify embed resumes from the paused position. Sonexo manages Spotify sign-in for eligible accounts. In YouTube Picture-in-Picture, a blocked start now leaves the video open so you can press **Play**. Automatic PiP returns to the inline player when you come back. See the [changelog](CHANGELOG.md) for the full batch, including the **Different artist** filter and My Orbit settings.
+
 ## What's new in 1.1.0
 
 Search filters out unmatched tracks before building their cards. As you zoom out, the engine reuses track profiles across comparisons while retaining the star and its explanation. In My Orbit, moons share event handlers and opening **Next** leaves the planets turning. Closing the view releases the old scene. During rotation the sky can be reused while covers, connections and light beams move.
@@ -468,7 +472,7 @@ An external link opens Apple Music. The embedded player owns its own session. Fo
 
 Select a song or album and choose **Spotify** in the player, or go to **More → Playback → Spotify**. When sign-in is available, sign in on Spotify and allow playback. Sonexo restores the selection in the same tab and requests playback on this browser. Tap **Play** if the browser requires a gesture. Choose **More → Playback → Disconnect** to end the session.
 
-Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Spotify determines availability and playback length in the embed. Signing into the embed does not link the Sonexo player.
+Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Use the Sonexo player to pause and resume the same track from the last position. Spotify determines availability and playback length in the embed. Signing into the embed does not link the Sonexo player.
 
 Sonexo handles the application registration centrally. Listeners never enter developer credentials. See [Spotify sign-in and playback](docs/README.md#spotify-sign-in-and-playback) for deployment settings, permissions and test cases.
 
@@ -497,6 +501,8 @@ Loop prepares the next video ID at 40% progress or within 35 seconds of the end.
 ### YouTube Picture-in-Picture
 
 While a video is playing, switching tabs or minimizing can request **Picture-in-Picture** when continuous playback is enabled. Automatic PiP returns to the bar when the tab becomes visible. Explicit PiP stays open until closed. **Play** keeps the video inline. Sonexo uses no ordinary pop-up as a fallback. Browser permissions, the video and provider rules determine availability.
+
+If the browser blocks autoplay in an open PiP window, press **▶** inside the YouTube video. Returning to Sonexo before playback starts restores the original track position.
 
 - **Chrome and Edge.** [Automatic PiP](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) may require permission or a user gesture. Choose PiP before leaving if needed.
 - **Firefox.** Check [native PiP](https://support.mozilla.org/kb/about-picture-picture-firefox) and [autoplay settings](https://support.mozilla.org/kb/block-autoplay). A hidden viewer can pause. Returning restores playback only when it was previously playing.

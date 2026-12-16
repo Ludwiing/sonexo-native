@@ -4,6 +4,10 @@
 
 ## Pending changes
 
+- **Minor** Keep YouTube Picture-in-Picture open when autoplay is blocked and let the listener press Play inside the video.
+
+## 1.1.1 · 2026-12-16
+
 - **Minor** Keep playback running during Picture-in-Picture handoff in Chrome and Edge and offer an optional automatic mini-window if the browser rejects PiP.
 - **Minor** Add continuous playback in Chrome and Edge to keep one YouTube window across tab changes and avoid jumps on return.
 - **Minor** Add an optional Different artist filter to automatic Affinity Loop recommendations.
@@ -13,6 +17,7 @@
 - **Minor** Start YouTube inline and use only PiP on tab exit or by request. Enable autoplay and continuous playback by default and restore the embedded player on return. This supersedes the earlier pop-up fallback.
 - **Minor** Use Sonexo’s Spotify sign-in for playback and keep the embedded player available when account access is unavailable.
 - **Minor** Show the song’s Galaxy title and a snapshot of its first orbit in shared link previews.
+- **Minor** Resume the embedded Spotify track at the paused position from the Sonexo player.
 
 ## 1.1.0 · 2026-12-16
 
