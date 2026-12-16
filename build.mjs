@@ -249,6 +249,8 @@ export function compile() {
   files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
   files['index.html'] = versionUrls(source('index.html'), files);
+  // cleanUrls resuelve /tv directamente, sin reescribir a /index.html.
+  files['tv.html'] = files['index.html'].replace('<head>', '<head>\n    <meta name="robots" content="noindex">');
   return files;
 }
 

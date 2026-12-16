@@ -29,7 +29,7 @@ test('El servidor local comparte las cabeceras y conserva la privacidad del reto
   }
   assert.ok(origin, 'El servidor local debe anunciar su puerto');
 
-  for (const [path, status] of [['/', 200], ['/g123456789012', 200], ['/assets/sonexo.js', 200],
+  for (const [path, status] of [['/', 200], ['/tv', 200], ['/g123456789012', 200], ['/assets/sonexo.js', 200],
     ['/api/profile', 405], ['/api/auth', 303], ['/inexistente', 404]]) {
     const response = await fetch(origin + path, {redirect: 'manual'});
     await response.body?.cancel();

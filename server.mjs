@@ -69,7 +69,7 @@ const server = createServer((req, res) => {
   if (path === '/api/musickit') return musicKit(req, res);
   if (path === '/api/youtube') return youtube(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
-  const key = path==='/tv'||/^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
+  const key = /^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
   if (dev && file.endsWith('.html')) {
