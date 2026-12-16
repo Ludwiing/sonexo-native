@@ -325,7 +325,17 @@ El centro del mapa, la posición en la cola y el medio activo pueden diferir. Pa
 
 Con YouTube, una elección guardada tiene prioridad. La búsqueda con clave toma candidatos de la API. Sin clave se combinan el índice incluido y enlaces públicos, con cobertura limitada. Ante un fallo previo al inicio se pueden intentar hasta cinco opciones. Una pausa voluntaria debe detener el avance. Si la búsqueda devuelve opciones pero no hay sonido, comprueba bloqueo de reproducción automática, disponibilidad regional y permisos de inserción.
 
-[youtube-playback.js L283–342](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L283-L342) gestiona posición, salida a YouTube, minimización y visibilidad. Minimizar conserva el visor. Cerrar detiene la reproducción. Al salir de la app el video se pausa. El enlace externo transfiere ID y tiempo al servicio. La sesión de YouTube se gestiona allí. El lector de letras y el minirreproductor pueden permanecer visibles a la vez.
+[youtube-playback.js L283–342](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/services/youtube-playback.js#L283-L342) gestiona posición, salida a YouTube, minimización y visibilidad. Separar o acoplar el video conserva el visor. Cerrar el reproductor detiene la reproducción. Si al salir de la app el video queda oculto, se pausa. El enlace externo transfiere ID y tiempo al servicio. La sesión de YouTube se gestiona allí. El lector de letras y el minirreproductor pueden permanecer visibles a la vez.
+
+### YouTube al cambiar de pestaña
+
+El [control de PiP](../src/features/player/picture-in-picture.js) escucha la acción de Media Session. El [servicio de YouTube](../src/services/youtube-playback.js) también solicita la ventana al ocultarse la pestaña. [Chrome exige que el medio esté en el documento principal](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) para el inicio automático por Media Session. El visor de YouTube se carga en un iframe.
+
+En Chrome y Edge, Sonexo programa una espera de 500 ms para que el navegador pueda confirmar el traspaso antes de pausar el visor oculto. Si el usuario activó **Tu música → Miniventana automática** y PiP no está disponible, intenta abrir una ventana normal. La opción viene desactivada y requiere que el navegador permita las ventanas emergentes para el sitio. En Firefox se reserva tiempo para el PiP nativo del navegador.
+
+El visor nuevo recibe el segundo de reproducción y la intención de continuar. El visor de origen puede confirmar su pausa durante el traspaso sin cancelar el arranque. Si el navegador bloquea el audio, Sonexo recupera la sesión anterior cuando vuelve a estar visible. Al pausar manualmente, detener la reproducción o volver antes de la apertura se cancela el intento pendiente.
+
+[Pruebas de reproducción](../tests/youtube-playback.test.mjs) · [Pruebas de preferencias](../tests/youtube-controls.test.mjs)
 
 ## Biblioteca y perfiles
 

@@ -10,7 +10,11 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
   return /Firefox\//.test(ua)&&
    !/Android|Mobile|Tablet/i.test(ua)&&!isIOS();
  }
- const canOpenPopup=()=>desktopFirefox()&&typeof window.open==='function';
+ function desktopChromium(){
+  const ua=window.navigator?.userAgent||'';
+  return /(?:Chrome|Chromium|Edg)\//.test(ua)&&!/Android|Mobile|Tablet/i.test(ua)&&!isIOS();
+ }
+ const canOpenPopup=()=>(desktopFirefox()||desktopChromium())&&typeof window.open==='function';
  const supportsPopup=()=>!supportsWindow()&&canOpenPopup();
  function isIOS(){
   const nav=window.navigator;
@@ -33,8 +37,8 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
     tr(' Para música en la app de YouTube necesitas Premium.',' Music in the YouTube app requires Premium.'):
    denied&&isIOS()?tr('No se pudo abrir el video a pantalla completa. Volvimos al reproductor integrado. También puedes continuar en YouTube.',
                       'Full screen was unavailable. The inline player has been restored. You can also continue on YouTube.'):
-   offerPopup?tr('Firefox no pudo abrir la ventana siempre visible. Puedes usar una ventana normal y dejarla visible al cambiar de pestaña.',
-                  'Firefox could not open an always-on-top window. You can use a regular window and keep it visible while switching tabs.'):
+   offerPopup?tr('El navegador no pudo abrir la ventana siempre visible. Puedes usar una ventana normal y dejarla visible al cambiar de pestaña.',
+                  'Your browser could not open an always-on-top window. You can use a regular window and keep it visible while switching tabs.'):
    denied?tr('El navegador no permitió abrir la ventana. Revisa los permisos de Sonexo o continúa en YouTube.',
              'Your browser blocked this window. Check permissions for Sonexo or continue on YouTube.'):
     tr('Usa el control de imagen en imagen del video si está disponible o continúa en YouTube.',
@@ -78,5 +82,5 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
   }catch{} // La acción automática es opcional.
  }
  button.onclick=()=>supportsWindow()||supportsPopup()?openWindow(false):guide(active());
- return {bind,guide,supportsWindow,supportsPopup,desktopFirefox,isIOS};
+ return {bind,guide,supportsWindow,supportsPopup,desktopFirefox,desktopChromium,isIOS};
 }

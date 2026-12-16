@@ -907,6 +907,8 @@ const youtubePlayback=(()=>{
   openWindow:openPip,windowActive:()=>!!pip
  });
  const {bind:bindPip,guide:showPipGuide}=presentation;
+ const canAutoMini=()=>presentation.desktopChromium()&&typeof window.open==='function';
+ const autoMini=()=>canAutoMini()&&read('youtubeAutoMini','off')==='on';
  let pip,opening,pipHintShown=false;
  function nativePresentation(run){
   return document.hidden&&run.started&&
@@ -954,7 +956,7 @@ const youtubePlayback=(()=>{
   clearInterval(state.timer);
   $('youtubePip').setAttribute('aria-pressed','false');
   let seconds=state.start,playing=state.playing||!!state.blocked,volume,muted;
-  if(restore&&state.ready&&run&&run===current){
+  if(restore&&state.ready&&!state.blocked&&run&&run===current){
    if(run.restore){
     try{volume=player.getVolume?.()}catch{}
     muted=silent(player);
@@ -970,7 +972,12 @@ const youtubePlayback=(()=>{
   if(!restore||!run||current!==run||run.id!==state.id)return;
   if(run.restore)return run.restore({seconds:Math.floor(seconds),paused:!playing,volume,muted});
   try{run.player.seekTo(seconds,true)}catch{}
-  if(playing&&visible(run))run.resume();
+  if(playing&&visible(run)){
+   run.resume();
+   if(state.blocked&&typeof notify==='function')notify(tr(
+    'El navegador bloqueó la reproducción automática con sonido en la ventana. Volvimos al reproductor de Sonexo.',
+    'Your browser blocked autoplay with sound in the window. Returned to the Sonexo player.'),5000);
+  }
   else{
    run.resumeOnReturn=playing;
    run.cb.pause();
@@ -984,13 +991,18 @@ const youtubePlayback=(()=>{
   if(automatic&&run.paused&&!run.resumeOnReturn)return;
   const id=run.id;
   const request=opening={run,automatic};
-  const popup=!automatic&&(usePopup||presentation.supportsPopup());
+  const popup=usePopup||(!automatic&&presentation.supportsPopup());
   let win;
   try{
    win=popup?window.open('','_blank','popup,width=480,height=270,resizable=yes'):
     await window.documentPictureInPicture.requestWindow({width:400,height:225});
    if(!win||win.closed)throw Error('Window unavailable');
-   if(popup)win.opener=null;
+   if(popup){
+    win.opener=null;
+    // Si el navegador abrió una pestaña en segundo plano, no cargar allí
+    // otro reproductor ni interrumpir la ventana que estaba en uso.
+    if(automatic&&win.document.hidden){win.close();return}
+   }
    if(opening!==request||run!==current||run.id!==id||run.ended||run.recovering||nativePip(run)||
       (automatic&&run.paused&&!run.resumeOnReturn)){
     win.close();return;
@@ -1000,9 +1012,15 @@ const youtubePlayback=(()=>{
    const start=Number.isFinite(position)?position:run.lastTime||0;
    const playing=!run.paused||!!run.resumeOnReturn;
    clearInterval(run.timer);
-   if(!run.paused)pause();
-   run.resumeOnReturn=false;
+   // La pausa del visor de origen es interna. Algunos reproductores
+   // notifican PAUSED en la propia llamada y otros lo hacen más tarde.
    const state=pip={win,run,id,start,playing,automatic};
+   run.resumeOnReturn=false;
+   if(!run.paused){
+    clearTimeout(run.kick);clearStall(run);
+    run.paused=true;
+    run.player.pauseVideo();
+   }
    $('youtubePip').setAttribute('aria-pressed','true');
    const doc=win.document;
    // Inicializar el documento vacío desde Sonexo antes de cargar el SDK.
@@ -1122,6 +1140,12 @@ const youtubePlayback=(()=>{
        clearTimeout(run.watchdog);
        state.blocked=true;
        state.playing=false;
+       if(!document.hidden&&visible(run)){
+        // Si la transferencia manual falla, volver a la sesión que ya
+        // tenía sonido en la página, sin dejar una ventana en pausa.
+        closePip(true);
+        return;
+       }
        run.cb.pause();
       },
       onError(event){
@@ -1149,7 +1173,12 @@ const youtubePlayback=(()=>{
    run.resume();
    if(!pipHintShown&&typeof notify==='function'){
     pipHintShown=true;
-    notify(presentation.desktopFirefox()&&document.pictureInPictureEnabled?
+    notify(canAutoMini()?
+     (autoMini()?tr('Permite las ventanas emergentes de Sonexo para abrir la miniventana al salir.',
+                     'Allow pop-ups for Sonexo to open the mini window when you leave.'):
+      tr('Para seguir escuchando, pulsa «Seguir al minimizar» antes de salir o activa «Miniventana automática» en Tu música.',
+         'Choose “Play when minimized” before leaving, or enable “Automatic mini window” in Your music.')):
+     presentation.desktopFirefox()&&document.pictureInPictureEnabled?
      tr('En los ajustes de Firefox, activa Imagen en imagen al cambiar de pestaña. Para minimizar, abre PiP antes de salir.',
         'In Firefox settings, enable Picture-in-Picture when switching tabs. To minimize, open PiP before leaving.'):
      presentation.supportsPopup()?
@@ -1165,6 +1194,8 @@ const youtubePlayback=(()=>{
  }
  window.addEventListener?.('pagehide',()=>{
   rememberPosition(current);
+  if(current)cancelNativeWait(current);
+  if(opening?.automatic)opening=null;
   if(pip?.popupDocument)closePip();
  });
  // Firefox también marca visible la página original al abrir Document
@@ -1195,17 +1226,25 @@ const youtubePlayback=(()=>{
    if(nativePresentation(run))return;
    if(!run.player||run.paused)return;
    const resume=run.started&&!run.blocked&&!run.ended;
-   // Firefox puede transferir el propio video a PiP y volver a marcar
-   // visible el documento durante el cambio de pestaña. Una pausa inmediata
-   // impide esa transferencia. Acotar la espera a una única transición.
-   function moveOrPause(){
+   function moveOrPause(useFallback=false){
     run.nativeWait=null;
     if(current!==run||pip||!document.hidden||nativePip(run)||run.ended||run.paused)return;
-    if(resume&&presentation.supportsWindow())openPip(true);
+    if(useFallback){
+     if(!opening&&autoMini())openPip(true,true);
+     if(pip||current!==run||run.paused)return;
+    }else if(resume&&presentation.supportsWindow())openPip(true);
     pause(true);
     run.resumeOnReturn=resume;
    }
-   if(resume&&presentation.desktopFirefox()&&document.pictureInPictureEnabled){
+   if(resume&&presentation.desktopChromium()&&(presentation.supportsWindow()||autoMini())){
+    // En Chromium la acción de Media Session puede llegar después de
+    // visibilitychange. Pedir PiP de inmediato y conservar PLAYING hasta
+    // que haya destino, o hasta que termine esta breve espera acotada.
+    run.nativeWait=setTimeout(()=>moveOrPause(true),500);
+    if(presentation.supportsWindow())openPip(true);
+   }else if(resume&&presentation.desktopFirefox()&&document.pictureInPictureEnabled){
+    // Firefox necesita el visor en marcha para transferir el mismo video
+    // a su PiP nativo. Al conseguirlo vuelve a marcar la página visible.
     run.nativeWait=setTimeout(moveOrPause,850);
    }else moveOrPause();
    return;
@@ -1238,6 +1277,7 @@ const youtubePlayback=(()=>{
    return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
   },
   get buffering(){return current?.stall!=null},
+  get supportsAutoMini(){return canAutoMini()},
   get supportsPopup(){return presentation.supportsPopup()},
   get supportsPipWindow(){return presentation.supportsWindow()},
   get floating(){return floatingVideo.active},

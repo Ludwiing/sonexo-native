@@ -4,6 +4,8 @@
 
 ## Pendientes de numerar
 
+- **Menor** Conservar la reproducción al pasar a PiP en Chrome y Edge y ofrecer una miniventana automática opcional si el navegador rechaza PiP.
+
 ## 1.1.0 · 2026-12-16
 
 ### Rendimiento

@@ -248,3 +248,17 @@ test('El botón de Firefox abre la miniventana dentro de la cola de Sonexo',()=>
  box.onclick({target:{closest:selector=>selector==='#youtubeMinimize'}});
  assert.equal(clicks,1);
 });
+
+test('La miniventana de escritorio se activa por separado de YouTube automático',()=>{
+ const {env,$,saved}=page();
+ const api=Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),{supportsAutoMini:true});
+ assert.match(api.markup(),/id="youtubeAutoMini">/);
+ api.bind();
+ const toggle=$('youtubeAutoMini');
+ toggle.checked=true;toggle.onchange();
+ assert.equal(saved.youtubeAutoMini,'on');
+ assert.match(api.markup(),/id="youtubeAutoMini" checked/);
+ toggle.checked=false;toggle.onchange();
+ assert.equal(saved.youtubeAutoMini,'off');assert.equal(saved.youtubeAutoplay,'on');
+ assert.doesNotMatch(page().auto.markup(),/youtubeAutoMini/);
+});

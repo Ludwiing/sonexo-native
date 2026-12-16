@@ -26,11 +26,18 @@ const automaticVideo=(()=>{
  }
  function markup(){
   if(!eligible())return '';
+  const mini=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsAutoMini?
+   '<label class="videoPreference"><span><b>'+tr('Miniventana automática','Automatic mini window')+
+   '</b><small>'+tr('Si el navegador rechaza PiP al salir, abrir una ventana normal con el video. Permite las ventanas emergentes para Sonexo.',
+    'If your browser blocks PiP when you leave, open the video in a regular window. Allow pop-ups for Sonexo.')+
+   '</small></span><input type="checkbox" role="switch" id="youtubeAutoMini"'+(read('youtubeAutoMini','off')==='on'?' checked':'')+'></label>':'';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
    '</b><small>'+tr('Reproducir al abrir Sonexo y al cambiar de canción','Play when Sonexo opens and when you change songs')+
-   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>';
+   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>'+mini;
  }
  function bind(v){
+  const mini=$('youtubeAutoMini');
+  if(mini)mini.onchange=()=>save('youtubeAutoMini',mini.checked?'on':'off');
   const button=$('youtubeAutoplay');
   if(!button)return;
   button.onchange=()=>{

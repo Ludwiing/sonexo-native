@@ -2149,3 +2149,105 @@ test('Firefox no confunde la visibilidad del nuevo PiP con volver a Sonexo',asyn
   api.stop();
  }
 });
+
+function chromiumFixture(enabled=false,edge=false){
+ const store=new Map([['youtubeAutoMini',enabled?'on':'off']]);
+ const f=pipFixture({store}),{window,win,document,listeners,players,timers}=f;
+ const popups=[];
+ let enter;
+ window.navigator={userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/159.0.0.0'+(edge?' Edg/159.0.0.0':''),
+  mediaSession:{setActionHandler(action,handler){if(action==='enterpictureinpicture')enter=handler}}};
+ window.open=(...args)=>{popups.push(args);return win};
+ win.document.addEventListener=()=>{};
+ const hide=()=>{
+  const before=new Set(timers);
+  document.hidden=true;listeners.visibilitychange();
+  const deadline=[...timers].find(t=>!before.has(t));
+  return ()=>{if(timers.delete(deadline))deadline()};
+ };
+ const back=()=>{document.hidden=false;listeners.visibilitychange()};
+ const playing=async()=>{
+  await f.api.play(track,f.callbacks);
+  players[0].ready();players[0].state(1);
+  return players[0];
+ };
+ return {...f,popups,hide,back,playing,grant:()=>enter({reason:'contentoccluded'})};
+}
+
+test('Chrome y Edge esperan a PiP y no interpretan la pausa de origen como una pausa del oyente',async()=>{
+ for(const edge of [false,true]){
+  const {api,players,playing,hide,back,win,popups,requests,events,$}=chromiumFixture(true,edge);
+  const main=await playing();
+  if(edge)$('youtubeSize').onclick();
+  main.pauseVideo=()=>{main.calls.push('pause');main.state(2)};
+  events.length=0;
+  const expire=hide();
+  assert.equal(requests(),1);assert.deepEqual(main.calls,['play']);
+  await flush();expire();assert.equal(popups.length,0);
+  assert.equal(main.calls.at(-1),'pause');
+  assert(!events.some(([type])=>type==='pause'));
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];mini.ready();
+  assert.deepEqual(mini.calls,['play']);mini.state(1);
+  mini.getCurrentTime=()=>87.5;back();
+  assert.deepEqual(main.calls.slice(-2),[[87.5,true],'play']);
+  api.stop();
+ }
+});
+
+test('La acción multimedia posterior a visibilitychange tiene prioridad sobre la miniventana',async()=>{
+ const {api,window,win,players,playing,hide,grant,popups}=chromiumFixture(true,true);
+ let attempts=0;
+ window.documentPictureInPicture.requestWindow=async()=>{
+  if(!attempts++)throw Error('NotAllowedError');
+  return win;
+ };
+ const main=await playing();
+ const expire=hide();await flush();assert(!main.calls.includes('pause'));
+ await grant();expire();assert.equal(attempts,2);
+ win.onYouTubeIframeAPIReady();players[1].ready();
+ assert.deepEqual(players[1].calls,['play']);assert.equal(popups.length,0);
+ api.stop();
+});
+
+test('Una miniventana automática requiere la preferencia, permiso y una canción activa',async()=>{
+ for(const mode of ['off','denied','allowed','hidden','return','pause','stop','native']){
+  const {api,window,win,players,playing,hide,back,popups,document,timers}=chromiumFixture(mode!=='off');
+  window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
+  if(mode==='denied')window.open=()=>{popups.push(null);return null};
+  if(mode==='hidden')win.document.hidden=true;
+  const main=await playing();
+  const expire=hide();await flush();
+  if(mode==='return')back();
+  if(mode==='pause')api.pause();
+  if(mode==='stop')api.stop();
+  if(mode==='native')document.pictureInPictureElement=main.frame;
+  expire();await flush();
+  assert.equal(popups.length,['allowed','denied','hidden'].includes(mode)?1:0,mode);
+  if(mode==='allowed'){
+   assert.equal(win.opener,null);win.onYouTubeIframeAPIReady();
+   const mini=players[1];mini.ready();mini.state(1);
+   assert.deepEqual(mini.calls,['play']);
+   assert.equal(new URL(mini.frame.src).searchParams.get('start'),'60');
+   mini.getCurrentTime=()=>78;back();assert(win.closed);
+   assert.deepEqual(main.calls.slice(-2),[[78,true],'play']);
+  }else if(['denied','off','hidden'].includes(mode)){
+   if(mode==='hidden')assert(win.closed);
+   assert.equal(main.calls.at(-1),'pause');back();
+   assert.equal(main.calls.at(-1),'play');
+  }else if(mode==='pause'){back();assert.equal(main.calls.at(-1),'pause')}
+  else if(mode==='stop')assert.equal(main.calls.at(-1),'destroy');
+  else assert.deepEqual(main.calls,['play']);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Si se bloquea el sonido en PiP manual la página visible recupera el audio',async()=>{
+ const {api,playing,win,players,$}=chromiumFixture();
+ const main=await playing();
+ await $('youtubePip').onclick();win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.ready();mini.events.onAutoplayBlocked({target:mini});
+ assert(win.closed);assert.deepEqual(main.calls.slice(-2),[[60,true],'play']);
+ assert.equal($('youtubePip')['aria-pressed'],'false');
+ api.stop();
+});
