@@ -448,15 +448,14 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
   max-width: min(230px, 60vw); padding: 4px 9px; border-radius: 9px;
   background: #141421f5; color: var(--ink);
 }
-/* El planeta activo y la canción central comparten el mismo borde y destello. */
+/* El borde y el halo usan el color de los enlaces del tema activo.
+   Solo cambia la opacidad de los destellos durante el pulso. */
 #orbitSystem .systemCover[data-playing],
 #orbit #orbitPlanets button[aria-current] { z-index: 82 !important }
 #orbitSystem .systemCover[data-playing],
 #orbit #orbitPlanets button[aria-current],
 #plane:not(.loopFading) .center .songLight ~ .coverlink > .art {
-  box-shadow: 0 0 0 2px #fff4ed, 0 0 0 4px var(--planet-edge, #ff526f),
-    0 0 18px 5px rgb(var(--planet-glow, 255 50 87) / .74),
-    0 0 36px 8px rgb(var(--planet-glow, 255 54 93) / .32);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 0 3.5px var(--red), 0 0 18px 3px var(--red);
 }
 #orbitPlanets .moonSlot:has([aria-current]) { z-index: 82 !important }
 #orbit #orbitPlanets button[aria-current] > .art { box-shadow: none }
@@ -466,9 +465,9 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
 .songLight::before {
   content: ""; position: absolute; pointer-events: none; z-index: -1;
   background:
-    radial-gradient(ellipse 50% 2.2%, #fff 32%, var(--planet-ray, #ffacb8b0) 56%, transparent),
-    radial-gradient(ellipse 2.2% 50%, #fff 32%, var(--planet-ray, #ffacb8b0) 56%, transparent),
-    radial-gradient(circle closest-side, rgb(var(--planet-glow, 255 54 93) / .59) 32%, transparent 85%);
+    radial-gradient(ellipse 50% 2.2%, var(--accent) 40%, transparent),
+    radial-gradient(ellipse 2.2% 50%, var(--accent) 40%, transparent),
+    radial-gradient(circle closest-side, var(--red) 12%, transparent 84%);
   rotate: -14deg;
 }
 .orbitNow {

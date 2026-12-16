@@ -49,3 +49,15 @@ test('El isotipo y la pestaña respetan el tema guardado antes y después de con
  s.select('classic');check('red');
  s.service('youtube');check('red');
 });
+
+test('El halo de la canción y del planeta activo hereda la paleta de las conexiones',()=>{
+ const styles=file('features/account/orbit.css');
+ const rim=styles.match(/#orbitPlanets button\[aria-current\],\s*#plane[^{]*\.songLight[^{]*\{([^}]+)\}/)?.[1];
+ const glow=styles.match(/#orbitPlanets button\[aria-current\]::before,\s*\.songLight::before\s*\{([^}]+)\}/)?.[1];
+ for(const rule of [rim,glow]){
+  assert.ok(rule);
+  assert.match(rule,/var\(--red\)/);
+  assert.match(rule,/var\(--accent\)/);
+  assert.doesNotMatch(rule,/#[\da-f]{3,8}\b|rgba?\(/i);
+ }
+});

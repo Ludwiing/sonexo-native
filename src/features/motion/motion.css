@@ -131,16 +131,6 @@ main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .
   /* Apagar la punta inferior antes del título. */
   mask-image: linear-gradient(#000 73%, transparent 81%);
 }
-[data-music="spotify"] #plane .center {
-  --planet-edge: #49f791;
-  --planet-glow: 30 215 96;
-  --planet-ray: #a2ffd5b0;
-}
-[data-theme="neon"] #plane .center {
-  --planet-edge: #53eafa;
-  --planet-glow: 49 205 255;
-  --planet-ray: #bcfaffb0;
-}
 @media (prefers-reduced-motion: no-preference) {
   main:is(.sleeping,.backgrounded,.orbitMode,.orbitLite) .songLight,
   #stage:is(.quickMap,.drag,.gesturing) .songLight,
