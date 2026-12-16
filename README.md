@@ -18,8 +18,6 @@
   <a href="https://www.sonexo.app/">Abrir Sonexo ↗</a>
 </p>
 
-# Sonexo
-
 **Sonexo es un proyecto de código abierto (open source) para explorar la música como una red de afinidades.** Puedes explorar canciones, álbumes, artistas y géneros. Las conexiones entre grabaciones explican qué comparten, desde el tempo hasta la secuencia de acordes. Puedes seguirlas a mano o dejar que **Affinity Loop** escoja el siguiente salto.
 
 Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6.3-Astra**. El motor de recomendaciones usa cálculos reproducibles en el navegador. No envía consultas a un modelo generativo para decidir la siguiente canción.
