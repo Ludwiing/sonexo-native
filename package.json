@@ -1,6 +1,6 @@
 {
   "name": "sonexo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "dev": "node server.mjs --dev",
     "start": "node server.mjs",
     "build": "node build.mjs",
+    "cambio": "node scripts/version.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "description": "Sonexo — mapa de afinidad musical en 2D y 3D. Proyecto open source asistido por Codex GPT 6.3-Astra.",

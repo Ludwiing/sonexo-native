@@ -1,4 +1,4 @@
-[Sonexo](../README.md) · **Documentación** · [Índice de código](#índice-de-código) · [Abrir la app](https://www.sonexo.app/)
+[Sonexo](../README.md) · **Documentación** · [Historial](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Índice de código](#índice-de-código) · [Abrir la app](https://www.sonexo.app/)
 
 # Sonexo por dentro
 
@@ -13,6 +13,8 @@
 | Por qué se parecen | [Afinidad](#afinidad) · [Armonía y letras](#armonía-y-letras) |
 | Por qué cambian las conexiones | [Mapa y cámara](#mapa-y-cámara) · [Shuffle y Loop](#shuffle-y-loop) |
 | Qué sucede al escuchar y guardar | [Reproducción](#reproducción) · [Biblioteca y perfiles](#biblioteca-y-perfiles) |
+| Qué trabajo se ahorra y cómo medirlo | [Rendimiento](#mediciones-de-rendimiento) · [Cámara y memoria](https://github.com/sr3m/sonexo/wiki/Mapa) |
+| Qué versión está activa y cómo numerar cambios | [Control de versiones](#control-de-versiones) · [Compilación pública](https://www.sonexo.app/version.json) |
 | Cómo ejecutar y modificar el proyecto | [Servidor y pruebas](#servidor-y-pruebas) · [Índice de código](#índice-de-código) |
 
 ## Recorrido
@@ -203,6 +205,62 @@ Un ejemplo útil de transposición aparece en [harmony.js L26–31](https://gith
 
 **Otros modos.** El atlas de artistas y géneros parte del catálogo de sesión e incluye la referencia aunque haya salido de las importaciones recientes ([musical-network.js L1–24](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/musical-network.js#L1-L24)). El mapa de álbum despliega pistas y recomendaciones por dirección. Para cambiar la lista del panel revisa `features/library/album.js`. Para cambiar su disposición revisa `features/map/album.js`.
 
+## Mediciones de rendimiento
+
+La comparación del 16 de diciembre de 2026 parte de [e405bf0](https://github.com/sr3m/sonexo/tree/e405bf0a8bd6d021885581c4b13945e89d2781a5) y termina en [f19cef6](https://github.com/sr3m/sonexo/tree/f19cef6bfae5fdb5062761c5c927e2ca8b35331a). [El diff completo](https://github.com/sr3m/sonexo/compare/e405bf0a8bd6d021885581c4b13945e89d2781a5...f19cef6bfae5fdb5062761c5c927e2ca8b35331a) permite separar estos resultados de los cambios posteriores en Firefox y Spotify. La [compactación anterior](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717) ya estaba presente en ambas compilaciones.
+
+### Tiempo del motor local
+
+Con Node.js 26.15 se añadieron 300 álbumes sintéticos de ocho pistas. Se alternó el orden de las dos revisiones, se descartaron las rondas de calentamiento y se tomó el valor central superior de los tiempos ordenados. La comparación de resultados se hizo fuera del cronómetro.
+
+| Operación | Rondas medidas | Antes | Después | Reducción del tiempo |
+| --- | ---: | ---: | ---: | ---: |
+| Búsqueda local con 24 consultas distintas | 120 | 13,495 ms | 5,676 ms | 57,9 % |
+| Clasificación de hasta ocho recomendaciones | 40 | 29,997 ms | 7,141 ms | 76,2 % |
+| Generación de lunas cercanas y exteriores para 20 centros | 12 | 201,643 ms | 53,606 ms | 73,4 % |
+
+El ensayo comparó los identificadores en su orden de salida, las puntuaciones, los criterios y las marcas de afinidad cuando correspondía. En otro ensayo con el catálogo inicial, generar cinco niveles del mapa pasó de 25,94 ms a 14,96 ms en 50 rondas. Estos tiempos excluyen red, descargas de carátulas, dibujo y reproducción.
+
+| Área | Trabajo que se evita | Qué se conserva |
+| --- | --- | --- |
+| [Catálogo](../src/core/catalog.js) y [búsqueda](../src/features/search/local.js) | Buscar cada disco recorriendo todos los álbumes y construir la ficha de cada pista descartada. | La primera edición registrada, los créditos por pista y la búsqueda con o sin espacios. |
+| [Afinidad](../src/core/affinity.js) y [letras](../src/core/lyric-profile.js) | Preparar perfiles para cada pareja y redactar explicaciones de candidatos descartados. | La misma escala, filtros de idioma y género, motivos y criterios de estrella. La siguiente tanda lee las preferencias y letras vigentes. |
+| [Mi Órbita](../src/core/orbit.js) y [ramas](../src/features/map/network.js) | Ordenar toda la cola en cada salto y recalcular rasgos repetidos. | Los empates estables, las tres opciones de ruta afín y las posiciones de las ramas. |
+
+### Dibujo y memoria
+
+En Chromium se usó una pantalla móvil simulada de 390 × 844 con densidad 2×, la canción [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), portadas de prueba y 20 canciones guardadas. Con el zoom inicial y giro automático se midieron unos 3,5 segundos en cada revisión.
+
+| Medida | Antes | Después |
+| --- | ---: | ---: |
+| Veces que se dibujaron las estrellas | 101 | 13 |
+| Cuadros completos del mapa | 101 | 105 |
+| Nodos de la página con 234 lunas montadas | 4.027 | 3.091 |
+| Manejadores de eventos con la vista abierta | 1.665 | 711 |
+| Nodos de la página después de cerrar la vista | 3.367 | 988 |
+
+El [lienzo de la órbita](../src/features/motion/orbit-surface.js) admite una copia temporal del cielo de hasta 820.000 píxeles. La reutiliza mientras el cambio visual acumulado sea pequeño. Un cambio de tamaño o tema, o la llegada de la nebulosa, actualiza el fondo. Los enlaces y haces siguen dibujándose en cada cuadro. Al salir se libera la superficie auxiliar. Si el navegador no la admite, se usa el dibujo directo.
+
+Para comprobar la liberación de memoria se repitieron tres ciclos de apertura, descubrimiento y cierre. Se forzó la recolección de basura y se consultaron los contadores del DOM y referencias débiles a la vista. La página partía de 978 nodos. [Separar las seis texturas del Sol](../src/features/account/sun.js) permite que el navegador libere la escena anterior. Las [lunas](../src/features/account/orbit.js) comparten eventos y mantienen su nombre accesible aunque aún falte dibujar el rótulo.
+
+Los recuentos de nodos y dibujos describen operaciones concretas. Medir el consumo en megabytes, la batería o la temperatura requiere instrumentación adicional en el equipo de destino.
+
+### Reproducción y tareas en segundo plano
+
+- [Affinity Loop](../src/features/player/loop-motion.js) mantiene el reloj de audio y los fundidos cuando Mi Órbita cubre el mapa. Al volver, proyecta de nuevo la posición de la pista.
+- [Spotify](../src/services/spotify-playback.js) detiene el temporizador durante la pausa, recibe saltos de posición del SDK y vuelve a usar un solo reloj al reproducir. El [visor oficial](../src/services/spotify-embed.js) también permite abrir el enlace de una pista.
+- [La sesión de TV](../src/features/map/tv-session.js) suspende los mensajes de cámara al ocultar la página o duplicar la pestaña completa. Cuando el mapa vuelve a estar visible se reactiva el envío si la conexión sigue abierta.
+- [La cámara automática](../src/features/motion/idle-orbit.js) recupera el movimiento cuando Firefox pierde la suelta del puntero sobre un visor. La [miniventana de video](../src/features/player/picture-in-picture.js) y el inicio automático dependen de las capacidades y permisos del navegador.
+
+Para comprobar la lógica de estos cambios sin cuentas externas, ejecuta desde la raíz del repositorio los siguientes grupos de pruebas.
+
+~~~sh
+node --test tests/branch-performance.test.mjs tests/render-budget.test.mjs tests/orbit.test.mjs
+node --test tests/loop-motion.test.mjs tests/spotify-playback.test.mjs tests/tv-session.test.mjs tests/idle-orbit.test.mjs
+~~~
+
+Las pruebas comprueban resultados, liberación de recursos y continuidad. Los milisegundos de la tabla son una referencia histórica y pueden cambiar entre equipos.
+
 ## Shuffle y Loop
 
 ### Reproducción en Mi Órbita
@@ -367,6 +425,31 @@ npm run build
 ~~~
 
 Para una regresión de afinidad, registra la pareja, edición, pesos, idioma, datos ausentes y disponibilidad de letra. Para un problema de reproducción, indica proveedor, navegador, país y si hubo interacción previa. Las pruebas simuladas no demuestran disponibilidad real en cada país. Para cambios de pantalla comprueba teclado, toque, ambas orientaciones, ES/EN y movimiento reducido.
+
+## Control de versiones
+
+Sonexo numera las entregas como `mayor.importante.menor`. [El historial](../CHANGELOG.md) conserva las entregas por fecha y una lista de cambios integrados pendientes de numerar. El [comando de registro](../scripts/version.mjs) calcula los contadores desde esa lista. Una corrección repartida en varios archivos o commits cuenta una vez. Sus pruebas y documentación forman parte de la misma corrección.
+
+| Acción | Comando de ejemplo | Efecto |
+| --- | --- | --- |
+| Consultar | `npm run cambio` | Muestra versión, progreso de la decena y mejoras importantes pendientes. |
+| Registrar un ajuste | `npm run cambio -- menor "Corregir el foco al cerrar el buscador"` | El décimo ajuste sube el último número y abre otra decena. Las mejoras importantes se mantienen pendientes. |
+| Registrar una mejora importante | `npm run cambio -- importante "Añadir una fuente de reproducción"` | Queda anotada para cerrar el siguiente conjunto de mejoras. |
+| Cerrar una entrega importante | `npm run cambio -- grupo` | Al reunir varias mejoras importantes, el equipo decide cuándo cerrar el grupo. Sube el número central, reinicia el último y conserva la decena incompleta. |
+| Iniciar una serie nueva | `npm run cambio -- radical "Sustituir el modelo de navegación completo"` | Sube el primer número y reinicia los demás. La entrega incluye todos los pendientes. |
+
+Los comandos son ejemplos independientes. Una edición de texto o una revisión de la misma corrección no generan un segundo registro. El equipo clasifica el cambio por su alcance. Contar archivos o commits produciría resultados distintos al fusionar ramas.
+
+### Cómo publicar y comprobar una entrega
+
+1. Registra cada cambio una vez. Revisa el apartado **Pendientes de numerar** al integrar ramas. Al cambiar de versión, el comando actualiza juntos [package.json](../package.json), [package-lock.json](../package-lock.json) y el historial.
+2. Actualiza el [README principal](../README.md), este manual y las páginas afectadas de la [wiki](https://github.com/sr3m/sonexo/wiki). Ejecuta `npm test` y `npm run build`. Las [pruebas de numeración](../tests/versioning.test.mjs) simulan los tres tipos de salto en archivos de prueba.
+3. Publica los cambios revisados en `main`. Comprueba en [version.json](https://www.sonexo.app/version.json) que `version` y `commit` coinciden con la revisión desplegada. Al estrenar un número, crea la etiqueta `vX.Y.Z` sobre ese commit y publica sus notas en [GitHub Releases](https://github.com/sr3m/sonexo/releases). Conserva las etiquetas anteriores.
+4. La wiki mantiene su propio historial. Enlaza la entrega desde su portada y verifica que las guías y los enlaces abran la revisión correcta.
+
+La [compilación](../build.mjs) genera `version.json` como recurso estático. `pending.minor` y `pending.important` muestran los dos contadores. `commit` toma el SHA de Git que aporta Vercel o vale `null` si falta una revisión válida. `assets.js` y `assets.css` son los primeros 12 caracteres hexadecimales del SHA-256 de los archivos finales y coinciden con el parámetro `v` de sus URL.
+
+Una pestaña que siga abierta puede conservar una edición anterior. Para identificarla consulta la etiqueta `meta[name="application-version"]` en el HTML de la página o de la TV y revisa las huellas de sus recursos. Este diagnóstico no genera solicitudes periódicas.
 
 ## Índice de código
 

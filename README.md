@@ -13,6 +13,8 @@
   <a href="docs/README.md"><strong>📖 Documentación</strong></a> &nbsp; · &nbsp;
   <a href="docs/README.md#afinidad">Algoritmos</a> &nbsp; · &nbsp;
   <a href="docs/README.md#índice-de-código">Índice de código</a> &nbsp; · &nbsp;
+  <a href="CHANGELOG.md">Versiones</a> &nbsp; · &nbsp;
+  <a href="https://github.com/sr3m/sonexo/wiki">Wiki</a> &nbsp; · &nbsp;
   <a href="https://www.sonexo.app/">Abrir Sonexo ↗</a>
 </p>
 
@@ -34,6 +36,22 @@ Desarrollado por [sr3m](https://github.com/sr3m) con asistencia de **Codex GPT 6
 | Cómo se escogen las ramas y se mueve la cámara | [Modos de descubrimiento](#modos-de-descubrimiento) · [Motor del mapa](#motor-del-mapa) |
 | Por qué una canción se oye como fragmento | [Reproducción y cuentas](#reproducción-y-cuentas) · [Configuración](#configuración-del-proyecto) |
 | Cómo modificar o desplegar la aplicación | [Arquitectura](#organización-del-proyecto) · [API](#api-del-servidor) · [Pruebas](#pruebas-y-diagnóstico) |
+
+## Qué cambió en la versión 1.1.0
+
+Al escribir en **Buscar**, Sonexo descarta las pistas que no coinciden antes de preparar sus fichas. Al alejar el mapa, calcula una sola vez los datos musicales que varias comparaciones necesitan. La estrella y los motivos de afinidad se conservan.
+
+En **Mi Órbita**, los controles de las lunas comparten eventos. Abrir la ficha **Siguiente** conserva el giro de los planetas. Al cerrar Mi Órbita, el navegador puede liberar la escena anterior. Durante el giro automático, Sonexo reutiliza el cielo cuando las estrellas apenas se han desplazado. Las portadas, las conexiones y las luces siguen moviéndose.
+
+| Operación medida | Antes | Después |
+| --- | ---: | ---: |
+| Buscar en el catálogo local | 13,50 ms | 5,68 ms |
+| Elegir hasta ocho recomendaciones | 30,00 ms | 7,14 ms |
+| Calcular las lunas de 20 canciones con descubrimiento | 201,64 ms | 53,61 ms |
+
+La comparación añadió 2.400 pistas sintéticas al catálogo. Coincidieron las canciones, el orden y las puntuaciones comprobadas. Son tiempos del cálculo local. La conexión, el dispositivo y el servicio de audio también influyen en la experiencia.
+
+[Cómo se midió](docs/README.md#mediciones-de-rendimiento) · [Cámara y rendimiento](https://github.com/sr3m/sonexo/wiki/Mapa) · [Spotify](#spotify) · [Video en Firefox](#videos-de-youtube) · [Historial de cambios](CHANGELOG.md)
 
 ## Guías para descubrir música
 
@@ -75,6 +93,7 @@ Abre [http://127.0.0.1:3000/](http://127.0.0.1:3000/). El mapa, la comparación 
 | `npm start` | Abre el servidor en [127.0.0.1:3000](http://127.0.0.1:3000/). Usa Ctrl+C para detenerlo. |
 | `npm run dev` | Vuelve a leer las fuentes al recargar la página. Reinicia si cambias el servidor o el script de compilación. |
 | `npm test` | Comprueba el mapa, el cálculo de afinidad, el ranking, las interacciones y la reproducción. Simula los servicios que necesitan cuenta. |
+| `npm run cambio` | Muestra la versión y cuántos cambios menores e importantes quedan por agrupar. |
 | `npm audit` | Consulta los avisos de seguridad de las dependencias instaladas. Añade `--omit=dev` para limitar la revisión a producción. |
 | `npm run build` | Crea el HTML, los estilos, JavaScript y los recursos de identidad e instalación en `dist/`. |
 
@@ -626,6 +645,14 @@ Un enlace guardado manualmente tiene prioridad para esa canción. Con la clave d
 
 Sin clave, Sonexo consulta los resultados públicos de YouTube por título y artista, sin exigir coincidencia exacta. Aplica la misma preferencia a esos resultados y ofrece las demás versiones en **Otro video**. Si YouTube bloquea la consulta o cambia su página, se usa el [catálogo incluido](src/data/youtube.js). Para pistas sin resultados, el servidor cruza el identificador del artista de Apple Music o MusicBrainz con Wikidata y consulta los enlaces de las canciones y las publicaciones recientes de sus canales de YouTube. Las consultas al índice y al canal se comparten entre pistas del artista durante 15 minutos si dan resultados. Esta vía excluye Shorts y no equivale a una búsqueda completa de YouTube. También se utilizan vínculos públicos de MusicBrainz, [TheAudioDB](https://www.theaudiodb.com/free_music_api) y Wikipedia en inglés y español, con hasta cinco comprobaciones por YouTube oEmbed para esta última fuente. Al pedir más opciones se omiten los identificadores ya encontrados y se conservan las versiones anteriores. Ante una restricción de inserción se ofrece abrir el enlace en YouTube. Ante un fallo de carga, **Videos** muestra el motivo y permite volver a intentarlo en el reproductor estándar de YouTube. El visor inicial usa el dominio de privacidad mejorada. El estándar, que puede usar cookies de YouTube, se activa solo al elegir esa opción. La disponibilidad final depende del canal, la región y las políticas del navegador. Sonexo guarda identificadores de video. El audio permanece en el reproductor de YouTube.
 
+### Picture-in-Picture de YouTube
+
+Mientras suena un video, los navegadores con Document Picture-in-Picture muestran un botón de ventana flotante. Sonexo atiende la acción de Media Session y también solicita la ventana al ocultarse la página. [La activación automática en Chrome](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) requiere que el medio se reproduzca en el documento principal. Como YouTube usa un iframe, puede ser necesario pulsar el botón antes de cambiar de pestaña. La ventana carga el reproductor oficial desde la posición actual y puede haber una breve interrupción. Al volver desde el modo automático se recupera la posición y se respeta la pausa.
+
+En iPhone y iPad pulsa **Imagen en imagen → Abrir a pantalla completa**. El [módulo de presentación](src/features/player/picture-in-picture.js) solicita al visor de YouTube [reproducción a pantalla completa](https://developers.google.com/youtube/player_parameters#playsinline) solo para esta pista. El video se recarga desde el segundo actual y puede requerir otro toque en ▶. Si iOS ofrece el botón de imagen en imagen, púlsalo mientras se reproduce. Activa **Iniciar PiP automáticamente** en Ajustes → General → Imagen dentro de otra. La disponibilidad y el inicio al salir dependen de iOS y de YouTube. Sonexo no puede activar directamente el PiP de un video de otro dominio.
+
+Para deshacer el cambio, cierra la pantalla completa y pulsa **Imagen en imagen → Volver al video integrado**. Si el control de iOS no aparece, **Continuar en YouTube** abre el enlace con la posición de reproducción. [YouTube requiere Premium para usar PiP con música en su app](https://support.google.com/youtube/answer/7552722?co=GENIE.Platform%3DiOS&hl=es). El botón **Minimizar video** mantiene el visor dentro de Sonexo.
+
 ### Configuración del proyecto
 
 Define las variables antes de iniciar Node o de compilar y desplegar en Vercel. [La compilación](build.mjs) expone los identificadores de cliente de Spotify y Google y, cuando se usa, el token web fijo de MusicKit. Mantén la clave privada de Apple y la clave de YouTube exclusivamente en el servidor, fuera del repositorio.
@@ -713,6 +740,18 @@ Con el servidor iniciado, consulta `curl -i http://127.0.0.1:3000/api/chart` y `
 
 Importa el repositorio en Vercel con la raíz del proyecto como directorio de trabajo. [vercel.json](vercel.json) define `npm run build` y publica `dist/`. Configura las variables de cada entorno en el panel del proyecto antes de compilar. Revisa los orígenes autorizados y el retorno de Spotify si usas otro dominio. Verifica primero el mapa, las rutas de la API y el cambio de idioma en una vista previa. Tras pasar a producción comprueba que el dominio apunta al commit esperado.
 
+## Versiones y compilaciones
+
+Consulta [la versión que sirve Sonexo](https://www.sonexo.app/version.json) y el [historial de entregas](CHANGELOG.md). Si comunicas un problema, incluye `version`, los primeros siete caracteres de `commit`, el dispositivo, el navegador y los pasos para repetirlo. Una pestaña abierta puede seguir ejecutando la compilación que cargó al inicio.
+
+| Tipo de cambio | Regla | Ejemplo |
+| --- | --- | --- |
+| Menor | Cada 10 ajustes o correcciones independientes sube el tercer número. | `1.1.0` → `1.1.1` |
+| Grupo importante | Al cerrar un conjunto de mejoras importantes sube el segundo número y el tercero vuelve a cero. | `1.1.3` → `1.2.0` |
+| Radical | Una transformación de la aplicación sube el primer número y reinicia los otros dos. | `1.2.4` → `2.0.0` |
+
+Contamos una mejora una sola vez aunque requiera varios archivos, pruebas y revisiones. El [procedimiento de publicación](docs/README.md#control-de-versiones) explica cómo registrar cada cambio, verificar el despliegue y etiquetar la revisión exacta.
+
 ## Visitas y rendimiento
 
 En Vercel, activa [Web Analytics](https://vercel.com/docs/analytics/quickstart) y despliega el proyecto. El navegador carga también [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) desde el propio dominio. La integración en [main.js](src/main.js) usa los scripts de Vercel para HTML sin un framework. No requiere claves, eventos personalizados ni complementos Plus.
@@ -750,6 +789,8 @@ Los ensayos de servicios simulan respuestas y errores. Una prueba satisfactoria 
 | Cambiar el idioma solo funciona hasta cerrar la pestaña | Comprueba si el navegador permite almacenamiento local para este dominio. |
 | Un gesto va lento en un teléfono | Prueba con la animación de fondo desactivada y compara el mismo nivel de zoom con 3D activo e inactivo. Indica el modelo, navegador y nivel al reportarlo. |
 
+Para diagnosticar la fluidez, compara la misma canción, zoom y modo 3D. Indica si estaba visible el video, si sonaba una muestra y si la pestaña acababa de volver del segundo plano. Consulta [las mediciones por operación](docs/README.md#mediciones-de-rendimiento).
+
 ## Cómo contribuir
 
 1. Crea una rama desde `main`. Si el cambio toca datos, conserva el orden de los álbumes y las pistas existentes. Varias fichas usan sus posiciones. Añade entradas nuevas al final y documenta su procedencia.
@@ -764,11 +805,3 @@ El código propio de Sonexo se distribuye bajo la [licencia MIT](LICENSE). Conse
 La exportación por fotogramas carga [Mediabunny](https://github.com/Vanilagy/mediabunny) de Vanilagy y colaboradores como módulo independiente bajo [MPL 2.0](https://mozilla.org/MPL/2.0/). El [paquete original con su código fuente](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz) incluye el módulo que se distribuye sin cambios.
 
 La licencia del código no concede derechos sobre grabaciones, letras, portadas, marcas ni catálogos externos. Las atribuciones y fuentes de datos se indican en [De dónde salen los datos](#de-dónde-salen-los-datos). Cada integración utiliza el servicio de su proveedor y está sujeta a su disponibilidad y condiciones.
-
-### Picture-in-Picture de YouTube
-
-Mientras suena un video, los navegadores con Document Picture-in-Picture muestran un botón de ventana flotante. Sonexo atiende la acción de Media Session y también solicita la ventana al ocultarse la página. [La activación automática en Chrome](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) requiere que el medio se reproduzca en el documento principal. Como YouTube usa un iframe, puede ser necesario pulsar el botón antes de cambiar de pestaña. La ventana carga el reproductor oficial desde la posición actual y puede haber una breve interrupción. Al volver desde el modo automático se recupera la posición y se respeta la pausa.
-
-En iPhone y iPad pulsa **Imagen en imagen → Abrir a pantalla completa**. El [módulo de presentación](src/features/player/picture-in-picture.js) solicita al visor de YouTube [reproducción a pantalla completa](https://developers.google.com/youtube/player_parameters#playsinline) solo para esta pista. El video se recarga desde el segundo actual y puede requerir otro toque en ▶. Si iOS ofrece el botón de imagen en imagen, púlsalo mientras se reproduce. Activa **Iniciar PiP automáticamente** en Ajustes → General → Imagen dentro de otra. La disponibilidad y el inicio al salir dependen de iOS y de YouTube. Sonexo no puede activar directamente el PiP de un video de otro dominio.
-
-Para deshacer el cambio, cierra la pantalla completa y pulsa **Imagen en imagen → Volver al video integrado**. Si el control de iOS no aparece, **Continuar en YouTube** abre el enlace con la posición de reproducción. [YouTube requiere Premium para usar PiP con música en su app](https://support.google.com/youtube/answer/7552722?co=GENIE.Platform%3DiOS&hl=es). El botón **Minimizar video** mantiene el visor dentro de Sonexo.

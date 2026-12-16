@@ -21,6 +21,7 @@ const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url)
 const commonHeaders = config.headers.find(rule => rule.source === '/(.*)').headers;
 const types = {
   html: 'text/html; charset=utf-8',
+  json: 'application/json; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
   xml: 'application/xml; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
@@ -72,7 +73,7 @@ const server = createServer((req, res) => {
   const key = /^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
-  if (dev && file.endsWith('.html')) {
+  if (dev && (file.endsWith('.html') || file === 'version.json')) {
     try { files = compile(); }
     catch (error) {
       console.error(error);

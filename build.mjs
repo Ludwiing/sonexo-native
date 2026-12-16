@@ -1,6 +1,7 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {guideFiles} from './guides/render.mjs';
+import {pending} from './scripts/version.mjs';
 import {Script} from 'node:vm';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
@@ -186,7 +187,9 @@ function versionUrls(text, files) {
   });
 }
 
-export function compile({minify=false}={}) {
+export function compile({minify=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}={}) {
+  const {version} = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+  const changes = pending(readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8'), version);
   // Mantener la versión local legible. En producción calcular las huellas
   // después de compactar para que correspondan a los bytes publicados.
   const transform = minify && createRequire(import.meta.url)('esbuild').transformSync;
@@ -262,7 +265,16 @@ self.postMessage(textures,textures);`);
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
   files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
-  files['index.html'] = versionUrls(source('index.html'), files);
+  // La pestaña conserva su versión. El diagnóstico público se consulta
+  // a demanda y distingue despliegues aunque compartan número de versión.
+  files['index.html'] = versionUrls(source('index.html'), files)
+    .replace('<head>', '<head>\n    <meta name="application-version" content="' + version + '">');
+  files['version.json'] = JSON.stringify({
+    version,
+    commit: typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit) ? commit : null,
+    pending: {minor:changes.minors, important:changes.important},
+    assets: {js:fingerprint(js), css:fingerprint(files['assets/sonexo.css'])},
+  }, null, 2) + '\n';
   // cleanUrls resuelve /tv directamente, sin reescribir a /index.html.
   files['tv.html'] = files['index.html'].replace('<head>', '<head>\n    <meta name="robots" content="noindex">');
   return files;

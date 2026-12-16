@@ -267,3 +267,37 @@ test('El build compacto versiona los archivos finales y solicita el worker solar
  assert.equal(checkedPath(url,production),'assets/solar-worker.js');
  assert.equal(production['assets/mediabunny.js'].compare(original['assets/mediabunny.js']),0);
 });
+
+test('La versión publicada coincide con npm, el archivo de bloqueo y la entrada más reciente del historial', () => {
+  const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const {version} = JSON.parse(read('package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
+  const releases = [...read('CHANGELOG.md').matchAll(/^## (\d+\.\d+\.\d+) · (\d{4}-\d{2}-\d{2})$/gm)];
+  assert.equal(releases[0]?.[1], version);
+  assert.equal(new Set(releases.map(row => row[1])).size, releases.length);
+  for (const [, , date] of releases) assert.equal(new Date(date).toISOString().slice(0,10), date);
+});
+
+test('La web y la TV identifican la compilación sin descargar el diagnóstico al iniciar', () => {
+  const commit = '0123456789abcdef'.repeat(2) + '01234567';
+  const {version} = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const files = compile({minify:true, commit});
+  const info = JSON.parse(files['version.json']);
+  const history = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+  const queue = history.split('## Pendientes de numerar')[1].split('\n## ')[0];
+  const pending = {minor:queue.split('- **Menor** ').length-1, important:queue.split('- **Importante** ').length-1};
+  assert.deepEqual(info, {version, commit, pending, assets:{
+    js:createHash('sha256').update(files['assets/sonexo.js']).digest('hex').slice(0,12),
+    css:createHash('sha256').update(files['assets/sonexo.css']).digest('hex').slice(0,12)
+  }});
+  for (const path of ['index.html','tv.html']) {
+    const html = files[path];
+    assert.ok(html.includes('<meta name="application-version" content="' + version + '">'));
+    for (const [ext, hash] of Object.entries(info.assets)) assert.ok(html.includes('sonexo.' + ext + '?v=' + hash));
+    assert.doesNotMatch(html, /version\.json/);
+  }
+  const local = compile({commit:'sin revisión'});
+  assert.equal(JSON.parse(local['version.json']).commit, null);
+});
