@@ -24,10 +24,17 @@
       ]
     }
   ],
+  "functions": {
+    "api/galaxy.js": { "includeFiles": "dist/index.html" }
+  },
   "rewrites": [
     {
+      "source": "/:galaxy(g[A-Za-z0-9_-]{12})/preview.jpg",
+      "destination": "/api/galaxy?image=:galaxy"
+    },
+    {
       "source": "/:galaxy(g[A-Za-z0-9_-]{12})",
-      "destination": "/"
+      "destination": "/api/galaxy?page=:galaxy"
     }
   ]
 }

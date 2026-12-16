@@ -38,7 +38,7 @@ const links=new Map();
 const galaxy=withTvSignal(galaxyHandler({
  async load(id){return links.get(id)},
  async create(id,json){links.set(id,json)}
-}),localSignals(),{local:true});
+},()=>files['index.html']),localSignals(),{local:true});
 const users=new Map();
 const accountStore={
   async load(id){return structuredClone(users.get(id))},
@@ -70,7 +70,8 @@ const server = createServer((req, res) => {
   if (path === '/api/musickit') return musicKit(req, res);
   if (path === '/api/youtube') return youtube(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
-  const key = /^\/g[A-Za-z0-9_-]{12}$/.test(path)?'index':path.slice(1) || 'index';
+  const shared=path.match(/^\/(g[A-Za-z0-9_-]{12})(\/preview\.jpg)?$/);
+  const key = shared?'index':path.slice(1) || 'index';
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
   if (dev && (file.endsWith('.html') || file === 'version.json')) {
@@ -79,6 +80,10 @@ const server = createServer((req, res) => {
       console.error(error);
       return res.writeHead(500, {'Content-Type':'text/plain; charset=utf-8'}).end(error.message);
     }
+  }
+  if(shared){
+    req.query={[shared[2]?'image':'page']:shared[1]};
+    return galaxy(req,res);
   }
   const type = types[file.split('.').pop()];
   res.writeHead(200, {'Content-Type': type, 'Cache-Control':'no-store'});

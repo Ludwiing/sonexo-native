@@ -1,4 +1,7 @@
 // Mapas públicos inmutables. El esquema excluye perfil, título privado y ajustes.
+import {readFileSync} from 'node:fs';
+import {galaxyPage} from './galaxy-page.js';
+import {galaxyLayout} from '../src/features/library/galaxy-layout.js';
 import {createHash} from 'node:crypto';
 import {put} from '@vercel/blob';
 import {readPrivateJson} from './private-json.js';
@@ -44,7 +47,19 @@ async function parse(req){
  }
  return JSON.parse(Buffer.concat(chunks).toString());
 }
-export function galaxyHandler(db=store){
+// Original array-only links are immutable. New cards add only bounded geometry.
+function selection(value){
+ if(validMap(value))return {data:value};
+ if(!value||Object.keys(value).length!==2||!validMap(value.data))return;
+ const {data,card}=value;
+ if(!card||Object.keys(card).length!==3||!['#fa2848','#44d9ff','#1ed760'].includes(card.color)||
+    !Number.isInteger(card.lead)||card.lead<0||card.lead>data[1].length||
+    !Array.isArray(card.points)||galaxyLayout(data,card).points!==card.points||
+    card.points[0][0]!==120||card.points[0][1]!==76)return;
+ return {data,card};
+}
+const template=()=>readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+export function galaxyHandler(db=store,html=template){
  const writers=new Map();
  return async (req,res)=>{
   const send=(status,body={})=>{
@@ -53,13 +68,37 @@ export function galaxyHandler(db=store){
    res.statusCode=status;res.end(JSON.stringify(body));
   };
   try{
-   if(req.method==='GET'){
-    const id=req.query?.id??new URL(req.url,'https://localhost').searchParams.get('id');
+   if(req.method==='GET'||req.method==='HEAD'){
+    const query=req.query??Object.fromEntries(new URL(req.url,'https://localhost').searchParams);
+    const id=query.page??query.image??query.id;
     if(typeof id!=='string'||!validId.test(id))return send(400);
-    const json=await db.load(id);
-    if(!json)return send(404);
-    const data=JSON.parse(json);
-    if(!validMap(data)||codeOf(json)!==id)return send(404);
+    let map;
+    try{
+     const json=await db.load(id);
+     map=json&&codeOf(json)===id&&selection(JSON.parse(json));
+    }catch(error){
+     if(query.page==null)throw error;
+    }
+    if(query.page!=null){
+     // Keep the app's own retry and localized error when storage is unavailable.
+     const page=map?galaxyPage(html(),id,map.data):html();
+     res.setHeader('Content-Type','text/html; charset=utf-8');
+     res.setHeader('Cache-Control',map?'public, max-age=0, must-revalidate':'no-store');
+     if(map)res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=3600');
+     res.statusCode=200;
+     return res.end(req.method==='HEAD'?undefined:page);
+    }
+    if(!map)return send(404);
+    const {data,card}=map;
+    if(query.image!=null){
+     const {galaxyImage}=await import('./galaxy-image.js');
+     const {jpeg,complete}=await galaxyImage(data,card);
+     res.setHeader('Content-Type','image/jpeg');
+     res.setHeader('Content-Length',jpeg.length);
+     res.setHeader('Cache-Control',complete?'public, max-age=86400, s-maxage=604800':'public, max-age=300, s-maxage=900');
+     res.statusCode=200;
+     return res.end(req.method==='HEAD'?undefined:jpeg);
+    }
     return send(200,{data});
    }
    if(req.method!=='POST')return send(405);
@@ -72,7 +111,7 @@ export function galaxyHandler(db=store){
    writers.set(sender,{minute,count:record?.minute===minute?record.count+1:1});
    let data;
    try{data=await parse(req)}catch{return send(400)}
-   if(!validMap(data))return send(400);
+   if(!selection(data))return send(400);
    const json=JSON.stringify(data),id=codeOf(json);
    const existing=await db.load(id);
    if(existing&&existing!==json)return send(409);

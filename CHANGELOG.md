@@ -12,6 +12,7 @@
 - **Minor** Separate Saved from Playback and group music services, preferences and external links.
 - **Minor** Start YouTube inline and use only PiP on tab exit or by request. Enable autoplay and continuous playback by default and restore the embedded player on return. This supersedes the earlier pop-up fallback.
 - **Minor** Use Sonexo’s Spotify sign-in for playback and keep the embedded player available when account access is unavailable.
+- **Minor** Show the song’s Galaxy title and a snapshot of its first orbit in shared link previews.
 
 ## 1.1.0 · 2026-12-16
 

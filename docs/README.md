@@ -392,7 +392,13 @@ A snapshot requires a song outside atlas and expanded disc views. Each direct ed
 
 The first field encodes the track. The second stores thousandths of the internal scale from 0 to 24,000. For example, 18,000 means 18/24 or 75%. Origin, star eligibility, known criteria and link status follow. Validation checks edge count, types and ranges.
 
-Legacy links serialize UTF-8 JSON using URL-safe Base64 after `#g=`. New selections go to `/api/galaxy`. A thirteen-character public path token identifies the map. Startup resolves it before autoplay. The editable title and thumbnail layout stay separate.
+Legacy links serialize UTF-8 JSON using URL-safe Base64 after `#g=`. The [link handler](../server/galaxy-links.js) accepts the original array or a new `{data, card}` object. The card stores bounded positions in a 240 × 152 frame, the highlighted index and one of three accent colors. These values come from the same [layout](../src/features/library/galaxy-layout.js) as the Share panel. The private library name stays out of the request. A thirteen-character path token identifies the selection and its layout.
+
+### Link previews
+
+The [page renderer](../server/galaxy-page.js) sends the song title, artist, canonical link, Open Graph fields and X card in the first HTML response. For example, *For Now* becomes **For Now's Galaxy**. The app reads the embedded JSON before autoplay. It can retry through `/api/galaxy?id=…` if the store was unavailable. Existing array-only records use a default orbit.
+
+The [image renderer](../server/galaxy-image.js) loads only on a preview request. It draws a 1200 × 760 JPEG with the nebula, curves, circular covers and gold highlight. Artwork comes from the bundled catalog or validated Apple thumbnails. Missing artwork gets a color gradient and a shorter cache lifetime. The server accepts no screenshot upload. Run `node --test tests/galaxy-preview.test.mjs` to check the metadata, JPEG, old links and privacy boundaries.
 
 ### Two devices edit one profile
 

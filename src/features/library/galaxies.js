@@ -59,22 +59,30 @@ const galaxies=(()=>{
       [edge[2],edge[3],edge[5]].every(v=>typeof v==='boolean')&&Array.isArray(edge[4])&&
       edge[4].length<=8&&edge[4].every(k=>typeof k==='string'&&Object.hasOwn(defaultWeights,k)));
  }
- async function link(data){
+ async function link(data,layout){
+  const accent=getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
+  const color=['#44d9ff','#1ed760'].includes(accent)?accent:'#fa2848';
+  const card={...galaxyLayout(data,layout),color};
   const response=await fetch('/api/galaxy',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+   body:JSON.stringify({data,card}),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error();
   const {id}=await response.json();
   if(typeof id!=='string'||!/^g[A-Za-z0-9_-]{12}$/.test(id))throw Error();
-  return (location.hostname==='www.sonexo.app'?'https://sonexo.app':location.origin)+'/'+id;
+  return location.origin+'/'+id;
  }
  async function fromShortLink(){
   const code=location.pathname?.match(/^\/(g[A-Za-z0-9_-]{12})$/)?.[1];
   if(!code)return false;
   const initial=renderId,request=sampleRequest;
   try{
-   const response=await fetch('/api/galaxy?id='+code,{credentials:'omit',signal:AbortSignal.timeout(9000)});
-   if(!response.ok)throw Error();
-   const {data}=await response.json();
+   const embedded=document.getElementById('sharedGalaxy');
+   let data;
+   if(embedded?.dataset.code===code)data=JSON.parse(embedded.textContent);
+   else{
+    const response=await fetch('/api/galaxy?id='+code,{credentials:'omit',signal:AbortSignal.timeout(9000)});
+    if(!response.ok)throw Error();
+    ({data}=await response.json());
+   }
    if(renderId!==initial||request!==sampleRequest||!overlay.hidden||!results.hidden||query.value)return false;
    if(open(data,true))return true;
   }catch{}
@@ -156,7 +164,7 @@ const galaxies=(()=>{
   const status=$('galaxyStatus');
   let pending;
   function url(){
-   return pending??=link(data).catch(e=>{
+   return pending??=link(data,layout).catch(e=>{
     pending=null;
     status.textContent=tr('No se pudo crear el enlace. Vuelve a intentarlo.','Could not create the link. Try again.');
     throw e;
@@ -200,7 +208,10 @@ const galaxies=(()=>{
    let href;
    try{
     href=await url();
-    if(status===$('galaxyStatus'))await navigator.share({title:'Sonexo · '+title,text:title,url:href});
+    if(status===$('galaxyStatus')){
+     const name=v.title+"'s Galaxy";
+     await navigator.share({title:name,text:name,url:href});
+    }
    }catch(e){if(href&&e.name!=='AbortError')reveal(href)}
   };
   $('saveGalaxyForm').onsubmit=async e=>{

@@ -46,21 +46,10 @@ const galaxyCards=(()=>{
  }
  function preview({data,layout}){
   const [root,edges]=data,tracks=[root,...edges.map(e=>e[0])];
-  let points=layout?.points;
-  if(!Array.isArray(points)||points.length!==tracks.length||!points.every(p=>Array.isArray(p)&&p.length===2&&
-     p.every((v,i)=>Number.isInteger(v)&&v>=18&&v<=(i?134:222)))){
-   points=[[120,76],...edges.map((_,i)=>{
-    const angle=(i+.5)*2*Math.PI/edges.length;
-    return [Math.round(120+96*Math.cos(angle)),Math.round(76+53*Math.sin(angle))];
-   })];
-  }
-  const lead=Number.isInteger(layout?.lead)?layout.lead:
-   edges.reduce((best,e,i)=>e[3]&&e[5]&&(!best||e[1]>edges[best-1][1])?i+1:best,0);
-  const [cx,cy]=points[0];
+  const {points,lead}=galaxyLayout(data,layout);
   const lines=edges.map((edge,i)=>{
    if(!edge[5])return '';
-   const [x,y]=points[i+1];
-   return '<path d="M'+cx+' '+cy+' Q'+((cx+x)/2+(y-cy)*.16)+' '+((cy+y)/2-(x-cx)*.12)+' '+x+' '+y+
+   return '<path d="'+galaxyCurve(points[0],points[i+1])+
     '" stroke="'+(lead===i+1?'#ffd372':'var(--red)')+'" stroke-width="'+(lead===i+1?4:2.5)+'"/>';
   }).join('');
   const covers=tracks.map((track,i)=>{

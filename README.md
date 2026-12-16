@@ -110,7 +110,9 @@ The header and browser tab use the same orbital wave. Neon shifts the background
 
 Choose **Share** beside the song bookmark. Accept the suggested title or enter your own. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
 
-**Anyone with a shared link can open the map.** The [server](server/galaxy-links.js) validates the center, up to eight first-orbit connections and affinity indicators. Vercel Blob stores the selection. Identical normalized maps reuse a short `/g…` code. Private names and thumbnails stay in the library. Older `#g=` links remain supported. Local codes expire when Node restarts.
+**Share link** and **Copy link** use the same short URL. In apps that display link previews, a song like *For Now* by Thornhill appears as **For Now's Galaxy**. The picture shows the center, up to eight connections and the highlighted match from the Share panel. Editing the name in your library keeps that name private.
+
+**Anyone with a shared link can open the map.** The [server](server/galaxy-links.js) validates the selection and [preview layout](src/features/library/galaxy-layout.js) before saving them in Vercel Blob. Reusing the same selection and layout returns the same code. Earlier short links use a default orbit. Older `#g=` links still open in the app. Local codes expire when Node restarts.
 
 ### Share images and videos
 
@@ -575,7 +577,7 @@ Node listens on `127.0.0.1` and serves compiled resources and the same handlers 
 | [MusicKit](api/musickit.js) | GET from app | Developer token and expiry or 503 if unavailable |
 | [Profile](api/profile.js) | Same-origin JSON POST | Registration, sessions, preferences and activity with revision checks |
 | [Auth](api/auth.js) | Identity callback | Sign-in or account linking |
-| [Galaxy](api/galaxy.js) | POST a selection or GET with id | Public map code or saved orbit. POST with `tv=1` handles encrypted pairing and compatibility state. |
+| [Galaxy](api/galaxy.js) | POST a selection or GET with id | Public map code or saved orbit. Short links serve [HTML](server/galaxy-page.js) and a [JPEG preview](server/galaxy-image.js). POST with `tv=1` handles encrypted pairing and compatibility state. |
 | [YouTube](api/youtube.js) | GET with artist and title, optional artistId, mbid, details=1 and exclude | Preferred ID and up to five detailed alternatives. Exclude accepts up to five comma-separated IDs. Identical in-flight requests are shared. |
 | [Playlist import](api/youtube.js) | GET with playlist and optional Mix seed | Videos and partial status. [Limits and errors](docs/README.md#from-playlist-to-galaxy) |
 
