@@ -68,14 +68,16 @@ flowchart TD
 
 ### Entrada, privacidad y respuesta
 
-[El buscador](../src/features/search/search.js) acepta direcciones HTTP o HTTPS de YouTube, sus variantes www, móvil y Music, y youtu.be. Requiere un único parámetro `list` de 10 a 100 letras ASCII, dígitos, guiones o guiones bajos. Rechaza puertos no estándar, credenciales y dominios ajenos. Al confirmar envía únicamente el identificador a `GET /api/youtube?playlist=ID`. El servidor recibe ese ID aunque la lista sea no listada. El enlace completo y los parámetros de seguimiento quedan fuera de la solicitud. Si cambia la consulta antes de recibir los datos, se descarta la respuesta.
+[El buscador](../src/features/search/search.js) acepta direcciones HTTP o HTTPS de YouTube, sus variantes www, móvil y Music, y youtu.be. Para playlists convencionales requiere un único parámetro `list` de 10 a 100 letras ASCII, dígitos, guiones o guiones bajos. Rechaza puertos no estándar, credenciales y dominios ajenos. Al confirmar una playlist convencional envía únicamente el identificador a `GET /api/youtube?playlist=ID`. El servidor recibe ese ID aunque la lista sea no listada. El enlace completo y los parámetros de seguimiento quedan fuera de la solicitud. Si cambia la consulta antes de recibir los datos, se descarta la respuesta.
+
+Para un Mix como `list=RDMM`, el importador conserva también el ID del video inicial. El servidor lee el panel de la mezcla en la página pública de reproducción. Si solo puede identificar el video inicial, responde con `seedOnly`. Para identificarlo puede consultar oEmbed de YouTube y, como respaldo, Noembed con la URL pública del video. En ese caso la interfaz muestra una **Mezcla de Sonexo** con las canciones afines que encuentre.
 
 [El servidor](../api/youtube.js) utiliza `SONEXO_YOUTUBE_API_KEY` cuando está configurada. Solicita hasta dos páginas de 50 entradas de `playlistItems`. Sin clave, o ante determinados fallos de la API, intenta leer los datos iniciales de la página pública. El lector admite las variantes móvil y de escritorio. Si no encuentra entradas, consulta el feed Atom de la lista y marca el resultado como parcial. Estos respaldos dependen del formato que entregue YouTube. El servidor no ejecuta scripts de la página. Los límites son 4 MiB de HTML, 8,5 segundos de presupuesto de consulta y 30 solicitudes de listas por minuto por instancia. La respuesta lleva `Cache-Control: no-store`.
 
 | HTTP | Qué recibe la interfaz | Cómo comprobarlo |
 |---|---|---|
 | 200 | `videos` con `id`, `title` y `channel`, más `partial` | Si quedan páginas o se pierde la segunda, se conservan las entradas leídas y se avisa. |
-| 400 | Parámetros inválidos | Envía únicamente `playlist` con el ID, sin adjuntar el enlace completo. |
+| 400 | Parámetros inválidos | Envía `playlist` y, para un Mix con canción inicial, `seed` con el ID del video. |
 | 403 / 405 | Origen rechazado o método incorrecto | Prueba desde Sonexo con GET. |
 | 404 | Ninguna entrada accesible | Comprueba si la lista se puede abrir sin iniciar sesión. |
 | 429 / 503 | Límite temporal o fallo de lectura | Espera antes de repetir y revisa la disponibilidad de la fuente. |

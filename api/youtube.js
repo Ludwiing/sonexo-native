@@ -532,15 +532,51 @@ async function initialData(response){
 
 // Leer sólo la lista compartida, nunca el historial ni las credenciales del visitante.
 const playlistRequests=[];
-async function readPlaylist(id){
+function addPlaylistVideo(videos,id,title,channel){
+  title=label(title);channel=label(channel).slice(0,160);
+  if(typeof id==='string'&&videoId.test(id)&&title&&channel&&!videos.has(id)&&
+     !/^\[?(private|deleted) video\]?$/i.test(title))videos.set(id,{id,title,channel});
+}
+
+async function readMix(id,seed,deadline){
+  const videos=new Map();
+  const watch='https://www.youtube.com/watch?v='+seed;
+  try{
+    const response=await request(watch+'&list='+id+'&start_radio=1',
+      {Accept:'text/html','Accept-Language':'en-US,en;q=0.8'},deadline,3500);
+    const data=await initialData(response);
+    const main=data?.contents;
+    const next=main?.twoColumnWatchNextResults||main?.singleColumnWatchNextResults;
+    const panel=next?.playlist?.playlist||next?.playlist?.playlistPanelRenderer||
+      data?.engagementPanels?.map(p=>p.engagementPanelSectionListRenderer?.content?.playlistPanelRenderer).find(Boolean);
+    const text=field=>field?.simpleText??field?.runs?.map(r=>r.text).join('');
+    for(const row of panel?.contents||[]){
+      const v=row.playlistPanelVideoRenderer||row.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
+      if(v&&v.isPlayable!==false)addPlaylistVideo(videos,v.videoId,text(v.title),text(v.shortBylineText??v.longBylineText));
+      if(videos.size>=100)break;
+    }
+  }catch{}
+  if(videos.size&&!(videos.size===1&&videos.has(seed)))return {videos:[...videos.values()],partial:true};
+  if(!videos.has(seed)){
+    // Una radio personalizada puede carecer de panel fuera de la sesión del oyente.
+    // Resolver la canción de partida sin enviar cookies ni el enlace de la mezcla.
+    const query=new URLSearchParams({url:watch,format:'json'});
+    for(const endpoint of ['https://www.youtube.com/oembed','https://noembed.com/embed']){
+      try{
+        const meta=await json(endpoint+'?'+query,{Accept:'application/json'},deadline,2200);
+        addPlaylistVideo(videos,seed,meta?.title,meta?.author_name);
+        if(videos.has(seed))break;
+      }catch{}
+    }
+  }
+  return {videos:[...videos.values()],partial:true,seedOnly:videos.size===1&&videos.has(seed)};
+}
+
+async function readPlaylist(id,seed){
   const deadline=Date.now()+8500;
+  if(seed)return readMix(id,seed,deadline);
   const key=process.env.SONEXO_YOUTUBE_API_KEY?.trim();
   const videos=new Map();
-  function add(id,title,channel){
-    title=label(title);channel=label(channel).slice(0,160);
-    if(typeof id==='string'&&videoId.test(id)&&title&&channel&&!videos.has(id)&&
-       !/^\[?(private|deleted) video\]?$/i.test(title))videos.set(id,{id,title,channel});
-  }
   if(key){
     let pageToken='';
     try{
@@ -550,7 +586,7 @@ async function readPlaylist(id){
         if(pageToken)params.set('pageToken',pageToken);
         const data=await json('https://www.googleapis.com/youtube/v3/playlistItems?'+params,
           {'X-Goog-Api-Key':key},deadline,3500);
-        for(const {snippet:s} of data.items||[])add(s?.resourceId?.videoId,s?.title,s?.videoOwnerChannelTitle);
+        for(const {snippet:s} of data.items||[])addPlaylistVideo(videos,s?.resourceId?.videoId,s?.title,s?.videoOwnerChannelTitle);
         pageToken=data.nextPageToken;
         if(!pageToken)break;
       }
@@ -572,7 +608,7 @@ async function readPlaylist(id){
       if(!node||typeof node!=='object'||depth>18)return;
       if(node.playlistVideoRenderer){
         const v=node.playlistVideoRenderer;
-        if(v.isPlayable!==false)add(v.videoId,text(v.title),text(v.shortBylineText??v.longBylineText??v.ownerText));
+        if(v.isPlayable!==false)addPlaylistVideo(videos,v.videoId,text(v.title),text(v.shortBylineText??v.longBylineText??v.ownerText));
         return;
       }
       if(node.continuationItemRenderer){partial=true;return}
@@ -593,7 +629,7 @@ async function readPlaylist(id){
       {Accept:'application/atom+xml'},deadline,2400);
     const xml=await feed.text();
     if(xml.length<=524288)for(const [,body] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)){
-      add(body.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1],
+      addPlaylistVideo(videos,body.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1],
         unescapeTitle(body.match(/<title>([^<]*)<\/title>/)?.[1]),
         unescapeTitle(body.match(/<name>([^<]*)<\/name>/)?.[1]));
       if(videos.size>=100)break;
@@ -609,14 +645,17 @@ async function playlistResponse(params,res){
     res.statusCode=status;
     res.end(JSON.stringify(data));
   }
-  const id=params.get('playlist');
-  if(params.size!==1||!/^[\w-]{10,100}$/.test(id))return finish(400);
+  const id=params.get('playlist'),seed=params.get('seed');
+  if(params.getAll('playlist').length!==1||!(id==='RDMM'||/^[\w-]{10,100}$/.test(id)))return finish(400);
+  if(seed===null){
+    if(params.size!==1||id==='RDMM')return finish(400);
+  }else if(params.size!==2||!id.startsWith('RD')||!videoId.test(seed))return finish(400);
   const now=Date.now();
   while(playlistRequests.length&&playlistRequests[0]<now-60000)playlistRequests.shift();
   if(playlistRequests.length>=30)return finish(429);
   playlistRequests.push(now);
   try{
-    const data=await readPlaylist(id);
+    const data=await readPlaylist(id,seed);
     return finish(data.videos.length?200:404,data);
   }catch{return finish(503)}
 }

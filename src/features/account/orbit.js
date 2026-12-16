@@ -10,8 +10,8 @@ const myOrbit=(()=>{
  const active=()=>!root.hidden;
  const playingTrack=()=>currentSample||(!graph?.atlas&&cur);
  let playlist=null,playlistNumber=0;
- const title=()=>playlist?'YouTube':tr('Mi Órbita','My Orbit');
- const sunTitle=()=>playlist?'Playlist':tr('Tú','You');
+ const title=()=>playlist?.source==='sonexo'?tr('Mezcla de Sonexo','Sonexo mix'):playlist?.source==='youtubeMix'?'YouTube Mix':playlist?'YouTube':tr('Mi Órbita','My Orbit');
+ const sunTitle=()=>playlist&&playlist.source!=='playlist'?tr('Mezcla','Mix'):playlist?'Playlist':tr('Tú','You');
  const sunLabel=()=>playlist?tr('Centrar playlist','Center playlist'):tr('Tu sol · Centrar','Your sun · Center');
  const entry=v=>v?.t&&orbitEntry(profileSession.orbit,keyOf(v),galaxies.encodeTrack(v));
  const liked=v=>!!entry(v)?.liked;
@@ -262,9 +262,9 @@ const myOrbit=(()=>{
   if(back.hidden)return open();
   open(originView?.kind||'songs',originView);
  };
- function importPlaylist(songs){
+ function importPlaylist(songs,source='playlist'){
   if(active())close();
-  open('songs',null,{songs,id:++playlistNumber});
+  open('songs',null,{songs,source,id:++playlistNumber});
  }
  const queueName=mode=>'orbit:'+mode+(playlist?':yt'+playlist.id:'');
  function open(preferred,view,source=null){

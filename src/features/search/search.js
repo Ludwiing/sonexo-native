@@ -116,15 +116,21 @@ function orderByQuery(vs,term,external=[]){
  const rows=chart([...vs.filter(v=>v.a.origin!=='kworb'),...vs.filter(v=>v.a.origin==='kworb')]);
  return rows.map(v=>({v,score:searchScore(v,q,positions.get(searchKey(v)))})).sort((a,b)=>b.score-a.score).map(r=>r.v);
 }
-// El enlace completo (incluidos si, index y v) nunca sale del navegador.
-function youtubePlaylistId(value){
+// Compartir sólo los IDs necesarios. Los Mix parten de un video concreto.
+function youtubePlaylistLink(value){
  try{
-  const url=new URL(value.trim());
+  const raw=value.trim().replace(/\\&/g,'&').replace(/&amp;/gi,'&');
+  const url=new URL(/^(?:(?:(?:www|m|music)\.)?youtube\.com|youtu\.be)\//i.test(raw)?'https://'+raw:raw);
   if(!/^https?:$/.test(url.protocol)||url.port||url.username||url.password||
-    !['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com','youtu.be'].includes(url.hostname))return '';
-  const ids=url.searchParams.getAll('list');
-  return ids.length===1&&/^[\w-]{10,100}$/.test(ids[0])?ids[0]:'';
- }catch{return ''}
+    !['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com','youtu.be'].includes(url.hostname))return null;
+  const ids=url.searchParams.getAll('list'),id=ids[0];
+  if(ids.length!==1||!(id==='RDMM'||/^[\w-]{10,100}$/.test(id)))return null;
+  if(!id.startsWith('RD'))return {id};
+  const videos=url.searchParams.getAll('v');
+  const seed=videos.length?videos[0]:url.hostname==='youtu.be'?url.pathname.slice(1):id.match(/^RD(?:MM)?([\w-]{11})$/)?.[1];
+  if(videos.length>1||seed&&!/^[\w-]{11}$/.test(seed))return null;
+  return seed?{id,seed}:id==='RDMM'?null:{id};
+ }catch{return null}
 }
 function playlistTracks(videos){
  const known=new Map(),songs=new Map();
@@ -146,7 +152,7 @@ function playlistTracks(videos){
  }
  return [...songs.values()];
 }
-function playlistPrompt(id,current){
+function playlistPrompt(link,current){
  const prompt=tr('Cada canción será un planeta y sus afines aparecerán como lunas. Hasta 100 videos.','Each song becomes a planet with related songs as moons. Up to 100 videos.');
  function offer(message){
   display([],message,'',tr('Importar playlist de YouTube','Import YouTube playlist'),'playlist');
@@ -155,20 +161,36 @@ function playlistPrompt(id,current){
  function run(){
   if(current!==job)return;
   display([],tr('Creando tu galaxia…','Building your galaxy…'),'','','playlist');
-  return importYouTubePlaylist(id,()=>current===job,offer);
+  return importYouTubePlaylist(link,()=>current===job,offer);
  }
- offer(prompt);
+ offer(link.seed?tr('Importa las canciones públicas del Mix. Si YouTube solo comparte la inicial, Sonexo buscará canciones afines.','Import the public tracks in this Mix. If YouTube only shares the starting track, Sonexo will look for related songs.'):prompt);
 }
-async function importYouTubePlaylist(id,active,onError){
+async function importYouTubePlaylist({id,seed},active,onError){
  try{
-  const data=await jsonGet('/api/youtube?playlist='+id,11000);
+  const data=await jsonGet('/api/youtube?playlist='+id+(seed?'&seed='+seed:''),11000);
   if(!active())return;
   const songs=playlistTracks(data.videos);
   if(!songs.length)throw Error();
-  myOrbit.importPlaylist(songs);
+  if(data.seedOnly){
+   let first=songs[0];
+   if(first.a.origin==='youtube'){
+    const matches=await searchApple(first.artist+' '+first.title,()=>!active()).catch(()=>[]);
+    if(!active())return;
+    const match=matches.find(v=>v.t&&searchKey(v)===searchKey(first));
+    if(match)first={...match,playlistVideo:first.playlistVideo};
+   }
+   const tracks=[first,...related(first,19).map(row=>row.v)];
+   myOrbit.importPlaylist(tracks,'sonexo');
+   notify(tracks.length>1?tr('Mezcla de Sonexo basada en la canción inicial','Sonexo mix based on the starting track'):
+    tr('Solo está disponible la canción inicial.','Only the starting track is available.'));
+   return;
+  }
+  myOrbit.importPlaylist(songs,seed?'youtubeMix':'playlist');
   notify(songs.length+tr(' canciones únicas',' unique songs')+(data.partial?tr(' · Lista parcial',' · Partial playlist'):''));
  }catch(error){
-  if(active())onError(error.message==='HTTP 404'?
+  if(active())onError(seed&&error.message==='HTTP 404'?
+   tr('YouTube no compartió los videos de este Mix. Prueba con otra canción del Mix o una playlist pública.','YouTube did not share the videos in this Mix. Try another track from the Mix or a public playlist.'):
+   error.message==='HTTP 404'?
    tr('No encontramos videos accesibles. Comprueba que la lista sea pública o no listada.','No accessible videos. Check that the playlist is public or unlisted.'):
    tr('No se pudo leer la playlist. Inténtalo de nuevo.','Could not load this playlist. Try again.'));
  }
@@ -178,8 +200,8 @@ function showPlaylistImport(){
   '<div class="libraryPanel"><form id="playlistImportForm" novalidate>'+
   '<label>'+tr('Enlace de YouTube o YouTube Music','YouTube or YouTube Music link')+
   '<input id="playlistUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="https://www.youtube.com/playlist?list=…" aria-describedby="playlistHelp playlistStatus"></label>'+
-  '<small id="playlistHelp">'+tr('Pega una playlist pública o no listada. Explora hasta 100 videos y sus canciones afines en una galaxia temporal.',
-   'Paste a public or unlisted playlist. Explore up to 100 videos and related songs in a temporary galaxy.')+'</small>'+
+  '<small id="playlistHelp">'+tr('Pega una playlist pública, no listada o el enlace de un video de un Mix. Explora hasta 100 videos y sus canciones afines en una galaxia temporal.',
+   'Paste a public or unlisted playlist, or a video link from a Mix. Explore up to 100 videos and related songs in a temporary galaxy.')+'</small>'+
   '<button class="primary" type="submit" id="createPlaylistGalaxy">'+ic('myOrbit')+tr('Crear galaxia','Create galaxy')+'</button>'+
   '<small role="status" id="playlistStatus"></small></form></div>');
  const input=$('playlistUrl'),button=$('createPlaylistGalaxy'),status=$('playlistStatus');
@@ -195,22 +217,22 @@ function showPlaylistImport(){
  $('playlistImportForm').onsubmit=event=>{
   event.preventDefault();
   if(button.disabled||!active())return;
-  const id=youtubePlaylistId(input.value);
-  if(!id){
+  const link=youtubePlaylistLink(input.value);
+  if(!link){
    input.setAttribute('aria-invalid','true');
    return retry(tr('Pega un enlace de YouTube que incluya «list=».','Paste a YouTube link that includes “list=”.'));
   }
   button.disabled=true;
   input.readOnly=true;
   status.textContent=tr('Creando tu galaxia…','Building your galaxy…');
-  return importYouTubePlaylist(id,active,retry);
+  return importYouTubePlaylist(link,active,retry);
  };
  input.focus();
 }
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
- const playlist=youtubePlaylistId(query.value);
+ const playlist=youtubePlaylistLink(query.value);
  if(playlist)return playlistPrompt(playlist,current);
  if(/^https?:\/\/\S+[?&]list=/i.test(query.value.trim()))return display([],tr('Pega un enlace válido de una playlist de YouTube.','Paste a valid YouTube playlist link.'),'','','playlist');
  if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
@@ -291,7 +313,7 @@ query.onkeydown=ev=>{
  if(ev.key==='Enter'){
   ev.preventDefault();
   if(results.hidden){search();return}
-  if(youtubePlaylistId(query.value)){$('otherSource')?.click();return}
+  if(youtubePlaylistLink(query.value)){$('otherSource')?.click();return}
   if(index>=0){choose(options[index]);return}
   const first=options[0],term=query.value.trim().slice(0,140);
   if(first?.featured){choose(first);return}

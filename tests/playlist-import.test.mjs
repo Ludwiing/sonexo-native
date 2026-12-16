@@ -55,13 +55,23 @@ test('Playlist songs are distinct planets and recommendations exclude all center
  const engine=read('build.mjs').split('export const engineFiles = [')[1].split('];')[0];
  const source=[read('src/core/orbit.js').replace('export function','function'),
   ...Array.from(engine.matchAll(/'([^']+)'/g),m=>read('src/'+m[1])),
-  read('src/features/search/local.js'),search.slice(search.indexOf('function youtubePlaylistId'),search.indexOf('function playlistPrompt')),
-  '({youtubePlaylistId,playlistTracks,orbitGroups,orbitSongSystems,keyOf,orbitBonds})'].join('\n');
+  read('src/features/search/local.js'),search.slice(search.indexOf('function youtubePlaylistLink'),search.indexOf('function playlistPrompt')),
+  '({youtubePlaylistLink,playlistTracks,orbitGroups,orbitSongSystems,keyOf,orbitBonds})'].join('\n');
  const api=runInNewContext(source,{URL,SEED:JSON.parse(read('src/data/catalog.json')),matchMedia:()=>({matches:false})});
  for(const host of ['www.youtube.com','music.youtube.com','youtu.be']){
-  assert.equal(api.youtubePlaylistId('https://'+host+'/watch?v=abc&list='+id+'&si=secret'),id);
+  assert.equal(api.youtubePlaylistLink('https://'+host+'/watch?v=abc&list='+id+'&si=secret').id,id);
  }
- assert.equal(api.youtubePlaylistId('https://youtube.com.example.org/?list='+id),'');
+ assert.equal(api.youtubePlaylistLink('https://youtube.com.example.org/?list='+id),null);
+ const seed='3C6avhvxXI4';
+ const url='www.youtube.com/watch?v='+seed+'&list=RDMM&start_radio=1';
+ for(const link of [url,'https://'+url,'https://'+url.replaceAll('&','\\&'),
+    url.replace('www.','m.'),url.replace('www.','music.'),'https://youtu.be/'+seed+'?list=RDMM']){
+  assert.deepEqual({...api.youtubePlaylistLink(link)},{id:'RDMM',seed});
+ }
+ assert.deepEqual({...api.youtubePlaylistLink('https://youtube.com/playlist?list=RD'+seed)},{id:'RD'+seed,seed});
+ for(const link of ['youtube.com/playlist?list=RDMM',url+'&v='+seed,url+'&list=RDMM',url.replace(seed,'bad'),url.replace('youtube.com','youtube.com.evil.test')]){
+  assert.equal(api.youtubePlaylistLink(link),null);
+ }
  const songs=api.playlistTracks(['Let It Happen','Let It Happen (Official Audio)','The Less I Know The Better','New Artist - New Song'].map((title,i)=>({title,channel:'Tame Impala - Topic',id:'0000000000'+i})));
  assert.equal(songs.length,3);
  assert.equal(songs[0].playlistVideo,'00000000000');
@@ -84,13 +94,13 @@ test('Import sends only the playlist ID and ignores stale results',async()=>{
   jsonGet:url=>{requests.push(url);return new Promise(done=>{resolve=done})}
  };
  const prompt=runInNewContext(search.slice(search.indexOf('function playlistPrompt'),search.indexOf('function search(force'))+';playlistPrompt',context);
- prompt(id,1);
+ prompt({id},1);
  const first=control.onclick();
  context.job++;
  resolve({videos:['stale']});
  await first;
  assert.deepEqual(opened,[]);
- prompt(id,2);
+ prompt({id},2);
  const next=control.onclick();
  resolve({videos:['active']});
  await next;
@@ -108,7 +118,7 @@ test('Import panel validates links, retries, prevents double submits and ignores
   showPanel:()=>++context.panelVersion,playlistTracks:videos=>videos,
   myOrbit:{importPlaylist:songs=>opened.push(songs)},
   jsonGet:url=>{requests.push(url);return new Promise((ok,fail)=>{resolve=ok;reject=fail})}};
- const show=runInNewContext(search.slice(search.indexOf('function youtubePlaylistId'),search.indexOf('function playlistTracks'))+
+ const show=runInNewContext(search.slice(search.indexOf('function youtubePlaylistLink'),search.indexOf('function playlistTracks'))+
   search.slice(search.indexOf('async function importYouTubePlaylist'),search.indexOf('function search(force'))+';showPlaylistImport',context);
  const submit=()=>controls.playlistImportForm.onsubmit({preventDefault(){}});
  show();
@@ -136,4 +146,51 @@ test('Import panel validates links, retries, prevents double submits and ignores
  resolve({videos:['new']});
  await next;
  assert.deepEqual(opened,[['new']]);
+});
+
+
+test('Mix imports only the visible watch queue and falls back to verified seed metadata',async t=>{
+ const seed='3C6avhvxXI4',second='abcdefghijk',query='playlist=RDMM&seed='+seed;
+ const row=id=>({playlistPanelVideoRenderer:{videoId:id,title:{simpleText:'Song '+id},longBylineText:{runs:[{text:'Artist'}]}}});
+ const contents=[row(seed),row(seed),{playlistPanelVideoWrapperRenderer:{primaryRenderer:row(second)}}];
+ const main={twoColumnWatchNextResults:{playlist:{playlist:{contents}},secondaryResults:row('xxxxxxxxxxx')}};
+ const mock=t.mock.method(globalThis,'fetch',async url=>{
+  assert.equal(url,'https://www.youtube.com/watch?v='+seed+'&list=RDMM&start_radio=1');
+  return new Response('<script>var ytInitialData = '+JSON.stringify({contents:main})+';</script>');
+ });
+ for(const invalid of ['playlist=RDMM','playlist='+id+'&seed='+seed,query+'&seed='+seed,query+'&si=extra','playlist=RDMM&seed=short']){
+  assert.equal((await call(invalid)).statusCode,400);
+ }
+ assert.equal(mock.mock.callCount(),0);
+ const mix=await call(query);
+ assert.equal(mix.statusCode,200);
+ assert.deepEqual(mix.data.videos.map(v=>v.id),[seed,second]);
+ assert.equal(mix.data.partial,true);
+ mock.mock.mockImplementation(async url=>{
+  if(!url.startsWith('https://noembed.com/embed?'))return new Response('',{status:403});
+  assert.equal(new URL(url).searchParams.get('url'),'https://www.youtube.com/watch?v='+seed);
+  return Response.json({title:'Seed song',author_name:'Artist'});
+ });
+ const fallback=await call(query);
+ assert.equal(fallback.statusCode,200);
+ assert.equal(fallback.data.seedOnly,true);
+ assert.deepEqual(fallback.data.videos,[{id:seed,title:'Seed song',channel:'Artist'}]);
+ mock.mock.mockImplementation(async()=>Response.json({error:'unavailable'}));
+ assert.equal((await call(query)).statusCode,404);
+});
+
+test('Mix opened from search sends both IDs and labels locally generated tracks',async()=>{
+ const search=read('src/features/search/search.js');
+ const control={},opened=[],requests=[];
+ const first={title:'First',a:{origin:'catalog'}},neighbor={title:'Second'};
+ const context={URL,job:1,$:()=>control,tr:es=>es,display(){},notify(){},
+  jsonGet:async url=>{requests.push(url);return {seedOnly:true,videos:[first]}},
+  playlistTracks:videos=>videos,related:seed=>{assert.equal(seed,first);return [{v:neighbor}]},
+  myOrbit:{importPlaylist:(songs,source)=>opened.push({songs:[...songs],source})}};
+ const code=search.slice(search.indexOf('function youtubePlaylistLink'),search.indexOf('function playlistTracks'))+
+  search.slice(search.indexOf('function playlistPrompt'),search.indexOf('function showPlaylistImport'));
+ runInNewContext(code+";playlistPrompt(youtubePlaylistLink('www.youtube.com/watch?v=3C6avhvxXI4&list=RDMM&start_radio=1'),1)",context);
+ await control.onclick();
+ assert.deepEqual(requests,['/api/youtube?playlist=RDMM&seed=3C6avhvxXI4']);
+ assert.deepEqual(opened,[{songs:[first,neighbor],source:'sonexo'}]);
 });
