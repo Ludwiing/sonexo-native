@@ -296,8 +296,11 @@ const idleOrbit=(()=>{
   if(personal?.moonAnimations)stop();
  },capture);
  function release(e){
+  // Un iframe que toma el foco no es un gesto en el mapa. No aplazar
+  // el inicio con cada cambio de foco, ni procesar dos veces una suelta.
+  if(!held.size)return;
   if(e.type==='blur')held.clear();
-  else held.delete(e.pointerId);
+  else if(!held.delete(e.pointerId))return;
   if(held.size)return;
   if(timer||frame||wake)input();
   else sync();
@@ -305,25 +308,34 @@ const idleOrbit=(()=>{
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
  window.addEventListener('blur',release);
  for(const type of ['keydown','wheel','input'])window.addEventListener(type,input,capture);
- window.addEventListener('pointermove',e=>{if(!personal&&(e.movementX||e.movementY))input()},capture);
+ // Al soltar el ratón sobre un iframe, Firefox puede no entregar pointerup
+ // a la página. El siguiente movimiento sin botones confirma la suelta.
+ window.addEventListener('pointermove',e=>{
+  if(e.buttons===0&&held.has(e.pointerId))release(e);
+  if(!personal&&(e.movementX||e.movementY))input();
+ },capture);
+ window.addEventListener('lostpointercapture',e=>{if(!e.buttons)release(e)},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
  // Conservar el ángulo y descartar el tiempo oculto, incluso si la pestaña
  // vuelve horas después. Una pista distinta mantiene su espera habitual.
- let resumeRoot;
+ let resumeRoot,resumeDue;
  function visibility(hidden){
   if(hidden){
    held.clear();
-   resumeRoot=frame||wake?personal||root:null;
+   resumeRoot=frame||wake||timer?personal||root:null;
+   // Conservar también la espera inicial: cambiar de pestaña justo antes
+   // del primer cuadro no debe reiniciar los cinco segundos de reposo.
+   resumeDue=timer?Math.min(idleDue,playDue&&playingHere()?playDue:Infinity):0;
    stop();
    return;
   }
   const continuing=resumeRoot&&(personal?resumeRoot===personal:resumeRoot===graph?.root&&space===explorer3d.enabled);
   resumeRoot=null;
-  if(continuing&&eligible()&&!held.size){
+  if(continuing&&eligible()&&!held.size&&!personal?.moonAnimations){
    stop();
-   idleDue=0;
+   idleDue=resumeDue;
    start();
   }else sync();
  }

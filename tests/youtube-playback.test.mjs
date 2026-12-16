@@ -46,7 +46,7 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   state(data){this.events.onStateChange({data,target:this})}
   ready(){this.events.onReady({target:this})}
  }
- const window={YT:{Player},innerHeight:844,addEventListener(){},removeEventListener(){}};
+ const window={YT:{Player},innerHeight:844,addEventListener(type,fn){if(type==='focus')listeners.focus=fn},removeEventListener(){}};
  const overlay=Object.assign($('backdrop'),{addEventListener(){},querySelector:()=>null});
  if(mobile){
   window.innerWidth=390;
@@ -2045,4 +2045,107 @@ test('Firefox solicita PiP antes de pausar y solo ofrece la ventana alternativa 
  assert(!guide.open);
  assert.equal(main.calls.at(-1),'pause');
  api.stop();assert(win.closed);
+});
+
+for(const floating of [false,true])test('PiP automático arranca el video '+(floating?'flotante':'acoplado')+' aunque quede preparado tras el primer Play',async()=>{
+ const {api,callbacks,players,win,document,listeners,$}=pipFixture();
+ let retry;
+ win.setTimeout=(fn,delay)=>{if(delay<2000)retry=fn};
+ await api.play(track,callbacks);
+ const [main]=players;main.ready();main.state(1);
+ if(floating)$('youtubeSize').onclick();
+ assert.equal(api.floating,floating);
+ document.hidden=true;listeners.visibilitychange();await flush();
+ win.onYouTubeIframeAPIReady();
+ const mini=players[1];mini.getPlayerState=()=>5;mini.ready();
+ assert.equal(new URL(mini.frame.src).searchParams.get('autoplay'),'1');
+ assert.deepEqual(mini.calls,['play']);
+ mini.state(2);retry();assert.deepEqual(mini.calls,['play','play']);
+ mini.state(1);mini.state(2);retry();
+ assert.equal(mini.calls.length,2);
+ document.hidden=false;listeners.visibilitychange();
+ assert.deepEqual(main.calls.at(-1),[60,true]);
+ api.stop();
+});
+
+test('PiP acepta el arranque previo al SDK, espera el búfer y respeta la pausa o un bloqueo de autoplay',async()=>{
+ for(const mode of ['started','loading','paused','blocked','latePause','muted']){
+  const {api,callbacks,players,window,win,document,listeners,$}=pipFixture();
+  let retry,enter;
+  win.setTimeout=(fn,delay)=>{if(delay<2000)retry=fn};
+  window.navigator={mediaSession:{setActionHandler:(key,fn)=>{enter=fn}}};
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  if(mode==='paused'){api.pause();main.state(2);await $('youtubePip').onclick()}
+  else{
+   if(mode==='muted')main.isMuted=()=>true;
+   await enter({reason:'contentoccluded'});
+   document.hidden=true;listeners.visibilitychange();
+  }
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];
+  mini.getPlayerState=()=>mode==='started'?1:mode==='loading'?3:2;
+  assert.equal(new URL(mini.frame.src).searchParams.get('autoplay'),['paused','muted'].includes(mode)?'0':'1');
+  mini.ready();
+  if(mode==='blocked')mini.events.onAutoplayBlocked({target:mini});
+  if(mode==='latePause')api.pause();
+  retry?.();
+  if(['started','loading','paused'].includes(mode))assert.deepEqual(mini.calls,[]);
+  if(mode==='latePause')assert.deepEqual(mini.calls,['play','pause']);
+  if(mode==='blocked')assert.deepEqual(mini.calls,['play']);
+  if(mode==='paused')await $('youtubePip').onclick();
+  else{document.hidden=false;listeners.visibilitychange()}
+  assert(win.closed);
+  if(mode==='blocked')assert.equal(main.calls.at(-1),'play');
+  if(['paused','latePause'].includes(mode))assert.deepEqual(main.calls.at(-1),[60,true]);
+  api.stop();
+ }
+});
+
+test('Firefox da tiempo al PiP nativo en los dos tamaños y cancela la espera si el usuario pausa',async()=>{
+ for(const mode of ['inline','floating','denied','paused','stop']){
+  const {api,callbacks,players,window,document,listeners,timers,$}=pipFixture();
+  window.navigator={userAgent:'Mozilla/5.0 Firefox/162.0'};
+  window.documentPictureInPicture.requestWindow=async()=>{throw Error('NotAllowedError')};
+  document.pictureInPictureEnabled=true;
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  if(mode==='floating')$('youtubeSize').onclick();
+  const before=new Set(timers);
+  document.hidden=true;listeners.visibilitychange();await flush();
+  const [pending]=[...timers].filter(fn=>!before.has(fn));
+  assert(pending);main.state(1);assert.equal(main.calls.at(-1),'play');
+  if(mode==='stop')api.stop();
+  if(mode==='paused')api.pause();
+  if(mode==='denied'){
+   timers.delete(pending);pending();assert.equal(main.calls.at(-1),'pause');
+  }
+  document.hidden=false;listeners.visibilitychange();
+  assert(!timers.has(pending));
+  if(mode==='paused')assert.equal(main.calls.at(-1),'pause');
+  else if(mode==='stop')assert.equal(main.calls.at(-1),'destroy');
+  else if(mode==='denied')assert.equal(main.calls.at(-1),'play');
+  else assert.deepEqual(main.calls,['play']);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('Firefox no confunde la visibilidad del nuevo PiP con volver a Sonexo',async()=>{
+ for(const early of [false,true]){
+  const {api,callbacks,players,window,win,document,listeners}=pipFixture();
+  window.navigator={userAgent:'Mozilla/5.0 Firefox/162.0'};
+  document.hasFocus=()=>false;
+  await api.play(track,callbacks);
+  const [main]=players;main.ready();main.state(1);
+  document.hidden=true;listeners.visibilitychange();
+  if(!early)await flush();
+  document.hidden=false;listeners.visibilitychange();await flush();
+  assert(!win.closed);
+  win.onYouTubeIframeAPIReady();
+  const mini=players[1];mini.ready();mini.state(1);
+  assert.deepEqual(mini.calls,['play']);
+  document.hasFocus=()=>true;listeners.focus();
+  assert(win.closed);assert.equal(main.calls.at(-1),'play');
+  api.stop();
+ }
 });

@@ -96,7 +96,7 @@ function setup({auto,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=f
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
  const tapButton=b=>handlers.click({target:{closest:()=>b},stopPropagation(){},preventDefault(){}});
  const startAlbum=()=>tapButton($('album')),tap=v=>tapButton({sampleItem:v});
- return {...api,$,tracks,graph,finished,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
+ return {...api,$,tracks,graph,visibility:()=>handlers.visibilitychange(),finished,calls,messages,moves,seek,startAlbum,tap,provider,document,decks,navigator:env.navigator,
   prepared,cancelled,stopped,videos,offers,overlay:env.overlay,youtubePlayback,tapYouTube:()=>tapButton($('playYouTube'))};
 }
 
@@ -1160,4 +1160,15 @@ test('Al recargar, el salto se aplica una vez al recibir la duración y respeta 
  $('seek').onchange();
  calls.at(-1).cb.progress(.26,200);
  assert.deepEqual(seek,[.43,.25]);
+});
+
+test('Si se oculta la pestaña durante una búsqueda, la barra y la cámara dejan de esperar la suelta',async()=>{
+ const {playSample,tracks,calls,$,document,visibility}=setup();
+ await playSample(tracks[0]);
+ const {cb}=calls[0],bar=$('seek');
+ cb.progress(.25,180);bar.onpointerdown();cb.progress(.45,180);
+ assert.equal(bar.value,25);
+ document.hidden=true;visibility();
+ document.hidden=false;visibility();cb.progress(.5,180);
+ assert.equal(bar.value,50);
 });

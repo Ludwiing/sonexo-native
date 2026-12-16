@@ -130,7 +130,7 @@ test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle
  assert(Math.abs(renders[1].zoom-.5)<1e-8);
 });
 test('La cancelación, el fin del gesto de Safari y la salida de la ventana liberan la cámara',()=>{
- for(const end of ['pointercancel','blur','gestureend']){
+ for(const end of ['pointercancel','blur','gestureend','visibilitychange']){
   const {fire,send,stage,frames,renders,paint}=setup(false,true);
   if(end==='gestureend'){
    send('gesturestart',{scale:1});send('gesturechange',{scale:.7});
@@ -729,4 +729,14 @@ test('La ficha sigue la portada en movimiento sin perder la afinidad ni abrirse 
   assert(trace.hidden);
   assert.equal(graph.followTrace,null);
  }
+});
+
+test('Volver sin botones desde un iframe termina el arrastre sin desplazar el mapa',()=>{
+ const {fire,send,stage,position,paint}=setup(false,true);
+ fire('pointerdown',60,80,1,'mouse');
+ fire('pointermove',90,110,1,'mouse');
+ const last=position();assert(stage.classList.contains('drag'));
+ send('pointermove',{pointerType:'mouse',buttons:0,pointerId:1,clientX:200,clientY:300});
+ paint();assert.deepEqual(position(),last);
+ assert(!stage.classList.contains('drag'));assert(!stage.classList.contains('quickMap'));
 });

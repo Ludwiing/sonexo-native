@@ -652,6 +652,9 @@ seekBar.onpointerdown=()=>{seeking=true};
 seekBar.onchange=seekBar.onpointerup=seekBar.onpointercancel=seekBar.onlostpointercapture=seekBar.onblur=()=>{
  seeking=false;
 };
+// Una pestaña oculta puede perder la suelta de la barra y dejar la
+// cámara esperando una búsqueda que ya terminó.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)seeking=false});
 seekBar.oninput=()=>{
  resumeFraction=0;
  updateSeek(seekBar.value);

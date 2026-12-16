@@ -232,6 +232,7 @@ const syncMapGestures=(()=>{
  });
  window.addEventListener('pointermove',ev=>{
   const p=points.get(ev.pointerId);if(!p)return;
+  if(ev.pointerType==='mouse'&&ev.buttons===0)return endPointer(ev);
   if(!dragging&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<6)return;
   if(!dragging)startDrag();
   // Con un puntero no hay que calcular dos veces el centro del gesto
@@ -281,9 +282,13 @@ const syncMapGestures=(()=>{
  window.addEventListener('pointerup',endPointer);
  window.addEventListener('pointercancel',endPointer);
  stage.addEventListener('lostpointercapture',ev=>{if(ev.target===stage)endPointer(ev)});
- window.addEventListener('blur',()=>{
+ function cancelGesture(){
   clearTimeout(held);points.clear();cancelClick();dismissBranch();endGesture();
   dragging=false;stage.classList.remove('drag');blockedUntil=0;
+ }
+ window.addEventListener('blur',cancelGesture);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&(points.size||gesture))cancelGesture();
  });
 
  // Safari envía escalas absolutas. En iOS los dos punteros táctiles ya

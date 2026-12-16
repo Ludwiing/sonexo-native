@@ -5,11 +5,12 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
  const supportsWindow=()=>typeof window.documentPictureInPicture?.requestWindow==='function';
  // Algunas versiones de Firefox de escritorio carecen de Document PiP.
  // Abrir una ventana normal solo cuando el oyente pulsa el botón.
- function canOpenPopup(){
+ function desktopFirefox(){
   const ua=window.navigator?.userAgent||'';
-  return typeof window.open==='function'&&/Firefox\//.test(ua)&&
+  return /Firefox\//.test(ua)&&
    !/Android|Mobile|Tablet/i.test(ua)&&!isIOS();
  }
+ const canOpenPopup=()=>desktopFirefox()&&typeof window.open==='function';
  const supportsPopup=()=>!supportsWindow()&&canOpenPopup();
  function isIOS(){
   const nav=window.navigator;
@@ -71,10 +72,11 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
   if(!supportsWindow())return;
   try{
    window.navigator?.mediaSession?.setActionHandler('enterpictureinpicture',enabled?event=>{
-    if(!windowActive())return openWindow(event?.enterPictureInPictureReason==='contentoccluded'||document.hidden);
+    const reason=event?.reason??event?.enterPictureInPictureReason;
+    if(!windowActive())return openWindow(reason==='contentoccluded'||document.hidden);
    }:null);
   }catch{} // La acción automática es opcional.
  }
  button.onclick=()=>supportsWindow()||supportsPopup()?openWindow(false):guide(active());
- return {bind,guide,supportsWindow,supportsPopup,isIOS};
+ return {bind,guide,supportsWindow,supportsPopup,desktopFirefox,isIOS};
 }

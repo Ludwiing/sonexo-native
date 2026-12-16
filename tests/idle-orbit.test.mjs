@@ -729,3 +729,32 @@ test('El vídeo y el reposo reducen dibujos en Retina sin adelantar la cámara n
  assert(music>=190&&music<=201,music);
  assert(run(390,'youtube')>desktop);
 });
+
+test('Cambiar de pestaña antes del primer giro conserva la espera de la galaxia aunque no haya audio',()=>{
+ for(const away of [500,1600]){
+  const {orbit,step,events,env,pending}=setup(true,null);
+  orbit.play(null,false);step(4000);
+  events.blur({type:'blur'});
+  env.motion.backgrounded=true;orbit.visibility(true);
+  step(away);assert.equal(pending(),0);
+  env.motion.backgrounded=false;orbit.visibility(false);
+  assert.equal(orbit.moving,away>=1000);
+  if(away<1000)step(1000-away);
+  assert(orbit.moving);step(100);
+  assert(env.graph.planetTime>0);assert.equal(pending(),1);
+ }
+});
+
+test('La órbita recupera una suelta perdida al pasar por el visor de video',()=>{
+ for(const type of ['pointermove','lostpointercapture']){
+  const {orbit,step,events,pending}=setup(false,null);
+  orbit.sync();
+  events.pointerdown({pointerId:4});step(6000);
+  assert(!orbit.moving);
+  events[type]({type,pointerId:4,buttons:1});step(5100);
+  assert(!orbit.moving);
+  events[type]({type,pointerId:4,buttons:0});
+  step(4900);assert(!orbit.moving);
+  step(100);assert(orbit.moving);assert.equal(pending(),1);
+ }
+});
