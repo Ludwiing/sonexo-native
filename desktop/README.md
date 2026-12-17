@@ -1,21 +1,23 @@
-# Sonexo Native 0.4.9
+# Sonexo Native 0.4.10
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## What's new in 0.4.9
+## What's new in 0.4.10
 
-- **⋯ → My profile** checks whether sonexo.app supports desktop access. **Continue with Google** appears only when the service confirms support. The Sonexo operator must enable the service separately. If you see **Open sonexo.app**, you can still [import a song list manually](#importing-a-song-list-manually).
-- When available, approve read-only access in the browser. Sonexo Native imports your music, opens **My Orbit** and checks for changes every 60 seconds for up to 15 minutes. This flow requires no Google client JSON.
-- **Disconnect** stops the checks and keeps the music on this device. Local edits stay on this device and deletions on the website leave local music intact.
-- **Skip** ends either flight immediately. **Back to My Orbit** takes you straight to your personal map. New invitations can include a host alias, cover positions and moon rings.
+- **YouTube Music · Cover art** looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **Video instead of cover art**. Choose **YouTube · Video** to go straight to the video.
+- **Affinity Loop (∞)** starts by default when you play a single song from either YouTube source with an empty queue. Click ∞ to turn it off. Sonexo remembers your choice. Playlists keep their order and stop at the end.
+- Sonexo looks up the next track in advance and reuses the embedded player when the source stays the same. On the song map, a neighboring cover spirals toward the center as the current track ends. YouTube can still take time to load each track, so you may hear a pause.
+
+Playback and [private orbit sync](#my-profile-and-private-orbit-sync) have separate sign-in requirements. The player does not inherit your browser’s Google account or YouTube Premium session.
 
 ## Shared orbits
 
 - **Shared orbit flight** leaves the map you were viewing, accelerates through the star field and slows down around the host’s Sun. The planets are the recordings from the invitation.
 - **Choose a planet** to fly to it immediately. A single click opens the song details. Double-click or choose Listen to start playback. Changing the selection redirects the rocket, even during buffering.
 - **Best match** flies to a different song in the invitation. This also works across pages. The affinity loop keeps recommendations inside the shared map and honors your queue.
+- **Skip** ends either flight immediately. **Back to My Orbit** takes you straight to your personal map. Invitations can include a host alias, cover positions and moon rings.
 
 ## Menu and personal map
 
@@ -27,15 +29,13 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 ## Listening with YouTube
 
 1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → Playback**.
-2. Select **Play in Sonexo → YouTube** or **YouTube Music** on Windows, Linux or macOS. Both use the official YouTube video player. The app remembers the source. If autoplay is blocked, press Play on the video itself. The panel must remain visible. Opening a dialog that covers it pauses playback. Use Sonexo's transport to pause, seek, adjust volume and move through the queue.
-3. If the wrong video plays, paste a YouTube or YouTube Music track URL under **YouTube video → Use video**, then select YouTube again. Sonexo uses the video ID with the official YouTube player. A recording may be unavailable in your region or restricted from embedding.
+2. Under **Play in Sonexo**, select **YouTube · Video** or **YouTube Music · Cover art**. Sonexo remembers the source. Both use the visible official YouTube player on Windows, Linux and macOS. If autoplay is blocked, press Play on the cover or video. Opening a dialog that covers the player pauses playback. Use Sonexo's controls to pause, seek, adjust volume and move through the queue.
+3. For a different recording, paste its YouTube or YouTube Music URL under **YouTube video → Use video**, then choose **YouTube · Video**. Availability depends on regional and embedding restrictions.
 4. For your browser session, use **Open in another app → YouTube** or **YouTube Music**. **Browser account** lets you choose the account there. Select **Apple preview** or **Local file** and click **Play now** to switch back.
 
 On Windows use the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download). The Windows release builds with MSVC and the static WebView2 loader. A separate GNU development build needs its matching loader DLL. macOS uses WKWebView.
 
 Linux tries WebKitGTK 4.1, then 6.0 or a recent 4.0 with the required API. It also needs GStreamer with compatible playback codecs, and X11 or XWayland. On Arch or CachyOS the recommended packages are `webkit2gtk-4.1 gst-plugins-good gst-plugins-bad gst-libav`. On Niri 25.08+ install [xwayland-satellite](https://niri-wm.github.io/niri/Xwayland.html) and log out and back in if XWayland is missing. Run `./sonexo-native --sonexo-player-check` for a local component check or expand the Linux player check in the audio panel. The check does not stream music or install packages. Sonexo prefers X11 when an X display is available. Setting `SONEXO_NATIVE_WAYLAND=1` disables this feature while using native Wayland.
-
-Embedded playback uses a separate browser context. It does not inherit your Firefox sign-in or Premium session.
 
 For external playback on Linux, optional [MPRIS](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html) controls attach only to a single recognized browser reporting the exact HTTPS video URL. The app checks the media identity before sending pause, resume or supported seek commands. Other players, missing video IDs and ambiguous matches leave control with the browser. Opening a link alone does not increment play counts. The app does not download audio, inspect browser cookies, use a YouTube export token for playback or automatically open new tabs on video completion. The Google account chooser is independent of Sonexo orbit authorization.
 
@@ -45,7 +45,7 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 **Rocket flight** starts when you open a shared orbit. The small ring marks your selected song. The camera moves with the rocket as it leaves the old orbit, arcs toward the new planet and settles into a repeating ellipse. Dragging or zooming takes manual control of the camera. Use the map pause and speed buttons to control the flight independently of audio. **Settings → Reduce motion** skips the flight.
 
-**Affinity Loop (∞)** now shows the handoff between songs. On the song map, start the center track and enable ∞. When the next song appears as a direct neighbor and the player knows the duration, its cover approaches the center and merges with the current one during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The visual effect follows playback. Audio overlap depends on the source and successful preloading.
+**Affinity Loop (∞)** shows the upcoming song in the **Next** row. When the center track is playing, the next song is a direct neighbor and the duration is known, its cover moves along a curved path and merges with the center cover during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The animation follows playback. Compatible local tracks and previews can crossfade after preloading. YouTube loads one recording at a time.
 
 **Dialogs and navigation** now use more of the window height and scroll when needed. Reopening Settings brings you back to account and update controls. Enable reduced motion to suppress camera tracking and the merge animation.
 
@@ -57,7 +57,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.9 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.10 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
@@ -153,7 +153,7 @@ cargo test --locked --release -- --include-ignored
 | Search | Local bilingual lookup, stream-aware ranking, recent selections, dated chart, live Kworb, iTunes search, MusicBrainz fallback, optional genre and related-track lookups. | Artist index uses the bundled Billboard top three. No continuous Billboard or artist portrait feed. Sparse metadata can yield fewer connections. |
 | Comparison | Eight adjustable criteria, five presets, manual chord and form edits, lyric comparison, language filter and different-artist Loop option. | Upstream regression measurements cover the static input listed below. Online, partial, inferred or edited data can change scores. |
 | Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual Sonexo list import and one-way orbit sync. | Read-only sync requires operator activation at sonexo.app and user consent for up to 15 minutes. Portable files are user-managed. |
-| Listening | Official YouTube player on Windows, Linux and macOS, plus browser playback on all platforms. Native previews and linked local files, seeking, volume, queue, sequential and affinity routes, Loop with preloading and equal-power transitions for compatible tracks. Spotify Connect controls a separate device. | YouTube Music opens externally. No embedded Spotify widget, Apple Music subscription player or PiP. Track duration can differ from preview duration. |
+| Listening | YouTube and YouTube Music share the official embedded player on Windows, Linux and macOS. External playback is optional. Native previews and linked files support seeking, volume, queues and affinity routes. Spotify Connect controls a separate device. | Cover art depends on a matching Art Track. YouTube can pause between tracks. No embedded Spotify widget, Apple Music subscription player or PiP. Track duration can differ from preview duration. |
 | Sharing | Shared Sonexo orbit links, public and unlisted YouTube import, manual video choice, TXT, temporary YouTube queue, optional private playlist exports, local .sonexo files, legacy fragments, public galaxy link requests, 1080 × 1920 JPEG and 15-second MP4 stories. | Remote operations depend on permissions and API availability. A non-song map exports its representative songs. Video uses FFmpeg with libx264. Audio is opt-in from a user-supplied authorized file. No capture of playback streams or hosted clip library. |
 | TV | Second native window or encrypted compatibility messages to the TV receiver for the public song or album map and progress. | No WebRTC tab capture, audio casting or full-interface streaming. |
 | Desktop | Spanish, English and system selection. Native file pickers, offline mode, data saver, local persistence and signed GitHub release updates. | Desktop updates require a signed GitHub release and a writable installation folder. Browser installation, mobile navigation, web analytics and SEO guides are outside this release. |

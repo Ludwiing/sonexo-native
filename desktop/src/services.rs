@@ -31,7 +31,7 @@ pub use genres::directory;
 mod lists;
 mod transfer;
 pub use discovery::{chart, related};
-pub use lists::{playlist, video_id, youtube};
+pub use lists::{local_video, playlist, video_id, youtube, youtube_music};
 pub use transfer::{spotify_id, transfer};
 
 type Response<T> = Result<T, String>;

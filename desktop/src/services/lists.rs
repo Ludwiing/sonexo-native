@@ -451,6 +451,13 @@ pub fn youtube(track: &Track) -> Response<String> {
     }) {
         return Err("Artista o título no válido".into());
     }
+    // Shared tracks and online results may arrive without the catalog ID.
+    // A saved choice always wins, and selecting Video prefers the known clip.
+    if track.youtube.trim().is_empty() {
+        if let Some(clip) = local_video(track) {
+            return Ok(clip.to_owned());
+        }
+    }
     if let Ok(key) = std::env::var("SONEXO_YOUTUBE_API_KEY") {
         if !key.trim().is_empty() {
             match search_video(track, None, Some(key.trim())) {
@@ -464,9 +471,641 @@ pub fn youtube(track: &Track) -> Response<String> {
     search_result(track, &data).ok_or_else(|| "No se encontró un video".into())
 }
 
+// Topic metadata is a strong hint, not a promise about the pixels in a video.
+// Keep this stricter than exact_video: stripping "(Official Video)" here would
+// silently select the very clip the listener wanted to avoid.
+fn topic_recording(track: &Track, title: &Value, channel: &Value) -> bool {
+    let (Some(title), Some(channel)) = (title.as_str(), channel.as_str()) else {
+        return false;
+    };
+    if title.len() > 1024 || channel.len() > 1024 {
+        return false;
+    }
+    let channel = discovery::unescape(channel).replace(['–', '—'], "-");
+    let Some((owner, suffix)) = channel.rsplit_once(" - ") else {
+        return false;
+    };
+    let (artist, song) = key(track);
+    let title = discovery::unescape(title);
+    suffix.trim().eq_ignore_ascii_case("topic")
+        && !artist.is_empty()
+        && !song.is_empty()
+        && clean(owner) == artist
+        && clean(&title) == song
+        && cleaned_title(&title) == title
+}
+
+fn topic_candidate(track: &Track, data: &Value) -> Option<String> {
+    let primary = result_id(&data["id"])?;
+    std::iter::once(primary)
+        .chain(
+            rows(&data["alternatives"])
+                .iter()
+                .take(9)
+                .filter_map(result_id),
+        )
+        .find(|id| {
+            rows(&data["candidates"]).iter().take(10).any(|row| {
+                result_id(&row["id"]) == Some(*id)
+                    && topic_recording(track, &row["title"], &row["channel"])
+            })
+        })
+        .map(str::to_owned)
+}
+
+// Artist, recording, Topic ID, optional corresponding catalog video.
+// sr3m/sonexo src/data/youtube.js (youtubePicks + catalogVideoInfo, MIT).
+// YouTube oEmbed additionally confirmed Thornhill - Topic and Wham! - Topic
+// for Arkangel and Last Christmas. Alternative order alone proves nothing.
+const LOCAL_MUSIC: &[(&str, &str, &str, Option<&str>)] = &[
+    // YouTube oEmbed title and author_name checked for each Topic ID.
+    // Over and Over / Iris: The Goo Goo Dolls - Topic, official clips
+    // under Goo Goo Dolls. Treat You Better: Shawn Mendes - Topic / VEVO.
+    (
+        "The Goo Goo Dolls",
+        "Over and Over",
+        "nc0VH_UuOCA",
+        Some("OJG0EXOVqpE"),
+    ),
+    (
+        "The Goo Goo Dolls",
+        "Iris",
+        "Dy_eP-mqWow",
+        Some("NdYWuo9OFAw"),
+    ),
+    (
+        "Shawn Mendes",
+        "Treat You Better",
+        "Mnhq1n6MSgk",
+        Some("lY2yjAdbvdQ"),
+    ),
+    ("Shawn Mendes", "Treat You Better", "qSay_8xzijg", None),
+    ("Sia", "Snowman", "ZSRzCbpIxZo", Some("J_QGZspO4gg")),
+    ("Thornhill", "Arkangel", "87DbU_dHJTg", Some("ew04Md9YUvk")),
+    (
+        "Wham!",
+        "Last Christmas",
+        "STuLEs-QOi4",
+        Some("E8gmARGvPlI"),
+    ),
+    ("ERRA", "Vanish Canvas", "UC0gsXvs2OQ", Some("W9Mr0Z8nIHg")),
+    (
+        "Caramelos de Cianuro",
+        "Verano",
+        "b10jbEc-1jo",
+        Some("lvOqPo8T-Uo"),
+    ),
+    (
+        "Mac DeMarco",
+        "Treat Her Better",
+        "wUiFHn2hPdc",
+        Some("wCA7Rq0EBU4"),
+    ),
+    ("Drake", "Dust", "cdpofb3Pzx8", Some("9Qpe2qlERWY")),
+    (
+        "Drake",
+        "Whisper My Name",
+        "m1R221hG4J8",
+        Some("YhUqxWR4mnE"),
+    ),
+    ("Drake", "Shabang", "alREBKH_AJg", Some("MoR47PedfaU")),
+    (
+        "Drake",
+        "Burning Bridges",
+        "x9vAtL3ghUI",
+        Some("bpD-JVy2zV4"),
+    ),
+    (
+        "Drake",
+        "National Treasures",
+        "sfDPlxAQ_vM",
+        Some("JffHTWti1es"),
+    ),
+    (
+        "Drake",
+        "What Did I Miss?",
+        "85stUoBMbcY",
+        Some("weU76DGHKU0"),
+    ),
+    ("Drake", "Plot Twist", "XLjHztmFhnQ", Some("QW29Ly55Kvs")),
+    (
+        "Drake",
+        "Make Them Remember",
+        "OzSX0r2JJ_Q",
+        Some("Nq5bP2RdZ6A"),
+    ),
+    ("Drake", "Don’t Worry", "fH5j1LX4C-U", Some("e3Td8oVfhjs")),
+    // These recordings already use their Topic ID in the native catalog.
+    ("Arctic Monkeys", "No. 1 Party Anthem", "mGUjVbsYG6E", None),
+    ("Mac DeMarco", "Goodbye Weekend", "ZM8mlA_P8-I", None),
+    ("Mac DeMarco", "Let My Baby Stay", "cGNZGp1BaMA", None),
+    ("M83", "Year One, One UFO", "_No8J08lGnQ", None),
+    ("Drake", "Make Them Pay", "XSiEA19SeNE", None),
+    ("Drake", "B’s On The Table", "IrOTmo_OTUo", None),
+    ("Drake", "2 Hard 4 The Radio", "Q8eOdXdSxJQ", None),
+    ("Drake", "Firm Friends", "6xQgI_e9VMg", None),
+    ("Bobby Helms", "Jingle Bell Rock", "Z0ajuTaHBtM", None),
+    (
+        "Caramelos de Cianuro",
+        "El Último Polvo",
+        "95IqxappWs8",
+        None,
+    ),
+    (
+        "KAROL G, Judeline & rusowsky",
+        "BbY WOW",
+        "ljAH6jNaApU",
+        None,
+    ),
+    // Additional public references for songs imported without a native ID.
+    // Preserve edition labels, even when the upstream picks group them.
+    ("Shakira", "Antología", "ZGsjpuUrKGc", None),
+    ("a-ha", "Take on Me", "HzdD8kbDzZA", Some("djV11Xbc914")),
+    (
+        "Queen",
+        "Bohemian Rhapsody",
+        "BSTsnWoslP4",
+        Some("fJ9rUzIMcZQ"),
+    ),
+    (
+        "Wham!",
+        "Everything She Wants",
+        "7clk5w5g6bE",
+        Some("Yf_Lwe6p-Cg"),
+    ),
+    (
+        "Wham!",
+        "Everything She Wants (Remastered)",
+        "OtVuivhlwEg",
+        None,
+    ),
+    (
+        "Fleetwood Mac",
+        "Dreams (2004 Remaster)",
+        "swJOIjjW69U",
+        None,
+    ),
+    (
+        "Fleetwood Mac",
+        "Dreams (2004 Remaster)",
+        "5oWyMakvQew",
+        None,
+    ),
+    ("Drake", "Firm Friends", "nZttjylChnI", None),
+    (
+        "Drake",
+        "Ran To Atlanta",
+        "KrKeZZafngg",
+        Some("ipOSrQNrp1U"),
+    ),
+    (
+        "Caramelos de Cianuro",
+        "El Último Polvo",
+        "8-ZlpD71rhg",
+        None,
+    ),
+    (
+        "Caramelos de Cianuro",
+        "Último Polvo (En Vivo)",
+        "0h5sUDrJm2Y",
+        None,
+    ),
+    (
+        "Martin Garrix",
+        "This Dream of You",
+        "nV2_ehKrjHg",
+        Some("zzCGlkpn3Vc"),
+    ),
+    (
+        "Martin Garrix",
+        "Catharina",
+        "IQhkoEX-ju4",
+        Some("G00dmXhboaw"),
+    ),
+    (
+        "Ytram, Elderbrook & Martin Garrix",
+        "Fire",
+        "HutrjE2GLcM",
+        None,
+    ),
+    ("Martin Garrix & Zedd", "Follow", "kHDoNY3d3UU", None),
+    (
+        "Martin Garrix & Sentinel",
+        "Hurricane (feat. Bonn)",
+        "WOs7XrWpqCE",
+        None,
+    ),
+    (
+        "Martin Garrix",
+        "We Are The People (feat. Bono & The Edge) [Official UEFA EURO 2020 Song]",
+        "VjPXdubfIG8",
+        None,
+    ),
+];
+
+fn local_recording(track: &Track) -> Option<(&'static str, Option<&'static str>)> {
+    let id = if track.youtube.trim().is_empty() {
+        None
+    } else {
+        Some(video_id(&track.youtube)?)
+    };
+    let (artist, title) = key(track);
+    // Only these specific artist credits differ between the native store
+    // and the verified source. Do not drop "The" or featured artists globally.
+    let artist = match (artist.as_str(), title.as_str()) {
+        ("goo goo dolls", _) => "the goo goo dolls",
+        ("drake future molly santana", "ran to atlanta") => "drake",
+        (name, _) => name,
+    };
+    // A pasted ID may designate a different version. Never fall back to
+    // matching just its name when the ID is present but unrecognized.
+    LOCAL_MUSIC.iter().find_map(|&(owner, song, topic, clip)| {
+        if let Some(id) = id.as_deref() {
+            if id != topic && Some(id) != clip {
+                return None;
+            }
+        }
+        let artist_ok = (id.is_some() && track.artist.trim().is_empty()) || artist == clean(owner);
+        let title_ok = (id.is_some() && track.title.trim().is_empty()) || title == clean(song);
+        (artist_ok && title_ok).then_some((topic, clip))
+    })
+}
+
+fn local_music(track: &Track) -> Option<&'static str> {
+    local_recording(track).map(|(topic, _)| topic)
+}
+
+/// Resolve a public video locally for normal playback or as an alternative
+/// to an unavailable Topic track. The caller owns explicit user overrides.
+pub fn local_video(track: &Track) -> Option<&'static str> {
+    if let Some((topic, clip)) = local_recording(track) {
+        return Some(clip.unwrap_or(topic));
+    }
+    if !track.youtube.trim().is_empty() {
+        return None;
+    }
+    // Imported recordings can also match a single unambiguous reference in
+    // the bundled catalog. Build this small index once, on the lookup worker.
+    use std::collections::HashMap;
+    type Videos = HashMap<(String, String), Option<String>>;
+    static VIDEOS: OnceLock<Videos> = OnceLock::new();
+    let catalog = VIDEOS.get_or_init(|| {
+        let mut videos = Videos::new();
+        for entry in crate::catalog::load() {
+            let Some(id) = video_id(&entry.youtube) else {
+                continue;
+            };
+            videos
+                .entry(key(&entry))
+                .and_modify(|old| {
+                    if old.as_ref() != Some(&id) {
+                        *old = None;
+                    }
+                })
+                .or_insert(Some(id));
+        }
+        videos
+    });
+    catalog.get(&key(track))?.as_deref()
+}
+
+/// Resolve an Art Track independently of the user's normal video choice.
+/// Only the official visible YouTube player receives the resulting ID.
+pub fn youtube_music(track: &Track) -> Response<String> {
+    let key = std::env::var("SONEXO_YOUTUBE_API_KEY").ok();
+    find_music(track, key.as_deref(), json)
+}
+
+fn find_music(
+    track: &Track,
+    api_key: Option<&str>,
+    mut fetch: impl FnMut(RequestBuilder) -> Response<Value>,
+) -> Response<String> {
+    if [&track.artist, &track.title]
+        .iter()
+        .any(|s| s.encode_utf16().count() > 200 || s.chars().any(char::is_control))
+    {
+        return Err("Artista o título no válido".into());
+    }
+    if let Some(id) = local_music(track) {
+        return Ok(id.to_owned());
+    }
+    if clean(&track.artist).is_empty() || clean(&track.title).is_empty() {
+        return Err("Artista o título no válido".into());
+    }
+    // At most two metadata requests. Propagate failures (including cooldowns)
+    // immediately. A successful lookup with no suitable track can try one
+    // additional source. The public request never sees the user's API key.
+    let data = fetch(public_video_request(track)?)?;
+    if let Some(id) = topic_candidate(track, &data) {
+        return Ok(id);
+    }
+    if let Some(key) = api_key.map(str::trim).filter(|key| !key.is_empty()) {
+        let query = format!("{} {} Topic", track.artist.trim(), track.title.trim());
+        let request = client()?
+            .get("https://youtube.googleapis.com/youtube/v3/search")
+            .timeout(Duration::from_secs(5))
+            .header("X-Goog-Api-Key", key)
+            .query(&[
+                ("part", "snippet"),
+                ("type", "video"),
+                ("q", query.as_str()),
+                ("maxResults", "15"),
+                ("videoEmbeddable", "true"),
+                ("videoSyndicated", "true"),
+                (
+                    "fields",
+                    "items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))",
+                ),
+            ]);
+        let results = fetch(request)?;
+        for row in rows(&results["items"]).iter().take(15) {
+            let Some(id) = result_id(&row["id"]["videoId"]) else {
+                continue;
+            };
+            let info = &row["snippet"];
+            if info["liveBroadcastContent"] == "none"
+                && topic_recording(track, &info["title"], &info["channelTitle"])
+            {
+                return Ok(id.to_owned());
+            }
+        }
+    } else if let Some(id) = video_id(&track.youtube) {
+        // Never play a saved video on trust. Verify an otherwise unknown ID
+        // against YouTube's metadata, without loading a watch page or HTML.
+        let known = rows(&data["candidates"]).iter().take(10).any(|row| {
+            result_id(&row["id"]) == Some(id.as_str())
+                && row["channel"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty())
+                && row["title"].as_str().is_some_and(|s| !s.trim().is_empty())
+        });
+        if !known {
+            let watch = format!("https://www.youtube.com/watch?v={id}");
+            let request = client()?
+                .get("https://www.youtube.com/oembed")
+                .timeout(Duration::from_secs(4))
+                .query(&[("url", watch.as_str()), ("format", "json")]);
+            let info = fetch(request)?;
+            if info["type"] == "video"
+                && info["provider_name"] == "YouTube"
+                && topic_recording(track, &info["title"], &info["author_name"])
+            {
+                return Ok(id);
+            }
+        }
+    }
+    Err("No se encontró una versión de YouTube Music con portada".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verified_music_ids_resolve_locally_without_changing_the_selected_video() {
+        let mut ids = HashSet::new();
+        for &(artist, title, topic, clip) in LOCAL_MUSIC {
+            for id in [Some(topic), clip].into_iter().flatten() {
+                assert_eq!(video_id(id).as_deref(), Some(id));
+                assert!(ids.insert(id), "duplicate recording ID: {id}");
+                let track = Track {
+                    artist: artist.into(),
+                    title: title.into(),
+                    youtube: id.into(),
+                    ..Default::default()
+                };
+                assert_eq!(
+                    find_music(&track, Some("fixture"), |_| panic!("unexpected request")).unwrap(),
+                    topic
+                );
+                assert_eq!(youtube(&track).unwrap(), id);
+            }
+        }
+    }
+
+    #[test]
+    fn invited_recordings_with_or_without_a_clip_skip_music_requests() {
+        for (artist, title, clip, topic) in [
+            (
+                "Shawn Mendes",
+                "Treat You Better",
+                "lY2yjAdbvdQ",
+                "Mnhq1n6MSgk",
+            ),
+            (
+                "The Goo Goo Dolls",
+                "Over and Over",
+                "OJG0EXOVqpE",
+                "nc0VH_UuOCA",
+            ),
+            (
+                "Goo Goo Dolls",
+                "Over and Over",
+                "OJG0EXOVqpE",
+                "nc0VH_UuOCA",
+            ),
+            ("The Goo Goo Dolls", "Iris", "NdYWuo9OFAw", "Dy_eP-mqWow"),
+            ("Sia", "Snowman", "J_QGZspO4gg", "ZSRzCbpIxZo"),
+            (
+                "Drake, Future & Molly Santana",
+                "Ran To Atlanta",
+                "ipOSrQNrp1U",
+                "KrKeZZafngg",
+            ),
+            ("Thornhill", "Arkangel", "ew04Md9YUvk", "87DbU_dHJTg"),
+            ("Drake", "Dust", "9Qpe2qlERWY", "cdpofb3Pzx8"),
+            ("Drake", "Shabang", "MoR47PedfaU", "alREBKH_AJg"),
+            ("Wham!", "Last Christmas", "E8gmARGvPlI", "STuLEs-QOi4"),
+        ] {
+            for youtube in [String::new(), format!("https://youtu.be/{clip}")] {
+                let track = Track {
+                    artist: artist.into(),
+                    title: title.into(),
+                    youtube,
+                    ..Default::default()
+                };
+                assert_eq!(
+                    find_music(&track, None, |_| panic!("network")).unwrap(),
+                    topic
+                );
+                assert_eq!(local_video(&track), Some(clip));
+                assert_eq!(super::youtube(&track).unwrap(), clip);
+            }
+        }
+    }
+
+    #[test]
+    fn default_topic_can_choose_the_video_and_manual_links_remain_authoritative() {
+        let catalog = crate::catalog::load();
+        let mut shawn = catalog
+            .iter()
+            .find(|t| t.title == "Treat You Better")
+            .unwrap()
+            .clone();
+        assert_eq!(shawn.youtube, "Mnhq1n6MSgk");
+        assert_eq!(local_music(&shawn), Some("Mnhq1n6MSgk"));
+        assert_eq!(local_video(&shawn), Some("lY2yjAdbvdQ"));
+        shawn.youtube = "https://youtu.be/Abc-123_456".into();
+        assert_eq!(local_video(&shawn), None);
+        assert_eq!(youtube(&shawn).unwrap(), "Abc-123_456");
+
+        let mut song = Track {
+            artist: "Coldplay".into(),
+            title: "The Scientist".into(),
+            ..Default::default()
+        };
+        assert_eq!(local_video(&song), Some("RB-RcX5DS5A"));
+        song.title.push_str(" (Live)");
+        assert_eq!(local_video(&song), None);
+    }
+
+    #[test]
+    fn music_does_not_substitute_a_known_id_for_a_different_edition() {
+        for (artist, title, id) in [
+            ("Another artist", "Arkangel", "ew04Md9YUvk"),
+            ("Thornhill", "Arkangel (Live)", "ew04Md9YUvk"),
+            ("Drake", "Dust", "MoR47PedfaU"),
+            ("Drake", "Dust", "aaaaaaaaaaa"),
+            ("Drake", "Dust", "https://example.org/9Qpe2qlERWY"),
+            ("Drake", "Shabang (Remix)", ""),
+            ("Fleetwood Mac", "Dreams", "swJOIjjW69U"),
+            ("Caramelos de Cianuro", "El Último Polvo", "0h5sUDrJm2Y"),
+            ("Sia", "Snowman", "AQMZT8pf1HQ"),
+            ("", "Dust", ""),
+            ("Drake", "", ""),
+        ] {
+            let track = Track {
+                artist: artist.into(),
+                title: title.into(),
+                youtube: id.into(),
+                ..Default::default()
+            };
+            assert_eq!(local_music(&track), None, "{artist} {title} {id}");
+        }
+    }
+
+    fn music_track() -> Track {
+        Track {
+            artist: "Sol & Luna".into(),
+            title: "Corazón".into(),
+            youtube: "aaaaaaaaaaa".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn music_chooses_a_declared_topic_track_over_the_catalog_clip() {
+        let track = music_track();
+        let result = find_music(&track, Some("private-fixture"), |request| {
+            let req = request.build().unwrap();
+            assert_eq!(req.url().host_str(), Some("www.sonexo.app"));
+            assert!(!req.headers().contains_key("x-goog-api-key"));
+            assert!(!req.headers().contains_key("authorization"));
+            Ok(serde_json::json!({
+                "id":"aaaaaaaaaaa","alternatives":["bbbbbbbbbbb","ccccccccccc"],
+                "candidates":[
+                    {"id":"aaaaaaaaaaa","title":"Corazón","channel":"Sol & Luna"},
+                    {"id":"bbbbbbbbbbb","title":"Corazón (Official Video)","channel":"Sol & Luna - Topic"},
+                    {"id":"ccccccccccc","title":"Corazon","channel":"Sol &amp; Luna – Topic"}
+                ]
+            }))
+        });
+        assert_eq!(result.unwrap(), "ccccccccccc");
+        assert_eq!(track.youtube, "aaaaaaaaaaa");
+    }
+
+    #[test]
+    fn music_rejects_mismatches_and_undeclared_ids() {
+        let track = music_track();
+        for (title, owner) in [
+            ("Corazón (Live)", "Sol & Luna - Topic"),
+            ("Corazón Remix", "Sol & Luna - Topic"),
+            ("Corazón", "Luna - Topic"),
+            ("Corazón", "Sol & Luna VEVO"),
+            ("Corazón", "Sol & Luna - Topic Extra"),
+            ("Corazón", "Sol & Luna Topic"),
+            ("Corazón", ""),
+        ] {
+            assert!(!topic_recording(&track, &title.into(), &owner.into()));
+        }
+        let result = find_music(&track, None, |_| {
+            Ok(serde_json::json!({
+                "id":"aaaaaaaaaaa", "alternatives":["https://youtu.be/bbbbbbbbbbb"],
+                "candidates":[
+                    {"id":"aaaaaaaaaaa","title":"Corazón","channel":"Sol & Luna VEVO"},
+                    {"id":"bbbbbbbbbbb","title":"Corazón","channel":"Sol & Luna - Topic"}
+                ]
+            }))
+        });
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn music_data_api_is_keyed_and_excludes_concert_streams() {
+        let mut calls = 0;
+        let id = find_music(&music_track(), Some("fixture"), |request| {
+            calls += 1;
+            let req = request.build().unwrap();
+            assert!(!req.headers().contains_key("authorization"));
+            if calls == 1 {
+                return Ok(Value::Null);
+            }
+            assert_eq!(req.url().host_str(), Some("youtube.googleapis.com"));
+            assert_eq!(req.headers()["x-goog-api-key"], "fixture");
+            assert!(!req.url().as_str().contains("fixture"));
+            assert!(req
+                .url()
+                .query_pairs()
+                .any(|(k, v)| k == "videoEmbeddable" && v == "true"));
+            Ok(serde_json::json!({"items":[
+                {"id":{"videoId":"aaaaaaaaaaa"},"snippet":{"title":"Corazón","channelTitle":"Sol & Luna - Topic","liveBroadcastContent":"live"}},
+                {"id":{"videoId":"bbbbbbbbbbb"},"snippet":{"title":"Corazón","channelTitle":"Sol & Luna - Topic","liveBroadcastContent":"none"}}
+            ]}))
+        });
+        assert_eq!(id.unwrap(), "bbbbbbbbbbb");
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn music_verifies_unknown_id_with_oembed_without_following_user_urls() {
+        let mut track = music_track();
+        track.youtube = "https://youtu.be/aaaaaaaaaaa?list=ignored".into();
+        for owner in ["Sol & Luna - Topic", "Sol & Luna"] {
+            let mut calls = 0;
+            let result = find_music(&track, None, |request| {
+                calls += 1;
+                if calls == 1 {
+                    return Ok(serde_json::json!({"id":null}));
+                }
+                let req = request.build().unwrap();
+                assert_eq!(req.url().host_str(), Some("www.youtube.com"));
+                assert_eq!(req.url().path(), "/oembed");
+                assert!(!req.url().as_str().contains("ignored"));
+                assert!(!req.headers().contains_key("authorization"));
+                Ok(serde_json::json!({"provider_name":"YouTube","type":"video",
+                    "title":"Corazón","author_name":owner}))
+            });
+            assert_eq!(result.is_ok(), owner.ends_with(" - Topic"));
+            assert_eq!(calls, 2);
+        }
+    }
+
+    #[test]
+    fn music_stops_at_rate_limits_and_rejects_invalid_input_before_network() {
+        let cooldown = limited_error("Sonexo", 38);
+        let mut calls = 0;
+        let result = find_music(&music_track(), Some("fixture"), |_| {
+            calls += 1;
+            Err(cooldown.clone())
+        });
+        assert_eq!(calls, 1);
+        assert_eq!(result.unwrap_err(), cooldown);
+        let mut invalid = music_track();
+        invalid.title.clear();
+        assert!(find_music(&invalid, None, |_| panic!("network")).is_err());
+    }
+
     #[test]
     fn public_playlist_and_search_use_video_data_only() {
         let list = serde_json::json!({"contents":[{"playlistVideoRenderer":{

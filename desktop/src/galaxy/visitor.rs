@@ -471,6 +471,69 @@ mod tests {
     }
 
     #[test]
+    fn embedded_video_focus_keeps_the_ship_planets_and_camera_moving_without_input() {
+        let (_, nodes, _) = data();
+        let ctx = egui::Context::default();
+        let mut time = 0.;
+        let mut frame = |scene: &mut Galaxy, minimized: bool| {
+            time += 1. / 60.;
+            let mut raw = egui::RawInput {
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1024., 720.))),
+                focused: false,
+                events: vec![
+                    egui::Event::PointerMoved(pos2(512., 389.)),
+                    egui::Event::Key {
+                        key: egui::Key::ArrowRight,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+                ..Default::default()
+            };
+            raw.viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .minimized = Some(minimized);
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        let hit = scene.show(ui, &nodes, true, None, false);
+                        assert!(hit.hovered.is_none() && hit.clicked.is_none());
+                    });
+            });
+            assert!(scene.keyboard.is_none() && scene.pointer_node.is_none());
+            (scene.flow, scene.visitor.seconds, scene.zoom)
+        };
+        let mut scene = Galaxy {
+            embedded_visible: true,
+            keyboard: Some(1),
+            pointer_node: Some(1),
+            ..Default::default()
+        };
+        scene.visit(Some(0));
+        scene.skip_flight();
+        scene.visit_track(Some(3));
+        let start = frame(&mut scene, false);
+        let moved = frame(&mut scene, false);
+        assert!(moved.0 > start.0 && moved.1 > start.1 && moved.2 > start.2);
+        assert_eq!(frame(&mut scene, true), moved);
+        scene.frozen = true;
+        assert_eq!(frame(&mut scene, false), moved);
+        scene.frozen = false;
+        scene.orbit_paused = true;
+        assert_eq!(frame(&mut scene, false), moved);
+        scene.orbit_paused = false;
+        scene.embedded_visible = false;
+        assert_eq!(frame(&mut scene, false), moved);
+        scene.embedded_visible = true;
+        assert!(frame(&mut scene, false).1 > moved.1);
+    }
+
+    #[test]
     fn skipped_launch_keeps_selection_and_return_clears_the_rocket() {
         let (cam, nodes, bodies) = data();
         let mut g = Galaxy::default();

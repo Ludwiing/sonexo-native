@@ -59,6 +59,8 @@ pub struct Galaxy {
     pub rotate: bool,
     pub reduced: bool,
     pub frozen: bool,
+    /// A visible native video child can own focus instead of the egui canvas.
+    pub embedded_visible: bool,
     pub neon: bool,
     pub round: bool,
     pub zoom: f32,
@@ -103,6 +105,7 @@ impl Default for Galaxy {
             rotate: true,
             reduced: false,
             frozen: false,
+            embedded_visible: false,
             neon: false,
             round: true,
             zoom: 1.,
@@ -359,11 +362,21 @@ impl Galaxy {
         if rect.width() < 2. || rect.height() < 2. {
             return Event::default();
         }
-        let (dt, focused) = ui.input(|i| (i.unstable_dt.clamp(0.001, 0.070), i.focused));
+        let (dt, focused, minimized) = ui.input(|i| {
+            (
+                i.unstable_dt.clamp(0.001, 0.070),
+                i.focused,
+                i.viewport().minimized.unwrap_or(false),
+            )
+        });
+        let visible = !self.frozen && !minimized;
+        let interactive = visible && focused;
+        let animate = visible && (focused || self.embedded_visible);
+        let active_dt = if animate { dt } else { 0. };
         let height = self
             .visitor
-            .dock_height(self.player_height, dt, self.reduced);
-        if height != self.player_height {
+            .dock_height(self.player_height, active_dt, self.reduced);
+        if animate && height != self.player_height {
             ui.ctx().request_repaint();
         }
         let stage = geometry::stage(rect, height);
@@ -385,15 +398,26 @@ impl Galaxy {
         }
         self.root = key;
 
-        if !self.frozen && focused {
+        if !focused || minimized {
+            // A stale hover, keyboard selection or drag must not hold the
+            // planets in place after input moves to the native video.
+            self.pointer_node = None;
+            self.keyboard = None;
+            self.pressed_orbit = None;
+            self.velocity = Vec2::ZERO;
+        }
+        if interactive {
             self.interact(ui, &res, center, dt);
+        }
+        if animate {
             let stationary = paused && self.motion.following();
             if orbit {
-                let down = res.is_pointer_button_down_on();
-                let hold = self.pointer_node.is_some_and(|i| i > 0)
-                    || self.keyboard.is_some()
-                    || res.dragged()
-                    || self.velocity.length() > 8.;
+                let down = interactive && res.is_pointer_button_down_on();
+                let hold = interactive
+                    && (self.pointer_node.is_some_and(|i| i > 0)
+                        || self.keyboard.is_some()
+                        || res.dragged()
+                        || self.velocity.length() > 8.);
                 self.clock.step(
                     dt,
                     self.orbit_speed,
@@ -434,7 +458,6 @@ impl Galaxy {
                 self.transition = 1.;
             }
         }
-        let active_dt = if focused && !self.frozen { dt } else { 0. };
         let tracking = self.track_playing(nodes, stage, orbit, active_dt, paused);
         if tracking.is_some() || (active_dt > 0. && self.motion.arrival.is_some()) {
             ui.ctx().request_repaint();
@@ -519,10 +542,10 @@ impl Galaxy {
                     - vec2(0., if stage.height() < 560. { 25. } else { 35. }),
             );
         }
-        if orbit && (self.frozen || !focused || res.dragged()) {
+        if orbit && (!interactive || res.dragged()) {
             self.pressed_orbit = None;
         }
-        if !self.frozen && !res.dragged() {
+        if interactive && !res.dragged() {
             event.hovered = res.hover_pos().and_then(hit);
             let mut pressed = res.interact_pointer_pos().and_then(hit);
             if orbit {
@@ -575,7 +598,7 @@ impl Galaxy {
         // Keep the action stable as the cover moves underneath the pointer.
         let pointer = res
             .hover_pos()
-            .filter(|pt| stage.contains(*pt) && !self.frozen && !res.dragged());
+            .filter(|pt| stage.contains(*pt) && interactive && !res.dragged());
         let prior = self
             .pointer_node
             .filter(|i| *i < bodies.len() && visible.contains(i));
@@ -629,9 +652,17 @@ impl Galaxy {
 mod tests {
     use super::*;
     fn frame(ctx: &egui::Context, scene: &mut Galaxy, events: Vec<egui::Event>) -> Event {
+        frame_with_focus(ctx, scene, events, true)
+    }
+    fn frame_with_focus(
+        ctx: &egui::Context,
+        scene: &mut Galaxy,
+        events: Vec<egui::Event>,
+        focused: bool,
+    ) -> Event {
         let raw = egui::RawInput {
             events,
-            focused: true,
+            focused,
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800., 500.))),
             ..Default::default()
         };
@@ -654,6 +685,36 @@ mod tests {
             .tessellate(output.shapes, output.pixels_per_point)
             .is_empty());
         event
+    }
+    #[test]
+    fn embedded_video_keeps_the_song_map_turning_without_accepting_clicks() {
+        let ctx = egui::Context::default();
+        let mut scene = Galaxy {
+            embedded_visible: true,
+            idle: 6.,
+            ..Default::default()
+        };
+        frame(&ctx, &mut scene, vec![]);
+        let phase = scene.phase;
+        let pos = scene.last_rects[0].center();
+        for pressed in [true, false] {
+            let events = vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ];
+            let ev = frame_with_focus(&ctx, &mut scene, events, false);
+            assert!(ev.hovered.is_none() && ev.clicked.is_none() && ev.pressed_action.is_none());
+        }
+        assert!(scene.phase > phase);
+        let phase = scene.phase;
+        scene.embedded_visible = false;
+        frame_with_focus(&ctx, &mut scene, vec![], false);
+        assert_eq!(phase, scene.phase);
     }
     #[test]
     fn keyboard_targets_neighbor_and_enqueues_without_recentering() {

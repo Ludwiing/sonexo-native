@@ -27,7 +27,8 @@ const PLAYER: &str = r#"<!doctype html>
 <div id="player"></div>
 <script>
 'use strict';
-const send = data => window.webkit.messageHandlers.sonexo.postMessage(JSON.stringify(data));
+let serial = 0, pending, expected = '@VIDEO@';
+const send = data => window.webkit.messageHandlers.sonexo.postMessage(JSON.stringify({...data, serial}));
 let player, start = true, volume = @VOLUME@, seek;
 function setVolume() {
   player.setVolume(volume);
@@ -36,6 +37,13 @@ function setVolume() {
 function startVisible() {
   if (!player || !start || document.hidden) return;
   start = false;
+  if (pending) {
+    const video = pending;
+    pending = undefined;
+    expected = video;
+    player.loadVideoById(video);
+    return;
+  }
   if (seek !== undefined) player.seekTo(seek, true);
   seek = undefined;
   player.playVideo();
@@ -44,7 +52,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && player) player.pauseVideo();
   else startVisible();
 });
-window.sonexo = ({cmd, value}) => {
+window.sonexo = ({cmd, value, serial: next}) => {
+  if (cmd === 'load' && typeof value === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(value)
+      && Number.isSafeInteger(next) && next > serial) {
+    serial = next;
+    seek = undefined;
+    pending = value;
+    start = true;
+    startVisible();
+    return;
+  }
   if (cmd === 'volume' && Number.isFinite(value)) {
     volume = Math.round(Math.min(100, Math.max(0, value)));
     if (player) setVolume();
@@ -61,7 +78,12 @@ window.sonexo = ({cmd, value}) => {
 };
 function state(code) {
   const event = ['ended', 'playing', 'paused', 'buffering'][code];
-  if (!player || !event) return;
+  if (!player || !event || pending) return;
+  // loadVideoById is asynchronous. The old song may report one last state.
+  if (serial > 0) {
+    const current = new URL(player.getVideoUrl() || '/', 'https://www.youtube.com/').searchParams.get('v');
+    if (current && current !== expected) return;
+  }
   if (event === 'playing' && document.hidden) {
     player.pauseVideo();
     return;
@@ -84,8 +106,8 @@ function onYouTubeIframeAPIReady() {
         }, 300);
       },
       onStateChange: e => state(e.data),
-      onAutoplayBlocked: () => send({event: 'blocked'}),
-      onError: e => send({event: 'error', code: e.data})
+      onAutoplayBlocked: () => { if (!pending) send({event: 'blocked'}); },
+      onError: e => { if (!pending) send({event: 'error', code: e.data}); }
     }
   });
 }

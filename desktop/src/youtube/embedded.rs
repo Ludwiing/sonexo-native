@@ -6,7 +6,7 @@ use super::macos::pump;
 use super::windows::pump;
 use super::{Command, Event, Output};
 
-use crate::{model::Track, services};
+use super::queue::Request;
 use eframe::{egui::Rect, Frame};
 use serde_json::{json, Value};
 use std::{
@@ -45,6 +45,10 @@ pub(super) enum WidgetRequest {
 struct Shared {
     slot: Mutex<Option<Slot>>,
     blocked: AtomicBool,
+    art: AtomicBool,
+    buffering: AtomicBool,
+    resolved: AtomicBool,
+    next_song: Mutex<Option<Request>>,
     duration_ms: AtomicU32,
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     requests: Mutex<std::collections::VecDeque<WidgetRequest>>,
@@ -59,6 +63,25 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    pub fn buffering(&self) -> bool {
+        self.shared.buffering.load(Relaxed)
+    }
+    pub fn album_art(&self) -> bool {
+        self.shared.art.load(Relaxed)
+    }
+    pub fn resolved(&self) -> bool {
+        self.shared.resolved.load(Relaxed)
+    }
+    pub fn queue(&self, request: Request) {
+        self.shared.resolved.store(false, Relaxed);
+        self.shared.duration_ms.store(0, Relaxed);
+        self.shared.blocked.store(false, Relaxed);
+        *self.shared.next_song.lock().unwrap() = Some(request);
+    }
+    fn presentation(&self, art: bool) {
+        self.shared.art.store(art, Relaxed);
+        self.shared.resolved.store(true, Relaxed);
+    }
     pub fn blocked(&self) -> bool {
         self.shared.blocked.load(Relaxed)
     }
@@ -319,9 +342,25 @@ struct Playback {
     started: bool,
     paused: bool,
     ready: bool,
+    ended: bool,
+    serial: u64,
 }
 
 impl Playback {
+    fn accepts(&self, msg: &Value) -> bool {
+        !self.ended && msg["serial"].as_u64().is_none_or(|s| s == self.serial)
+    }
+    fn load(&mut self, video: &str, surface: &Surface, position: &AtomicU32) -> Value {
+        *self = Self {
+            serial: self.serial + 1,
+            ready: true,
+            ..Self::default()
+        };
+        surface.shared.blocked.store(false, Relaxed);
+        surface.shared.duration_ms.store(0, Relaxed);
+        position.store(0, Relaxed);
+        json!({"cmd":"load","value":video,"serial":self.serial})
+    }
     fn event(
         &mut self,
         msg: &Value,
@@ -331,6 +370,9 @@ impl Playback {
         en: bool,
         visible: bool,
     ) -> Result<bool, &'static str> {
+        if !self.accepts(msg) {
+            return Ok(false);
+        }
         let event = msg["event"].as_str().unwrap_or("");
         match event {
             "error" => return Err(error(msg["code"].as_i64().unwrap_or_default(), en)),
@@ -342,6 +384,7 @@ impl Playback {
                 let _ = out.state.send((true, None));
             }
             "ended" if self.started => {
+                self.ended = true;
                 let _ = out.notices.send((Event::Ended(i), 0.));
                 return Ok(true);
             }
@@ -365,6 +408,10 @@ impl Playback {
                 if let Some(sec) = seconds("position") {
                     out.position.store((sec * 1000.) as u32, Relaxed);
                 }
+                surface
+                    .shared
+                    .buffering
+                    .store(event == "buffering", Relaxed);
                 if event == "buffering" {
                     return Ok(false);
                 }
@@ -392,8 +439,7 @@ impl Playback {
 }
 
 pub(crate) fn play(
-    i: usize,
-    track: &Track,
+    request: &mut Request,
     en: bool,
     volume: f32,
     surface: Surface,
@@ -416,15 +462,8 @@ pub(crate) fn play(
             "Could not start WebKit on macOS.",
         )
     };
-    let Some(id) = services::youtube(track)
-        .ok()
-        .and_then(|id| services::video_id(&id))
-    else {
-        return Err(tr(
-            "No se encontró el video. Pega su enlace en Audio > Video de YouTube.",
-            "Video not found. Paste its link under Audio > YouTube video.",
-        ));
-    };
+    let mut recording = request.resolve(en)?;
+    surface.presentation(recording.art);
     let mut playback = Playback::default();
     let (tx, rx) = mpsc::sync_channel(32);
     let mut volume = percent(volume);
@@ -447,8 +486,11 @@ pub(crate) fn play(
         return Err(error(-47, en));
     }
     let broken = |()| final_error(&rx, en).unwrap_or(unavailable);
-    let mut backend = Backend::open(&surface, initial, &id, volume, tx).map_err(broken)?;
+    let mut backend =
+        Backend::open(&surface, initial, &recording.video, volume, tx).map_err(broken)?;
     let mut last = Some(initial);
+    let mut resolving = false;
+    let mut change = false;
     let mut since = Instant::now();
     loop {
         let slot = surface.slot();
@@ -458,7 +500,7 @@ pub(crate) fn play(
                 backend.show(s.rect).map_err(broken)?;
                 if last.is_none() {
                     since = Instant::now();
-                    if !playback.paused {
+                    if !playback.paused && !playback.ended && !change {
                         send(&mut backend, json!({"cmd":"play"}))?;
                     }
                 }
@@ -473,14 +515,14 @@ pub(crate) fn play(
             match out.commands.try_recv() {
                 Err(TryRecvError::Disconnected) => return Ok(()),
                 Err(TryRecvError::Empty) => break,
-                Ok(Command::Pause(paused)) => {
+                Ok(Command::Pause(paused)) if !playback.ended => {
                     playback.paused = paused;
                     if slot.is_some() {
                         send(&mut backend, json!({"cmd":if paused{"pause"}else{"play"}}))?;
                         since = Instant::now();
                     }
                 }
-                Ok(Command::Seek(value)) if slot.is_some() => {
+                Ok(Command::Seek(value)) if slot.is_some() && !playback.ended => {
                     send(&mut backend, json!({"cmd":"seek","value":value}))?
                 }
                 Ok(Command::Volume(v)) => {
@@ -490,13 +532,48 @@ pub(crate) fn play(
                 _ => {}
             }
         }
-        match rx.recv_timeout(Duration::from_millis(35)) {
+        // Ended is a request to the Rust queue, not permission to start
+        // a speculative result. Keep one WebView alive until the UI picks
+        // the actual successor, changes sources or drops the channel.
+        if playback.ended && !resolving && !change {
+            if let Some(next) = surface.shared.next_song.lock().unwrap().take() {
+                *request = next;
+                resolving = true;
+            }
+        }
+        if resolving {
+            if let Some(next) = request.poll(en)? {
+                recording = next;
+                surface.presentation(recording.art);
+                resolving = false;
+                change = true;
+            }
+        }
+        if change && slot.is_some() {
+            let msg = playback.load(&recording.video, &surface, out.position);
+            send(&mut backend, msg)?;
+            change = false;
+            since = Instant::now();
+        }
+        match rx.recv_timeout(Duration::from_millis(if playback.ended { 12 } else { 35 })) {
             Ok(line) => {
                 let Ok(msg) = serde_json::from_str::<Value>(&line) else {
                     continue;
                 };
-                if playback.event(&msg, &surface, out, i, en, slot.is_some())? {
-                    return Ok(());
+                if !playback.accepts(&msg) {
+                    continue;
+                }
+                if msg["event"] == "error"
+                    && !playback.started
+                    && recording.alternative(msg["code"].as_i64().unwrap_or_default())
+                {
+                    surface.presentation(false);
+                    playback.ended = true;
+                    change = true;
+                    continue;
+                }
+                if playback.event(&msg, &surface, out, request.index, en, slot.is_some())? {
+                    continue;
                 }
                 if msg["event"] == "ready" {
                     since = Instant::now();
@@ -509,7 +586,7 @@ pub(crate) fn play(
             Err(RecvTimeoutError::Disconnected) => return Err(unavailable),
             Err(RecvTimeoutError::Timeout) => {}
         }
-        if slot.is_some() && !playback.started {
+        if slot.is_some() && !playback.started && !playback.ended {
             if !playback.ready && since.elapsed() > Duration::from_secs(25) {
                 return Err(error(0, en));
             }
@@ -607,6 +684,19 @@ mod tests {
         assert!(event(json!({"event":"ended"}), true).unwrap());
         assert_eq!(events.try_recv(), Ok((Event::Ended(2), 0.)));
         assert!(events.try_recv().is_err());
-        assert!(event(json!({"event":"error","code":150}), true).is_err());
+        assert!(!event(json!({"event":"ended"}), true).unwrap());
+        assert!(events.try_recv().is_err());
+        let cmd = playback.load("87DbU_dHJTg", &surface, &position);
+        assert_eq!(cmd, json!({"cmd":"load","serial":1,"value":"87DbU_dHJTg"}));
+        assert_eq!(position.load(Relaxed), 0);
+        assert_eq!(surface.duration(), None);
+        let mut next = |msg: Value| playback.event(&msg, &surface, &out, 3, false, true);
+        for status in ["playing", "ended", "error", "blocked"] {
+            assert!(!next(json!({"serial":0,"event":status})).unwrap());
+        }
+        assert!(!surface.blocked() && events.try_recv().is_err());
+        assert!(!next(json!({"serial":1,"event":"playing","duration":190})).unwrap());
+        assert_eq!(events.try_recv(), Ok((Event::Started(3), 190.)));
+        assert!(next(json!({"event":"error","code":150})).is_err());
     }
 }

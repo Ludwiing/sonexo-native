@@ -211,8 +211,34 @@ impl Sonexo {
                 || !t.preview.starts_with("https://"))
     }
     pub(super) fn play(&mut self, i: usize) {
+        // A single YouTube choice continues by affinity unless the listener
+        // opted out with ∞. Explicit finite playlists retain their own order.
+        if self.video_service().is_some()
+            && self.db.p.youtube_continue
+            && self.queue.is_empty()
+            && !self.auto
+        {
+            self.auto = true;
+            self.visited.clear();
+        }
         self.target_visit(i);
         self.start_audio(i);
+    }
+    // Embedded YouTube may have a dedicated clip for the catalog's Topic
+    // ID. An explicit link supplied by the listener always takes precedence.
+    fn video_track(&self, i: usize, source: youtube::Source) -> std::borrow::Cow<'_, Track> {
+        let t = &self.db.t[i];
+        if source == youtube::Source::YouTube
+            && !t.youtube.is_empty()
+            && !self.db.p.videos.contains_key(&t.id)
+        {
+            if let Some(clip) = services::local_video(t).filter(|&v| v != t.youtube) {
+                let mut copy = t.clone();
+                copy.youtube = clip.to_owned();
+                return std::borrow::Cow::Owned(copy);
+            }
+        }
+        std::borrow::Cow::Borrowed(t)
     }
     fn start_audio(&mut self, i: usize) {
         self.player_closed = false;
@@ -229,11 +255,13 @@ impl Sonexo {
         }
         self.clear_preview_hold();
         self.video_issue = None;
+        self.video_follow = None;
         self.candidate = Some(i);
         if self.spotify && !self.db.p.offline {
             self.audio.play_spotify(i, &self.db.t[i])
         } else if let Some(source) = self.video_service() {
-            self.audio.play_youtube(i, &self.db.t[i], source, self.en);
+            let song = self.video_track(i, source).into_owned();
+            self.audio.play_youtube(i, &song, source, self.en);
         } else if let Some(s) = self.source(i) {
             self.audio.play(i, s)
         } else {
@@ -263,7 +291,8 @@ impl Sonexo {
             self.auto = false;
             self.queue = list.iter().copied().collect();
             self.failures = 0;
-            self.play(i);
+            self.target_visit(i);
+            self.start_audio(i);
             self.plan()
         }
     }
@@ -337,6 +366,10 @@ impl Sonexo {
     }
     pub(super) fn toggle_auto(&mut self) {
         self.auto = !self.auto;
+        if self.video_service().is_some() {
+            self.db.p.youtube_continue = self.auto;
+            self.dirty = true;
+        }
         self.visited.clear();
         self.failures = 0;
         if self.auto {
@@ -403,6 +436,9 @@ impl Sonexo {
                 self.visit_started(i);
                 self.start_audio(i);
             }
+            if self.audio.embedded() && matches!(self.view, Song(_)) {
+                self.video_follow = Some((i, self.view));
+            }
         } else {
             self.auto = false;
             self.note(self.tr("Fin de la ruta", "End of path"))
@@ -459,13 +495,61 @@ impl Sonexo {
             self.advance(false)
         }
     }
+    // An unavailable recommendation may be replaced before the final
+    // spiral. Only try a known recording on the same map, never change an
+    // explicit queue or issue a chain of search requests after a failure.
+    fn replace_missing_suggestion(&mut self, missing: usize) {
+        let Song(current) = self.view else { return };
+        if !self.auto
+            || !self.queue.is_empty()
+            || self.now != Some(current)
+            || self.successor != Some(missing)
+        {
+            return;
+        }
+        let alternate = self
+            .graph
+            .iter()
+            .skip(1)
+            .filter(|v| v.parent == 0)
+            .filter_map(|v| v.track)
+            .find(|&i| {
+                let track = &self.db.t[i];
+                i != current
+                    && i != missing
+                    && !self.visited.contains(&affinity::recording_key(track))
+                    && affinity::allows(
+                        &self.db.t[current],
+                        track,
+                        self.db.p.lang,
+                        self.db.p.different,
+                    )
+                    && (services::video_id(&track.youtube).is_some()
+                        || services::local_video(track).is_some())
+            });
+        if let Some(i) = alternate {
+            self.successor = Some(i);
+            self.visited
+                .insert(affinity::recording_key(&self.db.t[missing]));
+        }
+    }
+
     fn tick_audio(&mut self) {
         for event in self.audio.tick() {
             match event {
                 audio::Event::Started(i) => {
                     self.visit_started(i);
                     self.clear_preview_hold();
-                    let follow = self.successor == Some(i) && self.auto && !self.is_orbit();
+                    let follow = if self.audio.embedded() {
+                        // Never return to an old map after the listener navigated away.
+                        self.video_follow.take() == Some((i, self.view))
+                            || (self.auto
+                                && matches!(self.view, Song(_))
+                                && self.view != Song(i)
+                                && self.graph.iter().any(|node| node.track == Some(i)))
+                    } else {
+                        self.successor == Some(i) && self.auto && !self.is_orbit()
+                    };
                     self.candidate = None;
                     self.failures = 0;
                     if let Some(old) = self.now.replace(i) {
@@ -504,8 +588,13 @@ impl Sonexo {
                 audio::Event::Ended(_) => {
                     if self.candidate.is_none() && self.successor.is_some() {
                         self.advance(false)
-                    } else if self.successor.is_none() {
-                        self.auto = false
+                    } else {
+                        if self.audio.embedded() {
+                            self.audio.stop();
+                        }
+                        if self.successor.is_none() {
+                            self.auto = false;
+                        }
                     }
                 }
                 audio::Event::VideoError(i, e) => {
@@ -515,6 +604,13 @@ impl Sonexo {
                     self.candidate = None;
                     self.note(e.clone());
                     self.video_issue = Some((i, e));
+                    if self.video_follow.take() == Some((i, self.view))
+                        && self.panel.is_none()
+                        && self.view != Song(i)
+                    {
+                        self.go(Song(i));
+                    }
+                    self.plan();
                 }
                 audio::Event::External(e) => {
                     self.auto = false;
@@ -527,6 +623,22 @@ impl Sonexo {
                     self.note(provider_error(e, self.en))
                 }
                 audio::Event::Error(i, e) => self.failure(i, e),
+            }
+        }
+        if !self.db.p.saver
+            && self.audio.embedded()
+            && self.candidate.is_none()
+            && !self.audio.loading
+            && !self.audio.paused
+            && self.audio.duration > 0.
+            && self.audio.duration - self.audio.elapsed <= 18.
+        {
+            if let (Some(next), Some(source)) = (self.successor, self.video_service()) {
+                let song = self.video_track(next, source).into_owned();
+                self.audio.prepare_video(next, &song, source);
+                if self.audio.video_unavailable() && self.audio.duration - self.audio.elapsed > 3. {
+                    self.replace_missing_suggestion(next);
+                }
             }
         }
         if !self.db.p.saver
@@ -889,12 +1001,15 @@ mod tests {
         let mut app = Sonexo::new(&egui::Context::default());
         let i = app.center();
         app.db.p.offline = false;
-        app.db.t[i].youtube = "https://music.youtube.com/watch?v=Abc-123_456".into();
+        app.db.t[i].artist = "Thornhill".into();
+        app.db.t[i].title = "Arkangel".into();
+        app.db.t[i].youtube = "https://music.youtube.com/watch?v=ew04Md9YUvk".into();
         for source in [youtube::Source::YouTube, youtube::Source::Music] {
             app.open_media(i);
             app.listen_video(i, source);
             assert_eq!(app.panel, None);
             assert_eq!(app.video_service(), Some(source));
+            assert!(app.auto);
             assert_eq!(app.audio.youtube, Some(source));
             assert!(app.audio.embedded());
             // Without a visible slot, the worker cannot open the widget.
@@ -905,6 +1020,76 @@ mod tests {
             assert!(app.audio.embedded());
             app.audio.stop();
         }
+        assert!(app.db.p.history.is_empty());
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn embedded_handoff_commits_after_playback_and_respects_infinity_and_lists() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        let source = youtube::Source::YouTube;
+        app.db.p.saver = true;
+        app.db.p.offline = false;
+        let i = app.center();
+        app.go(Song(i));
+        for song in &mut app.db.t {
+            song.youtube = "Abc-123_456".into();
+        }
+        app.listen_video(i, source);
+        assert!(app.auto);
+        let tx = app.audio.test_player(i, source);
+        tx.send((audio::Event::Started(i), 200.)).unwrap();
+        app.tick_audio();
+        let missing = app.successor.unwrap();
+        app.replace_missing_suggestion(missing);
+        let next = app.successor.unwrap();
+        assert_ne!(missing, next);
+        tx.send((audio::Event::Ended(i), 0.)).unwrap();
+        app.tick_audio();
+        assert_eq!(app.candidate, Some(next));
+        assert_eq!(app.view, Song(i));
+        assert_eq!(app.now, Some(i));
+        assert!(app.audio.embedded() && app.audio.loading);
+        // The same channel must survive Ended. No listen is credited for loading.
+        tx.send((audio::Event::Started(next), 205.)).unwrap();
+        app.tick_audio();
+        assert_eq!(app.view, Song(next));
+        assert_eq!(app.now, Some(next));
+        assert_eq!(app.db.p.history.len(), 2);
+        app.toggle_auto();
+        let p: Profile = serde_json::from_slice(&serde_json::to_vec(&app.db.p).unwrap()).unwrap();
+        assert!(!p.youtube_continue);
+        app.audio.stop();
+        app.play(i);
+        assert!(!app.auto);
+        app.toggle_auto();
+        assert!(app.db.p.youtube_continue);
+        app.ordered(vec![i, next]);
+        assert!(!app.auto);
+        app.replace_missing_suggestion(next);
+        assert_eq!(app.queue, [next]);
+        assert_eq!(app.successor, Some(next));
+        app.audio.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn failed_transition_preserves_selection_without_reverting_or_crediting_a_play() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        app.db.p.saver = true;
+        let old = app.center();
+        app.go(Song(old));
+        let i = app.graph[1].track.unwrap();
+        app.now = Some(old);
+        app.candidate = Some(i);
+        app.video_follow = Some((i, app.view));
+        let tx = app.audio.test_player(i, youtube::Source::Music);
+        tx.send((audio::Event::VideoError(i, "Unavailable".into()), 0.))
+            .unwrap();
+        app.tick_audio();
+        assert_eq!(app.view, Song(i));
+        assert_eq!(app.current(), i);
+        assert_eq!(app.now, Some(old));
         assert!(app.db.p.history.is_empty());
     }
 

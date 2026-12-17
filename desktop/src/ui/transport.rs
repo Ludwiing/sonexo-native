@@ -163,20 +163,35 @@ fn slider(ui: &Ui, id: &str, rect: Rect, value: f32, enabled: bool, label: &str)
     None
 }
 
-fn video_width(height: f32) -> f32 {
-    (height * 16. / 9.).round()
+fn media_width(height: f32, album_art: bool) -> f32 {
+    if album_art {
+        height
+    } else {
+        (height * 16. / 9.).round()
+    }
 }
 
-fn video_dock_size(screen: egui::Vec2, pixels_per_point: f32) -> egui::Vec2 {
-    // Leave room for the transport even when the app is tiled. Never shrink
-    // YouTube below its minimum 200 pixel height on zoomed-out desktops.
-    let min_height = (200. / pixels_per_point).ceil().max(200.);
+fn video_dock_size(
+    screen: egui::Vec2,
+    pixels_per_point: f32,
+    native_pixels_per_point: f32,
+    album_art: bool,
+) -> egui::Vec2 {
+    // The native child uses OS scaling, which may differ from egui zoom.
+    // Keep both CSS and physical dimensions at least 200 px.
+    let min_pixels = (200. * native_pixels_per_point.max(1.)).ceil();
+    let min_height = (min_pixels / pixels_per_point).ceil().max(200.);
+    let available = screen.x - 442.;
     let height = (screen.y * 0.25)
-        .min((screen.x - 442.) * 9. / 16.)
-        .min(270.)
+        .min(if album_art {
+            available
+        } else {
+            available * 9. / 16.
+        })
+        .min(if album_art { 232. } else { 270. })
         .round()
         .max(min_height);
-    let video = video_width(height);
+    let video = media_width(height, album_art);
     let controls = (screen.x - video - 456.).clamp(418., 500.);
     vec2((video + controls).min(screen.x - 24.), height + 18.)
 }
@@ -185,7 +200,12 @@ impl Sonexo {
     pub(super) fn dock_size(&self, ctx: &egui::Context) -> egui::Vec2 {
         let r = ctx.screen_rect();
         if self.audio.embedded() {
-            return video_dock_size(r.size(), ctx.pixels_per_point());
+            return video_dock_size(
+                r.size(),
+                ctx.pixels_per_point(),
+                ctx.native_pixels_per_point().unwrap_or(1.),
+                self.audio.album_art(),
+            );
         }
         let height = if r.width() >= 1280. && r.height() >= 800. {
             218.
@@ -233,14 +253,14 @@ impl Sonexo {
                     StrokeKind::Inside,
                 );
                 let i = self.current();
-                let video = self.audio.embedded();
+                let embedded = self.audio.embedded();
+                let square = !embedded || self.audio.album_art();
                 let h = outer.height() - 18.;
-                let art = Rect::from_min_size(
-                    outer.min + vec2(9., 9.),
-                    vec2(if video { video_width(h) } else { h }, h),
-                );
-                if video {
-                    // Behind the native child, never over the player controls.
+                let art =
+                    Rect::from_min_size(outer.min + vec2(9., 9.), vec2(media_width(h, square), h));
+                // Placeholders stay behind the native child. An embedded cover
+                // belongs to YouTube even while the child is still loading.
+                if !square {
                     p.rect_filled(art, 8, C::BLACK);
                     brand(&p, art.center(), "youtube", 1.6);
                 } else {
@@ -252,13 +272,14 @@ impl Sonexo {
                         ..Default::default()
                     };
                     galaxy::cover(&p, art, &n);
-                    if clickable(
-                        ui,
-                        "cover",
-                        art,
-                        self.tr("Explorar canción", "Explore track"),
-                    )
-                    .clicked()
+                    if !embedded
+                        && clickable(
+                            ui,
+                            "cover",
+                            art,
+                            self.tr("Explorar canción", "Explore track"),
+                        )
+                        .clicked()
                     {
                         self.go(Song(i))
                     }
@@ -278,7 +299,7 @@ impl Sonexo {
                 }
                 self.play_row(ui, i, col, y(if compact { 0.586 } else { 0.577 }), compact);
                 self.dock_actions(ui, i, col, y(if compact { 0.856 } else { 0.866 }), compact);
-                (video
+                (embedded
                     && screen.contains_rect(art)
                     && !ctx.input(|i| i.viewport().minimized.unwrap_or(false)))
                 .then_some(art)
@@ -305,7 +326,10 @@ impl Sonexo {
         } else {
             self.video_service()
         };
-        let source = if let Some(service) = video {
+        let fallback = self.audio.embedded() && self.audio.video_fallback();
+        let source = if fallback {
+            self.tr("Video en vez de carátula", "Video instead of cover art")
+        } else if let Some(service) = video {
             service.label()
         } else if spotify {
             "Spotify Connect"
@@ -317,7 +341,9 @@ impl Sonexo {
             self.tr("Muestra de Apple", "Apple preview")
         };
         let h = if compact { 23. } else { 31. };
-        let source_width = if video == Some(youtube::Source::YouTube) {
+        let source_width = if fallback {
+            222.
+        } else if video == Some(youtube::Source::YouTube) {
             120.
         } else if compact {
             154.
@@ -329,7 +355,14 @@ impl Sonexo {
             ui,
             "provider",
             selector,
-            self.tr("Audio y servicios", "Audio and services"),
+            if fallback {
+                self.tr(
+                    "YouTube Music · No hay pista con carátula. Cambiar fuente",
+                    "YouTube Music · No cover art track available. Change source",
+                )
+            } else {
+                self.tr("Audio y servicios", "Audio and services")
+            },
         );
         if dropdown.hovered() {
             p.rect_filled(selector, 16, C::from_rgba_premultiplied(15, 15, 15, 15));
@@ -352,7 +385,13 @@ impl Sonexo {
             );
         }
         let font = bold(if compact { 12. } else { 13. });
-        let title = p.text(pos2(x + 31., y), Align2::LEFT_CENTER, source, font, FG);
+        let title = p.text(
+            pos2(x + 31., y),
+            Align2::LEFT_CENTER,
+            source,
+            font,
+            if fallback { GOLD } else { FG },
+        );
         p.text(
             title.right_center() + vec2(14., 0.),
             Align2::CENTER_CENTER,
@@ -411,6 +450,9 @@ impl Sonexo {
                 FontId::proportional(11.),
                 SOFT,
             );
+        }
+        // Keep the slider when a longer source label leaves no room for "Vol.".
+        if level.left() > selector.right() + 6. {
             if let Some(v) = slider(
                 ui,
                 "volume",
@@ -711,11 +753,18 @@ impl Sonexo {
         let issue = self.video_issue.as_ref().filter(|(track, _)| *track == i);
         let (subtitle, color) = if issue.is_some() {
             (self.tr("Ver error en Audio", "See error in Audio"), GOLD)
+        } else if blocked && self.audio.album_art() {
+            (
+                self.tr("Pulsa Play en la carátula", "Click Play on the cover"),
+                GOLD,
+            )
         } else if blocked {
             (
                 self.tr("Pulsa Play en el video", "Click Play in the video"),
                 GOLD,
             )
+        } else if self.audio.album_art() && self.audio.loading {
+            (self.tr("Cargando canción…", "Loading track…"), SOFT)
         } else if self.audio.embedded() && self.audio.loading {
             (self.tr("Cargando video…", "Loading video…"), SOFT)
         } else {
@@ -940,15 +989,43 @@ fn embedded_player_preserves_video_and_transport_in_tiled_windows() {
         (1920., 1080., 1.),
         (1280., 800., 0.75),
     ] {
-        let size = video_dock_size(vec2(width, height), scale);
+        let size = video_dock_size(vec2(width, height), scale, scale, false);
         let h = size.y - 18.;
-        let w = video_width(h);
+        let w = media_width(h, false);
         assert!(h >= 200. && w >= 356. && h * scale >= 200.);
         assert!((w / h - 16. / 9.).abs() < 0.003);
         assert!(size.x <= width - 24.);
         assert!(size.x - w - 36. >= 380.);
         assert!(height - size.y - 60. >= 180.);
     }
+}
+
+#[test]
+fn album_art_reserves_a_square_child_and_room_for_the_queue() {
+    for (width, height, pixels, native) in [
+        (840., 460., 1., 1.),
+        (1366., 768., 1., 1.),
+        (1920., 1080., 2., 2.),
+        (1280., 800., 0.75, 1.),
+        (1440., 900., 1.5, 2.),
+        (1600., 950., 1.125, 1.25),
+    ] {
+        let screen = vec2(width, height);
+        let dock = video_dock_size(screen, pixels, native, true);
+        let side = dock.y - 18.;
+        assert_eq!(media_width(side, true), side);
+        assert!(side * pixels >= 200. && side * pixels / native >= 200.);
+        assert!(dock.x <= width - 24. && dock.x - side - 36. >= 380.);
+        assert!(height - dock.y - 60. >= 180.);
+        let fallback = video_dock_size(screen, pixels, native, false);
+        assert!(dock.x < fallback.x);
+        assert!(dock.y <= fallback.y);
+        assert!(media_width(fallback.y - 18., false) > side);
+    }
+    assert_eq!(
+        video_dock_size(vec2(1920., 1080.), 1., 1., true).y,
+        232. + 18.
+    );
 }
 
 #[test]

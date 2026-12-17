@@ -608,7 +608,10 @@ impl Sonexo {
                 parent: v.parent,
                 queued: v.track.is_some()
                     && self.successor == v.track
-                    && (orbit || (self.auto && v.parent == 0 && matches!(self.view, Song(_)))),
+                    && (orbit
+                        || ((self.auto || self.audio.embedded())
+                            && v.parent == 0
+                            && matches!(self.view, Song(_)))),
                 quick_action: matches!(v.view, Song(_)) && !orbit,
                 texture: None,
             };
@@ -624,6 +627,7 @@ impl Sonexo {
             }
             nodes.push(node)
         }
+        let visual_time = self.audio.visual_position();
         let progress = self
             .audio
             .current
@@ -632,17 +636,21 @@ impl Sonexo {
                     && !self.audio.is_spotify()
                     && self.audio.duration > 0.
             })
-            .map(|_| self.audio.elapsed / self.audio.duration);
+            .map(|_| visual_time / self.audio.duration);
         // Keep the final merged image during any gap before the next
         // audio stream confirms Started. Never fly to a loading preview.
-        let waiting = self.auto
+        let waiting = (self.auto || self.audio.embedded())
             && self.candidate.is_some()
             && self.candidate == self.successor
             && self.now.is_some()
             && self.now == self.graph[0].track
             && self.galaxy.playing_id == self.now
             && self.galaxy.playing_duration > 0.;
-        let playing = if waiting {
+        let hold = self.audio.embedded()
+            && self.audio.loading
+            && self.now.is_some()
+            && self.galaxy.playing_id == self.now;
+        let playing = if waiting || hold {
             self.now
         } else {
             self.audio.current.filter(|_| !self.audio.loading)
@@ -650,8 +658,10 @@ impl Sonexo {
         let index = playing.and_then(|i| self.graph.iter().position(|v| v.track == Some(i)));
         let (time, duration) = if waiting {
             (self.galaxy.playing_duration, self.galaxy.playing_duration)
+        } else if hold {
+            (self.galaxy.playing_elapsed, self.galaxy.playing_duration)
         } else {
-            (self.audio.elapsed, self.audio.duration)
+            (visual_time, self.audio.duration)
         };
         let visit = self.visiting_map();
         for scene in [&mut self.galaxy, &mut self.second] {
@@ -667,7 +677,11 @@ impl Sonexo {
         self.galaxy.rotate = self.db.p.rotate;
         self.galaxy.reduced = self.db.p.reduced;
         self.galaxy.frozen = self.panel.is_some();
-        self.galaxy.duration = self.audio.duration;
+        self.galaxy.embedded_visible = self.audio.embedded()
+            && !self.player_closed
+            && self.panel.is_none()
+            && !ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+        self.galaxy.duration = duration;
         self.galaxy.bpm = self.db.t[self.center()].bpm as f32;
         self.galaxy.player_height = if self.player_closed {
             0.

@@ -52,6 +52,10 @@ pub struct Audio {
     pub youtube: Option<crate::youtube::Source>,
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     surface: Option<crate::youtube::embedded::Surface>,
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    video_plan: Option<crate::youtube::queue::Request>,
+    between_videos: bool,
+    clock: VideoClock,
     next: Plan,
     session: Option<Session>,
 }
@@ -68,13 +72,94 @@ impl Default for Audio {
             youtube: None,
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             surface: None,
+            #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+            video_plan: None,
+            between_videos: false,
+            clock: Default::default(),
             next: None,
             session: None,
         }
     }
 }
 
+// Interpolate only the animation clock between the official player's
+// position reports. Never infer completion or credit a play from this clock.
+#[derive(Default)]
+struct VideoClock {
+    sample: Option<(f32, std::time::Instant)>,
+}
+
+impl VideoClock {
+    fn position(&mut self, seconds: f32, running: bool, now: std::time::Instant) -> f32 {
+        if !running {
+            self.sample = None;
+            return seconds;
+        }
+        let (last, at) = self.sample.get_or_insert((seconds, now));
+        if *last != seconds {
+            *last = seconds;
+            *at = now;
+        }
+        seconds + now.saturating_duration_since(*at).as_secs_f32().min(0.32)
+    }
+}
+
 impl Audio {
+    pub fn visual_position(&mut self) -> f32 {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if let Some(surface) = &self.surface {
+            return self
+                .clock
+                .position(
+                    self.elapsed,
+                    !self.paused && !self.loading && !surface.buffering(),
+                    std::time::Instant::now(),
+                )
+                .min(self.duration.max(0.));
+        }
+        self.elapsed
+    }
+
+    pub fn album_art(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        return self.youtube == Some(crate::youtube::Source::Music)
+            && self
+                .surface
+                .as_ref()
+                .is_some_and(|s| !s.resolved() || s.album_art());
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        false
+    }
+
+    pub fn video_fallback(&self) -> bool {
+        self.embedded() && self.youtube == Some(crate::youtube::Source::Music) && !self.album_art()
+    }
+
+    pub fn video_unavailable(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        return self.video_plan.as_ref().is_some_and(|r| r.unavailable());
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        false
+    }
+
+    pub fn prepare_video(
+        &mut self,
+        index: usize,
+        track: &crate::model::Track,
+        source: crate::youtube::Source,
+    ) {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if self.embedded()
+            && self.youtube == Some(source)
+            && !self
+                .video_plan
+                .as_ref()
+                .is_some_and(|r| r.matches(index, track, source))
+        {
+            self.video_plan = Some(crate::youtube::queue::Request::new(index, track, source));
+        }
+    }
+
     pub fn play(&mut self, id: usize, source: String) {
         let volume = self.volume;
         self.launch(id, None, move |rx, tx, position| {
@@ -99,11 +184,29 @@ impl Audio {
     ) {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
-            use crate::youtube::embedded;
+            use crate::youtube::{embedded, queue::Request};
+            let mut request = self
+                .video_plan
+                .take()
+                .filter(|r| r.matches(id, track, source))
+                .unwrap_or_else(|| Request::new(id, track, source));
+            if self.between_videos && self.youtube == Some(source) {
+                if let (Some(surface), Some(session)) = (&self.surface, &self.session) {
+                    self.between_videos = false;
+                    self.current = Some(id);
+                    self.loading = true;
+                    self.paused = false;
+                    self.elapsed = 0.;
+                    self.duration = 0.;
+                    self.clock = Default::default();
+                    session.position_ms.store(0, Ordering::Relaxed);
+                    surface.queue(request);
+                    return;
+                }
+            }
             let surface = embedded::Surface::default();
             let remote = surface.clone();
             let volume = self.volume;
-            let track = track.clone();
             let (state, updates) = mpsc::channel();
             self.launch(id, Some(updates), move |commands, notices, position| {
                 let out = crate::youtube::Output {
@@ -112,8 +215,9 @@ impl Audio {
                     position,
                     state,
                 };
-                if let Err(message) = embedded::play(id, &track, en, volume, remote, &out) {
-                    let _ = notices.send((Event::VideoError(id, message.to_owned()), 0.));
+                if let Err(message) = embedded::play(&mut request, en, volume, remote, &out) {
+                    let _ =
+                        notices.send((Event::VideoError(request.index, message.to_owned()), 0.));
                 }
                 Ok(())
             });
@@ -272,6 +376,30 @@ impl Audio {
         };
     }
 
+    #[cfg(all(
+        test,
+        any(target_os = "linux", target_os = "windows", target_os = "macos")
+    ))]
+    pub fn test_player(
+        &mut self,
+        index: usize,
+        source: crate::youtube::Source,
+    ) -> Sender<(Event, f32)> {
+        self.stop();
+        let (tx, notices) = mpsc::channel();
+        let (commands, _) = mpsc::channel();
+        self.current = Some(index);
+        self.youtube = Some(source);
+        self.surface = Some(Default::default());
+        self.session = Some(Session {
+            commands,
+            notices,
+            position_ms: Default::default(),
+            remote: None,
+        });
+        tx
+    }
+
     pub fn tick(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
         let Some(session) = &self.session else {
@@ -317,6 +445,10 @@ impl Audio {
                 self.duration = duration;
                 self.loading = false;
                 events.push(event);
+            } else if matches!(event, Event::Ended(_)) && self.embedded() {
+                self.between_videos = true;
+                events.push(event);
+                break;
             } else {
                 events.push(event);
                 self.stop();
@@ -713,4 +845,21 @@ mod tests {
         player.set_volume(f32::NAN);
         assert_eq!(player.volume, 1.0);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn video_clock_smooths_samples_and_resets_on_pause_seek_or_buffering() {
+    use std::time::Instant;
+    let t = Instant::now();
+    let mut clock = VideoClock::default();
+    assert_eq!(clock.position(11., true, t), 11.);
+    assert_eq!(
+        clock.position(11., true, t + Duration::from_millis(120)),
+        11.12
+    );
+    assert_eq!(clock.position(11., true, t + Duration::from_secs(2)), 11.32);
+    assert_eq!(clock.position(11., false, t + Duration::from_secs(2)), 11.);
+    assert_eq!(clock.position(11., true, t + Duration::from_secs(3)), 11.);
+    assert_eq!(clock.position(3., true, t + Duration::from_secs(4)), 3.);
 }

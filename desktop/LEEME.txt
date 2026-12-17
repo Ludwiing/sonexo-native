@@ -1,5 +1,17 @@
-SONEXO NATIVE 0.4.9
+SONEXO NATIVE 0.4.10
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
+
+NOVEDADES DE LA 0.4.10
+• En ⋯ → Reproducción, elige YouTube · Video para ver el videoclip o
+  YouTube Music · Carátula para buscar una pista con la portada del disco.
+  Ambos se reproducen dentro de Sonexo.
+• Con cualquiera de las dos fuentes, al elegir una canción suelta con la
+  cola vacía, ∞ continúa por afinidad. Pulsa ∞ para desactivarlo. Sonexo
+  recuerda tu elección. Las listas conservan su orden y terminan con la
+  última canción.
+• Sonexo busca la próxima canción con antelación y reutiliza el reproductor
+  si mantienes la misma fuente. En el mapa, la portada vecina se acerca al
+  centro en espiral. La carga de YouTube puede causar una pausa entre temas.
 
 CÓMO EMPEZAR
 En Windows, extrae el ZIP en una carpeta y abre Sonexo.exe.
@@ -41,7 +53,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.9.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.10.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -103,7 +115,9 @@ Con doble clic o con Escuchar inicias la reproducción.
 Pulsa Mayor afinidad para viajar a otra canción de esa órbita. El cohete
 sale en curva y sigue girando alrededor del nuevo planeta. El bucle de
 afinidad también busca dentro de la invitación y respeta tu cola.
-Para omitir el viaje, activa Ajustes → Reducir movimiento.
+Pulsa Omitir para saltar el viaje o Regresar a Mi órbita para volver a tu
+música. Las invitaciones pueden incluir el alias de quien te invitó, las
+posiciones de las portadas y los anillos de lunas.
 
 La vista muestra hasta 24 planetas por página. Usa las flechas junto al
 botón de lista para pasar de página.
@@ -117,30 +131,37 @@ botón de lista para pasar de página.
   inclinar el sistema. La rueda permite acercarte a las lunas pequeñas.
 
 FUSIÓN DE PORTADAS EN EL BUCLE DE AFINIDAD
-Abre el mapa de una canción, reproduce el tema central y activa ∞.
+Abre el mapa de una canción, reproduce el tema central y comprueba que
+∞ esté activo. La fila Siguiente indica qué canción sonará después.
 Si la siguiente canción aparece entre sus vecinas directas y se conoce
-la duración del audio, su portada se acerca al centro y se funde con la
+la duración del audio, su portada se acerca en espiral y se funde con la
 actual durante los últimos tres segundos. En clips de menos de 15 segundos,
 la fusión ocupa el último 20 % del audio.
 
-La transición visual sigue el avance de la reproducción. La mezcla de
-audio depende de la fuente y de que la siguiente canción esté precargada.
-Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
+La transición visual sigue el avance de la reproducción. Las muestras
+y los archivos locales compatibles pueden mezclarse si se precargan.
+YouTube reproduce una pista a la vez. Ajustes → Reducir movimiento
+desactiva la fusión y el seguimiento de la cámara.
 
 ESCUCHAR CON YOUTUBE
 1. Selecciona una canción. Pulsa la fuente de la barra inferior, por
    ejemplo Muestra de Apple, o abre ⋯ → Reproducción.
-2. Elige YouTube o YouTube Music en Reproducir en Sonexo. Los dos
-   utilizan el reproductor oficial de video de YouTube. Se guardará
-   la fuente para las próximas canciones. Si el video queda en pausa,
-   pulsa ▶ en el propio video. Puedes usar la barra de Sonexo para pausar,
-   cambiar el volumen, avanzar por la canción o pasar a la siguiente.
-   El video debe permanecer visible. Al taparlo con un diálogo, se pausa.
+2. En Reproducir en Sonexo, elige la fuente que prefieras. La app la
+   recordará para las próximas canciones.
+   • YouTube · Video muestra el videoclip en formato panorámico.
+   • YouTube Music · Carátula busca un Art Track del canal Topic del
+     artista y lo muestra en un recuadro cuadrado. Si no encuentra una
+     coincidencia, verás el videoclip y el aviso «Video en vez de carátula».
+   Ambas opciones usan el reproductor oficial de YouTube. Debe permanecer
+   visible. Al taparlo con un diálogo, se pausa. Si no comienza a sonar,
+   pulsa ▶ sobre la carátula o el video. La barra de Sonexo permite
+   pausar, cambiar el volumen, avanzar o pasar a la siguiente canción.
 3. Si la grabación no coincide, pega el enlace de la canción de YouTube
    o YouTube Music en Video de YouTube, pulsa Usar video y vuelve a elegir
-   YouTube. Se usa el reproductor oficial de YouTube. Algunos videos
-   tienen restricciones de país o de reproducción dentro de otras apps.
-4. Para usar la sesión de tu navegador, ve a Abrir en otra aplicación
+   YouTube · Video. Algunos videos tienen restricciones de país o de
+   reproducción dentro de otras apps.
+4. El reproductor integrado no hereda tu cuenta de Google ni la sesión
+   de YouTube Premium del navegador. Para usarlas, ve a Abrir en otra aplicación
    y elige YouTube o YouTube Music. Cuenta del navegador permite cambiar
    de cuenta allí. Esta opción abre una ventana externa de forma explícita.
 5. Para volver al audio local o a la muestra, pulsa la fuente en la barra,

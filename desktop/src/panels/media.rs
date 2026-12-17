@@ -60,11 +60,17 @@ impl Sonexo {
         ui::section(ui, self.tr("Reproducir en Sonexo", "Play in Sonexo"));
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
-                for source in [youtube::Source::YouTube, youtube::Source::Music] {
+                for (source, label) in [
+                    (youtube::Source::YouTube, "YouTube · Video"),
+                    (
+                        youtube::Source::Music,
+                        self.tr("YouTube Music · Carátula", "YouTube Music · Cover art"),
+                    ),
+                ] {
                     if ui::action(
                         ui,
                         ic::YOUTUBE_LOGO,
-                        source.label(),
+                        label,
                         self.video_service() == Some(source),
                     ) {
                         self.listen_video(i, source);
@@ -75,10 +81,27 @@ impl Sonexo {
         if self.panel != Some(Media) {
             return;
         }
-        ui::muted(ui, self.tr(
-            "Ambas fuentes usan el reproductor de video de YouTube en Sonexo. La fuente queda guardada. La sesión del navegador se mantiene aparte.",
-            "Both sources use the YouTube video player in Sonexo. Your choice is saved. Your browser session stays separate.",
-        ));
+        if self.audio.current == Some(i) && self.audio.video_fallback() {
+            ui.label(
+                egui::RichText::new(self.tr(
+                    "Esta canción se reproduce en video porque no se encontró una pista con carátula.",
+                    "This song is playing as a video because no track with cover art was found.",
+                ))
+                .color(ui::GOLD),
+            );
+        } else {
+            ui::muted(ui, self.tr(
+                "YouTube Music busca la pista con carátula. Si no la encuentra, reproduce el video en Sonexo.",
+                "YouTube Music looks for the track with cover art. If it can't find one, it plays the video in Sonexo.",
+            ));
+        }
+        ui::muted(
+            ui,
+            self.tr(
+                "Se guarda tu elección. La sesión del navegador se mantiene aparte.",
+                "Your choice is saved. Your browser session stays separate.",
+            ),
+        );
         if let Some((_, message)) = self.video_issue.as_ref().filter(|(track, _)| *track == i) {
             ui.label(egui::RichText::new(message).color(ui::GOLD));
         }

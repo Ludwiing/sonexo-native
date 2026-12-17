@@ -68,6 +68,7 @@ pub struct Profile {
     pub google_account: Option<crate::google::Account>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub youtube_player: Option<crate::youtube::Source>,
+    pub youtube_continue: bool,
     pub name: String,
     pub language: u8,
     pub saver: bool,
@@ -102,6 +103,7 @@ impl Default for Profile {
             orbit_owner: None,
             google_account: None,
             youtube_player: None,
+            youtube_continue: true,
             name: String::new(),
             language: 0,
             saver: false,
