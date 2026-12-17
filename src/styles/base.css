@@ -909,7 +909,18 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
+.panelHead:has(#panelBack) {
+  gap: 10px;
+}
+
+.panelHead #panelBack {
+  color: var(--accent);
+}
+
 .panelHead h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.15rem;
   letter-spacing: -.37px;
   display: flex;

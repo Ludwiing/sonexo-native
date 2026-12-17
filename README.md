@@ -460,6 +460,8 @@ Beams reuse up to six elements on desktop, four on phones and three on constrain
 
 ## Playback and accounts
 
+Open **More → Playback → Change video**. The **Back** arrow at the top left returns to Playback. Select it again to return to the same spot in More. **×** or **Escape** closes the entire menu.
+
 Use **More → Saved** for your library and **More → Playback** for music services and preferences. The [player](src/features/player/player.js) follows the center before playback and the active track afterward. Select a service beside the player or use the mobile source selector. [Account settings](src/features/account/account.js) remember the browser's choice. Sign-in, playback and playlist export use separate authorizations.
 
 ### iTunes previews

@@ -164,7 +164,7 @@ function toolbarMenu(title,icon,items,withLanguage=false){
    '</span><select>'+options.join('')+'</select></label>');
  }
  const account=icon==='more'&&typeof accountEntry==='function'?accountEntry():'';
- showPanel(title,icon,'<div class="mobileMenu">'+account+buttons.join('')+'</div>');
+ showPanel(title,icon,'<div class="mobileMenu">'+account+buttons.join('')+'</div>',{reopen:icon==='more'?showMoreMenu:null});
  if(account)$('openProfile').onclick=()=>profilePanel();
  if(withLanguage){
   const picker=panel.querySelector('.mobileLanguage select');
@@ -173,13 +173,18 @@ function toolbarMenu(title,icon,items,withLanguage=false){
  }
  for(const b of panel.querySelectorAll('[data-action]')){
   const run=actions.get(b.dataset.action);
-  b.onclick=()=>{if(!['in','out'].includes(b.dataset.action))dismiss();run()};
+  b.onclick=()=>{
+   // Los submenús sustituyen el contenido del diálogo. Las acciones del mapa lo cierran.
+   const id=b.dataset.action;
+   if(!['in','out','bookmarks','mix','importPlaylist','history','compare','tune','displayMode','musicAccount','help'].includes(id))dismiss();
+   run();
+  };
  }
 }
 $('mobileMap').onclick=()=>toolbarMenu($('mobileMap').getAttribute('aria-label'),'map',[
  ['albums','disc'],['songs','music'],['genres','genres'],['artists','artists']
 ]);
-$('mobileMore').onclick=()=>{
+function showMoreMenu(){
  const offscreen=id=>!$(id).getClientRects().length;
  const group=(name,items)=>items.filter(([id])=>offscreen(id)).map(([id,glyph,label])=>[id,glyph,label,name]);
  const orbit=typeof myOrbit!=='undefined'&&myOrbit.active;
@@ -208,4 +213,5 @@ $('mobileMore').onclick=()=>{
   ...group(tr('Ajustes','Settings'),[['musicAccount','music',tr('Reproducción','Playback')],['help','help',$('help').title]])
  ];
  toolbarMenu(tr('Más opciones','More options'),'more',items,offscreen('language'));
-};
+}
+$('mobileMore').onclick=showMoreMenu;

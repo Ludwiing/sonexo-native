@@ -21,7 +21,7 @@ function showMix(list,preserve=false){
    '<button class="icon" data-cut="'+i+'" title="'+tr('Quitar de la lista','Remove from playlist')+'" aria-label="'+tr('Quitar ','Remove ')+esc(v.title)+'" '+(tracks.length===1?'disabled':'')+'>'+ic('x')+'</button></div>';
  }).join('');
  const back=personal?'<button id="myLists" class="smallLink">'+tr('Volver a mi biblioteca','Back to my library')+'</button>':'';
- showPanel(personal?tr('Mi playlist','My playlist'):tr('Playlist similar','Similar playlist'),'mix',back+hero+actions+'<div class="meta"><strong>'+tr('Tu selección','Your selection')+'</strong><span>'+tr('En Guardados','In Saved')+'</span></div>'+reference+rows,preserve);
+ showPanel(personal?tr('Mi playlist','My playlist'):tr('Playlist similar','Similar playlist'),'mix',back+hero+actions+'<div class="meta"><strong>'+tr('Tu selección','Your selection')+'</strong><span>'+tr('En Guardados','In Saved')+'</span></div>'+reference+rows,{preserve,key:showMix,reopen:()=>showMix(list)});
  $('importPlaylist').onclick=()=>showPlaylistImport();
  if(personal)$('myLists').onclick=()=>libraryPanel();
  const input=$('mixTitle');
@@ -48,8 +48,9 @@ $('mix').onclick=async()=>{
  const seed=cur,net=graph;
  if(!seed.t&&!seed.a.complete){
   notify(tr('Consultando el álbum…','Loading album…'));
+  const version=panelVersion;
   try{await fetchTracks(seed.a)}catch{}
-  if(net!==graph)return;
+  if(net!==graph||version!==panelVersion)return;
  }
  showMix(makeMix(seed,net.records.filter(p=>!p.depth)));
 };

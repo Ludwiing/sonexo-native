@@ -188,7 +188,7 @@ function accountPanel(action) {
       '<button class="smallLink" id="moreListening">'+tr('Mostrar reproductor de Apple','Show Apple Music player')+'</button><div id="officialPlayer"></div>'+
       '<p class="note">'+tr('La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.','Signing in here only works inside this player. The map is not yet connected to Apple Music.')+'</p>' : '')+
     '</details>'+statusLine+'</div>';
-  const version=showPanel(videoMode?'YouTube':tr('Reproducción','Playback'),videoMode?'youtube':'music',body);
+  const version=showPanel(videoMode?'YouTube':tr('Reproducción','Playback'),videoMode?'youtube':'music',body,{reopen:videoMode?null:accountPanel});
   if(!videoMode)$('scAccount').onclick=()=>soundcloudLibrary.open(v);
   if($('changeTrackVideo'))$('changeTrackVideo').onclick=()=>accountPanel('video');
   const status=$('connectionStatus');

@@ -11,6 +11,7 @@
 - **Minor** Resolve more Spotify tracks from public chart links, including Free Smoke and Is It Really You?
 - **Minor** Expand the global home rotation and search chart to 50 songs.
 - **Minor** Start signed-in listeners on a saved My Orbit song or a related discovery.
+- **Minor** Add a Back arrow to submenus and restore the previous panel’s scroll position and focus.
 
 ## 1.1.1 · 2026-12-16
 

@@ -109,7 +109,7 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('mobileMore').onclick();
  assert.deepEqual(actions(),['bookmarks','importPlaylist','history','in','out','displayMode','help']);
  view.buttons[actions().indexOf('importPlaylist')].onclick();
- assert.deepEqual(calls.slice(-2),['close','importPlaylist']);
+ assert.deepEqual(calls,['close','prev','importPlaylist']);
 });
 
 test('Reproducción aparece una vez en Ajustes, el zoom admite varios toques y el reparto evita duplicar Cast',()=>{
@@ -120,7 +120,7 @@ test('Reproducción aparece una vez en Ajustes, el zoom admite varios toques y e
  assert.equal(actions().filter(id=>id==='musicAccount').length,1);
  assert.match(view.content,/Settings<.h3><button data-action="musicAccount">.music.<span>Playback/);
  for(const id of ['in','out','musicAccount'])view.buttons[actions().indexOf(id)].onclick();
- assert.deepEqual(calls,['in','out','close','musicAccount']);
+ assert.deepEqual(calls,['in','out','musicAccount']);
 });
 
 test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{
@@ -133,7 +133,7 @@ test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbi
   const group=phone?'Tu música':'Your music',label=phone?'Guardados':'Saved';
   assert.ok(view.content.includes('<h3 class="menuSection">'+group+'</h3><button data-action="bookmarks">[bookmark]<span>'+label+'</span>'));
   view.buttons[actions().indexOf('bookmarks')].onclick();
-  assert.deepEqual(calls,['close','collection:saved']);
+  assert.deepEqual(calls,['collection:saved']);
  }
 });
 

@@ -125,7 +125,7 @@ function profilePanel(register=false,like=null){
   '<button class="primary" type="submit">'+heading+'</button></form><small id="authMsg" role="status"></small>'+
   '<button class="chip" id="switchAuth">'+(register?tr('Ya tengo cuenta','I have an account'):tr('Crear cuenta','Create account'))+'</button>'+
   '<button class="smallLink" id="localLibrary">'+tr('Mis guardados en este dispositivo','Saved on this device')+'</button>'+
-  (!register&&(saved.length||galaxyCards.records().length)?galaxyCards.overview():'')+'</div>');
+  (!register&&(saved.length||galaxyCards.records().length)?galaxyCards.overview():'')+'</div>',{key:profilePanel,reopen:()=>profilePanel(register,like)});
  const failure=profileSession.signIn==='unavailable'?503:profileSession.issue;
  if(failure)$('authMsg').textContent=profileFailure(failure);
  signInOptions(like);
@@ -192,7 +192,7 @@ function libraryPanel(){
    '<option value="'+n+'" '+(n===10?'selected':'')+'>'+tr('Últimas ','Last ')+n+'</option>').join('')+'</select></label>'+
   '<small>'+tr('Canciones disponibles','Songs available')+' · '+new Set(heard.map(e=>e.key)).size+'</small>'+
   '<button type="submit" class="primary" '+(!heard.length?'disabled':'')+'>'+ic('mix')+tr('Crear playlist','Create playlist')+'</button></form>'+
-  '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>');
+  '<button class="chip" id="goSaved">'+ic('bookmark')+tr('Canciones y álbumes guardados','Saved songs and albums')+'</button>'+details+'</div>',{reopen:libraryPanel});
  $('importPlaylist').onclick=()=>showPlaylistImport();
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);

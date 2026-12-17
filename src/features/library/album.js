@@ -19,7 +19,7 @@ function openRecord(v,stage='open'){
  const alert=fetching?'<p class="loading" role="status">'+tr('Buscando las pistas del álbum…','Loading album tracks…')+'</p>':!a.complete?'<div class="loading">'+tr('No se pudo cargar el álbum completo. ','Could not load the full album. ')+'<button id="retry" class="smallLink">'+tr('Reintentar','Try again')+'</button></div>':'';
  const tracklist=a.tracks.map((t,i)=>'<div class="audioRow">'+trackline(a,t,i,v)+sampleButton(item(a,t))+'</div>').join('');
  const sourceLinks=[a.group?anchor('https://musicbrainz.org/release-group/'+a.group,'MusicBrainz'):'',a.tempoSource?tr('Tempo estimado por ','Tempo estimated by ')+anchor(a.tempoSource,a.tempoSource.includes('getsongbpm')?'GetSongBPM':'SongData.io'):''].filter(Boolean).join(' · ');
- const current=showPanel(tr('Álbum','Album'),'disc',top+(pills?'<div class="pills">'+pills+'</div>':'')+more+headline+alert+tracklist+(sourceLinks?'<div class="credits">'+sourceLinks+'</div>':''),stage!=='open');
+ const current=showPanel(tr('Álbum','Album'),'disc',top+(pills?'<div class="pills">'+pills+'</div>':'')+more+headline+alert+tracklist+(sourceLinks?'<div class="credits">'+sourceLinks+'</div>':''),{preserve:stage!=='open'});
  if(play)$('playAlbum').sampleItem=record;
  if($('albumMap'))$('albumMap').onclick=()=>expandAlbum(record);
  panel.querySelector('.fav').onclick=ev=>{toggleSave(record);ev.currentTarget.setAttribute('aria-pressed',String(isSaved(record)));ev.currentTarget.setAttribute('aria-label',isSaved(record)?tr('Quitar de guardados','Remove from Saved'):tr('Guardar álbum','Save album'));ev.currentTarget.title=ev.currentTarget.getAttribute('aria-label')};
