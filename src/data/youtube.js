@@ -781,7 +781,7 @@ function videoIdentity(artist, title) {
 
 // Separar la canción y su crédito antes de buscar etiquetas. «Live» o
 // «Lyrics» pueden formar parte del nombre solicitado.
-function orderVideoCandidates(song,rows) {
+function orderVideoCandidates(song,rows,searchCount=rows.length) {
   if(rows.length<2||!song.artist||!song.title)return rows;
   const artist=song.artist.replaceAll(' ','');
   const track=' '+song.title+' ',credit=' '+song.artist+' ';
@@ -810,14 +810,20 @@ function orderVideoCandidates(song,rows) {
     const rest=name.replace(track,' ').replace(credit,' ').trim();
     if((owned||credited)&&(!rest||rest==='remastered'))
       return {row,group:2,length,owned};
-    return {row,group:3};
+    return {row,group:3,owned};
   }
-  const ranked=rows.map(rank);
-  // Sin una opción preferida, ni el canal ni la longitud de una versión
-  // alternativa deben desplazar al primer resultado de la búsqueda.
-  if(!ranked.some(item=>item.group<3))return rows;
-  return ranked.sort((a,b)=>a.group-b.group||
-    (a.group<3?a.length-b.length||Number(b.owned)-Number(a.owned):0)).map(item=>item.row);
+  // Keep search and catalog order independent, then promote only the
+  // first matching artist channel. Alternate versions remain fallbacks.
+  function ordered(items){
+    const scored=items.map(rank);
+    if(!scored.some(item=>item.group<3))return scored;
+    return scored.sort((a,b)=>a.group-b.group||
+      (a.group<3?a.length-b.length||Number(b.owned)-Number(a.owned):0));
+  }
+  const ranked=ordered(rows.slice(0,searchCount)).concat(ordered(rows.slice(searchCount)));
+  const best=ranked.findIndex(item=>item.owned);
+  if(best>0)ranked.unshift(...ranked.splice(best,1));
+  return ranked.map(item=>item.row);
 }
 
 const catalogVideos=(()=>{

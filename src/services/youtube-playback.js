@@ -47,9 +47,8 @@ const youtubePlayback=(()=>{
    return {id,title:info?.title||fallback?.title||'',channel:info?.channel||fallback?.channel||''};
   }
   ids.delete(saved);
-  const rows=orderVideoCandidates(song,[...ids].map(describe));
   const fallback=catalogVideos(song).filter(id=>valid(id)&&id!==saved&&!ids.has(id));
-  rows.push(...orderVideoCandidates(song,fallback.map(describe)));
+  const rows=orderVideoCandidates(song,[...ids,...fallback].map(describe),ids.size);
   if(saved)rows.unshift(describe(saved));
   return rows;
  }
