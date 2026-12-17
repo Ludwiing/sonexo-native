@@ -4,6 +4,9 @@
 
 ## Pending changes
 
+- **Minor** Keep sparse song maps expanding and wait for in-flight catalog searches.
+- **Minor** Mix saved songs with unsaved affinity picks across personalized home refreshes.
+
 ## 1.1.2 · 2026-12-16
 
 - **Minor** Keep YouTube Picture-in-Picture open when autoplay is blocked and let the listener press Play inside the video.

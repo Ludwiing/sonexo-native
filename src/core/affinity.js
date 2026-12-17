@@ -260,7 +260,7 @@ function related(v,max=8){
  if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,Math.max(8,albums.length)));
  return neighborsCache.get(k).slice(0,max);
 }
-function rankNeighbors(v,max){
+function rankNeighbors(v,max,eligible=null){
  const choices=[],reserve=[];
  // Elegir antes de recortar por álbum, para que una coincidencia con menos
  // datos no esconda a otra canción del mismo disco que sí cumple la regla.
@@ -276,7 +276,7 @@ function rankNeighbors(v,max){
    for(const t of a.tracks){
     if(/^(intro|skit|outro)\b/i.test(t))continue;
     const u=branchItem(a,t);
-    if(!allowsSong(v,u))continue;
+    if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
     const candidate=evaluateMatch(v,u,'rank');
     if(candidate)tracks.push(candidate);
    }
@@ -313,7 +313,7 @@ function rankNeighbors(v,max){
   let count=0;
   for(const t of v.a.tracks){
    const u=item(v.a,t);
-   if(!allowsSong(v,u))continue;
+   if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
    const m=match(v,u);
    if(m.linked&&append({...m,reasons:['mismo álbum']})&&++count===3)break;
   }

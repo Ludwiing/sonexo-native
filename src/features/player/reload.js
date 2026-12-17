@@ -18,6 +18,11 @@ const playbackReload=(()=>{
    // YouTube puede pausar al ocultarse la página antes de recibir pagehide.
    const playing=streaming===youtubePlayback?youtubePlayback.reloadPlaying:isRunning();
    if(!playing||!currentSample?.t||loadingSample||authorizing())return;
+   // Una portada personal automática se vuelve a sortear al refrescar.
+   // Una elección explícita, una cola o Mi Órbita conservan la reproducción.
+   if(profile()&&path()==='/'&&!loopOn&&!myOrbit.active&&currentSample.id===cur.id&&
+      typeof trail!=='undefined'&&trail[at]?.suggested&&trail[at]?.personalHome&&
+      queue.length<=1&&!queuedNext)return;
    const root=galaxies.visibleRoot(currentSample);
    const data=galaxies.snapshot(root);
    const song=galaxies.encodeTrack(currentSample);

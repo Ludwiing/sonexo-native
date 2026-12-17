@@ -106,11 +106,23 @@ function personalHomeSong() {
   if(!library.length)return;
   const pick=rows=>rows[Math.floor(Math.random()*rows.length)];
   const seed=pick(library).v;
-  if(Math.random()<.5)return seed;
+  // Parejas en orden aleatorio por pestaña y perfil. Ningún dato se sincroniza.
+  const next=read('homeNext',null),pending=typeof next==='boolean';
+  const discover=pending?next:Math.random()>=.5;
+  save('homeNext',pending?null:!discover);
+  if(!discover)return seed;
   const known=new Set(library.map(row=>keyOf(row.v)));
-  const matches=related(seed,8).filter(({v,linked,score})=>
-    v?.t&&linked&&score>0&&!known.has(keyOf(v))&&(!affinityOtherArtist||otherArtist(seed,v)));
-  return matches.length?pick(matches).v:seed;
+  const remaining=library.map(row=>row.v).filter(v=>keyOf(v)!==keyOf(seed));
+  let source=seed;
+  for(let attempt=0;attempt<3;attempt++){
+    // Excluir guardadas antes del recorte por álbum y por número de vecinos.
+    const eligible=v=>!known.has(keyOf(v))&&(!affinityOtherArtist||otherArtist(source,v));
+    const matches=rankNeighbors(source,12,eligible).filter(row=>row.linked&&row.score>0);
+    if(matches.length)return pick(matches).v;
+    if(!remaining.length)break;
+    source=remaining.splice(Math.floor(Math.random()*remaining.length),1)[0];
+  }
+  return seed;
 }
 function showHomeSong() {
   const song=personalHomeSong();
@@ -118,6 +130,7 @@ function showHomeSong() {
   topSong=topChart=undefined;
   go(song,true,null,false,null,true);
   trail[at].suggested=true;
+  trail[at].personalHome=true;
   return true;
 }
 function openChartHome() {

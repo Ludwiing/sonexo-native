@@ -16,7 +16,7 @@ const script=[...engineFiles.map(read),read('shared/ui.js'),read('services/itune
    const level=0,tx=0,ty=0,views=[],savedGraphs=new Set();
    let currentSample=null,cur,trail=[],at=-1,renderId=0,sampleRequest=0;
    const ready=startChart(restoreHome);
-   return {get cur(){return cur},get topSong(){return topSong},get topChart(){return topChart},
+   return {related,get cur(){return cur},get topSong(){return topSong},get topChart(){return topChart},
     get first(){return related(topSong)[0]},chartBadge,chartSearchSongs,ready,explorer3d,visits,plays,openChartHome,
     query,overlay,badge,play(){currentSample=cur},stop(){sampleRequest++},move(){renderId++}};`].join('\n');
 
@@ -292,4 +292,21 @@ test('Discovery chooses a linked neighbor and falls back to the seed when filter
  const empty=openHome({profile});
  await empty.ready;
  assert.equal(empty.topChart.rank,1);
+});
+
+test('Home finds an unsaved match even when all eight direct neighbors are saved',async()=>{
+ const a=JSON.parse(read('data/catalog.json'))[0],id=a.url.split('/').pop();
+ let saved=[{a:id,t:a.tracks[1]}];
+ const state=new Map();
+ const profile={name:'listener',orbit:[],sync:()=>true,value:k=>k==='saved'?saved:state.get(k),set:(k,v)=>state.set(k,v)};
+ const first=openHome({profile,random:()=>0});
+ await first.ready;
+ const neighbors=first.related(first.cur,8);
+ assert.equal(neighbors.length,8);
+ saved.push(...neighbors.map(({v})=>({a:v.a.id,t:v.t,extra:v.a})));
+ const second=openHome({profile,random:()=>0});
+ await second.ready;
+ assert.ok(second.cur.t);
+ assert.ok(!saved.some(v=>v.t===second.cur.t));
+ assert.equal(second.topChart,undefined);
 });

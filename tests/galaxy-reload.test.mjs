@@ -13,7 +13,7 @@ function setup(storage=new Map(),type='reload',user=''){
  const $=id=>nodes[id]??={};
  const youtubePlayback={reloadPlaying:true},soundcloudPlayback={service:'soundcloud'};
  const env={
-  $,topSong:null,myOrbit:{active:false},window:{addEventListener:(name,fn)=>events[name]=fn},profileSession:{name:user,flush:async()=>true},
+  $,trail:[{}],at:0,topSong:null,myOrbit:{active:false},window:{addEventListener:(name,fn)=>events[name]=fn},profileSession:{name:user,flush:async()=>true},
   performance:{getEntriesByType:()=>[{type}]},location:{pathname:'/',hash:'',search:''},
   sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
   youtubePlayback,soundcloudPlayback,spotifyEmbed:{},providers:{youtube:youtubePlayback},
@@ -124,4 +124,14 @@ test('El bucle activo se conserva y datos de sesión dañados no impiden el arra
  assert.deepEqual([...next.loopVisited],[sea.id,light.id]);
  storage.set('sonexo.reload.v1','{');
  assert.equal(setup(storage).api.restore(),undefined);
+});
+
+test('Refreshing a personal suggestion draws again but preserves explicit selections and loops',()=>{
+ for(const mode of ['home','selected','loop']){
+  const storage=new Map(),first=setup(storage,'reload','listener');
+  first.trail[0]={suggested:mode!=='selected',personalHome:true};
+  first.api.mode(light,first.youtubePlayback,mode==='loop');
+  first.events.pagehide();
+  assert.equal(!!setup(storage,'reload','listener').api.restore(),mode!=='home');
+ }
 });

@@ -32,6 +32,13 @@ function indexRelatedReleases(){
    tracks:[t],storeIds:{[clean(t)]:track},url:'https://music.apple.com/us/album/'+id,
    tags:['rock latino',genre,'guitarras'],profileGenres:['rock latino',genre]});
  }
+ // Conservar la edición local completa aunque el perfil solo traiga una pista.
+ const editions=new Map([
+  ['1487438250',[["Theme",1487438626],["Aggressive Evolution",1487438633],["Broken Vision Rhythm",1487438637],["Two-Way Mirror",1487438771],["451 Days",1487438777],["New Faces in the Dark",1487438780],["Red Room",1487438783],["Screaming",1487438787],["Is It Really You?",1487438791],["Gored",1487438794],["Heavy Is the Head That Falls with the Weight of a Thousand Thoughts",1487439057],["A Sad Cartoon",1487439060],["A Sad Cartoon (Reprise)",1487439186],["I Let It in and It Took Everything...",1487439196]]],
+  ['1584622643',[["Sun Killer",1584622645],["Hurt You",1584622646],["Yellowjacket (feat. Sam Carter)",1584622647],["The Summit",1584622648],["Secret Garden",1584622649],["Silk In the Strings",1584622650],["Holy Roller",1584622651],["Eternal Blue",1584622652],["We Live In a Strange World",1584622653],["Halcyon",1584622654],["Circle With Me",1584622655],["Constance",1584622806]]],
+  ['1761570808',[["Absence Persistent",1761570809],["Shade Astray",1761570810],["Labyrinthine",1761570811],["Without a Whisper",1761570812],["False Meridian",1761570813],["Reverie",1761570814],["Immolation of Night",1761570815],["Purity Weeps",1761570816],["Void Surfacing",1761570817],["Emberglow",1761570818],["Elysium",1761570819]]],
+  ['1762964038',[["Snowblood",1762964039],["Gungrave",1762964040],["Divisionary",1762964041],["House of Glass",1762964042],["Shadow Autonomous",1762964043],["Electric Twilight",1762964044],["Scorpion Hymn",1762964045],["Lunar Halo",1762964046],["Vanish Canvas",1762964047],["Eidolon",1762964048],["Remnant",1762964049],["Memory Fiction",1762964050],["Sol Absentia",1762964051],["Psalm of Sedition",1762964052],["Nigh to Silence",1762964053],["Vanish Canvas (feat. Courtney LaPlante) [Alternate Version]",1762964054],["Stockholm Syndrome",1762964056],["Light My Way",1762964058],["Heresy",1762964270]]]
+ ]);
  const releases=[
   ["Thornhill","The Dark Pool","Where We Go When We Die",2019,"1761395746",1761396058,255330831,"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/72/e2/78/72e278af-8abf-05a7-d6e2-e8d3206c3276/194491178291.png/400x400bb.jpg","metal alternativo",["atmósfera etérea","distorsión","desarrollo progresivo"]],
   ["Loathe","I Let It in and It Took Everything","Two-Way Mirror",2020,"1487438250",1487438771,377883434,"https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/96/00/0d/96000d08-9403-fcfa-a865-178160a13313/cover.jpg/400x400bb.jpg","metal alternativo",["atmósfera etérea","distorsión","shoegaze"]],
@@ -43,6 +50,11 @@ function indexRelatedReleases(){
   const a=addAlbum({id,title,artist,year,storeArtist,cover,origin:'apple',complete:false,
    tracks:[t],storeIds:{[clean(t)]:track},url:'https://music.apple.com/us/album/'+id,
    tags:['metalcore',genre,'guitarras','rock alternativo'],profileGenres:['rock',genre,'metalcore']});
+  const edition=editions.get(id);
+  if(edition&&!a.complete){
+   a.tracks=unique([...edition.map(([name])=>name),...a.tracks]);
+   a.storeIds={...Object.fromEntries(edition.map(([name,key])=>[clean(name),key])),...a.storeIds};
+  }
   trackTags.set(idFor(a,t),profile);
  }
  const pool=byId.get('1761395746');

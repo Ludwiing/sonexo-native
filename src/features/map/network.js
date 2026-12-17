@@ -96,9 +96,9 @@ function initLayers(net){
  net.links=new Map();
  net.mounted=new Map();
 }
-function branchSlots(w,h,depth){
+function branchSlots(w,h,depth,budget=Infinity){
  const mobile=w<681,short=h<530;
- const count=limit(Math.round((w+h)/132)+(depth===1?-3:0),mobile?5:7,mobile?11:19);
+ const count=Math.min(budget,limit(Math.round((w+h)/132)+(depth===1?-3:0),mobile?5:7,mobile?11:19));
  const size=limit(Math.round(Math.min(w*(mobile?.115:.055),h*.078)),mobile?31:34,70);
  const rx=w/2-size*.68-(mobile?6:24),ry=h/2-size*.61-(short?30:mobile?46:45);
  const phase=depth*2.39996;
@@ -216,7 +216,20 @@ function extendChart(net){
  }
  const added=[],artists=new Map(),taken=new Set();
  const previous=net.bands.slice(-2).flat().map(i=>projectPoint(net,records[i],depth));
- const spots=branchSlots(w,h,depth);
+ // Distribuir catálogos pequeños entre las capas que no admiten repeticiones.
+ // En catálogos amplios basta contar hasta llenar el máximo de posiciones.
+ let budget=Infinity;
+ if(net.root.t&&!net.disc&&!net.artistTree){
+  const windowSize=retained+3;
+  let available=0;
+  for(const {v} of pool.songs){
+   if(allowsSong(net.root,v)&&++available>=19*windowSize)break;
+  }
+  const recent=net.bands.slice(Math.max(1,depth-windowSize+1));
+  const used=recent.reduce((total,band)=>total+band.length,0);
+  budget=Math.max(1,Math.floor((available+used)/windowSize));
+ }
+ const spots=branchSlots(w,h,depth,budget);
  // En la última posición ya se tomaron, a lo sumo, spots.length−1
  // títulos. Conservar siete alternativas más alcanza para cualquier origen.
  const capacity=spots.length-1+branchChoices;
