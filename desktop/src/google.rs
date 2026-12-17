@@ -549,36 +549,17 @@ impl Sonexo {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         ui.add_space(6.);
-        let local = self.db.p.google_account.is_some();
-        let configured = Desktop::configured().is_some_and(|d| d.ready().is_ok());
-        if local || configured || self.google.job.is_some() || self.google.error.is_some() {
-            self.google_panel(ui, false);
-            if self.google.job.is_some() {
-                return;
-            }
-        } else {
-            ui.label(egui::RichText::new(tr("Iniciar sesión", "Sign in")).font(ui::bold(20.)));
-            ui.add_space(4.);
-            ui.label(tr(
-                "En sonexo.app, abre el menú de tres puntos y elige «Mi perfil» para entrar con Google o crear una cuenta.",
-                "On sonexo.app, select “My profile” from the three-dot menu to continue with Google or create an account.",
-            ));
-            muted(ui, tr("La sesión se queda en el navegador. Tu biblioteca local se guarda por separado.",
-                        "Your session stays in the browser. This device has its own library."));
+        self.private_profile(ui);
+        if self.panel != Some(crate::Panel::WebProfile) {
+            return;
+        }
+        if let Some(account) = &self.db.p.google_account {
             ui.add_space(6.);
-            ui.add_enabled_ui(!self.db.p.offline, |ui| {
-                if action(
-                    ui,
-                    ic::ARROW_SQUARE_OUT,
-                    tr("Abrir sonexo.app", "Open sonexo.app"),
-                    true,
-                ) {
-                    self.open_account_page();
-                }
-            });
-            if self.db.p.offline {
-                muted(ui, tr("Estás sin conexión.", "You're offline."));
-            }
+            ui.label(format!(
+                "{} · {}",
+                tr("Google en este equipo", "Google on this device"),
+                account.email
+            ));
         }
         ui.add_space(7.);
         ui.separator();
@@ -592,18 +573,9 @@ impl Sonexo {
             self.library_tab = 0;
             self.open(crate::Panel::Shelf);
         }
-        if !local && !configured {
-            muted(
-                ui,
-                tr(
-                    "Para vincular Google en este equipo, abre «Cuenta de Google» en Ajustes.",
-                    "To link Google on this device, open “Google account” in Settings.",
-                ),
-            );
-        }
     }
 
-    pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui, setup: bool) {
+    pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let allowed = !self.db.p.offline && !self.protect;
@@ -679,7 +651,7 @@ impl Sonexo {
             {
                 self.google.start(config, en);
             }
-            if setup {
+            {
                 ui.add_space(6.);
                 ui.label(tr("Elige el archivo JSON de tu cliente OAuth de escritorio. Google se abrirá en el navegador para que elijas tu cuenta.",
                             "Choose your desktop OAuth client JSON. Google will open in the browser so you can select your account."));

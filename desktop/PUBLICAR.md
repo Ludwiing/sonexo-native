@@ -45,13 +45,20 @@ Anota la huella SHA-256 de la terminal. Guarda una copia cifrada de la carpeta y
 
 **Nunca publiques la clave privada ni la envíes por chat.** Restringe quién puede modificar los flujos y crear etiquetas. Puedes compartir el archivo público `Sonexo-channel.json`.
 
-### Configurar y probar el acceso de Google
+### Probar la sincronización con sonexo.app
+
+Publicar la actualización no habilita el servicio en la web. El equipo de sonexo.app debe desplegar la [integración de escritorio en Rust](desktop-link/README.md). La sincronización usa la sesión del navegador y no requiere configurar un cliente de Google ni descargar un JSON.
+
+1. Abre **⋯ → Mi perfil** con conexión y un perfil que permita guardar cambios. Si el servicio no confirma compatibilidad, comprueba que puedes usar **Abrir sonexo.app** y la importación manual desde **⋯ → Ajustes → Órbita de sonexo.app → Traer mi órbita**.
+2. Cuando el servicio confirme compatibilidad, pulsa **Continuar con Google** en **Mi perfil**. Autoriza la lectura en **www.sonexo.app**. Al volver, comprueba que se importa la música y se abre **Mi órbita**.
+3. Mientras el permiso siga vigente, la app consulta los cambios cada 60 segundos durante un máximo de 15 minutos. Verifica que añade canciones, Me gusta, guardados, álbumes y listas y conserva los mayores recuentos de escuchas y búsquedas. La sincronización no borra contenido local ni envía cambios a la web.
+4. Prueba **Desconectar** desde **Mi perfil** y desde **Ajustes → Órbita de sonexo.app**. Comprueba también que la app deja de consultar si cambia la cuenta, se cierra la sesión, expira el permiso o se activa **Sin conexión**. Usa otro perfil local para probar otra cuenta. Cada perfil queda asociado a la primera cuenta sincronizada.
+
+### Configurar la identidad local de Google en Ajustes (opcional)
 
 La variable de repositorio `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` es opcional. Los flujos pueden incorporar el ID público al compilar. Ese ID por sí solo no habilita el acceso local. **No incluyas el secreto de cliente ni el JSON en GitHub, en el ejecutable o en los paquetes.**
 
-En una instalación sin cuenta vinculada y con solo el ID público, comprueba que **⋯ → Mi perfil** ofrece **Abrir sonexo.app** y **Mis guardados en este dispositivo**. La sesión de la web se queda en el navegador.
-
-Para probar la vinculación local, abre **⋯ → Ajustes → Cuenta de Google → Usar cliente de escritorio local** y selecciona el JSON de un cliente OAuth de tipo **Aplicación de escritorio**. Debe contener `installed.client_id` y su correspondiente `installed.client_secret`. Al elegir el archivo válido se abre directamente el navegador del sistema. Autoriza la cuenta y comprueba que **Mi perfil** muestra el correo verificado. Como alternativa, define `SONEXO_YOUTUBE_CLIENT_ID` y `SONEXO_YOUTUBE_CLIENT_SECRET` en el entorno local al ejecutar la app para habilitar **Continuar con Google**.
+Para probar la vinculación local, abre **⋯ → Ajustes → Cuenta de Google → Usar cliente de escritorio local** y selecciona el JSON de un cliente OAuth de tipo **Aplicación de escritorio**. Debe contener `installed.client_id` y su correspondiente `installed.client_secret`. Al elegir el archivo válido se abre directamente el navegador del sistema. Autoriza la cuenta y comprueba que **Ajustes → Cuenta de Google** muestra el correo verificado. Como alternativa, define `SONEXO_YOUTUBE_CLIENT_ID` y `SONEXO_YOUTUBE_CLIENT_SECRET` en el entorno local al ejecutar la app para habilitar **Continuar con Google** en ese mismo panel.
 
 Si perdiste el archivo y administras el proyecto, abre **No tengo el archivo JSON → Clientes de Google Cloud**. [Añade un secreto](https://support.google.com/cloud/answer/15549257?hl=es) al cliente de escritorio y descarga el JSON completo al crearlo. Si esa opción no está disponible, crea otro cliente de tipo **Aplicación de escritorio** en [Google Cloud](https://console.cloud.google.com/auth/clients). Descarga su JSON en ese momento y guárdalo en privado. Prueba la nueva configuración antes de retirar la anterior.
 
@@ -59,7 +66,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 ## 3. Publicar una versión firmada
 
-En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.8`.
+En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.9`.
 
 El flujo comprueba la versión, compila para Linux, Windows y macOS, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
@@ -69,9 +76,9 @@ En **Actions**, comprueba que termina **Sonexo Native release**. En **Releases**
 
 ## 4. Publicar los próximos cambios
 
-Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.8 a 0.4.9, usa `0.4.9` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
+Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.9 a 0.4.10, usa `0.4.10` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
 
-Repite el paso 3 con la etiqueta `v0.4.9`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
+Repite el paso 3 con la etiqueta `v0.4.10`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
 
 ## 5. Probar el botón Actualizar
 
@@ -79,8 +86,8 @@ Si tienes la 0.4.0 sin canal, cierra la app y sustituye el ejecutable por el de 
 
 El paquete inicial de la 0.4.1 consulta exclusivamente el repositorio público `Ludwiing/sonexo-native` al iniciar la configuración. Comprueba el nombre y el identificador de la cuenta del propietario por HTTPS, descarga `Sonexo-channel.json` y verifica la firma de `sonexo-update.json` antes de fijar la clave. Esa primera comprobación depende del control de la cuenta y del repositorio en GitHub. Las versiones generadas por el flujo llevan la clave incorporada. Para otro repositorio, distribuye desde el principio una compilación con el canal incorporado.
 
-En Linux o Windows, para probar la actualización a la 0.4.8 cuando esté firmada y publicada, abre la 0.4.7 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia.
+En Linux o Windows, para probar la actualización a la 0.4.9 cuando esté firmada y publicada, abre la 0.4.8 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia.
 
-Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. La actualización no sincroniza las órbitas de tu cuenta de Google.
+Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. Para sincronizar la órbita se requiere un servicio compatible y autorización desde **Mi perfil**.
 
 En macOS, comprueba que **⋯ → Actualizaciones → Buscar actualizaciones** detecte el ZIP Universal de una versión estable superior. **Descargar ZIP en el navegador** abre el archivo de GitHub. Descomprime el ZIP, cierra Sonexo y sustituye Sonexo.app completa en Aplicaciones. La firma ad hoc de esta prueba carece de notarización de Apple y Gatekeeper podría impedir la apertura.

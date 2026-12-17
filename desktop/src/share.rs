@@ -3,7 +3,8 @@
 use crate::{affinity, model::Track};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Read, path::Path, time::Duration};
+use std::{collections::HashSet, fs, io::Read, path::Path, time::Duration};
+use unicode_normalization::char::is_combining_mark;
 
 mod poster;
 pub use poster::{image_with, preview_with, set_english, video_with};
@@ -22,6 +23,7 @@ pub struct Map {
 type Result<T> = std::result::Result<T, String>;
 const INVALID: &str = "Invalid galaxy / Galaxia no válida";
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_MAP_TRACKS: usize = 1000;
 const ENDPOINT: &str = "https://www.sonexo.app/api/galaxy";
 const CRITERIA: [&str; 8] = [
     "style",
@@ -40,7 +42,7 @@ fn valid_label(s: &str, n: usize) -> bool {
 
 pub fn validate(map: &Map) -> Result<()> {
     if map.tracks.is_empty()
-        || map.tracks.len() > 1000
+        || map.tracks.len() > MAX_MAP_TRACKS
         || !valid_label(&map.name, 240)
         || map.scores.len() != map.tracks.len()
         || map.scores.iter().any(|s| !(0.0..=100.000_001).contains(s))
@@ -191,7 +193,9 @@ pub(crate) fn apple_art(art: &str) -> bool {
         && rest.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
         && art.len() <= 320
         && !art.contains("..")
-        && path.starts_with("image/thumb/")
+        && path
+            .strip_prefix("image/thumb/")
+            .is_some_and(|file| !file.is_empty())
         && path
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"./%_-".contains(&b))
@@ -239,17 +243,23 @@ impl PublicTrack {
         ))
     }
 
-    pub(crate) fn decode(self, catalog: &[Track]) -> Result<Track> {
-        let (id, title) = match &self {
+    fn validate_fields(&self, is_album: bool) -> Result<()> {
+        let (id, title) = match self {
             Self::Seed(id, t) | Self::Full(id, t, ..) => (id, t),
         };
-        if !valid_label(id, 120) || !valid_label(title, 200) || title.trim().is_empty() {
+        let valid_title = if is_album {
+            title.is_empty()
+        } else {
+            !title.trim().is_empty()
+        };
+        if !valid_label(id, 120) || !valid_label(title, 200) || !valid_title {
             return Err(INVALID.into());
         }
-        if let Self::Full(_, _, artist, album, year, art, apple, genres) = &self {
+        if let Self::Full(_, _, artist, album, year, art, apple, genres) = self {
             if artist.trim().is_empty()
                 || !valid_label(artist, 160)
                 || !valid_label(album, 180)
+                || (is_album && album.trim().is_empty())
                 || *year > 2200
                 || (!art.is_empty() && !apple_art(art))
                 || *apple > 9_007_199_254_740_991
@@ -259,6 +269,27 @@ impl PublicTrack {
                 return Err(INVALID.into());
             }
         }
+        Ok(())
+    }
+
+    fn matches_album(&self, t: &Track) -> bool {
+        match self {
+            Self::Seed(id, _) => !t.external && !id.is_empty() && t.album_id == *id,
+            Self::Full(id, _, artist, album, ..) => {
+                if numeric(id) && !t.album_id.is_empty() {
+                    t.album_id == *id
+                } else {
+                    t.album == *album && (t.artist == *artist || t.album_artist == *artist)
+                }
+            }
+        }
+    }
+
+    pub(crate) fn decode(self, catalog: &[Track]) -> Result<Track> {
+        self.validate_fields(false)?;
+        let (id, title) = match &self {
+            Self::Seed(id, t) | Self::Full(id, t, ..) => (id, t),
+        };
         if !id.is_empty() {
             if let Some(t) = catalog
                 .iter()
@@ -399,6 +430,116 @@ struct SharedOrbit {
     view: String,
     orbit: Vec<PublicTrack>,
     albums: Vec<PublicTrack>,
+    #[serde(default, deserialize_with = "present")]
+    alias: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    points: Option<Vec<CardPoint>>,
+}
+
+// Older invitations omit these fields. The web schema rejects explicit null.
+fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+fn valid_alias(name: &str) -> bool {
+    !name.is_empty()
+        && name.trim() == name
+        && name.encode_utf16().count() <= 32
+        && name.chars().enumerate().all(|(i, ch)| {
+            if is_combining_mark(ch) {
+                return i > 0;
+            }
+            // Rust's Alphabetic property includes enclosed letters, which
+            // Unicode classifies as symbols rather than letters or numbers.
+            let enclosed = matches!(ch, 'Ⓐ'..='ⓩ' | '🄰'..='🅉' | '🅐'..='🅩' | '🅰'..='🆉');
+            (ch.is_alphanumeric() && !enclosed)
+                || matches!(ch, '_' | '-')
+                || (i > 0 && matches!(ch, ' ' | '.' | '\'' | '’'))
+        })
+}
+
+// Public card geometry is validated but never used as a source of URLs.
+// The native scene lays out the planets itself for the current window.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CardPoint {
+    Cover(usize, u16, u16, u16),
+    Count(usize, u16, u16, u16, u8),
+    Ring(usize, u16, u16, u16, MoonRing),
+}
+
+#[derive(Deserialize)]
+struct MoonRing(i16, u8, u16, Vec<String>);
+
+impl MoonRing {
+    fn valid(&self, catalog: &[Track]) -> bool {
+        let Self(tilt, ratio, phase, ids) = self;
+        (-90..=90).contains(tilt)
+            && (50..=100).contains(ratio)
+            && *phase < 360
+            && (1..=8).contains(&ids.len())
+            && ids.iter().all(|id| {
+                id.is_empty()
+                    || (numeric(id)
+                        && !id.starts_with('0')
+                        && catalog.iter().any(|t| !t.external && t.album_id == *id))
+            })
+    }
+}
+
+impl SharedOrbit {
+    fn valid_card(&self, catalog: &[Track]) -> bool {
+        if self.alias.as_deref().is_some_and(|s| !valid_alias(s)) {
+            return false;
+        }
+        let Some(points) = &self.points else {
+            return true;
+        };
+        let count = self.orbit.len() + self.albums.len();
+        let mut seen = HashSet::new();
+        (1..=12).contains(&points.len())
+            && points.iter().all(|point| {
+                let (&i, &x, &y, &r) = match point {
+                    CardPoint::Cover(i, x, y, r) | CardPoint::Count(i, x, y, r, 0..=6) => {
+                        (i, x, y, r)
+                    }
+                    CardPoint::Ring(i, x, y, r, moons)
+                        if self.view == "songs" && moons.valid(catalog) =>
+                    {
+                        (i, x, y, r)
+                    }
+                    _ => return false,
+                };
+                i < count
+                    && seen.insert(i)
+                    && (6..=14).contains(&r)
+                    && (r..=240 - r).contains(&x)
+                    && (r..=152 - r).contains(&y)
+            })
+    }
+
+    fn album_tracks(&self, catalog: &[Track]) -> Result<Vec<Track>> {
+        // Visits currently render songs. Expand an album-only invitation
+        // using real recordings in catalog order, without creating bookmarks.
+        let mut tracks = Vec::new();
+        let mut seen = HashSet::new();
+        for album in &self.albums {
+            for (i, track) in catalog.iter().enumerate() {
+                if album.matches_album(track) && seen.insert(i) {
+                    if tracks.len() == MAX_MAP_TRACKS {
+                        return Err(INVALID.into());
+                    }
+                    tracks.push(track.clone());
+                }
+            }
+        }
+        if tracks.is_empty() {
+            return Err("No hay pistas de estos álbumes en el catálogo / No tracks for these albums in the catalog".into());
+        }
+        Ok(tracks)
+    }
 }
 
 #[derive(Deserialize)]
@@ -417,25 +558,35 @@ impl Shared {
         if !matches!(
             data.view.as_str(),
             "songs" | "albums" | "artists" | "genres"
-        ) || data.orbit.len() + data.albums.len() > 500
+        ) || !(1..=500).contains(&(data.orbit.len() + data.albums.len()))
+            || (data.orbit.is_empty() && data.view != "albums")
+            || !data.valid_card(catalog)
         {
             return Err(INVALID.into());
         }
-        // A song snapshot cannot represent album bookmarks. Never turn
-        // them into fictitious recordings or overwrite local preferences.
-        if data.orbit.is_empty() {
-            if data.view == "albums" && !data.albums.is_empty() {
-                return Err("Solo contiene álbumes / This orbit contains only albums".into());
+        for album in &data.albums {
+            album.validate_fields(true)?;
+            if matches!(album, PublicTrack::Seed(..))
+                && !catalog.iter().any(|t| album.matches_album(t))
+            {
+                return Err(INVALID.into());
             }
-            return Err(INVALID.into());
         }
-        let tracks = data
-            .orbit
-            .into_iter()
-            .map(|t| t.decode(catalog))
-            .collect::<Result<Vec<_>>>()?;
+        let mut name = data.alias.as_deref().map_or_else(
+            || "Órbita compartida".to_owned(),
+            |alias| format!("Órbita de {alias}"),
+        );
+        let tracks = if data.orbit.is_empty() {
+            name.push_str(" · Pistas del catálogo");
+            data.album_tracks(catalog)?
+        } else {
+            data.orbit
+                .into_iter()
+                .map(|t| t.decode(catalog))
+                .collect::<Result<Vec<_>>>()?
+        };
         portable(Map {
-            name: "Órbita compartida".into(),
+            name,
             orbit: true,
             scores: vec![0.; tracks.len()],
             tracks,
@@ -562,6 +713,7 @@ mod tests {
             .decode(&[known])
             .unwrap();
         assert!(map.orbit);
+        assert_eq!(map.name, "Órbita compartida");
         assert_eq!(map.tracks.len(), 2);
         assert_eq!(map.tracks[0].youtube, "Abc-def_456");
         assert_eq!(map.tracks[1].apple, "5678");
@@ -570,6 +722,125 @@ mod tests {
             .starts_with("https://is1-ssl.mzstatic.com/"));
         assert!(map.tracks.iter().all(|t| t.preview.is_empty()));
         assert_eq!(map.weights, [0; 8]);
+    }
+
+    #[test]
+    fn shared_orbit_accepts_current_cards_without_adding_albums_or_moons_as_songs() {
+        let catalog = crate::catalog::load();
+        let page = r#"<script type="application/json" id="sharedGalaxy" data-code="g-12abcDEF567">{
+            "view":"songs","alias":"Luna O’Neill",
+            "orbit":[["1499385848","Blinding Lights"],["1440838039","Let It Happen"]],
+            "albums":[["19468976",""]],
+            "points":[[0,55,60,10,[-90,72,359,["1499385848","19468976",""]]],
+                      [1,201,74,12,6],[2,42,96,11]]
+        }</script>"#;
+        let map = embedded(page.as_bytes(), "g-12abcDEF567")
+            .unwrap()
+            .unwrap()
+            .decode(&catalog)
+            .unwrap();
+        assert_eq!(map.name, "Órbita de Luna O’Neill");
+        assert_eq!(map.tracks.len(), 2);
+        assert_eq!(map.tracks[0].title, "Blinding Lights");
+        assert_eq!(map.tracks[1].title, "Let It Happen");
+        assert!(map.orbit && map.tracks.iter().all(|t| t.preview.is_empty()));
+        assert_eq!(map.weights, [0; 8]);
+        assert!(valid_alias("María-Jose\u{301} 22"));
+        assert!(valid_alias(&"𐐀".repeat(16)));
+        assert!(!valid_alias(&"𐐀".repeat(17)));
+    }
+
+    #[test]
+    fn album_only_visit_uses_available_recordings_once_in_album_order() {
+        let catalog = crate::catalog::load();
+        let data = serde_json::json!({
+            "view": "albums", "orbit": [], "points": [[1,42,96,11]],
+            "albums": [["19468976",""], ["1440838039","","Tame Impala","Currents",2015,"",0,[]],["19468976",""]]
+        });
+        let map = serde_json::from_value::<Shared>(data)
+            .unwrap()
+            .decode(&catalog)
+            .unwrap();
+        let expected = ["19468976", "1440838039"]
+            .into_iter()
+            .flat_map(|id| catalog.iter().filter(move |t| t.album_id == id))
+            .map(|t| &t.id)
+            .collect::<Vec<_>>();
+        assert!(map.orbit && !expected.is_empty());
+        assert_eq!(
+            map.tracks.iter().map(|t| &t.id).collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(map.scores.len(), map.tracks.len());
+        let unknown = serde_json::json!({
+            "view":"albums","orbit":[],"albums":[["777","","Artist","Missing",2024,"",0,[]]]
+        });
+        assert!(serde_json::from_value::<Shared>(unknown)
+            .unwrap()
+            .decode(&catalog)
+            .is_err());
+    }
+
+    #[test]
+    fn public_cards_reject_private_fields_malformed_geometry_and_untrusted_artwork() {
+        use serde_json::json;
+        let catalog = crate::catalog::load();
+        let base = json!({"view":"songs","orbit":[["1499385848","Blinding Lights"]],"albums":[["19468976",""]]});
+        let accepted = |extra: serde_json::Value| {
+            let mut value = base.clone();
+            value
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            serde_json::from_value::<Shared>(value).is_ok_and(|s| s.decode(&catalog).is_ok())
+        };
+        assert!(accepted(json!({"alias":"Guest"})));
+        assert!(accepted(json!({"points":[[0,6,6,6,0],[1,226,138,14]]})));
+        for alias in [
+            "",
+            " Luna",
+            "Luna ",
+            ".Luna",
+            "\u{301}A",
+            "Luna\u{202e}",
+            "<img>",
+            "test@example.com",
+            "https://example.org",
+        ] {
+            assert!(!accepted(json!({"alias":alias})), "{alias:?}");
+        }
+        for bad in [
+            json!({"alias":null}),
+            json!({"points":null}),
+            json!({"plays":21}),
+            json!({"points":[]}),
+            json!({"albums":[["unknown",""]]}),
+            json!({"albums":[["19468976","Song"]]}),
+            json!({"albums":[["19468976","","Artist","Album",2024,"https://example.org",0,[]]]}),
+            json!({"points":[[0,6,6,6],[0,77,84,10]]}),
+            json!({"points":[[2,55,60,10]]}),
+            json!({"points":[[1,52,40,10.5]]}),
+            json!({"points":[[0,32,40,5]]}),
+            json!({"points":[[0,231,120,10]]}),
+            json!({"points":[[0,120,143,10]]}),
+            json!({"points":[[0,50,55,9,7]]}),
+            json!({"points":[[0,50,55,9,1,2]]}),
+            json!({"view":"albums","points":[[0,55,60,10,[0,72,90,[""]]]]}),
+        ] {
+            assert!(!accepted(bad.clone()), "{bad}");
+        }
+        for ring in [
+            json!([91, 72, 0, [""]]),
+            json!([0, 49, 0, [""]]),
+            json!([0, 72, 360, [""]]),
+            json!([0, 72, 0, []]),
+            json!([0, 72, 0, vec![""; 9]]),
+            json!([0, 72, 0, ["123456789"]]),
+            json!([0, 72, 0, ["https://example.org/art"]]),
+            json!([0, 72, 0, ["019468976"]]),
+        ] {
+            assert!(!accepted(json!({"points":[[0,55,60,10,ring]]})), "{ring}");
+        }
     }
 
     #[test]

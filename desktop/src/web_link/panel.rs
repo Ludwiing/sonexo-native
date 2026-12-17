@@ -1,5 +1,6 @@
-//! Relate a single consent to a single open profile. The UI owns any result
-//! and must review it before modifying the library. No tokens go to disk.
+//! Manual imports have a preview. Automatic reads require the user's explicit
+//! choice and browser consent for this profile. No grants go to disk.
+mod automatic;
 use super::*;
 use crate::{
     browser,
@@ -39,6 +40,9 @@ pub(crate) struct Link {
     session: Option<(Arc<Grant>, String)>,
     preview: Option<sync_model::Preview>,
     error: Option<Error>,
+    discovery: automatic::Discovery,
+    joining: bool,
+    live: Option<automatic::Live>,
 }
 
 fn download(
@@ -46,18 +50,22 @@ fn download(
     existing: Option<Arc<Grant>>,
     stop: &AtomicBool,
     tx: &mpsc::Sender<Event>,
+    discovered: bool,
 ) -> Result<Event, Error> {
     let fresh = existing.is_none();
     let grant = match existing {
         Some(g) => g,
-        None => Arc::new(connect(
-            http,
-            |url| {
+        None => {
+            let browser = |url: &str| {
                 let _ = tx.send(Event::Browser);
                 browser::open_account(url)
-            },
-            stop,
-        )?),
+            };
+            Arc::new(if discovered {
+                authorize(http, browser, stop)?
+            } else {
+                connect(http, browser, stop)?
+            })
+        }
     };
     let _ = tx.send(Event::Reading);
     let result = guard(stop)
@@ -73,6 +81,9 @@ fn download(
 }
 
 fn discard(grant: Arc<Grant>) {
+    if cfg!(test) {
+        return;
+    }
     thread::spawn(move || {
         if let Ok(http) = Official::new() {
             let _ = revoke(&http, &grant);
@@ -82,6 +93,7 @@ fn discard(grant: Arc<Grant>) {
 
 impl Link {
     pub(crate) fn cancel(&mut self) {
+        self.joining = false;
         self.job = None;
         self.preview = None;
         self.error = None;
@@ -92,6 +104,7 @@ impl Link {
             .as_ref()
             .is_some_and(|(g, _)| g.expiry <= Instant::now())
         {
+            self.live = None;
             self.session = None;
             self.cancel();
             self.error = Some(Error::Rejected);
@@ -101,8 +114,13 @@ impl Link {
         if self.job.is_some() {
             return;
         }
+        if !disconnect && (self.live.is_some() || self.discovery.throttled()) {
+            return;
+        }
         self.cancel();
+        let discovered = self.discovery.available();
         let current = if disconnect {
+            self.live = None;
             self.session.take().map(|(g, _)| g)
         } else {
             self.session.as_ref().map(|(g, _)| g.clone())
@@ -129,9 +147,16 @@ impl Link {
                     })
                     .map_err(|_| Error::Revocation)
             } else {
-                Official::new().and_then(|http| download(&http, current, &stop, &tx))
+                Official::new().and_then(|http| download(&http, current, &stop, &tx, discovered))
             };
-            let _ = tx.send(result.unwrap_or_else(Event::Failed));
+            if let Err(mpsc::SendError(Event::Music(grant, _))) =
+                tx.send(result.unwrap_or_else(Event::Failed))
+            {
+                // An abandoned new consent should not live until its timeout.
+                if Arc::strong_count(&grant) == 1 {
+                    discard(grant);
+                }
+            }
         });
     }
     fn accept(
@@ -179,6 +204,9 @@ impl Link {
             }
             Ok(Event::Disconnected) => {}
             Ok(Event::Failed(e)) => {
+                if matches!(e, Error::Limited(_) | Error::Unsupported) {
+                    self.discovery.cache(Err(e));
+                }
                 if e == Error::Rejected {
                     self.session = None;
                 }
@@ -194,7 +222,7 @@ impl Error {
     fn label(self, en: bool) -> &'static str {
         let (es,eng)=match self {
             Self::Unsupported=>("Sonexo.app aún no ha habilitado la vinculación de escritorio compatible. Puedes importar tu órbita manualmente.","Sonexo.app has not enabled compatible desktop linking yet. You can import your orbit manually."),
-            Self::Limited=>("Sonexo.app limitó las solicitudes temporalmente. Vuelve a intentarlo más tarde.","Sonexo.app is temporarily limiting requests. Try again later."),
+            Self::Limited(_)=>("Sonexo.app limitó las solicitudes temporalmente. Vuelve a intentarlo más tarde.","Sonexo.app is temporarily limiting requests. Try again later."),
             Self::Network=>("No se pudo contactar con sonexo.app. Comprueba tu conexión o prueba más tarde.","Could not reach sonexo.app. Check your connection or try later."),
             Self::Invalid=>("Respuesta de Sonexo no compatible. Tu biblioteca sigue intacta.","Unsupported Sonexo response. Your library is unchanged."),
             Self::Rejected=>("El permiso caducó o fue rechazado. Vuelve a vincular tu cuenta.","Access expired or was refused. Link your account again."),
@@ -254,6 +282,10 @@ impl Sonexo {
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let allowed = !self.db.p.offline && !self.protect;
         if allowed {
+            if self.web_link.live.is_some() {
+                self.live_status(ui);
+                return;
+            }
             self.web_link.poll(&self.db);
         } else {
             self.web_link.cancel();
@@ -332,7 +364,11 @@ impl Sonexo {
             });
         } else {
             ui.add_space(5.);
-            ui.add_enabled_ui(allowed, |ui| {
+            let waiting = self.web_link.discovery.throttled();
+            if waiting && self.web_link.error.is_none() {
+                muted(ui, Error::Limited(60).label(en));
+            }
+            ui.add_enabled_ui(allowed && !waiting, |ui| {
                 let label = if linked {
                     tr("Sincronizar", "Sync again")
                 } else {
@@ -414,13 +450,13 @@ impl Sonexo {
 mod tests {
     use super::*;
 
-    fn grant() -> Arc<Grant> {
+    pub(super) fn grant() -> Arc<Grant> {
         Arc::new(Grant {
             token: "private-grant".into(),
             expiry: Instant::now() + Duration::from_secs(300),
         })
     }
-    fn music(account: &str) -> Snapshot {
+    pub(super) fn music(account: &str) -> Snapshot {
         Snapshot{account:account.into(),music:br#"{"version":1,"orbit":[{"track":["1122775993","The Scientist"],"liked":true,"plays":24,"searches":3}],"saved":[],"albums":[],"playlists":[]}"#.to_vec()}
     }
     #[test]

@@ -29,6 +29,7 @@ struct Transfer {
 #[derive(Default)]
 pub(super) struct Flight {
     map: Option<usize>,
+    returning: bool,
     requested: Option<usize>,
     anchor: Option<usize>,
     home: Home,
@@ -56,6 +57,42 @@ impl Galaxy {
             };
         }
     }
+    pub(crate) fn in_flight(&self) -> bool {
+        self.visitor.entering() && !self.reduced
+    }
+
+    pub(crate) fn fly_home(&mut self) {
+        if !self.orbit_paused && !self.reduced {
+            self.visitor = Flight {
+                returning: true,
+                home: std::mem::take(&mut self.visitor.home),
+                ..Default::default()
+            };
+        }
+    }
+
+    pub(crate) fn stop_return(&mut self) {
+        if self.visitor.returning {
+            self.visitor = Flight {
+                home: std::mem::take(&mut self.visitor.home),
+                ..Default::default()
+            };
+        }
+    }
+
+    pub(crate) fn skip_flight(&mut self) {
+        self.stop_return();
+        if self.visitor.entering() {
+            // Land without a streak across the screen. Keep a planet that
+            // was selected just before the user chose to skip the flight.
+            self.visitor.seconds = ARRIVAL;
+            self.visitor.angle = -0.54;
+            self.visitor.pose = None;
+            self.visitor.trail.clear();
+            self.visitor.transfer = None;
+        }
+    }
+
     pub fn visit_track(&mut self, id: Option<usize>) {
         if self.visitor.map.is_some() {
             self.visitor.requested = id;
@@ -108,7 +145,8 @@ fn index(nodes: &[Node], id: Option<usize>) -> usize {
 
 impl Flight {
     pub fn can_follow(&self, id: usize) -> bool {
-        self.map.is_none() || (self.seconds >= ARRIVAL && self.requested == Some(id))
+        !self.returning
+            && (self.map.is_none() || (self.seconds >= ARRIVAL && self.requested == Some(id)))
     }
 
     pub fn dock_height(&mut self, height: f32, dt: f32, reduced: bool) -> f32 {
@@ -125,7 +163,7 @@ impl Flight {
     }
 
     pub fn entering(&self) -> bool {
-        self.map.is_some() && self.seconds < ARRIVAL
+        (self.map.is_some() || self.returning) && self.seconds < ARRIVAL
     }
 
     pub fn remember(&mut self, cam: Camera, nodes: &[Node], bodies: &[Body], orbit: bool) {
@@ -200,7 +238,14 @@ impl Flight {
         dt: f32,
         reduced: bool,
     ) -> bool {
-        if self.map.is_none() || bodies.is_empty() {
+        if self.returning && (self.seconds + dt >= ARRIVAL || reduced) {
+            *self = Self {
+                home: std::mem::take(&mut self.home),
+                ..Self::default()
+            };
+            return true;
+        }
+        if (self.map.is_none() && !self.returning) || bodies.is_empty() {
             return false;
         }
         let dt = if reduced { 0. } else { dt };
@@ -370,6 +415,11 @@ impl Flight {
         if behind != craft.behind {
             return;
         }
+        let mut ink = p.clone();
+        if self.returning {
+            ink.multiply_opacity(1. - ease((self.seconds - ARRIVAL + 0.55) / 0.55));
+        }
+        let p = &ink;
         let mut last = craft.at;
         for (j, &point) in self.trail.iter().enumerate() {
             let a = (1. - j as f32 / 20.).powi(2);
@@ -418,6 +468,35 @@ mod tests {
         scene.visitor.step(cam, &nodes, &bodies, 0., false);
         assert!(!scene.visitor.hide_planets());
         assert!(!scene.visitor.entering());
+    }
+
+    #[test]
+    fn skipped_launch_keeps_selection_and_return_clears_the_rocket() {
+        let (cam, nodes, bodies) = data();
+        let mut g = Galaxy::default();
+        g.visit(Some(7));
+        g.visit_track(Some(3));
+        for _ in 0..35 {
+            g.visitor.step(cam, &nodes, &bodies, 0.02, false);
+        }
+        assert!(g.in_flight());
+        g.skip_flight();
+        assert!(!g.in_flight() && g.visitor.pose.is_none() && g.visitor.trail.is_empty());
+        g.visitor.step(cam, &nodes, &bodies, 0.02, false);
+        assert_eq!(g.visitor.anchor, Some(3));
+        g.visit(None);
+        g.fly_home();
+        assert!(g.in_flight());
+        for _ in 0..260 {
+            g.visit(None);
+            g.visitor.step(cam, &nodes, &bodies, 0.02, false);
+        }
+        assert!(!g.in_flight() && g.visitor.pose.is_none());
+        assert_eq!(g.visitor_target(), None);
+        g.fly_home();
+        g.skip_flight();
+        assert!(!g.visitor.returning);
+        assert!(!g.visitor.step(cam, &nodes, &bodies, 0.02, false));
     }
 
     #[test]

@@ -45,9 +45,15 @@ pub trait Profiles {
     /// Load a fresh profile for the exact binding. Return None on logout,
     /// expiry, revoked access, account deletion or Google unlinking.
     fn profile(&self, session: &Session) -> Option<Value>;
+    /// Opt into the site's Google sign-in route. Return a noncredential,
+    /// unpredictable binding for this anonymous browser, stable across the
+    /// authorization GET and sign-in POST. The host owns pre-login sessions.
+    fn sign_in_binding(&self, _headers: &HeaderMap) -> Option<[u8; 32]> {
+        None
+    }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct Authorize {
     client_id: String,
@@ -57,6 +63,12 @@ struct Authorize {
     state: String,
     code_challenge_method: String,
     code_challenge: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignIn {
+    csrf: String,
 }
 
 #[derive(Deserialize)]
@@ -141,6 +153,7 @@ impl<T> Ticket<T> {
 /// never stored. All transitions require exclusive access through &mut self.
 #[derive(Default)]
 pub struct Broker {
+    sign_ins: HashMap<Key, Ticket<(Key, String)>>,
     forms: HashMap<Key, Ticket<(Pending, String)>>,
     codes: HashMap<Key, Ticket<Pending>>,
     tokens: HashMap<Key, Ticket<Access>>,
@@ -167,10 +180,46 @@ impl Broker {
     /// expose this handler through other origins or log private URLs or bodies.
     pub fn handle(&mut self, request: Incoming, profiles: &impl Profiles) -> Outgoing {
         let now = Instant::now();
+        self.sign_ins.retain(|_, t| t.expires > now);
         self.forms.retain(|_, t| t.expires > now);
         self.codes.retain(|_, t| t.expires > now);
         self.tokens.retain(|_, t| t.expires > now);
         web::finish(self.dispatch(request, profiles))
+    }
+
+    /// Call from the optional site's POST /api/desktop/sign-in handler,
+    /// instead of handle(). On success, keep this relative path server-side
+    /// in the site's login transaction. Return the browser there only after
+    /// the site authenticates it. This never grants access or starts OAuth.
+    pub fn take_sign_in(
+        &mut self,
+        request: &Request<Vec<u8>>,
+        profiles: &impl Profiles,
+    ) -> Option<String> {
+        web::validate(request).ok()?;
+        let headers = request.headers();
+        if request.method() != "POST"
+            || request.uri().path() != "/api/desktop/sign-in"
+            || web::one(headers, "origin") != Some(ORIGIN)
+            || profiles.session(headers).is_some()
+        {
+            return None;
+        }
+        let form: SignIn = web::form(request).ok()?;
+        if !opaque(&form.csrf) {
+            return None;
+        }
+        let id = fingerprint(&form.csrf);
+        let ticket = self.sign_ins.get(&id)?;
+        if ticket.data.0 != profiles.sign_in_binding(headers)? || ticket.expires <= Instant::now() {
+            return None;
+        }
+        let (_, path) = self.sign_ins.remove(&id)?.data;
+        Some(path)
+    }
+
+    fn at_capacity(&self) -> bool {
+        self.sign_ins.len() + self.forms.len() + self.codes.len() + self.tokens.len() >= LIMIT
     }
 
     fn dispatch(&mut self, request: Incoming, profiles: &impl Profiles) -> Outcome {
@@ -229,7 +278,19 @@ impl Broker {
             return Err(Failure::Invalid);
         }
         let Some(session) = profiles.session(headers) else {
-            return Ok(web::sign_in(false));
+            let Some(binding) = profiles.sign_in_binding(headers) else {
+                return Ok(web::sign_in(false));
+            };
+            if self.at_capacity() {
+                return Err(Failure::Unavailable);
+            }
+            // Rebuild only from validated fields. No caller-supplied return URL.
+            let query = serde_urlencoded::to_string(&args).map_err(|_| Failure::Invalid)?;
+            let path = format!("/api/desktop/authorize?{query}");
+            let csrf = nonce()?;
+            self.sign_ins
+                .insert(fingerprint(&csrf), Ticket::new((binding, path), 120));
+            return Ok(web::start_sign_in(&csrf));
         };
         if !session.google_linked {
             return Ok(web::sign_in(true));
@@ -237,7 +298,7 @@ impl Broker {
         if !opaque(&session.account)
             || session.binding.is_empty()
             || session.binding.len() > 256
-            || self.forms.len() + self.codes.len() + self.tokens.len() >= LIMIT
+            || self.at_capacity()
         {
             return Err(Failure::Unavailable);
         }

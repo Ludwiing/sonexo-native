@@ -43,7 +43,7 @@ impl Profiles for TestProfiles {
     }
 }
 
-struct Site(Mutex<Broker>);
+pub(super) struct Site(pub(super) Mutex<Broker>);
 impl Site {
     fn handle(&self, builder: http::request::Builder, body: Vec<u8>) -> http::Response<Vec<u8>> {
         let req = builder.header("host", HOST).body(body).unwrap();
@@ -88,7 +88,7 @@ impl Site {
         target
     }
 
-    fn link(&self, decision: &str) -> Result<Grant, Error> {
+    pub(super) fn link(&self, decision: &str) -> Result<Grant, Error> {
         std::thread::scope(|scope| {
             connect(
                 self,

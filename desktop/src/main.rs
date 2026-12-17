@@ -401,6 +401,10 @@ impl Sonexo {
         self.inspect = false;
         self.close();
         self.view = v;
+        // Navigating elsewhere while landing must not leave a stale return
+        // animation attached to the next map.
+        self.galaxy.stop_return();
+        self.second.stop_return();
         let visit = self.visiting_map();
         self.galaxy.visit(visit);
         self.second.visit(visit);

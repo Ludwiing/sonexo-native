@@ -1,5 +1,6 @@
 //! A music-only snapshot from Sonexo. Validation and matching have no side
-//! effects. Only the user's confirmation applies additions to the library.
+//! effects. After the first confirmed import, a linked session can merge
+//! additions without reapplying unchanged marks over later local edits.
 use crate::{
     library::{album_key, Activity, Library, List},
     model::Track,
@@ -52,6 +53,15 @@ pub(crate) struct Preview {
     lists: Vec<(String, Vec<usize>)>,
 }
 
+/// The previous remote state for one authorized session, never serialized.
+/// Match on resolved library IDs, not positions in a possibly reordered reply.
+#[derive(Default)]
+pub(crate) struct Baseline {
+    activity: HashMap<String, Activity>,
+    albums: HashSet<String>,
+    lists: HashMap<String, HashSet<String>>,
+}
+
 fn valid_text(text: &str, limit: usize) -> bool {
     text.encode_utf16().count() <= limit && !text.chars().any(char::is_control)
 }
@@ -76,16 +86,23 @@ fn complete(t: &mut Track, extra: Track) {
     }
 }
 
-fn insert(db: &mut Library, t: Track) -> usize {
-    if t.id.starts_with("orbit:") {
-        if let Some(&i) = db.ids.get(&t.id) {
+fn insert(db: &mut Library, t: Track) -> (usize, bool) {
+    if let Some(&i) = db.ids.get(&t.id) {
+        if t.id.starts_with("orbit:") {
             let mut local = db.t[i].clone();
             complete(&mut local, t);
-            db.replace(i, local);
-            return i;
+            let changed = local != db.t[i];
+            if changed {
+                db.replace(i, local);
+            }
+            return (i, changed);
         }
+        let previous = db.t[i].clone();
+        db.insert(t);
+        return (i, previous != db.t[i]);
     }
-    db.insert(t)
+    let count = db.t.len();
+    (db.insert(t), db.t.len() != count)
 }
 
 fn merge(local: &mut Activity, remote: Activity) {
@@ -290,16 +307,58 @@ pub(crate) fn parse(bytes: &[u8], db: &Library) -> Result<Preview, String> {
 
 impl Preview {
     pub(crate) fn apply(self, db: &mut Library) -> Vec<usize> {
-        let mut indices = Vec::with_capacity(self.total);
         let mut visible = Vec::new();
+        self.merge_into(db, &mut Baseline::default(), Some(&mut visible));
+        db.unique(visible)
+    }
+
+    /// Advance the baseline even if local data already includes every addition.
+    /// A remote deletion never removes a local song, album, mark or playlist.
+    pub(crate) fn apply_sync(self, db: &mut Library, baseline: &mut Baseline) -> bool {
+        self.merge_into(db, baseline, None)
+    }
+
+    fn merge_into(
+        self,
+        db: &mut Library,
+        baseline: &mut Baseline,
+        mut visible: Option<&mut Vec<usize>>,
+    ) -> bool {
+        let mut next = Baseline::default();
+        let mut changed = false;
+        let mut indices = Vec::with_capacity(self.total);
         for (t, a) in self.tracks {
-            let i = insert(db, t);
+            let (i, updated) = insert(db, t);
+            changed |= updated;
             indices.push(i);
             if a.member() {
-                visible.push(i);
+                if let Some(rows) = &mut visible {
+                    rows.push(i);
+                }
             }
-            if a.member() || a.plays > 0 || a.searches > 0 {
-                merge(db.stat_mut(i), a);
+            let id = &db.t[i].id;
+            let old = baseline.activity.get(id).cloned().unwrap_or_default();
+            let local = db.stat(i);
+            // Counters are absolute. A higher remote count never gets added
+            // twice, and a local reset survives unrelated remote changes.
+            let delta = Activity {
+                liked: a.liked && !old.liked && !local.liked,
+                saved: a.saved && !old.saved && !local.saved,
+                plays: if a.plays > old.plays.max(local.plays) {
+                    a.plays
+                } else {
+                    0
+                },
+                searches: if a.searches > old.searches.max(local.searches) {
+                    a.searches
+                } else {
+                    0
+                },
+            };
+            merge(next.activity.entry(id.clone()).or_default(), a);
+            if delta.liked || delta.saved || delta.plays > 0 || delta.searches > 0 {
+                merge(db.stat_mut(i), delta);
+                changed = true;
             }
         }
         let mut albums: HashSet<_> = db
@@ -308,33 +367,49 @@ impl Preview {
             .map(|i| album_key(&db.t[i]))
             .collect();
         for t in self.bookmarks {
-            let i = insert(db, t);
-            if albums.insert(album_key(&db.t[i])) {
+            let (i, updated) = insert(db, t);
+            changed |= updated;
+            let key = album_key(&db.t[i]);
+            if !baseline.albums.contains(&key) && albums.insert(key.clone()) {
                 db.p.albums.push(db.t[i].id.clone());
+                changed = true;
             }
+            next.albums.insert(key);
         }
         // Keep existing order, local additions and local lists of the same
         // title. An incoming snapshot is never permission to remove a song.
         for (name, rows) in self.lists {
+            let previous = baseline.lists.get(&name);
+            let current = next.lists.entry(name.clone()).or_default();
             let lists = &mut db.p.lists;
             let list = if let Some(list) = lists.iter_mut().find(|l| l.name == name) {
-                list
-            } else {
+                Some(list)
+            } else if previous.is_none() {
                 lists.push(List {
                     name,
                     ids: Vec::new(),
                 });
-                lists.last_mut().unwrap()
+                lists.last_mut()
+            } else {
+                // The user deleted or renamed the entire imported playlist.
+                None
+            };
+            let Some(list) = list else {
+                current.extend(rows.into_iter().map(|row| db.t[indices[row]].id.clone()));
+                continue;
             };
             let mut known: HashSet<_> = list.ids.iter().cloned().collect();
             for row in rows {
                 let id = &db.t[indices[row]].id;
-                if known.insert(id.clone()) {
+                current.insert(id.clone());
+                if !previous.is_some_and(|ids| ids.contains(id)) && known.insert(id.clone()) {
                     list.ids.push(id.clone());
+                    changed = true;
                 }
             }
         }
-        db.unique(visible)
+        *baseline = next;
+        changed
     }
 }
 
@@ -362,6 +437,106 @@ mod tests {
 
     fn preview(body: &Value, db: &Library) -> Preview {
         parse(&serde_json::to_vec(body).unwrap(), db).unwrap()
+    }
+
+    #[test]
+    fn sync_applies_only_new_remote_changes_and_keeps_local_resets() {
+        let mut db = Library::new(Default::default());
+        let mut baseline = Baseline::default();
+        let first = json!(["1440838039", "Let It Happen"]);
+        let second = json!(["1122775993", "The Scientist"]);
+        let i = db.search("Let It Happen Tame Impala")[0];
+        let j = db.search("The Scientist Coldplay")[0];
+        let mut body = snapshot();
+        body["orbit"] = json!([{"track":first, "plays":9, "searches":7, "liked":true}]);
+        body["saved"] = json!([first]);
+        body["albums"] = json!([first]);
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert!(db.stat(i).liked && db.stat(i).saved);
+        assert_eq!((db.stat(i).plays, db.stat(i).searches), (9, 7));
+        assert_eq!(db.p.albums.len(), 1);
+        assert!(!preview(&body, &db).apply_sync(&mut db, &mut baseline));
+
+        db.p.stats.clear();
+        db.p.albums.clear();
+        body["orbit"].as_array_mut().unwrap().insert(
+            0,
+            json!({"track":second, "plays":0, "searches":0, "liked":true}),
+        );
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert!(db.stat(j).liked);
+        assert!(!db.p.stats.contains_key(&db.t[i].id));
+        assert!(db.p.albums.is_empty());
+
+        body["orbit"][1]["plays"] = json!(21);
+        db.stat_mut(i).searches = 12;
+        body["orbit"][1]["searches"] = json!(8);
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert_eq!((db.stat(i).plays, db.stat(i).searches), (21, 12));
+        assert!(!db.stat(i).liked && !db.stat(i).saved);
+        assert!(!preview(&body, &db).apply_sync(&mut db, &mut baseline));
+
+        // A removal advances the baseline without affecting local data.
+        assert!(!preview(&snapshot(), &db).apply_sync(&mut db, &mut baseline));
+        assert!(db.stat(j).liked);
+        assert_eq!(db.stat(i).plays, 21);
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert!(db.stat(i).liked && db.stat(i).saved);
+        assert_eq!(db.p.albums.len(), 1);
+    }
+
+    #[test]
+    fn sync_respects_deleted_lists_and_local_track_order() {
+        let mut db = Library::new(Default::default());
+        let mut baseline = Baseline::default();
+        let first = json!(["1440838039", "Let It Happen"]);
+        let second = json!(["1122775993", "The Scientist"]);
+        let mut body = snapshot();
+        body["playlists"] = json!([
+            {"title":"Road", "tracks":[first, song()]},
+            {"title":"Home", "tracks":[second]}
+        ]);
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        let local_song = db.t[2].id.clone();
+        let retained = db.p.lists[0].ids[1].clone();
+        db.p.lists[0].ids = vec![local_song.clone(), retained.clone()];
+        db.p.lists.remove(1);
+        assert!(!preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        body["playlists"] = json!([
+            {"title":"Home", "tracks":[first, second]},
+            {"title":"Road", "tracks":[second, first, song(), second]}
+        ]);
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        let j = db.search("The Scientist Coldplay")[0];
+        assert_eq!(db.p.lists.len(), 1);
+        assert_eq!(
+            db.p.lists[0].ids,
+            vec![local_song, retained, db.t[j].id.clone()]
+        );
+        assert!(!preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert!(!preview(&snapshot(), &db).apply_sync(&mut db, &mut baseline));
+        assert_eq!(db.p.lists[0].ids.len(), 3);
+        assert!(db.p.stats.is_empty());
+    }
+
+    #[test]
+    fn sync_recognizes_metadata_only_updates_without_restoring_an_unlike() {
+        let mut db = Library::new(Default::default());
+        let mut baseline = Baseline::default();
+        let mut body = snapshot();
+        let sparse = json!(["", "Valle", "El Alba", "Aurora", 0, "", 0, []]);
+        body["orbit"] = json!([{"track":sparse,"plays":0,"searches":0,"liked":true}]);
+        let i = db.t.len();
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        db.stat_mut(i).liked = false;
+        db.t[i].year = 2022;
+        body["orbit"][0]["track"] = song();
+        assert!(preview(&body, &db).apply_sync(&mut db, &mut baseline));
+        assert!(!db.stat(i).liked);
+        assert_eq!(db.t.len(), i + 1);
+        assert_eq!(db.t[i].year, 2022);
+        assert_eq!(db.t[i].apple, "991123");
+        assert!(!preview(&body, &db).apply_sync(&mut db, &mut baseline));
     }
 
     #[test]

@@ -577,7 +577,7 @@ impl Sonexo {
         }
     }
     pub(super) fn tick(&mut self, ctx: &egui::Context) {
-        self.web_link.expire();
+        self.tick_web_music(ctx);
         if self.remote_after.is_some_and(|t| t <= Instant::now()) {
             self.online_search()
         }

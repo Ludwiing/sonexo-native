@@ -5,8 +5,10 @@ Shipping the desktop app or publishing this crate does not enable the service.
 This Rust library supplies the HTTP handlers and renders consent as plain HTML without JavaScript.
 The operator supplies HTTPS, routing and access to Sonexo's private session and profile store.
 
-Google sign-in stays on the website. The system browser uses its existing Sonexo session
-to approve a **read-only** music import. The desktop receives a temporary Sonexo grant.
+Google sign-in stays on the website. The system browser uses the Sonexo session to
+approve **read-only** music access. The desktop receives a temporary Sonexo grant.
+If the user enables automatic sync, the desktop checks for changes once per minute
+for up to 15 minutes. No local edits are sent to the website.
 It never needs a Google credential, a browser cookie or a shared client secret.
 
 ## Host adapter
@@ -32,6 +34,36 @@ Implement [`Profiles`](src/lib.rs) against the same private store as the web app
   on success. [The projection](src/projection.rs) selects music fields for transmission.
   Never send the raw profile, session records or provider data to the client.
 
+### Optional return from Google sign-in
+
+Without this integration, visitors who need to sign in see instructions to open
+Sonexo in another tab and reload. To return them directly to consent instead,
+connect the official site's existing sign-in flow as follows.
+
+1. Implement `Profiles::sign_in_binding(headers) -> Option<[u8; 32]>`. Return an
+   unpredictable noncredential identifier for the current anonymous browser.
+   Use the host's validated pre-login session. Never trust an ID supplied by the
+   desktop or an arbitrary browser header. The default returns `None`.
+2. With a binding, `GET /authorize` validates the desktop request and renders
+   a form that posts only a single-use CSRF handle. Route `POST /api/desktop/sign-in`
+   to the site's handler. Call `broker.take_sign_in(&request, profiles)` there
+   instead of `handle`. It checks the exact host, origin, route, form, browser
+   binding and 120-second expiry. Reject `None` with 403 and no redirect.
+3. On success, store the returned relative `/api/desktop/authorize?…` path only
+   on the server, bound to this browser and its one-time Google login transaction.
+   Discard it on failure, timeout or cancellation. Keep the site's own Google
+   callback, state and nonce checks. Do not send the desktop path to Google.
+   Serve a same-origin login page from this POST because form navigation is
+   restricted to the site. Use `Cache-Control: private, no-store`.
+4. After successful website sign-in, consume the saved path once and return
+   the browser there with a 303. Never use a user-supplied return URL. The broker
+   rechecks the authenticated session and shows a fresh consent form. Only
+   explicit approval creates a desktop authorization code. The desktop waits
+   180 seconds total for the browser, including login and approval.
+
+Both forms set `Referrer-Policy: strict-origin` so the POST can send an Origin
+without exposing the path or query. Other broker responses use `no-referrer`.
+
 ## Protocol v1
 
 Paths are relative to the base above. Only `GET /authorize` accepts a query.
@@ -42,7 +74,7 @@ and does not follow redirects. Only the browser follows the consent redirect.
 | Request | Input and response |
 | --- | --- |
 | `GET /config` | Return `{"version":1,"client_id":"sonexo-native","scope":"orbit.read","pkce":"S256"}` to enable linking. |
-| `GET /authorize` | Browser sends `client_id=sonexo-native`, `scope=orbit.read`, `response_type=code`, `redirect_uri`, `state`, `code_challenge_method=S256` and `code_challenge`. Return a consent form valid for 120 seconds. A 401 or 403 page guides users to sign in or link Google, then reload. |
+| `GET /authorize` | Browser sends `client_id=sonexo-native`, `scope=orbit.read`, `response_type=code`, `redirect_uri`, `state`, `code_challenge_method=S256` and `code_challenge`. Return a consent form valid for 120 seconds, the optional sign-in form, or sign-in and linking instructions (401 or 403). |
 | `POST /authorize` | Require `Origin: https://www.sonexo.app`, the session, single-use `csrf` and `decision=allow` or `deny`. Redirect with 303 to the exact callback with `state` and either `code` or `error=access_denied`. |
 | `POST /token` | Send `grant_type=authorization_code`, the same `client_id` and `redirect_uri`, the single-use `code` (60 seconds) and `code_verifier`. Return `{"access_token":"…","token_type":"Bearer","expires_in":900,"scope":"orbit.read"}`. No refresh token. |
 | `GET /orbit` | Send `Authorization: Bearer <access_token>`. Return the snapshot below. An invalid or expired token returns 401. |
@@ -87,7 +119,7 @@ cargo test --locked --manifest-path ../Cargo.toml --bin sonexo-native web_link::
 ```
 
 1. Share one `Broker` per process and serialize calls. The reference stores at most
-   4,096 pending forms, codes and grants combined. Restarting loses all three.
+   4,096 pending sign-ins, consent forms, codes and grants combined. Restarting clears them.
    Before scaling to multiple workers or serverless instances, implement shared
    storage with expiry, hashed lookup keys, atomic single-use transitions and
    replay revocation. Independent brokers cannot complete each other's flows.

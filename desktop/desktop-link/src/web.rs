@@ -73,12 +73,13 @@ pub(super) fn finish(result: Outcome) -> Outgoing {
         response
     });
     let h = out.headers_mut();
+    h.entry("referrer-policy")
+        .or_insert(http::HeaderValue::from_static("no-referrer"));
     for (name, value) in [
         ("cache-control", "private, no-store"),
         ("pragma", "no-cache"),
         ("x-frame-options", "DENY"),
         ("x-content-type-options", "nosniff"),
-        ("referrer-policy", "no-referrer"),
     ] {
         h.insert(name, http::HeaderValue::from_static(value));
     }
@@ -100,10 +101,32 @@ button{{border:0;background:#373844;border-radius:2rem;padding:.7rem 1.2rem;marg
 button[value=allow]{{background:#52e1d4;color:#0b0c19;font-weight:700}}
 </style><main><strong>Sonexo</strong> · Escritorio{content}</main></html>"#
     );
+    // Form posts need a non-null Origin. Only send the origin, never
+    // the authorization path or query. Other pages have no forms.
+    let policy = if code == StatusCode::OK {
+        "strict-origin"
+    } else {
+        "no-referrer"
+    };
     // Some browsers apply form-action to the subsequent 303 as well.
     Response::builder().status(code).header("content-type","text/html; charset=utf-8")
+        .header("referrer-policy", policy)
         .header("content-security-policy",format!("default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {target}"))
         .body(body.into_bytes()).unwrap()
+}
+
+pub(super) fn start_sign_in(csrf: &str) -> Outgoing {
+    html(
+        StatusCode::OK,
+        &format!(
+            r#"<h1>Entra en Sonexo</h1>
+<p>Inicia sesión en la web. Después podrás decidir si permites a Sonexo Native leer tu órbita privada.</p>
+<form method="post" action="/api/desktop/sign-in">
+<input type="hidden" name="csrf" value="{csrf}">
+<button type="submit">Continuar con Google</button></form>"#
+        ),
+        "",
+    )
 }
 
 pub(super) fn sign_in(unlinked: bool) -> Outgoing {
@@ -136,8 +159,9 @@ pub(super) fn consent(csrf: &str, account: &str, redirect: &str) -> Outgoing {
         &format!(
             r#"<h1>¿Vincular este equipo?</h1>
 <small>Cuenta de Sonexo vinculada con Google · {}</small>
-<p>Durante 15 minutos, Sonexo Native podrá leer tus canciones, Me gusta, álbumes guardados, listas y recuentos de escuchas y búsquedas.</p>
-<p>Solo permite la conexión si la iniciaste en la app de este equipo. Las canciones que importes seguirán guardadas aquí al vencer el permiso.</p>
+<p>Sonexo Native podrá importar tus canciones, Me gusta, álbumes guardados, listas y recuentos de escuchas y búsquedas.</p>
+<p>Si activas la sincronización automática, la app buscará cambios cada minuto durante un máximo de 15 minutos. El acceso es de solo lectura. Tu órbita en la web no cambia.</p>
+<p>Solo permite la conexión si la iniciaste en la app de este equipo. La música importada se conserva en el equipo al vencer el permiso.</p>
 <form method="post" action="/api/desktop/authorize">
 <input type="hidden" name="csrf" value="{csrf}">
 <button name="decision" value="allow">Permitir lectura</button>

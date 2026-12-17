@@ -1,8 +1,8 @@
-Sonexo Native 0.4.8
+Sonexo Native 0.4.9
 
-• El menú de tres puntos tiene una sola entrada para Mi perfil. Guardados aparece primero en Tu música. Actualizaciones está junto a Ajustes.
-• Mi perfil muestra tus guardados y distingue la sesión del navegador de la biblioteca de este equipo.
-• En Ajustes → Cuenta de Google puedes usar un cliente OAuth de escritorio completo. La app comprueba los datos antes de abrir el navegador. El ID incluido por sí solo no permite completar el acceso.
-• La importación está en Ajustes → Órbita de sonexo.app. Elige el reproductor en ⋯ → Reproducción.
-• El acceso a la órbita privada sigue pendiente de sonexo.app. La cuenta de Google local no activa YouTube Premium.
+• En ⋯ → Mi perfil verás Continuar con Google si sonexo.app confirma que admite la vinculación de escritorio. Instalar esta versión no activa el servicio en la web. Si ves Abrir sonexo.app, sigue disponible la importación manual en Ajustes → Órbita de sonexo.app → Traer mi órbita.
+• Cuando el servicio esté disponible, autoriza la lectura de tu música en el navegador. Al volver, Sonexo importa tus canciones y abre Mi órbita. No necesitas un archivo JSON.
+• La app busca novedades cada 60 segundos durante un máximo de 15 minutos. Añade canciones, Me gusta, guardados, álbumes y listas. Conserva los mayores recuentos de escuchas y búsquedas. No borra música local ni envía cambios a la web.
+• El perfil local queda asociado a la primera cuenta sincronizada. Puedes pulsar Desconectar en Mi perfil o en Ajustes → Órbita de sonexo.app. La sincronización también se detiene si cambias de cuenta, cierras sesión, caduca el permiso o activas Sin conexión.
+• Las visitas aceptan las nuevas invitaciones con alias y miniaturas. Pulsa Omitir durante el viaje o Regresar a Mi órbita para volver a tu música. Si el enlace solo trae álbumes, verás las canciones disponibles en el catálogo local.
 • En Mac, descarga el ZIP Universal y sustituye Sonexo.app completa. Versión de prueba sin notarización de Apple.

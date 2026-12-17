@@ -33,12 +33,27 @@ impl Profiles for Host {
             })
         })
     }
+    fn sign_in_binding(&self, headers: &HeaderMap) -> Option<[u8; 32]> {
+        web::one(headers, "x-test-guest").map(fingerprint)
+    }
 }
 
 fn run(b: &mut Broker, req: Incoming) -> Outgoing {
     let response = b.handle(req, &Host::default());
     assert_eq!(response.headers()["cache-control"], "private, no-store");
-    assert_eq!(response.headers()["referrer-policy"], "no-referrer");
+    let is_form = response.status() == 200
+        && response
+            .headers()
+            .get("content-type")
+            .is_some_and(|value| value == "text/html; charset=utf-8");
+    assert_eq!(
+        response.headers()["referrer-policy"],
+        if is_form {
+            "strict-origin"
+        } else {
+            "no-referrer"
+        }
+    );
     response
 }
 fn req(r: Builder, body: &str) -> Incoming {
@@ -65,7 +80,10 @@ fn consent(b: &mut Broker) -> String {
     );
     assert_eq!(r.status(), 200);
     assert_eq!(r.headers()["x-frame-options"], "DENY");
-    let html = std::str::from_utf8(r.body()).unwrap();
+    csrf_field(&r)
+}
+fn csrf_field(page: &Outgoing) -> String {
+    let html = std::str::from_utf8(page.body()).unwrap();
     let csrf = html
         .split_once("name=\"csrf\" value=\"")
         .unwrap()
@@ -75,6 +93,118 @@ fn consent(b: &mut Broker) -> String {
         .unwrap();
     assert!(opaque(csrf));
     csrf.into()
+}
+
+fn guest_login(b: &mut Broker) -> String {
+    let page = run(
+        b,
+        req(Request::get(auth_uri()).header("x-test-guest", "guest"), ""),
+    );
+    assert_eq!(page.status(), 200);
+    let html = std::str::from_utf8(page.body()).unwrap();
+    assert!(html.contains(r#"<form method="post" action="/api/desktop/sign-in">"#));
+    assert!(!html.contains(STATE) && !html.contains(CHALLENGE) && !html.contains(REDIRECT));
+    assert_eq!(html.matches("<input").count(), 1);
+    assert!(!page.headers().contains_key("location"));
+    csrf_field(&page)
+}
+
+fn sign_in_post(guest: &str, origin: &str, body: &str) -> Incoming {
+    form(
+        Request::post("/api/desktop/sign-in")
+            .header("origin", origin)
+            .header("x-test-guest", guest),
+        body,
+    )
+}
+
+#[test]
+fn google_return_restarts_validated_consent_without_granting_access() {
+    let mut b = Broker::new();
+    let csrf = guest_login(&mut b);
+    let login = sign_in_post("guest", ORIGIN, &format!("csrf={csrf}"));
+    let host = Host::default();
+    let path = b.take_sign_in(&login, &host).unwrap();
+    assert!(b.take_sign_in(&login, &host).is_none());
+    assert!(b.sign_ins.is_empty() && b.forms.is_empty() && b.codes.is_empty());
+    let args: Authorize =
+        serde_urlencoded::from_str(path.strip_prefix("/api/desktop/authorize?").unwrap()).unwrap();
+    assert_eq!(args.state, STATE);
+    assert_eq!(args.redirect_uri, REDIRECT);
+    assert_eq!(args.code_challenge, CHALLENGE);
+    assert!(path.contains("http%3A%2F%2F127.0.0.1%3A49152%2Fsonexo"));
+    let page = run(
+        &mut b,
+        req(Request::get(path).header("x-test-session", "user"), ""),
+    );
+    assert_eq!(page.status(), 200);
+    let html = std::str::from_utf8(page.body()).unwrap();
+    for text in ["cada minuto", "15 minutos", "solo lectura"] {
+        assert!(html.contains(text));
+    }
+    let consent_csrf = csrf_field(&page);
+    assert_ne!(consent_csrf, csrf);
+    assert!(b.codes.is_empty() && b.tokens.is_empty());
+    assert_eq!(
+        run(&mut b, decision(&csrf, "allow", ORIGIN, "user")).status(),
+        403
+    );
+    let r = run(&mut b, decision(&consent_csrf, "allow", ORIGIN, "user"));
+    assert_eq!(r.status(), 303);
+    assert!(r.headers()["location"]
+        .to_str()
+        .unwrap()
+        .starts_with(&format!("{REDIRECT}?state={STATE}&code=")));
+}
+
+#[test]
+fn google_prompt_rejects_cross_origin_rebinding_tampering_and_expiry() {
+    let mut b = Broker::new();
+    let host = Host::default();
+    for url in [
+        auth_uri() + "&return=https://example.org/",
+        auth_uri().replace(REDIRECT, "https://example.org/"),
+    ] {
+        assert_eq!(
+            run(
+                &mut b,
+                req(Request::get(url).header("x-test-guest", "guest"), "")
+            )
+            .status(),
+            400
+        );
+    }
+    assert!(b.sign_ins.is_empty());
+    let csrf = guest_login(&mut b);
+    let body = format!("csrf={csrf}");
+    for r in [
+        sign_in_post("guest", "null", &body),
+        sign_in_post("guest", "https://example.org", &body),
+        sign_in_post("other", ORIGIN, &body),
+        sign_in_post("guest", ORIGIN, &format!("{body}&return=//example.org")),
+        sign_in_post("guest", ORIGIN, &format!("{body}&{body}")),
+        form(
+            Request::post("/api/desktop/sign-in").header("origin", ORIGIN),
+            &body,
+        ),
+        form(
+            Request::post(AUTH)
+                .header("origin", ORIGIN)
+                .header("x-test-guest", "guest"),
+            &body,
+        ),
+    ] {
+        assert!(b.take_sign_in(&r, &host).is_none());
+    }
+    let mut r = sign_in_post("guest", ORIGIN, &body);
+    r.headers_mut()
+        .insert("x-test-session", "user".parse().unwrap());
+    assert!(b.take_sign_in(&r, &host).is_none());
+    b.sign_ins.get_mut(&fingerprint(&csrf)).unwrap().expires = Instant::now();
+    assert!(b
+        .take_sign_in(&sign_in_post("guest", ORIGIN, &body), &host)
+        .is_none());
+    assert!(b.forms.is_empty() && b.codes.is_empty() && b.tokens.is_empty());
 }
 fn decision(csrf: &str, choice: &str, origin: &str, user: &str) -> Incoming {
     form(

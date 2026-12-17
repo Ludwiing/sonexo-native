@@ -1,4 +1,4 @@
-SONEXO NATIVE 0.4.8
+SONEXO NATIVE 0.4.9
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
@@ -41,7 +41,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.8.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.9.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -150,17 +150,62 @@ En Linux, Sonexo también puede controlar la reproducción externa si un
 solo navegador compatible identifica el video exacto mediante MPRIS.
 Si faltan datos o cambias de video, usa los controles del navegador.
 
-MI PERFIL
-Abre ⋯ → Mi perfil. Pulsa Mis guardados en este dispositivo para ver tu
-biblioteca local. Si ya vinculaste Google en este equipo, verás tu correo
-verificado y tu nombre si está disponible.
+MI PERFIL Y MI ÓRBITA DE SONEXO.APP
+Abre ⋯ → Mi perfil con conexión y un perfil que permita guardar cambios.
+La app comprueba si sonexo.app admite la vinculación de escritorio. Para
+sincronizar tu órbita no necesitas un archivo JSON ni un cliente de Google.
 
-Si aún no has vinculado Google y solo tienes el ID público de la app,
-pulsa Abrir sonexo.app. En la web, abre ⋯ → Mi perfil para continuar con
-Google o crear una cuenta. La sesión se queda en el navegador. Para traer
-una copia de tus canciones, consulta la sección de importación manual.
+Si ves Abrir sonexo.app, puedes iniciar sesión en la web y usar la
+importación manual que se explica más abajo. La sesión del navegador
+por sí sola no da acceso a tu biblioteca. Instalar la actualización no
+activa el servicio. Para ello debe habilitarlo el equipo de sonexo.app.
 
-VINCULAR GOOGLE EN ESTE EQUIPO
+Si la comprobación confirma que el servicio es compatible, sigue estos
+pasos para autorizar la sincronización.
+
+1. En ⋯ → Mi perfil, pulsa Continuar con Google. Deja el panel abierto
+   hasta que termine la autorización en el navegador.
+2. Comprueba que el navegador te lleva a https://www.sonexo.app y que
+   estás en la cuenta correcta. Si hace falta, inicia sesión con Google
+   en la web y vuelve a la página de autorización. Acepta el permiso de
+   solo lectura. La app no te pide contraseñas ni cookies.
+3. Vuelve a Sonexo Native. La app importa tu música y abre Mi órbita
+   automáticamente. Si la sincronización es parcial, revisa Mi perfil.
+   La app comprueba si hay cambios cada 60 segundos durante un máximo
+   de 15 minutos. Los fallos de conexión y los límites del servicio
+   pueden retrasar la siguiente consulta.
+4. Para detener la sincronización, pulsa Desconectar en ⋯ → Mi perfil
+   o en ⋯ → Ajustes → Órbita de sonexo.app. Conservas la música importada.
+
+La sincronización va de la web al equipo. Añade canciones, Me gusta,
+guardados, álbumes y listas. Conserva el mayor número de escuchas y de
+búsquedas por canción, incluso por debajo de las 21 reproducciones.
+Las listas importadas llevan el sufijo «· sonexo.app» y mantienen el
+orden y las canciones añadidas en este equipo. La app no envía tus
+cambios a la web ni borra música local si la eliminas allí.
+
+La sincronización se detiene si cambia la cuenta, se cierra la sesión,
+caduca el permiso o activas Sin conexión. Para reanudarla, vuelve a
+autorizar el acceso. El perfil local queda asociado a la primera cuenta
+de Sonexo que sincronices. Conserva una huella de su identificador incluso
+al desconectarte. Para otra cuenta, usa otro perfil local.
+
+Si prefieres revisar los datos antes de importarlos y el servicio está
+disponible, abre ⋯ → Ajustes → Órbita de sonexo.app → Conectar órbita
+de sonexo.app. Autoriza la lectura y elige Aplicar cambios o Descartar.
+Con el permiso vigente, pulsa Mi perfil → Activar sincronización para
+iniciar las consultas automáticas. Para volver a importar un archivo
+a mano, pulsa Desconectar.
+
+En Mi perfil también puedes abrir Mis guardados en este dispositivo.
+Si ya vinculaste una cuenta de Google local, verás el correo junto a
+Google en este equipo. La guía para el equipo de sonexo.app está en
+desktop-link/README.md del código fuente.
+
+CUENTA DE GOOGLE LOCAL (OPCIONAL)
+Esta opción de Ajustes sirve para identificarte en este equipo. Es
+independiente de la sincronización de tu órbita.
+
 1. Con conexión y un perfil que permita guardar cambios, abre
    ⋯ → Ajustes → Cuenta de Google → Usar cliente de escritorio local.
 2. Selecciona el JSON completo de tu cliente OAuth de tipo Aplicación de
@@ -185,46 +230,12 @@ En sonexo.app, copia el enlace de la órbita desde Compartir. Quien tenga
 un enlace público podrá ver la selección. En Sonexo Native abre
 ⋯ → Abrir órbita o playlist, pega la dirección y pulsa Importar enlace.
 Se abre una copia de las canciones. Tus favoritos y contadores se
-conservan. Un enlace que solo contiene álbumes no genera un mapa de temas.
-
-SINCRONIZAR LA ÓRBITA PRIVADA DE SONEXO.APP
-La sincronización aún no está activa. El responsable de sonexo.app debe
-habilitarla en su servidor. Mientras tanto, puedes traer la lista de
-canciones con los pasos de la sección siguiente.
-
-Con conexión y un perfil que permita guardar cambios, abre
-⋯ → Ajustes → Órbita de sonexo.app y pulsa Conectar órbita de sonexo.app.
-La aplicación comprueba si el sitio admite la vinculación antes de abrir
-el navegador. Iniciar sesión en la web por sí solo no da acceso a la app.
-
-Cuando sonexo.app habilite la vinculación, sigue estos pasos.
-
-1. Confirma en el navegador que estás en https://www.sonexo.app y usa
-   tu sesión de Sonexo vinculada a Google. Si te pide iniciar sesión,
-   hazlo en la web y vuelve a la página de autorización. El permiso es
-   de solo lectura. La app no lee tus cookies ni te pide tu contraseña.
-2. Vuelve a la app y revisa cuántas canciones, favoritas, guardadas,
-   álbumes y listas se han identificado. Si faltan datos, comprueba el
-   número de referencias sin identificar. Pulsa Aplicar cambios para
-   incorporar la música a tu perfil local o Descartar para cancelar.
-3. Vuelve a ⋯ → Ajustes → Órbita de sonexo.app y pulsa Sincronizar
-   para revisar otra copia. El permiso dura como máximo 15 minutos.
-   Desconectar cierra el acceso local y solicita que el servidor revoque
-   el permiso. Conservas la música importada. Tras desconectarte o al
-   caducar el permiso, vuelve a autorizar el acceso para sincronizar.
-
-Cada sincronización añade música al equipo. Conserva tus Me gusta y
-guardados y toma el mayor recuento de reproducciones y búsquedas por
-canción, incluso si aún no ha alcanzado las 21 reproducciones. Las listas
-llevan el sufijo «· sonexo.app». Se añaden las pistas que falten y se
-mantienen el orden y las canciones locales. La app no envía cambios a la
-web ni elimina música cuando la borras allí.
-
-Al aplicar cambios, tu perfil local guarda una huella digital de un código
-opaco de la cuenta. La conserva al desconectarte para evitar que mezcles
-dos cuentas de Sonexo. Usa otro perfil local si quieres vincular otra
-cuenta. La guía técnica para el operador está en desktop-link/README.md
-del código fuente.
+conservan. Si el enlace solo incluye álbumes, verás las canciones que
+coincidan con el catálogo local. Los enlaces nuevos pueden incluir el
+alias del anfitrión y posiciones de las portadas para la miniatura.
+La app mantiene la distribución animada del mapa de escritorio.
+Pulsa Omitir para saltar el viaje de ida o de vuelta. En la órbita
+invitada, pulsa Regresar a Mi órbita para volver a tu música.
 
 IMPORTAR LA LISTA DE CANCIONES MANUALMENTE
 1. Abre ⋯ → Ajustes → Órbita de sonexo.app y pulsa Abrir sonexo.app.

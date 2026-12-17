@@ -162,18 +162,45 @@ impl Sonexo {
                 Top(_) => self.tr("Top 10", "Top 10"),
                 _ => self.tr("Órbita", "Orbit"),
             };
+            let visit = self.visiting_map().is_some();
             let n = self.group_count;
             let label = centered(r.left() + 4. + (bar - 206.) * 0.5, y, bar - 206., 34.);
             capsule(ui, label, C::from_rgb(62, 47, 29), C::TRANSPARENT);
-            pair(ui, label, ic::PLANET, &format!("{name}  ·  {n}"), 13., GOLD);
-            if target(
-                ui,
-                label,
-                self.tr("Ver lista de canciones", "View song list"),
-            )
-            .clicked()
-            {
-                self.show_group(self.view)
+            if visit {
+                let hint = self.tr("Regresar a Mi órbita", "Back to My Orbit");
+                let title = if label.width() >= 162. {
+                    hint
+                } else {
+                    self.tr("Mi órbita", "My Orbit")
+                };
+                let back = target(ui, label, hint);
+                pair(
+                    ui,
+                    label,
+                    ic::CARET_LEFT,
+                    title,
+                    13.,
+                    if back.hovered() || back.has_focus() {
+                        FG
+                    } else {
+                        GOLD
+                    },
+                );
+                if back.clicked() {
+                    self.return_to_my_orbit();
+                    return;
+                }
+            } else {
+                pair(ui, label, ic::PLANET, &format!("{name}  ·  {n}"), 13., GOLD);
+                if target(
+                    ui,
+                    label,
+                    self.tr("Ver lista de canciones", "View song list"),
+                )
+                .clicked()
+                {
+                    self.show_group(self.view)
+                }
             }
             let cell = |dx| centered(r.right() - dx, y, 36., 36.);
             let paused = self.galaxy.orbit_paused || self.db.p.reduced;
@@ -250,7 +277,17 @@ impl Sonexo {
             ) {
                 self.open(Share)
             }
-            if tool(
+            if visit {
+                if tool(
+                    ui,
+                    cell(20.),
+                    ic::LIST,
+                    self.tr("Ver lista de canciones", "View song list"),
+                    ICON,
+                ) {
+                    self.show_group(self.view);
+                }
+            } else if tool(
                 ui,
                 cell(20.),
                 ic::X,
@@ -363,7 +400,43 @@ impl Sonexo {
                 },
             );
         }
-        if self.view == Orbit {
+        if self.galaxy.in_flight() && !self.db.p.reduced {
+            floating(ctx, "flight-header", centered(x, y, bar, 42.), |ui, r| {
+                capsule(ui, r, GLASS, STROKE);
+                let title = if self.view == Orbit {
+                    self.tr("Regresando a Mi órbita", "Returning to My Orbit")
+                } else {
+                    self.tr("Viajando a otra órbita", "Traveling to another orbit")
+                };
+                pair(
+                    ui,
+                    centered(r.left() + (bar - 98.) * 0.5, y, bar - 98., 34.),
+                    ic::ROCKET_LAUNCH,
+                    title,
+                    13.,
+                    FG,
+                );
+                let skip = centered(r.right() - 52., y, 96., 34.);
+                let text = self.tr("Omitir", "Skip");
+                let button = target(ui, skip, text);
+                capsule(
+                    ui,
+                    skip,
+                    if button.hovered() || button.has_focus() {
+                        FG
+                    } else {
+                        GOLD
+                    },
+                    C::TRANSPARENT,
+                );
+                pair(ui, skip, ic::SKIP_FORWARD, text, 13., BG);
+                if button.clicked() {
+                    self.galaxy.skip_flight();
+                    self.second.skip_flight();
+                    ctx.request_repaint();
+                }
+            });
+        } else if self.view == Orbit {
             self.personal_header(ctx, x, y, bar);
         } else if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
             self.orbit_header(ctx, x, y, bar);

@@ -126,7 +126,7 @@ impl Sonexo {
                             Affinity => self.affinity_panel(ui),
                             Settings => self.settings(ui),
                             WebProfile => self.web_profile(ui),
-                            GoogleSetup => self.google_panel(ui, true),
+                            GoogleSetup => self.google_panel(ui),
                             OrbitLink => self.orbit_link_panel(ui),
                             Updates => self.update_panel(ui),
                             Queue => self.next_panel(ui),

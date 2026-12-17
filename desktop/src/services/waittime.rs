@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const DEFAULT: u64 = 60;
 const MAX: u64 = 86_400;
 
-pub(super) fn seconds(headers: &HeaderMap, now: SystemTime) -> u64 {
+pub(crate) fn seconds(headers: &HeaderMap, now: SystemTime) -> u64 {
     let Some(value) = headers
         .get(RETRY_AFTER)
         .and_then(|h| h.to_str().ok())

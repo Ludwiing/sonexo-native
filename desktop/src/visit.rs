@@ -10,6 +10,19 @@ impl Sonexo {
         }
     }
 
+    pub(super) fn return_to_my_orbit(&mut self) {
+        if self.visiting_map().is_none() {
+            return;
+        }
+        self.go(Orbit);
+        if !self.db.p.reduced && !self.galaxy.orbit_paused {
+            self.galaxy.fly_home();
+            if self.mirror {
+                self.second.fly_home();
+            }
+        }
+    }
+
     pub(super) fn pick_planet(&mut self, k: usize) {
         self.picked = k;
         if let Some(i) = self.graph[k].track {
@@ -131,6 +144,30 @@ mod tests {
         app.open_map(0);
         let ids = app.db.group(app.view);
         (app, ids)
+    }
+
+    #[test]
+    fn direct_return_ignores_history_and_preserves_queue_and_saved_music() {
+        let (mut app, ids) = invitation(&egui::Context::default(), 4);
+        app.db.stat_mut(ids[2]).saved = true;
+        app.prev = vec![Song(ids[0])];
+        app.now = Some(ids[0]);
+        app.queue.push_back(ids[3]);
+        app.pick_planet(2);
+        app.return_to_my_orbit();
+        assert_eq!(app.view, Orbit);
+        assert_eq!(app.now, Some(ids[0]));
+        assert_eq!(app.queue.front(), Some(&ids[3]));
+        assert_eq!(app.db.orbit(), [ids[2]]);
+        assert!(app.galaxy.visitor_target().is_none() && !app.galaxy.in_flight());
+        assert_eq!(app.db.p.maps.len(), 1);
+        app.db.p.reduced = false;
+        app.galaxy.reduced = false;
+        app.open_map(0);
+        app.return_to_my_orbit();
+        assert!(app.galaxy.in_flight());
+        app.go(Song(ids[0]));
+        assert!(!app.galaxy.in_flight());
     }
 
     #[test]

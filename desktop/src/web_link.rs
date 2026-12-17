@@ -25,7 +25,7 @@ const SCOPE: &str = "orbit.read";
 pub(crate) enum Error {
     Unsupported,
     Network,
-    Limited,
+    Limited(u64),
     Rejected,
     Invalid,
     Timeout,
@@ -62,7 +62,7 @@ impl Official {
 
 fn check_response(status: u16, config: bool, json: bool) -> Result<(), Error> {
     match status {
-        429 => Err(Error::Limited),
+        429 => Err(Error::Limited(60)),
         500..=599 if status != 501 => Err(Error::Network),
         404 | 405 | 410 | 501 if config => Err(Error::Unsupported),
         200 if json => Ok(()),
@@ -93,6 +93,12 @@ impl Transport for Official {
             .header("Cache-Control", "no-store")
             .send()
             .map_err(|_| Error::Network)?;
+        if r.status().as_u16() == 429 {
+            return Err(Error::Limited(crate::services::waittime::seconds(
+                r.headers(),
+                std::time::SystemTime::now(),
+            )));
+        }
         if revoke && r.status().as_u16() == 204 {
             return Ok(vec![]);
         }
@@ -249,11 +255,25 @@ fn connect(
     cancelled: &AtomicBool,
 ) -> Result<Grant, Error> {
     guard(cancelled)?;
+    discover(http)?;
+    authorize(http, open, cancelled)
+}
+
+fn discover(http: &impl Transport) -> Result<(), Error> {
     let cfg: Config =
         serde_json::from_slice(&http.send(Request::Config)?).map_err(|_| Error::Unsupported)?;
     if cfg.version != 1 || cfg.client_id != ID || cfg.scope != SCOPE || cfg.pkce != "S256" {
         return Err(Error::Unsupported);
     }
+    Ok(())
+}
+
+// Called after discovery only. Both the origin and the requested scope are fixed.
+fn authorize(
+    http: &impl Transport,
+    open: impl FnOnce(&str) -> Result<(), String>,
+    cancelled: &AtomicBool,
+) -> Result<Grant, Error> {
     guard(cancelled)?;
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|_| Error::Local)?;
     listener.set_nonblocking(true).map_err(|_| Error::Local)?;
@@ -346,7 +366,7 @@ mod tests {
         ));
         assert_eq!(check_response(404, true, true), Err(Error::Unsupported));
         assert_eq!(check_response(200, true, false), Err(Error::Unsupported));
-        assert_eq!(check_response(429, true, false), Err(Error::Limited));
+        assert_eq!(check_response(429, true, false), Err(Error::Limited(60)));
         assert_eq!(check_response(503, true, false), Err(Error::Network));
         assert_eq!(check_response(302, false, true), Err(Error::Invalid));
     }

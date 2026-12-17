@@ -14,7 +14,7 @@ use url::Url;
 
 mod discovery;
 pub(crate) mod limits;
-mod waittime;
+pub(crate) mod waittime;
 #[cfg(test)]
 pub(crate) use limits::limited_error;
 #[cfg(test)]
