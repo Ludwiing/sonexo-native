@@ -345,7 +345,10 @@ pub(super) fn search_video(
             ("q", query.as_str()),
             ("maxResults", "5"),
             ("order", "relevance"),
-            ("fields", "items(id/videoId,snippet/liveBroadcastContent)"),
+            (
+                "fields",
+                "items(id/videoId,snippet(title,channelTitle,liveBroadcastContent))",
+            ),
         ]);
     if let Some(token) = token {
         req = req.bearer_auth(token)
@@ -357,62 +360,107 @@ pub(super) fn search_video(
     Ok(rows(&data["items"])
         .iter()
         .filter(|item| item["snippet"]["liveBroadcastContent"] != "upcoming")
-        .find_map(|item| video_id(&string(&item["id"], "videoId"))))
+        .find_map(|item| {
+            let id = result_id(&item["id"]["videoId"])?;
+            let info = &item["snippet"];
+            // Only the explicit playlist exporter uses an OAuth token.
+            (api_key.is_none() || exact_video(track, &info["title"], &info["channelTitle"]))
+                .then(|| id.to_owned())
+        }))
 }
 
-fn search_result(track: &Track, data: &Value) -> Option<String> {
-    let main = data
-        .pointer("/contents/twoColumnSearchResultsRenderer/primaryContents")
-        .or_else(|| data.pointer("/contents/singleColumnSearchResultsRenderer"))?;
+// API fields must be bare IDs, even though the manual input also accepts links.
+fn result_id(value: &Value) -> Option<&str> {
+    value.as_str().filter(|s| s.len() == 11 && safe_id(s))
+}
+
+fn exact_video(track: &Track, name: &Value, channel: &Value) -> bool {
+    let Some(name) = name.as_str() else {
+        return false;
+    };
+    let channel = channel.as_str().unwrap_or_default();
+    if name.len() > 1024 || channel.len() > 1024 {
+        return false;
+    }
     let (artist, title) = key(track);
     if artist.is_empty() || title.is_empty() {
-        return None;
+        return false;
     }
-    let terms = format!("{artist} {title}");
-    rows(&main["sectionListRenderer"]["contents"])
-        .iter()
-        .flat_map(|s| rows(&s["itemSectionRenderer"]["contents"]))
-        .filter_map(|item| item.get("videoRenderer"))
-        .take(20)
-        .filter(|v| v["isPlayable"] != false && v.get("upcomingEventData").is_none())
-        .find_map(|v| {
-            let raw = clean(&cleaned_title(&field(&v["title"])));
-            let channel = clean(&field(&v["ownerText"]));
-            let owner = channel
-                .trim_end_matches(" topic")
-                .trim_end_matches("vevo")
-                .replace(' ', "");
-            let direct = owner == artist.replace(' ', "") && title == raw;
-            if direct || raw == terms || raw == format!("{title} {artist}") {
-                video_id(&string(v, "videoId"))
-            } else {
-                None
-            }
+    let raw = clean(&cleaned_title(&discovery::unescape(name)));
+    let owner = clean(&discovery::unescape(channel)).replace(' ', "");
+    let compact = artist.replace(' ', "");
+    let owned = owner == compact
+        || ["topic", "vevo", "official", "oficial", "music"]
+            .into_iter()
+            .any(|suffix| owner.strip_suffix(suffix) == Some(compact.as_str()));
+    let matches = |text: &str| {
+        (owned && text == title)
+            || text == format!("{artist} {title}")
+            || text == format!("{title} {artist}")
+    };
+    matches(&raw)
+        || [
+            " official music video",
+            " official video",
+            " official audio",
+            " video oficial",
+            " audio oficial",
+            " video musical oficial",
+        ]
+        .into_iter()
+        .any(|suffix| raw.strip_suffix(suffix).is_some_and(matches))
+}
+
+// Preserve Sonexo's order. Only use metadata for declared IDs, never suggestions.
+fn search_result(track: &Track, data: &Value) -> Option<String> {
+    let primary = result_id(&data["id"])?;
+    std::iter::once(primary)
+        .chain(
+            rows(&data["alternatives"])
+                .iter()
+                .take(9)
+                .filter_map(result_id),
+        )
+        .find(|id| {
+            rows(&data["candidates"]).iter().take(10).any(|row| {
+                result_id(&row["id"]) == Some(*id)
+                    && exact_video(track, &row["title"], &row["channel"])
+            })
         })
+        .map(str::to_owned)
+}
+
+fn public_video_request(track: &Track) -> Response<RequestBuilder> {
+    Ok(client()?
+        .get("https://www.sonexo.app/api/youtube")
+        .timeout(Duration::from_millis(6800))
+        .query(&[
+            ("artist", track.artist.trim()),
+            ("title", track.title.trim()),
+            ("details", "1"),
+            ("search", "1"),
+        ]))
 }
 
 pub fn youtube(track: &Track) -> Response<String> {
     if let Some(id) = video_id(&track.youtube) {
         return Ok(id);
     }
+    if [&track.artist, &track.title].iter().any(|s| {
+        s.encode_utf16().count() > 200 || s.chars().any(char::is_control) || clean(s).is_empty()
+    }) {
+        return Err("Artista o título no válido".into());
+    }
     if let Ok(key) = std::env::var("SONEXO_YOUTUBE_API_KEY") {
-        if let Ok(Some(id)) = search_video(track, None, Some(&key)) {
-            return Ok(id);
+        if !key.trim().is_empty() {
+            match search_video(track, None, Some(key.trim())) {
+                Ok(Some(id)) => return Ok(id),
+                Err(e) if is_limited(&e) => return Err(e),
+                _ => {}
+            }
         }
     }
-    if let Ok(data) = get(
-        "https://www.sonexo.app/api/youtube",
-        &[("title", &track.title), ("artist", &track.artist)],
-    ) {
-        if let Some(video) = video_id(&string(&data, "id")) {
-            return Ok(video);
-        }
-    }
-    let data = initial_data(
-        client()?
-            .get("https://www.youtube.com/results")
-            .query(&[("search_query", format!("{} {}", track.artist, track.title))]),
-    )?;
+    let data = json(public_video_request(track)?)?;
     search_result(track, &data).ok_or_else(|| "No se encontró un video".into())
 }
 
@@ -427,15 +475,73 @@ mod tests {
         let (records, partial) = parse_public(&list, false).unwrap();
         assert!(partial);
         assert_eq!(records[0].artist, "Sol");
-        let items = serde_json::json!({"contents":{"singleColumnSearchResultsRenderer":{"sectionListRenderer":{
-            "contents":[{"itemSectionRenderer":{"contents":[
-              {"videoRenderer":{"videoId":"bbbbbbbbbbb","title":{"simpleText":"Sol - Corazón (reaction)"}}},
-              {"videoRenderer":{"videoId":"aaaaaaaaaaa","title":{"simpleText":"Sol - Corazón (Official Video)"}}}]}}]
-        }}}});
+        let items = serde_json::json!({
+            "id":"bbbbbbbbbbb","alternatives":["aaaaaaaaaaa"],"candidates":[
+                {"id":"bbbbbbbbbbb","title":"Sol - Corazón (reaction)","channel":"Sol"},
+                {"id":"aaaaaaaaaaa","title":"Sol - Corazón (Official Video)","channel":"Label"}
+            ]
+        });
         assert_eq!(
             search_result(&records[0], &items).as_deref(),
             Some("aaaaaaaaaaa")
         );
+    }
+
+    #[test]
+    fn direct_video_needs_matching_metadata_and_a_declared_bare_id() {
+        let track = Track {
+            artist: "Sol".into(),
+            title: "Corazón".into(),
+            ..Default::default()
+        };
+        let mut data = serde_json::json!({
+            "id":"aaaaaaaaaaa","alternatives":["bbbbbbbbbbb"],"candidates":[
+                {"id":"aaaaaaaaaaa","title":"Corazón","channel":"Luna - Topic"},
+                {"id":"bbbbbbbbbbb","title":"Sol - Corazón (Live)","channel":"SolVEVO"},
+                {"id":"ccccccccccc","title":"Sol - Corazón","channel":"Sol"}
+            ]
+        });
+        assert_eq!(search_result(&track, &data), None);
+        data["candidates"][1]["title"] = "Corazon".into();
+        assert_eq!(search_result(&track, &data).as_deref(), Some("bbbbbbbbbbb"));
+        data["candidates"][0]["channel"] = "Sol - Topic".into();
+        assert_eq!(search_result(&track, &data).as_deref(), Some("aaaaaaaaaaa"));
+        data["id"] = "https://youtu.be/aaaaaaaaaaa".into();
+        assert_eq!(search_result(&track, &data), None);
+        assert_eq!(
+            search_result(&track, &serde_json::json!({"id":"aaaaaaaaaaa"})),
+            None
+        );
+    }
+
+    #[test]
+    fn public_video_lookup_is_anonymous_and_saved_ids_skip_the_network() {
+        let track = Track {
+            artist: "Sol & Luna".into(),
+            title: "Corazón".into(),
+            youtube: "Abc-123_456".into(),
+            ..Default::default()
+        };
+        assert_eq!(youtube(&track).unwrap(), "Abc-123_456");
+        let req = public_video_request(&track).unwrap().build().unwrap();
+        assert_eq!(
+            req.url().origin().ascii_serialization(),
+            "https://www.sonexo.app"
+        );
+        assert_eq!(req.url().path(), "/api/youtube");
+        let fields = req
+            .url()
+            .query_pairs()
+            .into_owned()
+            .collect::<std::collections::HashMap<_, _>>();
+        assert_eq!(fields.len(), 4);
+        assert_eq!(fields["artist"], track.artist);
+        assert_eq!(fields["title"], track.title);
+        assert_eq!(fields["details"], "1");
+        assert_eq!(fields["search"], "1");
+        for header in ["authorization", "cookie", "x-goog-api-key"] {
+            assert!(!req.headers().contains_key(header));
+        }
     }
     #[test]
     fn youtube_links_and_mixes() {

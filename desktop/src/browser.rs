@@ -146,3 +146,38 @@ fn rejects_invalid_account_urls_before_launch() {
         assert!(open_account(url).is_err());
     }
 }
+
+/// Restrict external playback to the two official players, independent of
+/// the smaller allowlist used for account authorization.
+pub(crate) fn open_video(address: &str) -> Result<(), String> {
+    let url = Url::parse(address).map_err(|_| "Invalid video URL")?;
+    if url.scheme() != "https"
+        || !matches!(
+            url.host_str(),
+            Some("www.youtube.com" | "music.youtube.com")
+        )
+        || !matches!(url.path(), "/watch" | "/results" | "/search" | "/")
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("Invalid YouTube address".into());
+    }
+    #[cfg(target_os = "linux")]
+    return linux::open(url.as_str());
+    #[cfg(not(target_os = "linux"))]
+    open::that(url.as_str()).map_err(|e| e.to_string())
+}
+
+#[test]
+fn rejects_non_player_hosts() {
+    for url in [
+        "file:///watch",
+        "http://www.youtube.com/watch",
+        "https://music.youtube.com.evil.example/",
+        "https://www.youtube.com/redirect",
+        "https://user@music.youtube.com/",
+    ] {
+        assert!(open_video(url).is_err());
+    }
+}

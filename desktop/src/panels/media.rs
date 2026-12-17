@@ -9,6 +9,30 @@ impl Sonexo {
         self.video_input = self.db.t[i].youtube.clone();
     }
 
+    pub(crate) fn google_youtube(&mut self) {
+        if self.db.p.offline {
+            self.note(self.tr("Desactiva el modo sin conexión.", "Turn off offline mode."));
+            return;
+        }
+        if !cfg!(test) {
+            self.job(|| Reply::YouTubeAccount(browser::open_account(youtube::ACCOUNT).is_ok()));
+        }
+        self.note(self.tr(
+            "Elige tu cuenta de YouTube en el navegador.",
+            "Choose your YouTube account in the browser.",
+        ));
+    }
+
+    pub(crate) fn listen_video(&mut self, i: usize, source: youtube::Source) {
+        if self.db.p.offline {
+            return;
+        }
+        self.choose_video(source);
+        self.failures = 0;
+        self.close();
+        self.play(i);
+    }
+
     fn media_heading(&mut self, ui: &mut egui::Ui, i: usize) {
         ui.horizontal(|ui| {
             self.draw_track(ui, i, 58.);
@@ -33,6 +57,36 @@ impl Sonexo {
         let online = !self.db.p.offline;
         self.media_heading(ui, i);
         let attached = self.db.p.files.get(&id).cloned();
+        ui::section(
+            ui,
+            self.tr("Canción completa en el navegador", "Full song in browser"),
+        );
+        ui.add_enabled_ui(online, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for source in [youtube::Source::YouTube, youtube::Source::Music] {
+                    if ui::action(
+                        ui,
+                        ic::YOUTUBE_LOGO,
+                        source.label(),
+                        self.video_service() == Some(source),
+                    ) {
+                        self.listen_video(i, source);
+                    }
+                }
+                if ui::action(
+                    ui,
+                    ic::GOOGLE_LOGO,
+                    self.tr("Google para YouTube", "Google for YouTube"),
+                    false,
+                ) {
+                    self.google_youtube();
+                }
+            });
+        });
+        if self.panel != Some(Media) {
+            return;
+        }
+        ui::muted(ui,self.tr("Elige un servicio para abrir la canción y usarlo en las siguientes. Si falta el video, elige una versión en el navegador.","Select a service to open this song and use it for the next ones. If the video is missing, choose a version in the browser."));
         ui::section(ui, self.tr("Fuente de reproducción", "Playback source"));
         ui.horizontal_wrapped(|ui| {
             let source = if attached.is_some() {
@@ -46,10 +100,15 @@ impl Sonexo {
                 ic::APPLE_LOGO
             };
             if ui
-                .selectable_label(!self.spotify, format!("{icon}  {source}"))
+                .selectable_label(
+                    !self.spotify && self.video_service().is_none(),
+                    format!("{icon}  {source}"),
+                )
                 .clicked()
             {
                 self.spotify = false;
+                self.db.p.youtube_player = None;
+                self.dirty = true;
             }
             ui.add_enabled_ui(online && connect::available(), |ui| {
                 if ui
@@ -60,6 +119,8 @@ impl Sonexo {
                     .clicked()
                 {
                     self.spotify = true;
+                    self.db.p.youtube_player = None;
+                    self.dirty = true;
                 }
             });
             let enabled = online || attached.is_some();
@@ -78,6 +139,15 @@ impl Sonexo {
                     "Offline. Linked files are available.",
                 ),
             )
+        } else if let Some(service) = self.video_service() {
+            ui::muted(
+                ui,
+                format!(
+                    "{} · {}",
+                    service.label(),
+                    self.tr("Activa en el navegador", "Active in browser")
+                ),
+            );
         } else if self.spotify {
             ui::muted(ui,self.tr("Usa tu dispositivo activo de Spotify Premium. Selecciona Reproducir ahora para iniciar esta pista.","Uses your active Spotify Premium device. Choose Play now to start this track."))
         } else if attached.is_none() {
@@ -106,6 +176,7 @@ impl Sonexo {
                     if let Some(path) = path.to_str() {
                         self.db.p.files.insert(id.clone(), path.into());
                         self.spotify = false;
+                        self.db.p.youtube_player = None;
                         self.dirty = true;
                         self.plan();
                         self.note(
@@ -250,27 +321,12 @@ impl Sonexo {
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (icon, label, provider) in [
-                    (ic::YOUTUBE_LOGO, "YouTube", "youtube"),
-                    (ic::MUSIC_NOTE, "YouTube Music", "ytmusic"),
                     (ic::SPOTIFY_LOGO, "Spotify", "spotify"),
                     (ic::APPLE_LOGO, "Apple Music", "apple"),
                     (ic::SOUNDCLOUD_LOGO, "SoundCloud", "soundcloud"),
                 ] {
                     if ui::action(ui, icon, label, false) {
-                        let mut track = self.db.t[i].clone();
-                        if let Some(video) = services::video_id(&self.video_input) {
-                            track.youtube = video
-                        }
-                        let mut url = services::link(&track, provider);
-                        if matches!(provider, "ytmusic" | "youtube")
-                            && url.contains("/watch?v=")
-                            && self.audio.current == Some(i)
-                        {
-                            let sec = self.audio.elapsed as u32;
-                            if sec > 0 {
-                                url.push_str(&format!("&t={sec}s"))
-                            }
-                        }
+                        let url = services::link(&self.db.t[i], provider);
                         if open::that_detached(url).is_err() {
                             self.note(self.tr("No se pudo abrir el enlace", "Could not open link"))
                         }

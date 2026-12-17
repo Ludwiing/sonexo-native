@@ -162,7 +162,7 @@ pub fn load(path: &Path) -> Result<Map> {
 // already present in the bundled catalog of the receiver.
 #[derive(Deserialize, Serialize)]
 #[serde(untagged)]
-enum PublicTrack {
+pub(crate) enum PublicTrack {
     Seed(String, String),
     Full(
         String,
@@ -239,7 +239,7 @@ impl PublicTrack {
         ))
     }
 
-    fn decode(self, catalog: &[Track]) -> Result<Track> {
+    pub(crate) fn decode(self, catalog: &[Track]) -> Result<Track> {
         let (id, title) = match &self {
             Self::Seed(id, t) | Self::Full(id, t, ..) => (id, t),
         };

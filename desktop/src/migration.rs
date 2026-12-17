@@ -1,4 +1,4 @@
-//! User-mediated import of a local, visible My Orbit list. The desktop app
+//! User-mediated import of a local, visible My Orbit list. This importer
 //! never reads the browser profile, makes authenticated web requests or
 //! executes imported markup. Previewing does not change the music library.
 use super::*;
@@ -10,7 +10,7 @@ use ui::{action, muted};
 
 // Only the official site can start its own Google flow. A generic Google
 // account chooser would lead to My Account and would not sign in to Sonexo.
-const SONEXO_SITE: &str = "https://www.sonexo.app/";
+pub(crate) const SONEXO_SITE: &str = "https://www.sonexo.app/";
 
 #[derive(Default)]
 pub(super) struct Preview {
@@ -175,69 +175,9 @@ impl Sonexo {
         self.job(move || Reply::Hydrate(i, Box::new(enrich::hydrate(&t))));
     }
 
-    pub(super) fn google_web(&mut self) {
-        if self.panel != Some(WebProfile) {
-            self.open(WebProfile);
-        }
-        self.open_account_page();
-    }
-
-    fn open_account_page(&self) {
+    pub(crate) fn open_account_page(&self) {
         if !cfg!(test) {
             self.job(|| Reply::AccountOpened(browser::open_account(SONEXO_SITE).is_ok()));
-        }
-    }
-
-    pub(super) fn web_profile(&mut self, ui: &mut Ui) {
-        let en = self.en;
-        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
-        ui.add_space(6.);
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(ic::USER_CIRCLE)
-                    .size(35.)
-                    .color(ui::AQUA),
-            );
-            ui.vertical(|ui| {
-                ui.strong(tr("Cuenta de Sonexo", "Sonexo account"));
-                muted(ui, "www.sonexo.app");
-            });
-        });
-        ui.add_space(6.);
-        ui.label(tr(
-            "En sonexo.app, abre el menú de tres puntos, elige Mi perfil y pulsa Continuar con Google.",
-            "On sonexo.app, open the three-dot menu, choose My profile and select Continue with Google.",
-        ));
-        ui.add_space(4.);
-        ui.horizontal_wrapped(|ui| {
-            if action(
-                ui,
-                ic::GOOGLE_LOGO,
-                tr("Continuar con Google", "Continue with Google"),
-                true,
-            ) {
-                self.google_web();
-            }
-            if action(ui, ic::COPY, tr("Copiar enlace", "Copy link"), false) {
-                ui.ctx().copy_text(SONEXO_SITE.into());
-                self.note(tr("Enlace de Sonexo copiado", "Sonexo link copied"));
-            }
-        });
-        ui.add_space(6.);
-        ui.separator();
-        ui.add_space(4.);
-        ui.strong(tr("Mi Órbita", "My Orbit"));
-        muted(ui, tr(
-            "La sesión queda en el navegador. Puedes importar una copia de tus canciones a este equipo.",
-            "You stay signed in on the website. You can import a copy of your songs to this computer.",
-        ));
-        if action(
-            ui,
-            ic::PLANET,
-            tr("Traer mi órbita", "Import my orbit"),
-            false,
-        ) {
-            self.open(BringOrbit);
         }
     }
 

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: New stable tag matching desktop/Cargo.toml, for example v0.4.3
+        description: New stable tag matching desktop/Cargo.toml, for example v0.4.4
         required: true
         type: string
   push:
@@ -97,6 +97,7 @@ jobs:
             cp target/release/sonexo-native.exe bundle/Sonexo.exe
           else
             cargo +stable test --locked --release
+            CARGO_TARGET_DIR="$PWD/target" cargo +stable test --locked --release --manifest-path desktop-link/Cargo.toml
             cargo +stable build --locked --release --bin sonexo-release
             ./target/release/sonexo-native --self-test
             cp target/release/sonexo-native target/release/sonexo-release bundle/

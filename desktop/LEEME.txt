@@ -1,4 +1,4 @@
-SONEXO NATIVE 0.4.3
+SONEXO NATIVE 0.4.4
 Guía de inicio · Windows y Linux de 64 bits · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
@@ -18,7 +18,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.3.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.4.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -95,9 +95,69 @@ La transición visual sigue el avance de la reproducción. La mezcla de
 audio depende de la fuente y de que la siguiente canción esté precargada.
 Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
 
-TRAER LAS CANCIONES DE TU CUENTA DE SONEXO.APP
-1. Pulsa ⋯ → Entrar con Google. Se abrirá www.sonexo.app en el
-   navegador. Si prefieres otro, usa Mi perfil → Copiar enlace.
+ESCUCHAR UNA CANCIÓN CON YOUTUBE O YOUTUBE MUSIC
+1. Si ya tienes la cuenta correcta abierta en el navegador, ve al paso 2.
+   Para cambiarla, pulsa ⋯ → Google para YouTube y elige tu cuenta en Google.
+   Esa sesión pertenece al navegador. Sonexo no recibe la contraseña.
+2. Selecciona la canción. Pulsa Muestra de Apple en la barra inferior
+   o entra en ⋯ → Mi perfil → Escuchar canción completa.
+3. Pulsa YouTube o YouTube Music. La app abre la canción en el navegador
+   desde el inicio y recuerda tu elección. Pulsa ▶ allí si hace falta.
+   Si falta una coincidencia, elige una grabación en los resultados.
+   También puedes pegar una URL en Video de YouTube y pulsar Usar video.
+4. Para volver al audio local o la muestra, pulsa la fuente en la barra,
+   elige Archivo local o Muestra de Apple y pulsa Reproducir ahora.
+
+La grabación y su disponibilidad dependen de YouTube. El reproductor
+oficial sigue en el navegador, donde se ajustan el volumen y la cola.
+En Linux, Sonexo también permite pausar y reanudar si un solo reproductor
+compatible identifica el video exacto mediante MPRIS. La búsqueda de
+posición depende de los controles que ese navegador anuncie. Si faltan
+datos o cambias de video, usa los controles del navegador. La app no
+abre más pestañas automáticamente al terminar un video.
+
+VINCULAR TU CUENTA DE SONEXO CON GOOGLE
+La sincronización aún no está activa. El responsable de sonexo.app debe
+habilitarla en su servidor. Mientras tanto, puedes traer la lista de
+canciones con los pasos de la sección siguiente.
+
+Con conexión y un perfil que permita guardar cambios, pulsa
+⋯ → Mi perfil → Vincular con Google. La aplicación comprueba si el sitio admite
+la vinculación antes de abrir el navegador. Iniciar sesión en la web
+por sí solo no da acceso a la aplicación.
+
+Cuando sonexo.app habilite la vinculación, sigue estos pasos.
+
+1. Confirma en el navegador que estás en https://www.sonexo.app y usa
+   tu sesión de Sonexo vinculada a Google. Si te pide iniciar sesión,
+   hazlo en la web y vuelve a la página de autorización. El permiso es
+   de solo lectura. La app no lee cookies ni credenciales de Google.
+2. Vuelve a la app y revisa cuántas canciones, favoritas, guardadas,
+   álbumes y listas se han identificado. Si faltan datos, comprueba el
+   número de referencias sin identificar. Pulsa Aplicar cambios para
+   incorporar la música a tu perfil local o Descartar para cancelar.
+3. Vuelve a Mi perfil y pulsa Sincronizar para revisar otra copia. La
+   autorización dura como máximo 15 minutos. Desconectar cierra el acceso
+   local y solicita que el servidor revoque el permiso. Conservas la música
+   importada. Tras desconectarte o al caducar el permiso, vuelve a autorizar
+   el acceso para sincronizar de nuevo.
+
+Cada sincronización añade música al equipo. Conserva tus Me gusta y
+guardados y toma el mayor recuento de reproducciones y búsquedas por
+canción, incluso si aún no ha alcanzado las 21 reproducciones. Las listas
+llevan el sufijo «· sonexo.app». Se añaden las pistas que falten y se
+mantienen el orden y las canciones locales. La app no envía cambios a la
+web ni elimina música cuando la borras allí.
+
+Al aplicar cambios, tu perfil local guarda una huella digital de un código
+opaco de la cuenta. La conserva al desconectarte para evitar que mezcles
+dos cuentas de Sonexo. Usa otro perfil local si quieres vincular otra
+cuenta. La guía técnica para el operador está en desktop-link/README.md
+del código fuente.
+
+IMPORTAR LA LISTA DE CANCIONES MANUALMENTE
+1. Pulsa ⋯ → Mi perfil → Abrir sonexo.app. Si prefieres otro navegador,
+   usa Copiar enlace.
 2. En la web, abre ⋯ → Mi perfil → Continuar con Google. Si ya tienes
    sesión en Sonexo, puedes pasar directamente a tu órbita.
 3. En Mi Órbita → Canciones → Ver lista, deja la lista abierta. Pulsa
@@ -113,9 +173,8 @@ contenedor div.libraryPanel.orbitList. Copia su HTML exterior (outerHTML)
 y en la aplicación pulsa Pegar lista. No hace falta usar la consola.
 Puedes borrar la página guardada y su carpeta auxiliar al terminar.
 
-El acceso de Google queda en el navegador. La aplicación toma una copia
-local de la lista visible. No se vincula con el servidor de Sonexo ni
-sincroniza cambios. Al repetir la importación se conservan los corazones
+La importación manual guarda una copia local de la lista visible. El acceso
+de Google queda en el navegador. Al repetirla se conservan los corazones
 y marcadores locales y el mayor valor de cada contador de reproducciones
 y búsquedas. Los cambios de orden, los empates, las versiones de una
 grabación y las recomendaciones pueden diferir. No se importan otras
@@ -183,8 +242,8 @@ crear un perfil portátil con contraseña o abrirlo en otro equipo. Elige
 un nombre de archivo nuevo y conserva la contraseña. La copia portátil
 excluye los archivos de sonido, sus rutas y los enlaces temporales.
 Si usas una carpeta sincronizada, cierra el perfil y espera a que termine
-la sincronización antes de abrirlo en otro equipo. El perfil local de la
-web de Sonexo no se vincula automáticamente. El modo sin conexión evita
+la sincronización antes de abrirlo en otro equipo. El perfil de la web de
+Sonexo se vincula únicamente con tu autorización. El modo sin conexión evita
 nuevas consultas musicales. Los enlaces externos se abren en el sistema.
 
 QUÉ NECESITA CONEXIÓN

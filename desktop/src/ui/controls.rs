@@ -762,7 +762,9 @@ impl Sonexo {
         let linked = self.db.p.files.contains_key(&self.db.t[i].id);
         let accent = self.accent();
         let h = 37. * k;
-        let source = if self.spotify {
+        let source = if self.video_service().is_some() {
+            "YouTube"
+        } else if self.spotify {
             "Spotify"
         } else if linked {
             self.tr("Archivo", "File")
@@ -862,7 +864,9 @@ impl Sonexo {
             pair(
                 ui,
                 src,
-                if self.spotify {
+                if self.video_service().is_some() {
+                    ic::YOUTUBE_LOGO
+                } else if self.spotify {
                     ic::SPOTIFY_LOGO
                 } else {
                     ic::MUSIC_NOTES

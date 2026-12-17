@@ -61,6 +61,11 @@ pub struct List {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
+    // Local account mix-up guard, never a credential.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orbit_owner: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub youtube_player: Option<crate::youtube::Source>,
     pub name: String,
     pub language: u8,
     pub saver: bool,
@@ -92,6 +97,8 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            orbit_owner: None,
+            youtube_player: None,
             name: String::new(),
             language: 0,
             saver: false,

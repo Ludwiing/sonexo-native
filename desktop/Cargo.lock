@@ -3429,8 +3429,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonexo-desktop-link"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "http",
+ "ring",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "sonexo-native"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "ab_glyph",
  "base64 0.22.1",
@@ -3445,10 +3458,12 @@ dependencies = [
  "rodio",
  "serde",
  "serde_json",
+ "sonexo-desktop-link",
  "symphonia",
  "sys-locale",
  "unicode-normalization",
  "url",
+ "zbus",
 ]
 
 [[package]]

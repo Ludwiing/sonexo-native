@@ -44,7 +44,7 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
-            WebProfile => 300.,
+            WebProfile => 420.,
             Edit | Updates | BringOrbit | Import => 500.,
             _ => 700.,
         };
@@ -248,7 +248,7 @@ impl Sonexo {
             if action(
                 ui,
                 ic::GOOGLE_LOGO,
-                tr("Entrar con Google", "Sign in with Google"),
+                tr("Vincular con Google", "Link with Google"),
                 false,
             ) {
                 self.google_web();
@@ -262,10 +262,13 @@ impl Sonexo {
                 self.open(BringOrbit);
             }
         });
-        muted(ui, tr(
-            "En sonexo.app, abre el menú de tres puntos y elige Mi perfil y Continuar con Google.",
-            "On sonexo.app, open the three-dot menu and choose My profile and Continue with Google.",
-        ));
+        muted(
+            ui,
+            tr(
+                "Vincula tu cuenta si sonexo.app lo permite o importa tus canciones manualmente.",
+                "Link your account if supported by sonexo.app or import your songs manually.",
+            ),
+        );
         ui.horizontal_wrapped(|ui| {
             if action(
                 ui,
@@ -1128,8 +1131,8 @@ mod dialog_tests {
         let mut app = Sonexo::new(&ctx);
         let size = vec2(1280. / 1.5, 720. / 1.5);
         for (en, google, site) in [
-            (false, "Continuar con Google", "Copiar enlace"),
-            (true, "Continue with Google", "Copy link"),
+            (false, "Vincular con Google", "Copiar enlace"),
+            (true, "Link with Google", "Copy link"),
         ] {
             app.en = en;
             app.open(WebProfile);
@@ -1169,7 +1172,7 @@ mod dialog_tests {
             frame(&ctx, &mut app, size, vec![]);
         }
         let first = frame(&ctx, &mut app, size, vec![]);
-        assert!(first.iter().any(|s| s.contains("Entrar con Google")));
+        assert!(first.iter().any(|s| s.contains("Vincular con Google")));
         assert!(first.iter().any(|s| s.contains("Actualizaciones")));
         let pointer = Event::PointerMoved((size * 0.5).to_pos2());
         frame(&ctx, &mut app, size, vec![pointer]);
@@ -1201,7 +1204,7 @@ mod dialog_tests {
         }
         let again = frame(&ctx, &mut app, size, vec![]);
         assert!(
-            again.iter().any(|s| s.contains("Entrar con Google")),
+            again.iter().any(|s| s.contains("Vincular con Google")),
             "{again:?}"
         );
     }

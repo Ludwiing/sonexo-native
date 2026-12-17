@@ -249,7 +249,14 @@ impl Sonexo {
         } else {
             self.spotify
         };
-        let source = if spotify {
+        let video = if self.audio.current.is_some() {
+            self.audio.youtube
+        } else {
+            self.video_service()
+        };
+        let source = if let Some(service) = video {
+            service.label()
+        } else if spotify {
             "Spotify Connect"
         } else if local {
             self.tr("Archivo local", "Local file")
@@ -270,7 +277,9 @@ impl Sonexo {
         if dropdown.hovered() {
             p.rect_filled(selector, 16, C::from_rgba_premultiplied(15, 15, 15, 15));
         }
-        if spotify {
+        if video.is_some() {
+            brand(p, pos2(x + 15., y), "youtube", 0.86)
+        } else if spotify {
             brand(p, pos2(x + 15., y), "spotify", 0.86)
         } else {
             p.text(
@@ -320,6 +329,21 @@ impl Sonexo {
             FontId::proportional(12.),
             C::from_rgb(192, 192, 206),
         );
+        if video.is_some() {
+            line(
+                p,
+                pos2(selector.right() + 3., y),
+                t.left() - selector.right() - 12.,
+                if self.audio.loading {
+                    self.tr("Abriendo…", "Opening…")
+                } else {
+                    self.tr("En el navegador", "In browser")
+                },
+                FontId::proportional(12.),
+                SOFT,
+            );
+            return;
+        }
         let width = (t.left() - selector.right() - 61.).clamp(35., 85.);
         let level = Rect::from_center_size(pos2(t.left() - 24. - width * 0.5, y), vec2(width, 17.));
         if level.left() > selector.right() + 25. {
@@ -662,7 +686,23 @@ impl Sonexo {
             self.toggle_mark(i, true)
         }
         let muted = self.audio.volume <= 0.;
-        if symbol(
+        if self.audio.youtube.is_some()
+            || (self.audio.current.is_none() && self.video_service().is_some())
+        {
+            if symbol(
+                ui,
+                action(1.),
+                step,
+                ic::SPEAKER_HIGH,
+                self.tr("Volumen en YouTube", "Volume in YouTube"),
+                false,
+            ) {
+                self.note(self.tr(
+                    "Ajusta el volumen en YouTube.",
+                    "Adjust the volume in YouTube.",
+                ));
+            }
+        } else if symbol(
             ui,
             action(1.),
             step,
@@ -741,14 +781,11 @@ impl Sonexo {
                     self.note(self.tr("Modo sin conexión", "Offline mode"));
                     continue;
                 }
-                let mut url = services::link(&self.db.t[i], provider);
-                if provider == "youtube"
-                    && url.contains("/watch?v=")
-                    && self.audio.current == Some(i)
-                    && self.audio.elapsed > 0.
-                {
-                    url.push_str(&format!("&t={}s", self.audio.elapsed as u32));
+                if provider == "youtube" {
+                    self.listen_video(i, youtube::Source::YouTube);
+                    continue;
                 }
+                let url = services::link(&self.db.t[i], provider);
                 if open::that_detached(url).is_err() {
                     self.note(self.tr("No se pudo abrir el enlace", "Could not open link"));
                 }

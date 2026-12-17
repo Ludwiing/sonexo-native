@@ -21,6 +21,7 @@ pub enum Event {
     Started(usize),
     Ended(usize),
     Error(usize, String),
+    External(String),
 }
 
 type Plan = Option<(usize, String)>;
@@ -47,6 +48,7 @@ pub struct Audio {
     pub elapsed: f32,
     pub duration: f32,
     pub volume: f32,
+    pub youtube: Option<crate::youtube::Source>,
     next: Plan,
     session: Option<Session>,
 }
@@ -60,6 +62,7 @@ impl Default for Audio {
             elapsed: 0.0,
             duration: 0.0,
             volume: 0.75,
+            youtube: None,
             next: None,
             session: None,
         }
@@ -82,8 +85,35 @@ impl Audio {
         });
     }
 
+    pub fn play_youtube(
+        &mut self,
+        id: usize,
+        track: &crate::model::Track,
+        source: crate::youtube::Source,
+        en: bool,
+    ) {
+        let track = track.clone();
+        let (state, updates) = mpsc::channel();
+        self.launch(id, Some(updates), move |commands, notices, position| {
+            crate::youtube::run(
+                id,
+                &track,
+                source,
+                en,
+                crate::youtube::Output {
+                    commands,
+                    notices,
+                    position,
+                    state,
+                },
+            );
+            Ok(())
+        });
+        self.youtube = Some(source);
+    }
+
     pub fn is_spotify(&self) -> bool {
-        self.session.as_ref().is_some_and(|s| s.remote.is_some())
+        self.youtube.is_none() && self.session.as_ref().is_some_and(|s| s.remote.is_some())
     }
 
     fn launch<F>(&mut self, id: usize, remote: Option<RemoteUpdates>, worker: F)
@@ -119,7 +149,7 @@ impl Audio {
     }
 
     pub fn set_next(&mut self, next: Plan) {
-        if self.is_spotify() {
+        if self.is_spotify() || self.youtube.is_some() {
             return;
         }
         if let Some(id) = self.current {

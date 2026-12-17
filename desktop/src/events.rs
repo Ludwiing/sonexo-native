@@ -184,6 +184,20 @@ impl Sonexo {
     }
     // A hold on a lookup must not block Spotify, a newly linked file or
     // an Apple URL supplied by a different lookup while we were waiting.
+    pub(crate) fn video_service(&self) -> Option<youtube::Source> {
+        self.db
+            .p
+            .youtube_player
+            .filter(|_| !self.db.p.offline && !self.spotify)
+    }
+
+    pub(crate) fn choose_video(&mut self, source: youtube::Source) {
+        self.spotify = false;
+        self.db.p.youtube_player = Some(source);
+        self.clear_preview_hold();
+        self.dirty = true;
+    }
+
     pub(super) fn preview_blocked(&self, i: usize) -> bool {
         let t = &self.db.t[i];
         self.preview_hold == Some(i)
@@ -191,6 +205,7 @@ impl Sonexo {
                 .preview_retry
                 .is_some_and(|until| until > Instant::now())
             && !self.spotify
+            && self.video_service().is_none()
             && !self.db.p.files.contains_key(&t.id)
             && (services::limit_provider(&self.preview_error) == "Apple Music"
                 || !t.preview.starts_with("https://"))
@@ -212,6 +227,12 @@ impl Sonexo {
         self.candidate = Some(i);
         if self.spotify && !self.db.p.offline {
             self.audio.play_spotify(i, &self.db.t[i])
+        } else if let Some(source) = self.video_service() {
+            self.audio.play_youtube(i, &self.db.t[i], source, self.en);
+            self.note(self.tr(
+                "YouTube · Pulsa ▶ en el navegador si hace falta.",
+                "YouTube · Press Play in your browser if needed.",
+            ));
         } else if let Some(s) = self.source(i) {
             self.audio.play(i, s)
         } else {
@@ -224,6 +245,7 @@ impl Sonexo {
         if self.audio.current == Some(i)
             && self.candidate.is_none()
             && self.audio.is_spotify() == self.spotify
+            && self.audio.youtube == self.video_service()
         {
             self.audio.toggle()
         } else if self.preview_blocked(i) {
@@ -446,6 +468,11 @@ impl Sonexo {
                         self.auto = false
                     }
                 }
+                audio::Event::External(e) => {
+                    self.auto = false;
+                    self.candidate = None;
+                    self.note(e)
+                }
                 audio::Event::Error(_, e) if self.spotify => {
                     self.auto = false;
                     self.candidate = None;
@@ -456,6 +483,8 @@ impl Sonexo {
         }
         if !self.db.p.saver
             && !self.audio.is_spotify()
+            && self.audio.youtube.is_none()
+            && self.video_service().is_none()
             && self.audio.current.is_some()
             && self.candidate.is_none()
             && self.preview_hold.is_none()
@@ -500,6 +529,7 @@ impl Sonexo {
         }
     }
     pub(super) fn tick(&mut self, ctx: &egui::Context) {
+        self.web_link.expire();
         if self.remote_after.is_some_and(|t| t <= Instant::now()) {
             self.online_search()
         }
@@ -507,6 +537,14 @@ impl Sonexo {
         self.lyric_prefetch();
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
+                Reply::YouTubeAccount(ok) => {
+                    if !ok {
+                        self.note(self.tr(
+                            "No se pudo abrir el navegador para YouTube.",
+                            "Could not open the browser for YouTube.",
+                        ));
+                    }
+                }
                 Reply::AccountOpened(ok) => {
                     if !ok {
                         self.note(self.tr(
@@ -627,23 +665,25 @@ impl Sonexo {
                     // Do not restart an audio session that has already taken
                     // over this request (e.g. a newly attached local file).
                     let waiting = self.candidate == Some(i) && self.audio.current.is_none();
-                    if waiting && self.spotify {
+                    let remote = self.spotify || self.video_service().is_some();
+                    if waiting && remote {
                         self.candidate = None;
                     }
                     match r {
                         Ok(s) => {
                             self.db.t[i].preview = s.clone();
-                            if waiting && !self.spotify {
+                            if waiting && !remote {
                                 self.audio.play(i, s)
                             }
                         }
                         Err(e) => {
-                            if waiting && !self.spotify {
+                            if waiting && !remote {
                                 self.failure(i, e)
                             } else if self.successor == Some(i)
                                 && self.candidate.is_none()
                                 && self.audio.current.is_some()
-                                && !self.spotify
+                                && !remote
+                                && self.audio.youtube.is_none()
                             {
                                 if services::preview_terminal(&e) || services::is_limited(&e) {
                                     self.hold_preview(i, &e);

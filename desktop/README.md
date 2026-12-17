@@ -1,24 +1,29 @@
-# Sonexo Native 0.4.3
+# Sonexo Native 0.4.4
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic, service clients and tests are Rust. Eframe and egui render the desktop UI through OpenGL. There is no embedded browser, web frontend, JavaScript runtime, Node process or local application server. OAuth consent and provider links use the system browser. OAuth can briefly listen for a loopback callback. Video encoding is delegated to an optional FFmpeg executable.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no service credentials or commercial audio files.
 
-## What's new in 0.4.3
+## What's new in 0.4.4
 
-- **My profile** separates the website sign-in from local song import. On Linux, account links use a known browser executable or installed browser Flatpak, even if the system sends HTTPS links to a web app. You can also copy the official link.
-
-- The player tries the Apple song identifier before falling back to the album or title. A cached match can play during a metadata cooldown. The Apple listing of Last Christmas (Single Version) must match the pinned song, artist and edition.
-- An interrupted preview now shows one countdown and **Other source**. A second refusal from the Sonexo relay offers the source selector. The current queue remains available.
-- The update action now appears above long release notes. In versions 0.4.1 and 0.4.2, scroll within the dialog if needed.
+- **Google for YouTube** opens the Google account chooser for the browser. Select **YouTube** or **YouTube Music** in the audio panel to open the official player.
+- **Link with Google** checks whether Sonexo supports a read-only transfer from your web profile. **Sync is not live yet.** The operator of sonexo.app must enable the [Rust server integration](desktop-link/README.md) before the website can authorize desktop access.
+- **My profile** keeps **Open sonexo.app**, **Copy link** and **Import my orbit** available for manual import now. Google sign-in stays in the browser.
 
 ## Menu and personal map
 
 - The three-dot menu opens a full-height side panel. Profile, Google and Updates stay near the top. Scroll to reach playback and display options.
 - Use the gold icon or **More → My Orbit** to open the same personal map, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers sign-in and import, search and a separate demo.
 - The updater checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
-- Sign in with Google opens the official Sonexo site in a browser. Only the site can start an authenticated Google session for that web profile.
 - Preview metadata lookups are shared across the player and catalog. A 429 response pauses requests to the affected service, keeps the queue in place and shows a retry timer. The player uses Retry-After when supplied and normally waits a minute if it is absent. The update also improves track matching across variations in featured artist credits.
+
+## Listening with YouTube
+
+1. Choose **⋯ → Google for YouTube** if you want to select a Google account for your browser. You can skip this step if the correct account is already active.
+2. Click **Apple preview** in the player or **⋯ → My profile → Listen to full song**. Select **YouTube** or **YouTube Music** to start with that service. The app saves this source for future plays. Select **Apple preview** or **Local file** and click **Play now** to switch back.
+3. Playback opens in the official player in the browser. Press Play there if needed. If a matching recording is unavailable, choose a version from the results or paste a video link under **YouTube video → Use video**. The service controls availability, login, duration, volume and automatic progression.
+
+On Linux, optional [MPRIS](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html) controls attach only to a single recognized browser reporting the exact HTTPS video URL. The app checks the media identity before sending pause, resume or supported seek commands. Other players, missing video IDs and ambiguous matches leave control with the browser. Opening a link alone does not increment play counts. The app does not download audio, inspect browser cookies, use a YouTube export token for playback or automatically open new tabs on video completion. The Google account chooser is independent of Sonexo orbit authorization.
 
 ## Orbit and playback
 
@@ -36,7 +41,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.3 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.4 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
@@ -52,18 +57,28 @@ Use **⋯ → Import my Sonexo orbit → View demo orbit** for the eight-song ex
 
 The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and Sonexo's own solar layout. Projection, hit testing and paths use the same evolving angles in Rust. An integrated clock eases the angular speed. The model includes inclined satellite planes, perspective scaling, depth ordering, directional edge lighting, a procedural solar texture, plasma and a reduced motion option. No external animation player or script is required.
 
-### Importing an existing Sonexo account's song orbit
+### Linking a Google-backed Sonexo profile
 
-The current [Sonexo server](https://github.com/sr3m/sonexo/blob/main/server/profiles.js) uses a same-origin POST and session cookie. Its [identity flow](https://github.com/sr3m/sonexo/blob/main/server/identity.js) returns to the website. The desktop app opens the official site in the system browser. It has no direct Google account link or automatic sync with the web account.
+While online with a writable profile, select **⋯ → My profile → Link with Google**. The app checks for support before opening a browser. Until the Sonexo operator enables linking, use the manual import below. Signing in on the website alone cannot give the desktop access to your music.
 
-1. Select **⋯ → Sign in with Google**. On **www.sonexo.app** select **⋯ → My profile → Continue with Google**. If already signed in, go straight to your orbit. On Linux, Sonexo prefers a recognized desktop browser and falls back to Firefox or another supported browser. To choose a different one, use **My profile → Copy link**.
+Once the operator enables linking, follow these steps.
+
+1. Approve read-only access in your browser at **https://www.sonexo.app** using your existing Google-linked Sonexo session. If needed, sign in there and return to the approval page. The desktop app never reads browser cookies or Google credentials.
+2. Review the counts in the app before choosing **Apply changes**. The preview includes tracks, likes, saved songs, album bookmarks, playlists and any entries the app could not match.
+3. Return to **My profile** and use **Sync again** to review another snapshot. Access lasts at most 15 minutes. Choose **Disconnect** to stop local access and request revocation from the server. Imported music stays on your device. To sync after expiry or disconnection, authorize again.
+
+Each transfer adds music locally. It preserves likes and bookmarks and keeps the higher play and search counts for each track, including activity below the 21-play threshold. Playlists use the suffix **· sonexo.app**. Repeated imports append missing tracks and preserve existing order and additions. The app does not upload edits or mirror deletions. After you apply changes, the local profile retains a hash of an opaque account identifier to prevent mixing web accounts, even after disconnecting. Use a separate local profile for another account.
+
+### Importing a song list manually
+
+1. Choose **⋯ → My profile → Open sonexo.app**. To use another browser, choose **Copy link**. On **www.sonexo.app** select **⋯ → My profile → Continue with Google** if you are signed out.
 2. Open **My Orbit → Songs → View list**. Save the complete webpage with Ctrl+S while the list is visible.
 3. Back in the app, select **My profile → Import my orbit** and choose the corresponding HTML file. Verify the song list before selecting **Add to my orbit**.
 4. If the browser omits the rendered list, inspect a song title in browser developer tools, select its ancestor `div.libraryPanel.orbitList`, copy its outer HTML and use **Paste list**. No console commands are needed.
 
 Only local, user-selected text is parsed. The importer does not execute scripts or follow links from the file. It accepts the current Spanish and English list format as UTF-8, up to 8 MiB and 5,000 rows. Never paste session data. A saved webpage may contain private details. Keep it private and remove the temporary files when finished.
 
-The preview shows counts before a merge. The app matches artist and song title, preferring the displayed album, preserves existing likes and saves, and keeps the larger play and search counts per match. It cannot propagate deletions, distinguish all editions or restore the full history, account profile, separate playlists and album bookmarks. TXT files containing one **Artist - Title** per line add bookmarks only. An optional checkbox enables a paced Apple catalog lookup of missing cover metadata by artist and title for new songs on the visible page during the current session. Regular online artwork and playback services still apply.
+The manual import preview shows counts before a merge. The app matches artist and song title, preferring the displayed album, preserves existing likes and saves, and keeps the larger play and search counts per match. The saved list cannot restore the full history, account profile, separate playlists or album bookmarks. Editions may differ. TXT files containing one **Artist - Title** per line add bookmarks only. An optional checkbox enables a paced Apple catalog lookup of missing cover metadata by artist and title for new songs on the visible page during the current session. Regular online artwork and playback services still apply.
 
 ## Exploring the song map
 
@@ -98,8 +113,8 @@ cargo test --locked --release -- --include-ignored
 | Maps | Songs, albums, artists, genres, album tracks, top songs, playlists, snapshots and personal orbits. Camera rotation, pan, pointer zoom, depth sorting, ambient motion, time-based expansion and reduced motion. | Native layout, selection and timing differ from the web renderer. Ordered lists use a radial layout with a numbered list panel. |
 | Search | Local bilingual lookup, stream-aware ranking, recent selections, dated chart, live Kworb, iTunes search, MusicBrainz fallback, optional genre and related-track lookups. | Artist index uses the bundled Billboard top three. No continuous Billboard or artist portrait feed. Sparse metadata can yield fewer connections. |
 | Comparison | Eight adjustable criteria, five presets, manual chord and form edits, lyric comparison, language filter and different-artist Loop option. | Upstream regression measurements cover the static input listed below. Online, partial, inferred or edited data can change scores. |
-| Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual Sonexo list import. | No direct synchronization with Sonexo website accounts, Google or Apple identity linking. The portable file is user-managed. |
-| Listening | Native previews and linked local files, seeking, volume, queue, sequential and affinity routes, Loop with preloading and equal-power transitions for compatible tracks. Spotify Connect controls a separate device. | No embedded Spotify widget, Apple Music subscription player, YouTube video or PiP. Provider links open externally. Track duration can differ from preview duration. |
+| Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual Sonexo list import. | Read-only sync requires operator activation at sonexo.app. Portable files are user-managed. |
+| Listening | Official YouTube playback in the system browser with optional Linux controls. Native previews and linked local files, seeking, volume, queue, sequential and affinity routes, Loop with preloading and equal-power transitions for compatible tracks. Spotify Connect controls a separate device. | No embedded Spotify widget, Apple Music subscription player, YouTube video or PiP. Provider links open externally. Track duration can differ from preview duration. |
 | Sharing | Public and unlisted YouTube import, manual video choice, TXT, temporary YouTube queue, optional private playlist exports, local .sonexo files, legacy fragments, public galaxy link requests, 1080 × 1920 JPEG and 15-second MP4 stories. | Remote operations depend on permissions and API availability. A non-song map exports its representative songs. Video uses FFmpeg with libx264. Audio is opt-in from a user-supplied authorized file. No capture of playback streams or hosted clip library. |
 | TV | Second native window or encrypted compatibility messages to the TV receiver for the public song or album map and progress. | No WebRTC tab capture, audio casting or full-interface streaming. |
 | Desktop | Spanish, English and system selection. Native file pickers, offline mode, data saver, local persistence and signed GitHub release updates. | Desktop updates require a signed GitHub release and a writable installation folder. Browser installation, mobile navigation, web analytics and SEO guides are outside this release. |
@@ -135,6 +150,7 @@ Online mode can send queries, titles, artist names and identifiers to iTunes, Mu
 | src/affinity.rs and affinity/ | Scoring, ranking, artist and album matching, harmonic and lyric profiles |
 | src/library.rs, network.rs, profiles.rs and vault.rs | Persistence, playlists, recommendations, guest and portable profiles |
 | src/web_orbit.rs, migration.rs | Local song list parsing, preview, matching and merge |
+| src/web_link.rs, src/sync_model.rs and [desktop-link/](desktop-link/README.md) | Desktop authorization, music preview and merge, proposed Rust handlers for the website operator |
 | src/update.rs, update/ and src/bin/sonexo-release.rs | Update channel, release verification, installation and publisher tools |
 | src/audio.rs, audio/, connect.rs and connect/ | Native decoding, audio transport and Spotify Connect |
 | src/services.rs, services/ and enrich.rs | Search, artwork, lyrics, charts, genre directories, playlist import and transfer |

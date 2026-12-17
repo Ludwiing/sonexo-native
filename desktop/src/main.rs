@@ -18,11 +18,14 @@ mod personal;
 mod profiles;
 mod services;
 mod share;
+mod sync_model;
 mod tv;
 mod ui;
 mod update;
 mod vault;
+mod web_link;
 mod web_orbit;
+mod youtube;
 use eframe::egui;
 use galaxy::{Galaxy, Node};
 use library::{album_key, artist, fold, random, recent, Library, List, Profile};
@@ -63,6 +66,7 @@ enum Panel {
 use Panel::*;
 enum Reply {
     AccountOpened(bool),
+    YouTubeAccount(bool),
     Hydrate(usize, Box<Result<Track, String>>),
     Cover(String, Result<image::RgbaImage, String>),
     Search(u64, Result<Vec<Track>, String>),
@@ -100,6 +104,7 @@ struct Sonexo {
     inspect: bool,
     player_closed: bool,
     orbit_mode: usize,
+    web_link: web_link::Link,
     orbit_import: migration::Preview,
     override_rows: Vec<usize>,
     seen: Vec<usize>,
@@ -232,6 +237,7 @@ impl Sonexo {
             inspect: false,
             player_closed: false,
             orbit_mode: 0,
+            web_link: Default::default(),
             orbit_import: Default::default(),
             override_rows: vec![],
             seen: vec![],
@@ -471,6 +477,9 @@ impl Sonexo {
     fn open(&mut self, p: Panel) {
         if let Some(last) = self.panel {
             if p != last {
+                if last == WebProfile {
+                    self.web_link.cancel();
+                }
                 self.back_panel.push(last)
             }
         }
@@ -494,6 +503,7 @@ impl Sonexo {
         }
     }
     fn close(&mut self) {
+        self.web_link.cancel();
         self.orbit_import = Default::default();
         self.panel = None;
         self.passphrase.clear();
@@ -503,6 +513,9 @@ impl Sonexo {
         self.request += 1
     }
     fn back(&mut self) {
+        if self.panel == Some(WebProfile) {
+            self.web_link.cancel();
+        }
         if self.panel == Some(BringOrbit) {
             self.orbit_import = Default::default();
         }

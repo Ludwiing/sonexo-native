@@ -165,8 +165,8 @@ impl Sonexo {
             tr("Mi perfil", "My profile"),
             accent,
             Some(tr(
-                "Iniciar sesión y gestionar mi cuenta",
-                "Sign in and manage my account",
+                "Vincular cuenta e importar música",
+                "Link account and import music",
             )),
         ) {
             self.open(WebProfile);
@@ -174,9 +174,9 @@ impl Sonexo {
         if item(
             ui,
             ic::GOOGLE_LOGO,
-            tr("Entrar con Google", "Sign in with Google"),
+            tr("Google para YouTube", "Google for YouTube"),
         ) {
-            self.google_web();
+            self.google_youtube();
         }
         if item(ui, ic::ARROWS_CLOCKWISE, tr("Actualizaciones", "Updates")) {
             self.open(Updates);
@@ -322,7 +322,7 @@ mod tests {
             let top = frame(&mut app, size, vec![]);
             for label in [
                 "Mi perfil",
-                "Entrar con Google",
+                "Google para YouTube",
                 "Actualizaciones",
                 "Tu música",
                 "Mi Órbita",
