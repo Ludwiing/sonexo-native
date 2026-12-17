@@ -14,6 +14,29 @@ impl Sonexo {
                 .size(17.),
         );
         let offline = self.db.p.offline;
+        // An executable-only update would break the signature on a Mac app bundle.
+        if cfg!(target_os = "macos") {
+            muted(
+                ui,
+                tr(
+                    "macOS Universal · Apple Silicon e Intel",
+                    "macOS Universal · Apple silicon and Intel",
+                ),
+            );
+            ui.label(tr(
+                "Esta edición de prueba se actualiza sustituyendo Sonexo.app completa. Tu biblioteca se guarda por separado.",
+                "To update this preview, replace the entire Sonexo.app bundle. Your library is stored separately.",
+            ));
+            if offline {
+                muted(ui, tr("Sin conexión.", "Offline."));
+            } else {
+                ui.hyperlink_to(
+                    tr("Ver compilaciones para Mac", "View Mac builds"),
+                    "https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml",
+                );
+            }
+            return;
+        }
         if offline {
             muted(
                 ui,

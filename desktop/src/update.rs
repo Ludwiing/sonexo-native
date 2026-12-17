@@ -361,7 +361,9 @@ impl Sonexo {
             cx.send_viewport_cmd(egui::ViewportCommand::Close);
             return true;
         }
-        if !cfg!(test) && self.updater.due(self.db.p.offline, self.db.p.saver) {
+        if !cfg!(any(test, target_os = "macos"))
+            && self.updater.due(self.db.p.offline, self.db.p.saver)
+        {
             self.updater.check(cx, false);
         }
         if self.updater.progress.is_some() {

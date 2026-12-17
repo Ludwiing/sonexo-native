@@ -1,3 +1,5 @@
+> **Desktop edition** · [Rust source and features](../desktop/) · [Windows and Linux updates](../desktop/PUBLICAR.md) · [Mac packaging](../desktop/packaging/macos/). The manual below covers the upstream web app.
+
 [Sonexo](../README.md) · **Documentation** · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
 
 # Inside Sonexo

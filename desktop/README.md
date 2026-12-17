@@ -18,7 +18,13 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 **Dialogs and navigation** now use more of the window height and scroll when needed. Reopening Settings brings you back to account and update controls. Enable reduced motion to suppress camera tracking and the merge animation.
 
-### Updating from the desktop
+### macOS development build
+
+[Build Sonexo.app](packaging/macos/README.md) · [GitHub Actions builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
+
+The macOS 12+ development package combines Apple silicon and Intel code. The build uses an ad hoc signature for development. Gatekeeper may block a downloaded copy. It has no Apple Developer ID or notarization. Update by replacing the entire app bundle. The executable updater below is specific to Windows and Linux.
+
+### Updating on Windows and Linux
 
 Close Sonexo, extract the 0.4.1 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 

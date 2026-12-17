@@ -1,3 +1,11 @@
+# Sonexo Native · Rust desktop app
+
+[**Open the desktop project**](desktop/) · [Quick start in Spanish](desktop/LEEME.txt) · [Releases](https://github.com/Ludwiing/sonexo-native/releases) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
+
+This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS Universal preview](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a stable release. Source commits and development builds are separate from releases.
+
+## Original Sonexo web project
+
 <p align="center">
   <a href="https://www.sonexo.app">
     <picture>
