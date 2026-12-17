@@ -6,6 +6,8 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## What's new in 0.4.3
 
+- **My profile** separates the website sign-in from local song import. On Linux, account links use a known browser executable or installed browser Flatpak, even if the system sends HTTPS links to a web app. You can also copy the official link.
+
 - The player tries the Apple song identifier before falling back to the album or title. A cached match can play during a metadata cooldown. The Apple listing of Last Christmas (Single Version) must match the pinned song, artist and edition.
 - An interrupted preview now shows one countdown and **Other source**. A second refusal from the Sonexo relay offers the source selector. The current queue remains available.
 - The update action now appears above long release notes. In versions 0.4.1 and 0.4.2, scroll within the dialog if needed.
@@ -15,7 +17,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 - The three-dot menu opens a full-height side panel. Profile, Google and Updates stay near the top. Scroll to reach playback and display options.
 - Use the gold icon or **More → My Orbit** to open the same personal map, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers sign-in and import, search and a separate demo.
 - The updater checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
-- Sign in with Google opens Google's account selector in the default browser. Open Sonexo continues to the official site, where the user confirms access to the existing Sonexo profile.
+- Sign in with Google opens the official Sonexo site in a browser. Only the site can start an authenticated Google session for that web profile.
 - Preview metadata lookups are shared across the player and catalog. A 429 response pauses requests to the affected service, keeps the queue in place and shows a retry timer. The player uses Retry-After when supplied and normally waits a minute if it is absent. The update also improves track matching across variations in featured artist credits.
 
 ## Orbit and playback
@@ -54,9 +56,9 @@ The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and
 
 The current [Sonexo server](https://github.com/sr3m/sonexo/blob/main/server/profiles.js) uses a same-origin POST and session cookie. Its [identity flow](https://github.com/sr3m/sonexo/blob/main/server/identity.js) returns to the website. The desktop app opens the official site in the system browser. It has no direct Google account link or automatic sync with the web account.
 
-1. Use **⋯ → Sign in with Google** to choose an account on Google's own website. This action only signs you in to Google in the browser. Back in the app, select **Open Sonexo** and confirm access in **⋯ → My profile → Continue with Google**. If signed in to Sonexo already, go straight to your profile.
+1. Select **⋯ → Sign in with Google**. On **www.sonexo.app** select **⋯ → My profile → Continue with Google**. If already signed in, go straight to your orbit. On Linux, Sonexo prefers a recognized desktop browser and falls back to Firefox or another supported browser. To choose a different one, use **My profile → Copy link**.
 2. Open **My Orbit → Songs → View list**. Save the complete webpage with Ctrl+S while the list is visible.
-3. Choose the corresponding HTML file in the desktop dialog. Verify the song list before selecting **Add to my orbit**.
+3. Back in the app, select **My profile → Import my orbit** and choose the corresponding HTML file. Verify the song list before selecting **Add to my orbit**.
 4. If the browser omits the rendered list, inspect a song title in browser developer tools, select its ancestor `div.libraryPanel.orbitList`, copy its outer HTML and use **Paste list**. No console commands are needed.
 
 Only local, user-selected text is parsed. The importer does not execute scripts or follow links from the file. It accepts the current Spanish and English list format as UTF-8, up to 8 MiB and 5,000 rows. Never paste session data. A saved webpage may contain private details. Keep it private and remove the temporary files when finished.

@@ -318,7 +318,7 @@ impl Sonexo {
                     login,
                     true,
                 ) {
-                    self.open(BringOrbit);
+                    self.open(WebProfile);
                 }
                 if chip(
                     ui,
@@ -391,7 +391,7 @@ mod tests {
                 }],
             );
         }
-        assert_eq!(app.panel, Some(BringOrbit));
+        assert_eq!(app.panel, Some(WebProfile));
         assert_eq!(app.view, Orbit);
         assert_eq!(app.group_count, 0);
     }

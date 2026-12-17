@@ -1,5 +1,5 @@
 Sonexo Native 0.4.3
 
-• El reproductor busca la canción por su identificador de Apple y reutiliza las muestras encontradas.
-• Si el servicio pide una pausa, verás un solo contador y la opción Otra fuente.
-• El botón Actualizar queda encima de las novedades en las próximas versiones.
+• Mi perfil abre sonexo.app en el navegador para continuar con Google.
+• Las muestras usan el identificador de Apple y ofrecen Otra fuente durante la espera.
+• Actualizar aparece encima de las novedades en las próximas versiones.

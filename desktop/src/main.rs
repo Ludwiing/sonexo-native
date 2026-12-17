@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod affinity;
 mod audio;
+mod browser;
 mod catalog;
 mod connect;
 mod enrich;
@@ -45,6 +46,7 @@ enum Panel {
     Compare,
     Affinity,
     Settings,
+    WebProfile,
     Updates,
     Queue,
     Lyrics,
@@ -60,6 +62,7 @@ enum Panel {
 }
 use Panel::*;
 enum Reply {
+    AccountOpened(bool),
     Hydrate(usize, Box<Result<Track, String>>),
     Cover(String, Result<image::RgbaImage, String>),
     Search(u64, Result<Vec<Track>, String>),

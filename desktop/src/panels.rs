@@ -16,6 +16,7 @@ impl Sonexo {
             Compare => self.tr("Comparar", "Compare"),
             Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
             Settings => self.tr("Ajustes", "Settings"),
+            WebProfile => self.tr("Mi perfil", "My profile"),
             Updates => self.tr("Actualizaciones", "Updates"),
             Queue => self.tr("A continuación", "Up next"),
             Lyrics => self.tr("Letra", "Lyrics"),
@@ -43,6 +44,7 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
+            WebProfile => 300.,
             Edit | Updates | BringOrbit | Import => 500.,
             _ => 700.,
         };
@@ -119,6 +121,7 @@ impl Sonexo {
                             Compare => self.compare_panel(ui),
                             Affinity => self.affinity_panel(ui),
                             Settings => self.settings(ui),
+                            WebProfile => self.web_profile(ui),
                             Updates => self.update_panel(ui),
                             Queue => self.next_panel(ui),
                             Lyrics => self.lyrics_panel(ui),
@@ -260,8 +263,8 @@ impl Sonexo {
             }
         });
         muted(ui, tr(
-            "Elige tu cuenta de Google en el navegador. Para traer tu órbita, confirma el acceso por separado en sonexo.app.",
-            "Choose a Google account in your browser. To import your orbit, confirm sign-in separately on sonexo.app.",
+            "En sonexo.app, abre el menú de tres puntos y elige Mi perfil y Continuar con Google.",
+            "On sonexo.app, open the three-dot menu and choose My profile and Continue with Google.",
         ));
         ui.horizontal_wrapped(|ui| {
             if action(
@@ -1120,21 +1123,32 @@ mod dialog_tests {
     }
 
     #[test]
-    fn account_chooser_and_sonexo_open_separately_in_the_import_panel() {
+    fn profile_shows_browser_access_and_import_without_file_picker() {
         let ctx = egui::Context::default();
         let mut app = Sonexo::new(&ctx);
         let size = vec2(1280. / 1.5, 720. / 1.5);
         for (en, google, site) in [
-            (false, "Entrar con Google", "Abrir Sonexo"),
-            (true, "Sign in with Google", "Open Sonexo"),
+            (false, "Continuar con Google", "Copiar enlace"),
+            (true, "Continue with Google", "Copy link"),
         ] {
             app.en = en;
-            app.open(BringOrbit);
+            app.open(WebProfile);
             for _ in 0..3 {
                 frame(&ctx, &mut app, size, vec![]);
             }
             let labels = frame(&ctx, &mut app, size, vec![]);
             assert!(labels.iter().any(|s| s.ends_with(google)), "{labels:?}");
+            assert!(
+                labels.iter().any(|s| s.contains(if en {
+                    "Import my orbit"
+                } else {
+                    "Traer mi órbita"
+                })),
+                "{labels:?}"
+            );
+            assert!(labels
+                .iter()
+                .all(|s| !s.contains("HTML") && !s.contains("Ctrl+S")));
             assert!(labels.iter().any(|s| s.ends_with(site)), "{labels:?}");
             assert!(
                 labels.iter().any(|s| s.contains("sonexo.app")),

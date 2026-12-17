@@ -507,6 +507,14 @@ impl Sonexo {
         self.lyric_prefetch();
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
+                Reply::AccountOpened(ok) => {
+                    if !ok {
+                        self.note(self.tr(
+                            "No se pudo abrir un navegador. Copia el enlace de sonexo.app en Mi perfil.",
+                            "Could not open a browser. Copy the sonexo.app link from My profile.",
+                        ));
+                    }
+                }
                 Reply::Hydrate(i, r) => {
                     if self.orbit_lookup.active == Some(i) {
                         self.orbit_lookup.active = None;

@@ -96,15 +96,14 @@ audio depende de la fuente y de que la siguiente canción esté precargada.
 Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
 
 TRAER LAS CANCIONES DE TU CUENTA DE SONEXO.APP
-1. Pulsa ⋯ → Entrar con Google. Se abrirá el selector de cuentas de
-   Google en el navegador predeterminado. Elige la cuenta que usas
-   en Sonexo. La sesión de Google se mantiene en el navegador.
-2. Vuelve a la app y pulsa Abrir Sonexo. En la web, confirma el acceso
-   con ⋯ → Mi perfil → Continuar con Google. Si ya tienes sesión en
-   Sonexo, puedes pasar directamente a tu órbita.
+1. Pulsa ⋯ → Entrar con Google. Se abrirá www.sonexo.app en el
+   navegador. Si prefieres otro, usa Mi perfil → Copiar enlace.
+2. En la web, abre ⋯ → Mi perfil → Continuar con Google. Si ya tienes
+   sesión en Sonexo, puedes pasar directamente a tu órbita.
 3. En Mi Órbita → Canciones → Ver lista, deja la lista abierta. Pulsa
    Ctrl+S y guarda como «Página web, completa» en una carpeta privada.
-4. Vuelve a la aplicación, pulsa Elegir HTML o TXT y selecciona el .html.
+4. En la app, pulsa Mi perfil → Traer mi órbita. Selecciona el archivo
+   con Elegir HTML o TXT.
    Revisa la cantidad de canciones, favoritos y guardadas. Si faltan
    canciones, pulsa Descartar. Para confirmar pulsa Añadir a mi órbita.
 

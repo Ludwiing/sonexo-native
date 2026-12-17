@@ -169,7 +169,7 @@ impl Sonexo {
                 "Sign in and manage my account",
             )),
         ) {
-            self.open(Settings);
+            self.open(WebProfile);
         }
         if item(
             ui,

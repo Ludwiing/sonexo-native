@@ -8,10 +8,8 @@ use egui_phosphor::regular as ic;
 use std::io::Read;
 use ui::{action, muted};
 
-// This Google-owned continuation stays inside the system browser. Sonexo
-// creates its own login state and cookies on its website.
-const GOOGLE_ACCOUNTS: &str =
-    "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmyaccount.google.com%2F";
+// Only the official site can start its own Google flow. A generic Google
+// account chooser would lead to My Account and would not sign in to Sonexo.
 const SONEXO_SITE: &str = "https://www.sonexo.app/";
 
 #[derive(Default)]
@@ -178,50 +176,83 @@ impl Sonexo {
     }
 
     pub(super) fn google_web(&mut self) {
-        if self.panel != Some(BringOrbit) {
+        if self.panel != Some(WebProfile) {
+            self.open(WebProfile);
+        }
+        self.open_account_page();
+    }
+
+    fn open_account_page(&self) {
+        if !cfg!(test) {
+            self.job(|| Reply::AccountOpened(browser::open_account(SONEXO_SITE).is_ok()));
+        }
+    }
+
+    pub(super) fn web_profile(&mut self, ui: &mut Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        ui.add_space(6.);
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(ic::USER_CIRCLE)
+                    .size(35.)
+                    .color(ui::AQUA),
+            );
+            ui.vertical(|ui| {
+                ui.strong(tr("Cuenta de Sonexo", "Sonexo account"));
+                muted(ui, "www.sonexo.app");
+            });
+        });
+        ui.add_space(6.);
+        ui.label(tr(
+            "En sonexo.app, abre el menú de tres puntos, elige Mi perfil y pulsa Continuar con Google.",
+            "On sonexo.app, open the three-dot menu, choose My profile and select Continue with Google.",
+        ));
+        ui.add_space(4.);
+        ui.horizontal_wrapped(|ui| {
+            if action(
+                ui,
+                ic::GOOGLE_LOGO,
+                tr("Continuar con Google", "Continue with Google"),
+                true,
+            ) {
+                self.google_web();
+            }
+            if action(ui, ic::COPY, tr("Copiar enlace", "Copy link"), false) {
+                ui.ctx().copy_text(SONEXO_SITE.into());
+                self.note(tr("Enlace de Sonexo copiado", "Sonexo link copied"));
+            }
+        });
+        ui.add_space(6.);
+        ui.separator();
+        ui.add_space(4.);
+        ui.strong(tr("Mi Órbita", "My Orbit"));
+        muted(ui, tr(
+            "La sesión queda en el navegador. Puedes importar una copia de tus canciones a este equipo.",
+            "You stay signed in on the website. You can import a copy of your songs to this computer.",
+        ));
+        if action(
+            ui,
+            ic::PLANET,
+            tr("Traer mi órbita", "Import my orbit"),
+            false,
+        ) {
             self.open(BringOrbit);
         }
-        self.open_account_page(GOOGLE_ACCOUNTS);
     }
-    fn open_account_page(&mut self, url: &'static str) {
-        if !cfg!(test) && open::that_detached(url).is_err() {
-            let address = if url == GOOGLE_ACCOUNTS {
-                "https://accounts.google.com/"
-            } else {
-                SONEXO_SITE
-            };
-            self.note(if self.en {
-                format!("Open {address} in your browser.")
-            } else {
-                format!("Abre {address} en tu navegador.")
-            });
-        }
-    }
+
     pub(super) fn orbit_import_panel(&mut self, ui: &mut Ui) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         if self.orbit_import.rows.is_empty() {
-            ui.label(tr(
-                "Elige tu cuenta en Google y vuelve aquí para abrir Sonexo. Si ya entraste en Google, abre Sonexo directamente.",
-                "Choose your Google account, then return here to open Sonexo. If you're already signed in to Google, open Sonexo directly.",
-            ));
-            ui.add_space(4.);
             ui.horizontal_wrapped(|ui| {
-                if action(
-                    ui,
-                    ic::GOOGLE_LOGO,
-                    tr("Entrar con Google", "Sign in with Google"),
-                    false,
-                ) {
-                    self.google_web();
-                }
                 if action(
                     ui,
                     ic::ARROW_SQUARE_OUT,
                     tr("Abrir Sonexo", "Open Sonexo"),
-                    true,
+                    false,
                 ) {
-                    self.open_account_page(SONEXO_SITE);
+                    self.open_account_page();
                 }
                 if action(
                     ui,
@@ -236,8 +267,8 @@ impl Sonexo {
                 return;
             }
             ui.label(tr(
-                "1. Confirma el acceso en sonexo.app con ⋯ → Mi perfil → Continuar con Google. Si ya ves tu nombre, pasa al siguiente paso.",
-                "1. Confirm sign-in on sonexo.app under ⋯ → My profile → Continue with Google. If you see your name, skip this step.",
+                "1. En sonexo.app, abre Mi perfil desde el menú de tres puntos y pulsa Continuar con Google si hace falta.",
+                "1. On sonexo.app, open My profile from the three-dot menu and choose Continue with Google if needed.",
             ));
         }
         if self.protect {
@@ -251,7 +282,7 @@ impl Sonexo {
             return;
         }
         if self.orbit_import.rows.is_empty() {
-            ui.label(tr("2. Ve a Mi Órbita → Canciones → Ver lista. Con la lista abierta, pulsa Ctrl+S y elige «Página web, completa».","2. Go to My Orbit → Songs → View list. With the list open, press Ctrl+S and choose “Webpage, Complete”."));
+            ui.label(tr("2. En Mi Órbita, elige Canciones y pulsa Ver lista. Con la lista abierta, pulsa Ctrl+S y elige «Página web, completa».","2. In My Orbit, choose Songs and select View list. With the list open, press Ctrl+S and choose “Webpage, Complete”."));
             ui.label(tr(
             "3. Selecciona el archivo .html guardado y revisa las canciones antes de añadirlas.",
             "3. Choose the saved .html file, then review the songs before adding them.",
@@ -393,18 +424,7 @@ impl Sonexo {
 mod tests {
     use super::*;
     #[test]
-    fn google_chooser_stays_on_google_and_leaves_import_pending() {
-        let chooser = url::Url::parse(GOOGLE_ACCOUNTS).unwrap();
-        assert_eq!(chooser.scheme(), "https");
-        assert_eq!(chooser.host_str(), Some("accounts.google.com"));
-        assert_eq!(chooser.path(), "/AccountChooser");
-        assert_eq!(
-            chooser.query_pairs().into_owned().collect::<Vec<_>>(),
-            [(
-                "continue".to_owned(),
-                "https://myaccount.google.com/".to_owned()
-            )]
-        );
+    fn web_sign_in_uses_official_site_and_leaves_local_orbit_unchanged() {
         assert_eq!(SONEXO_SITE, "https://www.sonexo.app/");
 
         let mut app = Sonexo::new(&egui::Context::default());
@@ -412,7 +432,7 @@ mod tests {
         app.open(Settings);
         app.google_web();
         app.google_web();
-        assert_eq!(app.panel, Some(BringOrbit));
+        assert_eq!(app.panel, Some(WebProfile));
         assert_eq!(app.back_panel, [Settings]);
         assert!(app.orbit_import.rows.is_empty());
         assert_eq!(app.db.orbit(), before);
