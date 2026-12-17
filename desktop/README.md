@@ -1,16 +1,14 @@
-# Sonexo Native 0.4.6
+# Sonexo Native 0.4.7
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings. The publisher can include a public Google desktop client ID.
 
-## What's new in 0.4.6
+## What's new in 0.4.7
 
-- **Play in Sonexo** now includes Windows. YouTube and YouTube Music use the official YouTube video player inside Sonexo. Opening the browser for music is a separate, explicit action.
-- **Linux** checks the video component and the X display independently of YouTube. Open **Audio and services → Check the Linux player** for diagnostics.
-- **Playback errors** keep the chosen track available for a retry.
-- **Google account** distinguishes consent, code exchange and profile errors. You can select a private desktop client file locally before login if required.
-- **Shared orbits** retain the rocket flight from 0.4.5. Paste a public orbit link and play a song to change the rocket's destination.
+- **Shared orbit flight** leaves the map you were viewing, accelerates through the star field and slows down around the host’s Sun. The planets are the recordings from the invitation.
+- **Choose a planet** to fly to it immediately. A single click opens the song details. Double-click or choose Listen to start playback. Changing the selection redirects the rocket, even during buffering.
+- **Best match** flies to a different song in the invitation. This also works across pages. The affinity loop keeps recommendations inside the shared map and honors your queue.
 
 ## Menu and personal map
 
@@ -38,7 +36,7 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 **My Orbit** uses stylized elliptical paths with Keplerian timing. Planets speed up near the sun and slow down as they move away. Inner orbits have shorter periods than outer ones. The camera adapts to the window and takes a slower, curved path to the playing track. Drag the map or zoom to take control. When you open a song's map, its cover travels from the position you selected to the center.
 
-**Rocket flight** starts with a curved approach to the Sun. When a song starts playing, the rocket heads toward its planet. Select **Settings → Reduce motion** to disable the flight.
+**Rocket flight** starts when you open a shared orbit. The small ring marks your selected song. The camera moves with the rocket as it leaves the old orbit, arcs toward the new planet and settles into a repeating ellipse. Dragging or zooming takes manual control of the camera. Use the map pause and speed buttons to control the flight independently of audio. **Settings → Reduce motion** skips the flight.
 
 **Affinity Loop (∞)** now shows the handoff between songs. On the song map, start the center track and enable ∞. When the next song appears as a direct neighbor and the player knows the duration, its cover approaches the center and merges with the current one during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The visual effect follows playback. Audio overlap depends on the source and successful preloading.
 
@@ -52,7 +50,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.6 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.7 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.

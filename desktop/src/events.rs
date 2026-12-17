@@ -211,6 +211,10 @@ impl Sonexo {
                 || !t.preview.starts_with("https://"))
     }
     pub(super) fn play(&mut self, i: usize) {
+        self.target_visit(i);
+        self.start_audio(i);
+    }
+    fn start_audio(&mut self, i: usize) {
         self.player_closed = false;
         if self.preview_blocked(i) {
             self.note(self.preview_notice());
@@ -245,8 +249,7 @@ impl Sonexo {
             && self.audio.youtube == self.video_service()
         {
             if self.audio.paused && !self.audio.loading {
-                self.galaxy.visit_track(Some(i));
-                self.second.visit_track(Some(i));
+                self.target_visit(i);
             }
             self.audio.toggle()
         } else if self.preview_blocked(i) {
@@ -285,12 +288,19 @@ impl Sonexo {
             return;
         }
         let i = self.current();
-        let acceptable = |j: usize| {
+        let unplayed = |j: usize| {
             !self
                 .visited
                 .contains(&affinity::recording_key(&self.db.t[j]))
-                && j != i
                 && (!self.db.p.offline || self.db.p.files.contains_key(&self.db.t[j].id))
+        };
+        if self.visiting_map().is_some() {
+            self.successor = self.visit_match(i, unplayed);
+            return;
+        }
+        let acceptable = |j: usize| {
+            j != i
+                && unplayed(j)
                 && affinity::allows(
                     &self.db.t[i],
                     &self.db.t[j],
@@ -333,7 +343,21 @@ impl Sonexo {
             if let Some(i) = self.now {
                 self.visited.insert(affinity::recording_key(&self.db.t[i]));
             }
-            if self.audio.current.is_none() && self.candidate.is_none()
+            if self.visiting_map().is_some() {
+                let i = self.galaxy.visitor_target().unwrap_or_else(|| {
+                    let current = self.current();
+                    if self.graph.iter().any(|n| n.track == Some(current)) {
+                        current
+                    } else {
+                        self.center()
+                    }
+                });
+                if self.audio.current == Some(i) || self.candidate == Some(i) {
+                    self.target_visit(i);
+                } else {
+                    self.play(i);
+                }
+            } else if self.audio.current.is_none() && self.candidate.is_none()
                 || self.is_orbit()
                     && !self
                         .graph
@@ -353,6 +377,14 @@ impl Sonexo {
         if !manual && self.preview_hold.is_some() {
             return;
         }
+        if manual
+            && self.visiting_map().is_some()
+            && self.successor.is_none()
+            && (self.preview_hold.is_none() || self.audio.current.is_none())
+        {
+            self.visit_affinity();
+            return;
+        }
         let i = self.successor.or_else(|| {
             if manual {
                 self.preview_hold
@@ -364,9 +396,13 @@ impl Sonexo {
         });
         if let Some(i) = i {
             if manual {
-                self.failures = 0
+                self.failures = 0;
+                self.play(i);
+            } else {
+                // An unrelated queue may already be playing on arrival.
+                self.visit_started(i);
+                self.start_audio(i);
             }
-            self.play(i)
         } else {
             self.auto = false;
             self.note(self.tr("Fin de la ruta", "End of path"))
@@ -427,8 +463,7 @@ impl Sonexo {
         for event in self.audio.tick() {
             match event {
                 audio::Event::Started(i) => {
-                    self.galaxy.visit_track(Some(i));
-                    self.second.visit_track(Some(i));
+                    self.visit_started(i);
                     self.clear_preview_hold();
                     let follow = self.successor == Some(i) && self.auto && !self.is_orbit();
                     self.candidate = None;
@@ -450,7 +485,9 @@ impl Sonexo {
                         self.go(Song(i))
                     } else if self.view == Orbit && self.orbit_mode != 0 {
                         self.rebuild();
-                    } else if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
+                    } else if self.visiting_map().is_none()
+                        && (self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)))
+                    {
                         // Resolve page changes by recording after the play affects ranking.
                         // Preserve the old layout for a moon still below the 21-play threshold.
                         let group = self.db.group(self.view);

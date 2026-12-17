@@ -1,8 +1,8 @@
-//! Shared orbit flight. Only a confirmed listen changes the destination.
+//! Shared orbit flight. A selection steers even before the player is ready.
 //! A hold belongs to the recording, independent of its index on this page.
 use super::*;
 
-const ARRIVAL: f32 = 2.55;
+use transit::{ease, Home, ARRIVAL};
 const SUN_PERIOD: f32 = 5.6;
 const TRACK_PERIOD: f32 = 3.8;
 
@@ -20,7 +20,9 @@ struct Transfer {
     start: Pose,
     time: f32,
     duration: f32,
+    radius: f32,
     bend: Vec2,
+    bearing: f32,
     stage: Rect,
 }
 
@@ -29,6 +31,8 @@ pub(super) struct Flight {
     map: Option<usize>,
     requested: Option<usize>,
     anchor: Option<usize>,
+    home: Home,
+    dock: Option<f32>,
     seconds: f32,
     angle: f32,
     transfer: Option<Transfer>,
@@ -38,10 +42,16 @@ pub(super) struct Flight {
 }
 
 impl Galaxy {
+    pub(crate) fn visitor_target(&self) -> Option<usize> {
+        self.visitor.requested
+    }
     pub fn visit(&mut self, map: Option<usize>) {
         if self.visitor.map != map {
             self.visitor = Flight {
                 map,
+                home: std::mem::take(&mut self.visitor.home),
+                // Entering a paused orbit must still show the guest map.
+                seconds: if self.orbit_paused { ARRIVAL } else { 0. },
                 ..Default::default()
             };
         }
@@ -53,11 +63,6 @@ impl Galaxy {
     }
 }
 
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
-
 fn orbit(body: Rect, angle: f32, cam: Camera, star: bool) -> Pose {
     let depth = cam.orbit_depth;
     let e = if star { 0.082 } else { 0.047 };
@@ -65,9 +70,9 @@ fn orbit(body: Rect, angle: f32, cam: Camera, star: bool) -> Pose {
     let (s, c) = a.sin_cos();
     let radius = body.width() * 0.5;
     let span = (cam.stage.height() / 495.).clamp(0.68, 1.25);
-    let length = if star { 36. } else { 31. } * span * (1. + 0.12 * depth * s);
+    let length = if star { 39. } else { 35. } * span * (1. + 0.12 * depth * s);
     let major = radius * 1.15 + length * if star { 1.46 } else { 1.08 };
-    let minor = (major * (1. - depth * 0.36)).max(radius + length * 0.35);
+    let minor = (major * (1. - depth * 0.36)).max(radius + length * 0.52);
     let u = Vec2::angled(-0.29 * depth);
     let v = vec2(-u.y, u.x);
     let shift = u * (major * (c - e)) + v * (minor * s);
@@ -81,21 +86,110 @@ fn orbit(body: Rect, angle: f32, cam: Camera, star: bool) -> Pose {
     }
 }
 
-// A cubic joining the launch and capture tangents, with an additional
-// smooth lateral arc when both projected centers nearly coincide.
-fn curve(leg: &Transfer, goal: Pose, u: f32, stage: Rect) -> Pos2 {
-    let a = leg.start.at + (stage.center() - leg.stage.center());
-    let b = goal.at;
-    let reach = a.distance(b).mul_add(0.29, 24.).min(stage.height() * 0.42);
-    let v = 1. - u;
-    a + (b - a) * ease(u)
-        + (leg.start.tangent * v - goal.tangent * u) * (reach * 3. * u * v)
-        + leg.bend * (16. * u * u * v * v)
+// Depart tangentially, even if a second selection interrupts the first
+// transfer. A local arc keeps the release independent of page changes and
+// panning. Spiralling in with the moving goal avoids a stop on capture.
+fn transfer(leg: &Transfer, goal: Pose, target: Pos2, u: f32, stage: Rect) -> Pos2 {
+    let drift = (stage.center() - leg.stage.center()) * ease(u / 0.57);
+    let normal = vec2(-leg.start.tangent.y, leg.start.tangent.x);
+    let radius = normal * leg.radius;
+    let rotation = egui::emath::Rot2::from_angle(-1.35 * leg.time);
+    let departure =
+        leg.start.at + drift + (rotation * radius) * (1. + 0.78 * ease(u / 0.61)) - radius;
+    let incoming = goal.at + (goal.at - target) * (0.78 * (1. - ease((u - 0.44) / 0.56)));
+    let cross = ease((u - 0.08) / 0.83);
+    departure.lerp(incoming, cross) + leg.bend * (u * PI).sin().powi(2)
+}
+
+fn index(nodes: &[Node], id: Option<usize>) -> usize {
+    id.and_then(|id| nodes.iter().skip(1).position(|n| n.track_id == Some(id)))
+        .map_or(0, |i| i + 1)
 }
 
 impl Flight {
     pub fn can_follow(&self, id: usize) -> bool {
-        self.map.is_none() || self.requested == Some(id)
+        self.map.is_none() || (self.seconds >= ARRIVAL && self.requested == Some(id))
+    }
+
+    pub fn dock_height(&mut self, height: f32, dt: f32, reduced: bool) -> f32 {
+        if self.map.is_none() || reduced {
+            self.dock = Some(height);
+            return height;
+        }
+        let now = self.dock.get_or_insert(height);
+        *now += (height - *now) * (-(-dt * 7.).exp_m1());
+        if (height - *now).abs() < 0.15 {
+            *now = height;
+        }
+        *now
+    }
+
+    pub fn entering(&self) -> bool {
+        self.map.is_some() && self.seconds < ARRIVAL
+    }
+
+    pub fn remember(&mut self, cam: Camera, nodes: &[Node], bodies: &[Body], orbit: bool) {
+        if !self.entering() {
+            self.home.remember(cam, nodes, bodies, orbit);
+        }
+    }
+
+    pub fn approach(&self, cam: &mut Camera, dt: f32, reduced: bool) {
+        if self.entering() && !reduced {
+            transit::approach(cam, self.seconds + dt);
+        }
+    }
+
+    pub fn hide_planets(&self) -> bool {
+        self.entering() && self.seconds < 1.97
+    }
+
+    pub fn label_opacity(&self) -> f32 {
+        if self.entering() {
+            ease((self.seconds - 3.24) / 0.74)
+        } else {
+            1.
+        }
+    }
+
+    fn launch(&self, cam: Camera, goal: Pose) -> Pose {
+        let t = self.seconds;
+        let stage = cam.stage;
+        let port = self.home.port(stage, t);
+        let r = port.width() * 0.58 + stage.height() * 0.075;
+        let angle = 3.10 - 1.78 * t;
+        let start = self.home.port(stage, 0.).center();
+        let local = start + vec2(r * angle.cos(), r * 0.74 * angle.sin());
+        let leave = ease((t - 0.29) / 0.67);
+        let speed = ease((t - 0.44) / 0.98) * (1. - ease((t - 1.95) / 1.34));
+        let pass = ease((t - 0.65) / 1.94);
+        let cruise = stage.lerp_inside(vec2(
+            0.49 + 0.149 * pass,
+            0.602 - 0.229 * pass - 0.018 * (PI * pass).sin(),
+        ));
+        let capture = ease((t - 2.09) / (ARRIVAL - 2.09));
+        let line = local.lerp(cruise, leave);
+        let at = line.lerp(goal.at, capture)
+            + vec2(
+                stage.width() * 0.076,
+                stage.height() * (-0.105 + 0.045 * (TAU * capture).sin()),
+            ) * (PI * capture).sin();
+        let path = vec2(angle.sin(), -0.74 * angle.cos()).normalized();
+        let heading = egui::lerp(
+            path..=(transit::horizon(stage) - cruise).normalized(),
+            leave,
+        )
+        .normalized();
+        let roll = (2.8 * t).sin() * 0.55;
+        let scale = (stage.height() * 0.073).clamp(29., 78.) * (1. + 1.18 * speed);
+        Pose {
+            at,
+            tangent: heading,
+            length: scale + (goal.length - scale) * capture,
+            bank: roll + (goal.bank - roll) * capture,
+            boost: 0.13 + speed * 0.87,
+            behind: false,
+        }
     }
 
     pub fn step(
@@ -110,57 +204,72 @@ impl Flight {
             return false;
         }
         let dt = if reduced { 0. } else { dt };
-        let at = self
-            .requested
-            .and_then(|id| nodes.iter().skip(1).position(|n| n.track_id == Some(id)))
-            .map_or(0, |i| i + 1);
+        let entering = self.entering() && !reduced;
+        self.seconds = if reduced { ARRIVAL } else { self.seconds + dt };
+        let at = if entering {
+            0
+        } else {
+            index(nodes, self.requested)
+        };
         let target = if at == 0 { None } else { self.requested };
         let body = bodies[at].rect;
         let stage = cam.stage;
-        let changed = self.anchor != target;
-        if changed || self.pose.is_none() {
-            let old = self.pose;
+        if self.anchor != target {
+            if let Some(start) = self.pose {
+                let radius = start.length * if self.anchor.is_none() { 2.25 } else { 1.7 };
+                let delta = body.center() - start.at;
+                let side = vec2(-delta.y, delta.x).normalized();
+                let normal = if side.length_sq() < 0.01 {
+                    Vec2::Y
+                } else {
+                    side
+                };
+                let bend = normal * if normal.y > 0. { -1. } else { 1. } * stage.height() * 0.145;
+                let duration = 1.90 + 0.82 * (delta.length() / stage.width().max(1.) * 2.).min(1.);
+                self.transfer = Some(Transfer {
+                    start,
+                    radius,
+                    time: 0.,
+                    duration,
+                    bend,
+                    bearing: (start.at - body.center()).angle(),
+                    stage,
+                });
+                let approach = (start.at - body.center()).angle();
+                self.angle = approach + 1.55;
+            }
             self.anchor = target;
-            self.angle = if old.is_none() { 2.5 } else { 0.35 };
-            // Arriving ships come from a retreating blue system at lower left.
-            let start = old.unwrap_or(Pose {
-                at: stage.lerp_inside(vec2(0.17, 0.68)),
-                tangent: vec2(1., -0.36).normalized(),
-                length: (stage.height() * 0.125).clamp(48., 104.),
-                boost: 0.5,
-                bank: 0.,
-                behind: false,
-            });
-            let delta = body.center() - start.at;
-            let direction = delta.normalized();
-            let bend = if old.is_none() {
-                vec2(stage.width() * 0.038, -stage.height() * 0.21)
-            } else {
-                let perp = vec2(-direction.y, direction.x);
-                perp * if perp.y > 0. { -1. } else { 1. } * stage.height() * 0.135
-            };
-            let duration = if old.is_none() {
-                ARRIVAL
-            } else {
-                1.45 + 0.79 * (delta.length() / stage.width().max(1.) * 2.).min(1.)
-            };
-            self.transfer = Some(Transfer {
-                start,
-                time: 0.,
-                duration,
-                bend,
-                stage,
-            });
         }
         if reduced {
-            self.seconds = ARRIVAL;
             self.transfer = None;
             self.trail.clear();
         }
-        self.seconds += dt;
         let period = if at == 0 { SUN_PERIOD } else { TRACK_PERIOD };
-        self.angle = (self.angle - dt * TAU / period).rem_euclid(TAU);
+        self.angle = if entering {
+            -0.54 + (ARRIVAL - self.seconds) * TAU / SUN_PERIOD
+        } else {
+            (self.angle - dt * TAU / period).rem_euclid(TAU)
+        };
         let mut next = orbit(body, self.angle, cam, at == 0);
+        if entering && self.seconds < ARRIVAL {
+            let goal = next;
+            next = self.launch(cam, goal);
+            if self.seconds >= 2.05 {
+                if let Some(prev) = self.pose {
+                    let delta = next.at - prev.at;
+                    let heading = if delta.length() > 0.01 {
+                        delta.angle()
+                    } else {
+                        prev.tangent.angle()
+                    };
+                    next.tangent = Vec2::angled(
+                        heading
+                            + egui::emath::normalized_angle(goal.tangent.angle() - heading)
+                                * ease((self.seconds - 3.62) / 0.48),
+                    );
+                }
+            }
+        }
         if let Some(leg) = self.transfer.as_mut() {
             leg.time += dt;
             let t = (leg.time / leg.duration).clamp(0., 1.);
@@ -169,7 +278,22 @@ impl Flight {
             } else {
                 let f = ease(t);
                 let boost = (t * PI).sin().powi(2);
-                let point = curve(leg, next, f, stage);
+                let mut point = transfer(leg, next, body.center(), t, stage);
+                // The destination can pan under our nose during a zoom.
+                // Deflect smoothly, without flipping sides near its center.
+                let offset = point - body.center();
+                let clearance = body.width() * 0.5 + next.length * 0.69;
+                // Keep an unwrapped bearing while close to a cover. Correcting
+                // x/y separately can send the ship through a planet when the
+                // moving map passes directly under the transfer curve.
+                let turn = egui::emath::normalized_angle(offset.angle() - leg.bearing);
+                let limit = dt * 6.8;
+                let near = ease((clearance * 1.8 - offset.length()) / clearance);
+                leg.bearing += turn + (turn.clamp(-limit, limit) - turn) * near;
+                let envelope = ease(t / 0.24) * (1. - ease((t - 0.81) / 0.19));
+                let safe =
+                    body.center() + Vec2::angled(leg.bearing) * offset.length().max(clearance);
+                point = point.lerp(safe, envelope);
                 let delta = point - self.pose.unwrap_or(leg.start).at;
                 let travel = if delta.length() > 0.001 {
                     delta.normalized()
@@ -215,13 +339,33 @@ impl Flight {
         !reduced
     }
 
+    pub fn guide(&self, p: &Painter, cam: Camera, nodes: &[Node], bodies: &[Body]) {
+        let Some(id) = self.anchor else {
+            return;
+        };
+        let idx = index(nodes, Some(id));
+        if idx == 0 {
+            return;
+        }
+        let body = bodies[idx].rect;
+        let approach = self.transfer.as_ref().map_or(1., |t| t.time / t.duration);
+        let fade = ease(approach / 0.48);
+        let color = GOLD.lerp_to_gamma(AQUA, ease((approach - 0.40) / 0.60));
+        let guide = (0..=72)
+            .map(|i| orbit(body, i as f32 * TAU / 72., cam, false).at)
+            .collect();
+        p.add(Shape::line(
+            guide,
+            Stroke::new(1.1, tint(color, fade * (0.27 + 0.25 * (1. - approach)))),
+        ));
+    }
+
     pub fn draw(&self, p: &Painter, cam: Camera, behind: bool) {
         let Some(craft) = self.pose else { return };
-        let t = (self.seconds / ARRIVAL).clamp(0., 1.);
-        if !behind && t < 1. {
-            // Use the actual destination and already projected planet positions.
-            // The staging sky fades away before the first complete lap.
-            departure(p, cam.stage, t);
+
+        if !behind && self.entering() {
+            self.home.draw(p, cam.stage, self.seconds);
+            transit::warp(p, cam.stage, self.seconds);
         }
         if behind != craft.behind {
             return;
@@ -247,57 +391,6 @@ impl Flight {
     }
 }
 
-fn departure(p: &Painter, stage: Rect, t: f32) {
-    let opacity = 1. - ease((t - 0.14) / 0.74);
-    let focus = stage.lerp_inside(vec2(0.59, 0.36));
-    let boost = (t * PI).sin().powi(2);
-    let mut p = p.clone();
-    p.multiply_opacity(opacity);
-    p.rect_filled(stage, 0, tint(C::from_rgb(5, 8, 23), 0.83));
-    let extent = stage.size().length();
-    for n in 0..225 {
-        let k = n as f32;
-        let dir = Vec2::angled(k * 2.3999631);
-        let z = (k * 0.618034 + 0.1 * t + ease(t) * 0.93).fract();
-        let r = z * z * extent;
-        let a = focus + dir * r;
-        let b = a + dir * (1.4 + boost * r * 0.14);
-        p.line_segment(
-            [a, b],
-            Stroke::new(
-                0.75 + (k * 0.113).fract() * 0.85,
-                tint(C::from_rgb(179, 224, 255), z * 0.88),
-            ),
-        );
-    }
-    let f = ease(t / 0.53);
-    let from = stage.lerp_inside(vec2(0.135 - 0.55 * f, 0.73 + 0.32 * f));
-    let r = stage.height() * 0.054;
-    for j in 1..=4 {
-        let k = j as f32;
-        let pt = |a: f32| {
-            from + vec2(a.cos() + 0.18 * a.sin(), 0.48 * a.sin() - 0.21 * a.cos())
-                * (1.6 + 1.23 * k)
-                * r
-        };
-        p.add(Shape::line(
-            (0..=80).map(|n| pt(TAU * n as f32 / 80.)).collect(),
-            Stroke::new(1., tint(AQUA, 0.32)),
-        ));
-        p.circle_filled(
-            pt(2.38 * k + t * 1.5 / k),
-            r * (0.10 + k * 0.031),
-            [AQUA, RED, C::LIGHT_BLUE, GOLD][j - 1],
-        );
-    }
-    for j in (1..=20).rev() {
-        p.circle_filled(from, r * (1. + 0.16 * j as f32), tint(AQUA, 0.03));
-    }
-    p.circle_filled(from, r, AQUA);
-    p.circle_filled(from, r * 0.89, C::LIGHT_BLUE);
-    p.circle_filled(from - vec2(r * 0.10, r * 0.12), r * 0.72, C::WHITE);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,6 +405,113 @@ mod tests {
         }));
         let bodies = layout(cam, &nodes, true);
         (cam, nodes, bodies)
+    }
+
+    #[test]
+    fn a_paused_map_opens_at_the_destination_without_a_stuck_overlay() {
+        let (cam, nodes, bodies) = data();
+        let mut scene = Galaxy {
+            orbit_paused: true,
+            ..Default::default()
+        };
+        scene.visit(Some(5));
+        scene.visitor.step(cam, &nodes, &bodies, 0., false);
+        assert!(!scene.visitor.hide_planets());
+        assert!(!scene.visitor.entering());
+    }
+
+    #[test]
+    fn flight_clock_agrees_at_different_refresh_rates() {
+        let (cam, nodes, _) = data();
+        let samples = |fps: usize| {
+            let dt = 1. / fps as f32;
+            let mut g = Galaxy::default();
+            g.visit(Some(1));
+            let mut poses = vec![];
+            for frame in 1..=fps * 6 {
+                let mut camera = cam;
+                g.visitor.approach(&mut camera, dt, false);
+                let bodies = layout(camera, &nodes, true);
+                g.visitor.step(camera, &nodes, &bodies, dt, false);
+                let pose = g.visitor.pose.unwrap();
+                assert!(cam.stage.contains(pose.at));
+                if frame % (fps / 10) == 0 {
+                    poses.push(pose.at);
+                }
+            }
+            poses
+        };
+        for (fast, slow) in samples(120).iter().zip(samples(30)) {
+            assert!(fast.distance(slow) < 0.10);
+        }
+    }
+
+    #[test]
+    fn actual_home_folds_away_and_the_incoming_system_uses_one_camera() {
+        let (cam, nodes, mut bodies) = data();
+        let mut g = Galaxy::default();
+        bodies[0].rect = bodies[0].rect.translate(vec2(-52., 28.));
+        g.visitor.remember(cam, &nodes, &bodies, true);
+        g.visit(Some(7));
+        assert!(
+            g.visitor
+                .home
+                .port(cam.stage, 0.)
+                .center()
+                .distance(bodies[0].rect.center())
+                < 0.01
+        );
+        let mut last_zoom = 0.;
+        g.visit_track(Some(5));
+        for _ in 0..300 {
+            let mut projected = cam;
+            g.visitor.approach(&mut projected, 1. / 60., false);
+            assert!(projected.zoom >= last_zoom && projected.zoom <= cam.zoom);
+            last_zoom = projected.zoom;
+            let projected_bodies = layout(projected, &nodes, true);
+            g.visitor
+                .step(projected, &nodes, &projected_bodies, 1. / 60., false);
+            if g.visitor.entering() {
+                assert!(g.visitor.anchor.is_none());
+                assert!(!g.visitor.can_follow(5));
+            }
+        }
+        assert_eq!(last_zoom, cam.zoom);
+        assert_eq!(g.visitor.anchor, Some(5));
+        assert!(g.visitor.can_follow(5));
+    }
+
+    #[test]
+    fn selected_planets_steer_without_audio_and_manual_panning_wins() {
+        let (cam, nodes, _) = data();
+        let mut g = Galaxy::default();
+        g.visit(Some(3));
+        g.visitor.seconds = ARRIVAL;
+        for track in [9, 2] {
+            g.visit_track(Some(track));
+            for i in 0..220 {
+                let frame = g
+                    .track_playing(&nodes, cam.stage, true, 1. / 60., true)
+                    .unwrap();
+                let mut projected = g.orbit_camera(cam.stage);
+                let mut bodies = layout(projected, &nodes, true);
+                g.center_playing(&mut projected, &mut bodies, frame);
+                g.visitor.step(projected, &nodes, &bodies, 1. / 60., false);
+                if i > 175 {
+                    assert!(bodies[track].rect.center().distance(cam.stage.center()) < 0.01);
+                    assert!(g.visitor.transfer.is_none());
+                    let pose = g.visitor.pose.unwrap();
+                    assert!(
+                        pose.at.distance(cam.stage.center()) > bodies[track].rect.width() * 0.5
+                    );
+                }
+            }
+            assert_eq!(g.visitor.anchor, Some(track));
+            g.drag(vec2(0., 10.));
+            assert!(g
+                .track_playing(&nodes, cam.stage, true, 1. / 60., true)
+                .is_none());
+        }
     }
 
     #[test]
@@ -334,7 +534,7 @@ mod tests {
                 assert!(turn.abs() <= 6.81 / 60., "abrupt turn at {step}");
             }
             last = Some(pose);
-            if (200..875).contains(&step) {
+            if ((ARRIVAL * 60.).ceil() as usize..875).contains(&step) {
                 assert!(pose.at.distance(bodies[0].rect.center()) < 155.);
                 assert!(!galaxy.visitor.can_follow(9));
             }
@@ -360,7 +560,7 @@ mod tests {
         let (cam, nodes, bodies) = data();
         let mut scene = Galaxy::default();
         scene.visit(Some(2));
-        for _ in 0..210 {
+        for _ in 0..270 {
             scene.visitor.step(cam, &nodes, &bodies, 1. / 60., false);
         }
         scene.visit_track(Some(3));

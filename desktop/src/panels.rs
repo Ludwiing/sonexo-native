@@ -206,6 +206,12 @@ impl Sonexo {
                     self.tr("Escuchar", "Play"),
                     false,
                 ) {
+                    if self.panel == Some(Collection)
+                        && self.collection == self.view
+                        && self.visiting_map().is_some()
+                    {
+                        self.close();
+                    }
                     self.manual(i)
                 }
             })
@@ -1051,7 +1057,13 @@ impl Sonexo {
                     self.enqueue(i)
                 }
                 if self.row(ui, Song(i), k + 1, true) {
-                    self.go(Song(i))
+                    if v == self.view && self.visiting_map().is_some() {
+                        self.close();
+                        self.inspect = true;
+                        self.target_visit(i);
+                    } else {
+                        self.go(Song(i))
+                    }
                 }
             });
         }

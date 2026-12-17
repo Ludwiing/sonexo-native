@@ -1,4 +1,4 @@
-SONEXO NATIVE 0.4.6
+SONEXO NATIVE 0.4.7
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
@@ -41,7 +41,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.6.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.7.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -96,9 +96,14 @@ sigue una curva suave. Puedes retomar el control al arrastrar o usar la
 rueda. Cuando abres el mapa de una canción, la portada viaja desde donde
 la seleccionaste hasta el centro.
 
-El cohete se acerca al Sol siguiendo una curva y gira a su alrededor.
-Cuando comienza a sonar una canción, vuela hacia su planeta. Puedes
-desactivar el vuelo en Ajustes → Reducir movimiento.
+Al abrir una órbita compartida, el cohete despega del mapa que estabas
+viendo. Después del salto a velocidad luz, frena y gira alrededor del Sol
+de quien te invitó. Haz clic en una canción para que vaya a su planeta.
+Con doble clic o con Escuchar inicias la reproducción.
+Pulsa Mayor afinidad para viajar a otra canción de esa órbita. El cohete
+sale en curva y sigue girando alrededor del nuevo planeta. El bucle de
+afinidad también busca dentro de la invitación y respeta tu cola.
+Para omitir el viaje, activa Ajustes → Reducir movimiento.
 
 La vista muestra hasta 24 planetas por página. Usa las flechas junto al
 botón de lista para pasar de página.

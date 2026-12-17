@@ -108,7 +108,7 @@ pub(super) fn arc_rect(from: Rect, to: Rect, f: f32, angle: f32) -> Rect {
 
 impl Galaxy {
     pub(super) fn interrupt_motion(&mut self) {
-        self.motion.observed = self.playing_id;
+        self.motion.observed = self.visitor_target().or(self.playing_id);
         self.motion.target = None;
         self.motion.arrival = None;
     }
@@ -147,16 +147,18 @@ impl Galaxy {
             self.interrupt_motion();
             return None;
         }
-        if dt <= 0. || paused || (orbit && self.orbit_paused) {
+        let selected = if orbit { self.visitor_target() } else { None };
+        if dt <= 0. || (paused && selected.is_none()) || (orbit && self.orbit_paused) {
             return None;
         }
-        let Some(id) = self.playing_id else {
+        let Some(id) = selected.or(self.playing_id) else {
             self.motion.observed = None;
             self.motion.target = None;
             return None;
         };
-        let Some(i) = self
-            .playing
+        let Some(i) = selected
+            .and_then(|_| nodes.iter().position(|n| n.track_id == Some(id)))
+            .or(self.playing)
             .filter(|&i| nodes.get(i).is_some_and(|n| n.track_id == Some(id)))
         else {
             self.motion.target = None;
@@ -224,6 +226,8 @@ impl Galaxy {
             target.centered = true;
             self.zoom = target.goal;
         } else if orbit
+            && self.playing_id == Some(id)
+            && !paused
             && self.playing_duration > 0.
             && self.playing_duration.is_finite()
             && self.playing_elapsed.is_finite()

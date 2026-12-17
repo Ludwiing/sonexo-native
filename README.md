@@ -8,7 +8,7 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **Google account** · Sign in through the system browser to add your name and verified email to your local profile. Browser Premium sessions and private sonexo.app data remain separate.
 
-**Shared orbits** · [Paste a shared orbit link](desktop/README.md#open-a-shared-orbit) and watch the rocket circle its Sun. Start a song to see it travel to that planet.
+**Shared orbits** · [Paste a shared orbit link](desktop/README.md#open-a-shared-orbit) to launch from your map and travel to the host’s Sun. Choose a planet to orbit it, then click **Best match** to fly to another song in the same invitation.
 
 **Sonexo orbit linking** · The [proposed Rust integration](desktop/desktop-link/README.md) requires approval and activation by the operator of sonexo.app. Manual import remains available.
 

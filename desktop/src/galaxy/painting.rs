@@ -315,6 +315,10 @@ impl Galaxy {
         hovered: Option<usize>,
         orbit: bool,
     ) {
+        if orbit && self.visitor.hide_planets() {
+            self.visitor.draw(p, cam, false);
+            return;
+        }
         let base = if self.neon { AQUA } else { RED };
         let best = nodes.iter().position(|n| n.gold);
         let pose = if orbit {
@@ -417,6 +421,7 @@ impl Galaxy {
             );
         }
         if orbit {
+            self.visitor.guide(p, cam, nodes, bodies);
             self.visitor.draw(p, cam, true);
         }
         for &i in visible {
@@ -534,7 +539,7 @@ impl Galaxy {
         if let Some(q) = liquid {
             q.draw(p, bodies[0].rect, nodes);
         }
-        if cam.zoom < 0.966 {
+        if cam.zoom < 0.966 && !self.visitor.entering() {
             let alpha = if cam.zoom < 0.44 {
                 0.70
             } else if cam.zoom < 0.66 {
@@ -544,7 +549,11 @@ impl Galaxy {
             };
             art::mist(p, cam.stage, self.flow, alpha)
         }
-        self.labels(p, cam, nodes, bodies, visible, hovered);
+        let mut label_layer = p.clone();
+        if orbit {
+            label_layer.multiply_opacity(self.visitor.label_opacity());
+        }
+        self.labels(&label_layer, cam, nodes, bodies, visible, hovered);
         if orbit {
             self.visitor.draw(p, cam, false);
         }
@@ -655,7 +664,9 @@ impl Galaxy {
             let n = &nodes[i];
             let side = body.rect.width();
             let playing = orbital && self.playing == Some(i);
-            let active = hovered == Some(i) || playing;
+            let selected =
+                orbital && self.visitor_target().is_some() && self.visitor_target() == n.track_id;
+            let active = hovered == Some(i) || playing || selected;
             let caption_alpha = pose.map_or(1., |s| {
                 if active && s.index != i {
                     1.
@@ -699,7 +710,9 @@ impl Galaxy {
             }
             let subtitle = !far && !n.subtitle.is_empty();
             let label_height = if subtitle { 38. } else { 17. };
-            let delta = if orbital && body.primary && (playing || !active) {
+            let delta = if selected {
+                side * 0.64 + if narrow { 51. } else { 65. }
+            } else if orbital && body.primary && (playing || !active) {
                 // Measure the projected minor axis instead of chasing the
                 // nearest moon. The title then holds its place as moons pass.
                 let clearance = if cam.zoom >= 1.45 || playing {
@@ -741,7 +754,7 @@ impl Galaxy {
             };
             reserved.push(bounds.expand(2.));
             let mut label = p.clone();
-            label.set_opacity(body.opacity * caption_alpha);
+            label.multiply_opacity(body.opacity * caption_alpha);
             caption(
                 &label,
                 pos,

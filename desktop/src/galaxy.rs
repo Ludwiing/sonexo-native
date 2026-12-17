@@ -15,6 +15,7 @@ mod orbits;
 mod painting;
 mod ship;
 mod sun;
+mod transit;
 mod visitor;
 use geometry::{layout, Body, Camera, Slot, PITCH};
 const GOLD: C = C::from_rgb(255, 204, 96);
@@ -358,7 +359,14 @@ impl Galaxy {
         if rect.width() < 2. || rect.height() < 2. {
             return Event::default();
         }
-        let stage = geometry::stage(rect, self.player_height);
+        let (dt, focused) = ui.input(|i| (i.unstable_dt.clamp(0.001, 0.070), i.focused));
+        let height = self
+            .visitor
+            .dock_height(self.player_height, dt, self.reduced);
+        if height != self.player_height {
+            ui.ctx().request_repaint();
+        }
+        let stage = geometry::stage(rect, height);
         let center = stage.center();
         let p = ui.painter_at(stage);
         let key = nodes.first().map(|n| (art::seed(n), orbit));
@@ -376,7 +384,7 @@ impl Galaxy {
             self.pressed_orbit = None;
         }
         self.root = key;
-        let (dt, focused) = ui.input(|i| (i.unstable_dt.clamp(0.001, 0.070), i.focused));
+
         if !self.frozen && focused {
             self.interact(ui, &res, center, dt);
             let stationary = paused && self.motion.following();
@@ -436,6 +444,14 @@ impl Galaxy {
         } else {
             self.camera(stage)
         };
+        let flight_dt = if self.orbit_paused {
+            0.
+        } else {
+            active_dt * self.orbit_speed.clamp(0.35, 2.)
+        };
+        if orbit {
+            self.visitor.approach(&mut cam, flight_dt, self.reduced);
+        }
         art::sky(
             &ui.painter_at(rect),
             rect,
@@ -459,6 +475,7 @@ impl Galaxy {
             self.merge_projection(nodes, &mut bodies);
         }
         self.remember_frame(nodes, &bodies, stage);
+        self.visitor.remember(cam, nodes, &bodies, orbit);
 
         let mut visible: Vec<usize> = (0..bodies.len())
             .filter(|&i| bodies[i].opacity > 0.03 && stage.intersects(bodies[i].rect.expand(45.)))
@@ -473,8 +490,9 @@ impl Galaxy {
                 .then_with(|| bodies[a].depth.total_cmp(&bodies[b].depth))
         });
         let round_covers = self.round;
+        let hidden = orbit && self.visitor.hide_planets();
         let hit = |pt: Pos2| {
-            if !stage.contains(pt) {
+            if !stage.contains(pt) || hidden {
                 return None;
             }
             visible.iter().rev().copied().find(|&index| {
@@ -526,7 +544,9 @@ impl Galaxy {
             } else if res.secondary_clicked() {
                 event.secondary = pressed
             }
-            self.keys(ui, &res, &bodies, &visible, &mut event);
+            if !hidden {
+                self.keys(ui, &res, &bodies, &visible, &mut event);
+            }
             if res.hovered() {
                 ui.ctx().set_cursor_icon(if event.hovered.is_some() {
                     egui::CursorIcon::PointingHand
@@ -541,11 +561,6 @@ impl Galaxy {
             if before != self.pointer_node && !self.orbit_paused && !self.reduced {
                 ui.ctx().request_repaint();
             }
-            let flight_dt = if self.orbit_paused {
-                0.
-            } else {
-                active_dt * self.orbit_speed.clamp(0.35, 2.)
-            };
             if self
                 .visitor
                 .step(cam, nodes, &bodies, flight_dt, self.reduced)

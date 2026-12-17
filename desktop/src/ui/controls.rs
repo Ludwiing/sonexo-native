@@ -76,6 +76,27 @@ fn tool(ui: &mut Ui, r: Rect, icon: &str, hint: &str, ink: C) -> bool {
     button.clicked()
 }
 
+fn best_match_button(ui: &mut Ui, r: Rect, hint: &str, label: &str) -> bool {
+    capsule(
+        ui,
+        r,
+        C::from_rgba_premultiplied(37, 31, 19, 205),
+        C::from_rgba_premultiplied(56, 47, 29, 64),
+    );
+    let button = target(ui, r, hint);
+    let color = if button.hovered() || button.has_focus() {
+        FG
+    } else {
+        GOLD
+    };
+    if r.width() < 100. {
+        draw_text(ui, r, ic::STAR, 18., color);
+    } else {
+        pair(ui, r, ic::STAR, label, 13.5, color);
+    }
+    button.clicked()
+}
+
 fn floating(ctx: &egui::Context, name: &str, bounds: Rect, paint: impl FnOnce(&mut Ui, Rect)) {
     egui::Area::new(egui::Id::new(name))
         .order(egui::Order::Middle)
@@ -528,7 +549,9 @@ impl Sonexo {
         let inset = if compact { 12. } else { (w * 0.024).min(54.) };
         // Niri and other tiling desktops can leave no room on either side.
         // Keep the zoom and fullscreen buttons off the embedded player.
-        let y = if !self.player_closed && margin < 226. {
+        let visit = self.visiting_map().is_some() && self.group_count > 1;
+        let above = !self.player_closed && margin < if visit { 252. } else { 226. };
+        let y = if above {
             r.bottom() - dock.y - 44.
         } else {
             r.bottom() - 44.
@@ -670,6 +693,30 @@ impl Sonexo {
             }
             let pages = self.group_count.div_ceil(24).max(1);
             let width = if pages > 1 { 126. } else { 42. };
+            if visit {
+                // Above the dock the inspector occupies the right side.
+                let right = if above {
+                    inset + left + 10. + 152.
+                } else {
+                    w - inset - 54. - width - 10.
+                };
+                let small = !self.player_closed && !above && right - 152. < w - margin + 8.;
+                let span = if small { 42. } else { 152. };
+                floating(
+                    ctx,
+                    "visit-affinity",
+                    centered(right - span * 0.5, y, span, 42.),
+                    |ui, r| {
+                        let hint = self.tr(
+                            "Ir a la canción más afín de esta órbita",
+                            "Go to the closest match in this orbit",
+                        );
+                        if best_match_button(ui, r, hint, self.tr("Mayor afinidad", "Best match")) {
+                            self.visit_affinity();
+                        }
+                    },
+                );
+            }
             floating(
                 ctx,
                 "pages",
@@ -723,28 +770,8 @@ impl Sonexo {
                 "leader",
                 centered(w - inset - distance - width * 0.5, y, width, 40.),
                 |ui, r| {
-                    capsule(
-                        ui,
-                        r,
-                        C::from_rgba_premultiplied(37, 31, 19, 205),
-                        C::from_rgba_premultiplied(56, 47, 29, 64),
-                    );
                     let hint = format!("{} · {}", self.db.t[b].title, self.db.t[b].artist);
-                    let button = target(ui, r, &hint);
-                    let color = if button.hovered() { FG } else { GOLD };
-                    if tiny {
-                        draw_text(ui, r, ic::STAR, 18., color)
-                    } else {
-                        pair(
-                            ui,
-                            r,
-                            ic::STAR,
-                            self.tr("Mayor afinidad", "Best match"),
-                            13.5,
-                            color,
-                        );
-                    }
-                    if button.clicked() {
+                    if best_match_button(ui, r, &hint, self.tr("Mayor afinidad", "Best match")) {
                         self.compare(a, b);
                     }
                 },

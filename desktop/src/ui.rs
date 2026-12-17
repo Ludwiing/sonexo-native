@@ -573,7 +573,7 @@ impl Sonexo {
                 .on_hover_text(format!("{a} · {b}"))
                 .clicked()
             {
-                self.picked = k
+                self.pick_planet(k)
             }
         }
     }
@@ -653,11 +653,7 @@ impl Sonexo {
         } else {
             (self.audio.elapsed, self.audio.duration)
         };
-        let visit = if let Snapshot(k) = self.view {
-            self.db.p.maps[k].orbit.then_some(k)
-        } else {
-            None
-        };
+        let visit = self.visiting_map();
         for scene in [&mut self.galaxy, &mut self.second] {
             scene.visit(visit);
             scene.playing_id = playing;
@@ -793,10 +789,13 @@ impl Sonexo {
                     _ if orbit => self.inspect = false,
                     _ => self.show_group(v),
                 }
-            } else if matches!(self.view, Snapshot(_)) && orbit && hit.double_clicked.is_some() {
-                if let Some(i) = self.graph[k].track {
-                    self.inspect = false;
-                    self.manual(i);
+            } else if self.visiting_map().is_some() {
+                self.pick_planet(k);
+                self.inspect = hit.double_clicked.is_none();
+                if !self.inspect {
+                    if let Some(i) = self.graph[k].track {
+                        self.manual(i);
+                    }
                 }
             } else if orbit && self.picked != k {
                 self.picked = k;

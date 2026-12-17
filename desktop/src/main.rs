@@ -25,6 +25,7 @@ mod ui;
 mod update;
 mod vault;
 mod video_help;
+mod visit;
 mod web_link;
 mod web_orbit;
 mod youtube;
@@ -398,11 +399,7 @@ impl Sonexo {
         self.inspect = false;
         self.close();
         self.view = v;
-        let visit = if let Snapshot(k) = v {
-            self.db.p.maps[k].orbit.then_some(k)
-        } else {
-            None
-        };
+        let visit = self.visiting_map();
         self.galaxy.visit(visit);
         self.second.visit(visit);
         self.lyric_due = Some(Instant::now() + Duration::from_millis(1200));
@@ -611,8 +608,7 @@ impl Sonexo {
         self.show_group(Playlist(k))
     }
     fn is_orbit(&self) -> bool {
-        matches!(self.view, Orbit | DemoOrbit | Playlist(_))
-            || matches!(self.view,Snapshot(k)if self.db.p.maps[k].orbit)
+        matches!(self.view, Orbit | DemoOrbit | Playlist(_)) || self.visiting_map().is_some()
     }
     fn snapshot(&self) -> share::Map {
         let orbit = self.is_orbit();
