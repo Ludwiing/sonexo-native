@@ -1,3 +1,16 @@
+// Ambos mapas fijan el gesto al pulsar. En macOS Ctrl+clic también puede
+// llegar como botón secundario, así que el desplazamiento tiene prioridad.
+function mapDragMode(ev,rotating,control=false){
+ const mouse=ev.pointerType==='mouse',pan=mouse&&(ev.ctrlKey||ev.metaKey);
+ const right=mouse&&ev.button===2&&(explorer3d.enabled||pan);
+ if(ev.button!==0&&ev.button!==1&&!right)return null;
+ if(right||ev.button===1||pan)ev.preventDefault();
+ if(!explorer3d.enabled||pan||ev.button===1)return 'pan';
+ if(right)return 'rotate';
+ const spin=mouse&&ev.shiftKey?!rotating:rotating;
+ return !control&&spin?'rotate':'pan';
+}
+
 // Se espera solo cuando la portada tiene dos acciones posibles. Los botones y
 // el teclado responden enseguida. Se identifica el disco, no el contador de clics.
 const doubleDelay=470;

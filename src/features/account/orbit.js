@@ -1327,16 +1327,14 @@ const myOrbit=(()=>{
   sky.oncontextmenu=sky.ondragstart=e=>e.preventDefault();
   sky.onpointerdown=e=>{
    if(system&&e.pointerType!=='touch'){moved=false;return}
-   const mouse=e.pointerType==='mouse',right=explorer3d.enabled&&mouse&&(e.button===2||e.ctrlKey);
-   if(e.button!==0&&!right&&e.button!==1)return;
-   if(right||e.button===1)e.preventDefault();
+   const mode=mapDragMode(e,rotating());
+   if(!mode)return;
    if(!pointers.size)moved=false;
-   const spin=explorer3d.enabled&&(right||e.button===0&&(mouse&&e.shiftKey?!rotating():rotating()));
-   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,spin});
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,spin:mode==='rotate'});
    // Un arrastre sobre el fondo puede cruzar un control desde el primer
    // píxel. Las portadas y el sol conservan su clic hasta detectar arrastre.
    if(e.target===sky)sky.setPointerCapture(e.pointerId);
-   if(!mouse)inspect(pointers.size===1?e.target.closest('[data-point]'):null);
+   if(e.pointerType!=='mouse')inspect(pointers.size===1?e.target.closest('[data-point]'):null);
    if(gesture)gesture.pointer=true;
    if(pointers.size>1){
     moved=true;twist=0;

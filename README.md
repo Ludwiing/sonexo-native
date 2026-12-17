@@ -189,7 +189,7 @@ First visits start in 3D with rotation active. The app stores dimension and drag
 
 | Action | Control |
 |---|---|
-| Pan | Disable rotation and drag, slide two fingers on a trackpad or drag with the middle button. |
+| Pan | Hold Ctrl or Command (⌘) and drag on the map or in My Orbit. You can also drag with the middle button or disable rotation to pan by default. |
 | Rotate | Right-drag or enable rotation and drag with a finger or mouse. Shift reverses the left-button mode. |
 | Zoom | Scroll or pinch around the pointer or gesture midpoint, up to 400% in 3D. |
 | Recenter | Use the center control, scale or level on desktop, or More options on mobile. |

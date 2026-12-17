@@ -148,7 +148,7 @@ const syncMapGestures=(()=>{
  for(const type of ['click','dblclick','auxclick'])window.addEventListener(type,guardClick,true);
  for(const type of ['dragstart','selectstart'])stage.addEventListener(type,ev=>ev.preventDefault());
  stage.addEventListener('contextmenu',ev=>{
-  if(explorer3d.enabled||dragging||ev.pointerType==='touch')ev.preventDefault();
+  if(explorer3d.enabled||dragging||ev.ctrlKey||ev.metaKey||ev.pointerType==='touch')ev.preventDefault();
  });
  function startDrag(){
   clearTimeout(held);
@@ -189,17 +189,13 @@ const syncMapGestures=(()=>{
  }
  stage.addEventListener('pointerdown',ev=>{
   const mouse=ev.pointerType==='mouse',touch=ev.pointerType==='touch';
-  const right=explorer3d.enabled&&mouse&&(ev.button===2||ev.ctrlKey);
-  if(ev.button!==0&&!right&&ev.button!==1)return;
-  if(right||ev.button===1)ev.preventDefault();
+  const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge,.bestPin');
+  const mode=mapDragMode(ev,rotating,control);
+  if(!mode)return;
   if(!points.size)blockedUntil=0;
   clearTimeout(held);
-  const control=ev.target.closest('[data-sample],.focus-actions,.chartBadge,.bestPin');
-  // El modo se elige al pulsar y dura todo el arrastre. Mayús invierte
-  // el botón izquierdo y la rueda pulsada siempre desplaza la cámara.
-  const spin=right||explorer3d.enabled&&!control&&ev.button===0&&
-    (mouse&&ev.shiftKey?!rotating:rotating);
-  const tap=!right&&!control&&!points.size&&ev.button===0;
+  const spin=mode==='rotate';
+  const tap=!ev.defaultPrevented&&!control&&!points.size&&ev.button===0;
   const node=tap&&ev.target.closest('.coverlink')?.closest('.node');
   const cover=node&&node.querySelector('.art')?(+node.dataset.i<0?cur:graph.records[+node.dataset.i]?.v):null;
   // En Girar, distinguir una pulsación de un arrastre sobre la portada

@@ -180,6 +180,24 @@ test('Girar con un dedo, usar dos para zoom y botón derecho para rotar',()=>{
  fire('pointerdown',50,25,3,'mouse',2);fire('pointermove',30,100,3,'mouse',2);
  assert.deepEqual(rotations[1],[-20,75]);
 });
+test('Ctrl y Command desplazan durante todo el arrastre y el siguiente arrastre vuelve a girar',()=>{
+ const {send,fire,position,rotations,$,cover}=setup();
+ $('rotateMap').onclick();
+ function drag(modifiers){
+  send('pointerdown',{pointerId:1,pointerType:'mouse',button:0,target:cover,clientX:40,clientY:50,...modifiers});
+  fire('pointermove',70,40,1,'mouse');
+  fire('pointerup',70,40,1,'mouse');
+  assert(send('click',{target:cover,detail:1}).blocked);
+ }
+ drag({ctrlKey:true});
+ drag({metaKey:true});
+ drag({ctrlKey:true,button:2});
+ assert.deepEqual(position(),[90,-30]);
+ assert.deepEqual(rotations,[]);
+ drag({});
+ assert.deepEqual(rotations,[[30,-10]]);
+ assert.deepEqual(position(),[90,-30]);
+});
 test('Rueda por pasos, scroll del trackpad e inercia y pellizco con Ctrl',()=>{
  const {send,position,pinches,wait}=setup();
  const wheel=data=>send('wheel',{clientX:520,clientY:300,deltaMode:0,...data});

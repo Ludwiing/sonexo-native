@@ -9,6 +9,7 @@
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Minor** Prepare the next YouTube video for albums and playlists, recover missed end events and hand off to YouTube Music.
 - **Minor** Reduce search and playlist allocations, share portrait observers and skip redundant media resets during streaming.
+- **Minor** Pan the map and My Orbit with Ctrl-drag or Command-drag while keeping rotation enabled.
 
 ## 1.1.2 · 2026-12-16
 

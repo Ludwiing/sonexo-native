@@ -189,6 +189,8 @@ Text profiles need at least three vocabulary entries on each side. Cosine simila
 
 **Growth.** Branch selection and graph extension retain each item's parent. Layout adapts to phone dimensions and builds arcs, cross-links and stroke styles. Inspect the card to distinguish musical affinity from projected closeness. [Layout and growth](../README.md#layout-and-growth)
 
+**Mouse controls.** The [map](../src/features/map/events.js) and [My Orbit](../src/features/account/orbit.js) choose the [drag mode](../src/features/map/interactions.js) on pointer down. Ctrl or Command (⌘) pans for that drag, even when the browser reports Ctrl-click as a secondary click. The next drag uses the saved rotation setting.
+
 **Projection.** The camera rotates horizontally, applies pitch and computes a perspective multiplier from depth.
 
 ~~~js
