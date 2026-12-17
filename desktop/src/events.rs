@@ -261,7 +261,14 @@ impl Sonexo {
             self.audio.play_spotify(i, &self.db.t[i])
         } else if let Some(source) = self.video_service() {
             let song = self.video_track(i, source).into_owned();
-            self.audio.play_youtube(i, &song, source, self.en);
+            self.audio.play_youtube(
+                i,
+                &song,
+                source,
+                self.en,
+                #[cfg(target_os = "linux")]
+                self.db.p.video_renderer,
+            );
         } else if let Some(s) = self.source(i) {
             self.audio.play(i, s)
         } else {

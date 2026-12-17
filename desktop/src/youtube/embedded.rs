@@ -56,13 +56,86 @@ struct Shared {
 
 #[derive(Default, Clone)]
 pub(crate) struct Surface {
+    #[cfg(target_os = "linux")]
+    pub(crate) renderer: Renderer,
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     first_commit_done: bool,
     next: Option<Rect>,
     shared: Arc<Shared>,
 }
 
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum Renderer {
+    #[default]
+    Shared,
+    Software,
+    System,
+}
+
+#[cfg(target_os = "linux")]
+impl Renderer {
+    fn configure(self, child: &mut std::process::Command) {
+        // Apply before the WebKit loader starts, without changing the Rust
+        // scene, the desktop session or any other app. Retain composition and
+        // avoid exporting a GPU buffer between different graphics devices.
+        if self == Self::System {
+            return;
+        }
+        child
+            .env_remove("WEBKIT_DISABLE_DMABUF_RENDERER")
+            .env_remove("WEBKIT_FORCE_DMABUF_RENDERER")
+            .env("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+            .env("WEBKIT_GST_DISABLE_GL_SINK", "1")
+            .env("WEBKIT_GST_DMABUF_SINK_DISABLED", "1");
+        if self == Self::Software {
+            child
+                .env("LIBGL_ALWAYS_SOFTWARE", "1")
+                .env("GSK_RENDERER", "cairo");
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn linux_video_modes_are_scoped_to_the_player_child() {
+    use std::collections::HashMap;
+    let options = |renderer: Renderer| {
+        let mut child = std::process::Command::new("sonexo-native");
+        renderer.configure(&mut child);
+        child
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_str().unwrap().to_owned(),
+                    v.map(|s| s.to_str().unwrap().to_owned()),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    };
+    let shared = options(Renderer::default());
+    assert_eq!(
+        shared["WEBKIT_DMABUF_RENDERER_FORCE_SHM"].as_deref(),
+        Some("1")
+    );
+    assert_eq!(shared["WEBKIT_GST_DISABLE_GL_SINK"].as_deref(), Some("1"));
+    assert_eq!(shared["WEBKIT_DISABLE_DMABUF_RENDERER"], None);
+    assert!(!shared.contains_key("LIBGL_ALWAYS_SOFTWARE"));
+    assert!(!shared.contains_key("WEBKIT_DISABLE_COMPOSITING_MODE"));
+    let software = options(Renderer::Software);
+    assert_eq!(software["LIBGL_ALWAYS_SOFTWARE"].as_deref(), Some("1"));
+    assert_eq!(software["GSK_RENDERER"].as_deref(), Some("cairo"));
+    assert!(options(Renderer::System).is_empty());
+}
+
 impl Surface {
+    #[cfg(target_os = "linux")]
+    pub fn with_renderer(renderer: Renderer) -> Self {
+        Self {
+            renderer,
+            ..Self::default()
+        }
+    }
     pub fn buffering(&self) -> bool {
         self.shared.buffering.load(Relaxed)
     }
@@ -155,7 +228,7 @@ impl Drop for Backend {
 #[cfg(target_os = "linux")]
 impl Backend {
     fn open(
-        _: &Surface,
+        surface: &Surface,
         slot: Slot,
         video: &str,
         volume: u8,
@@ -165,7 +238,9 @@ impl Backend {
             io::{BufRead, BufReader, Read},
             process::{Command, Stdio},
         };
-        let mut process = Command::new(std::env::current_exe().map_err(|_| ())?)
+        let mut command = Command::new(std::env::current_exe().map_err(|_| ())?);
+        surface.renderer.configure(&mut command);
+        let mut process = command
             .arg("--sonexo-youtube")
             .env("GDK_BACKEND", "x11")
             .env_remove("WAYLAND_DISPLAY")

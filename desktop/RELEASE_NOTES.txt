@@ -1,14 +1,12 @@
-Sonexo Native 0.4.11
+Sonexo Native 0.4.12
 
-• En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia manual de tu música y combinarla en otro equipo. Es independiente de sonexo.app.
-• Crea un repositorio privado personal con README, solo para tu biblioteca y sin colaboradores. Instala la GitHub App pública Sonexo Native Library. Concede lectura y escritura de contenidos solo en ese repositorio.
-• Pulsa Continuar con GitHub. Introduce el código de Sonexo únicamente en github.com/login/device y confirma la cuenta y los permisos. La sesión se guarda en memoria hasta que cierres sesión o salgas de Sonexo.
-• Revisa el resumen antes de guardar o restaurar. Reemplazar la copia puede excluir música que solo esté en GitHub. Restaurar añade lo que falta y conserva lo local.
-• El JSON de hasta 600 KiB incluye tu ID de GitHub y datos musicales. Excluye audio y credenciales. No lleva contraseña. Git conserva versiones anteriores.
+• Linux usa memoria compartida en el reproductor de YouTube y vuelve a dibujar la imagen al mostrar el video o cambiar el tamaño de la ventana.
+• Si oyes música y la imagen sigue en blanco, pulsa la fuente de audio sobre la cola, abre Comprobar el reproductor en Linux y elige Por software. Pulsa la fuente de YouTube otra vez para reiniciar la canción. Del sistema restaura el método anterior.
+• La portada del catálogo aparece junto al título. YouTube Music reconoce las grabaciones con imagen fija de Happy Xmas (War Is Over), Wonderful Christmastime, Blue Velvet y The Hellfire Club. Si falta una pista con portada, el video de respaldo sigue visible.
 
-Reproducción de la 0.4.10
+Biblioteca en GitHub de la 0.4.11
 
-• YouTube Music busca una pista con carátula. Si falta, muestra el videoclip en Sonexo. ∞ continúa por afinidad al elegir una canción suelta. Las listas terminan con la última pista.
-• El reproductor se reutiliza y las portadas se funden al cambiar de canción. Puede haber pausas de carga. La sesión del navegador se mantiene aparte.
+• Abre ⋯ → Mi perfil → Biblioteca en GitHub. Instala Sonexo Native Library solo en un repositorio privado personal con README y sin colaboradores. Pulsa Continuar con GitHub para guardar una copia o combinarla en otro equipo.
+• Las copias son manuales. Excluyen audio y credenciales. Git conserva versiones anteriores. La sesión termina al cerrar Sonexo. Esta función es independiente de sonexo.app.
 
 En macOS, sustituye Sonexo.app completa con el ZIP Universal. Firma ad hoc sin notarización de Apple.

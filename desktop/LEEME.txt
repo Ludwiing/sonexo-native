@@ -1,5 +1,16 @@
-SONEXO NATIVE 0.4.11
+SONEXO NATIVE 0.4.12
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
+
+NOVEDADES DE LA 0.4.12
+• En Linux, el reproductor usa memoria compartida para mostrar la imagen
+  desde la primera canción. La animación del mapa conserva su configuración.
+• Si escuchas música y la imagen sigue en blanco, pulsa la fuente de audio
+  sobre la cola y abre Comprobar el reproductor en Linux. Elige Por software
+  y vuelve a pulsar YouTube o YouTube Music para reiniciar la canción.
+  El modo Compatible es el predeterminado y Del sistema usa el método anterior.
+• La portada del catálogo aparece junto al título. Se reconocen las pistas
+  con imagen fija de Happy Xmas (War Is Over), Wonderful Christmastime,
+  Blue Velvet y The Hellfire Club.
 
 NOVEDADES DE LA 0.4.11
 En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia de tu
@@ -59,7 +70,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.11.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.12.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -157,7 +168,7 @@ ESCUCHAR CON YOUTUBE
    • YouTube · Video muestra el videoclip en formato panorámico.
    • YouTube Music · Carátula busca un Art Track del canal Topic del
      artista y lo muestra en un recuadro cuadrado. Si no encuentra una
-     coincidencia, verás el videoclip y el aviso «Video en vez de carátula».
+     coincidencia, verás el videoclip y el aviso «YT Music · Video».
    Ambas opciones usan el reproductor oficial de YouTube. Debe permanecer
    visible. Al taparlo con un diálogo, se pausa. Si no comienza a sonar,
    pulsa ▶ sobre la carátula o el video. La barra de Sonexo permite

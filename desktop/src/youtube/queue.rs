@@ -170,6 +170,25 @@ mod tests {
     }
 
     #[test]
+    fn catalog_remasters_and_following_song_use_verified_art_tracks_without_network() {
+        let catalog = crate::catalog::load();
+        for (catalog_id, topic) in [
+            ("s8jtfgvSCJ4", "s8jtfgvSCJ4"), // Happy Xmas (War Is Over)
+            ("2TfWo3GsIII", "2TfWo3GsIII"), // Wonderful Christmastime
+            ("9Ty32V6ja0Q", "T0Ubfweiaxc"), // Blue Velvet
+            ("cEfhtQFaLqU", "bHy1CZjLi34"), // The Hellfire Club
+        ] {
+            let song = catalog.iter().find(|t| t.youtube == catalog_id).unwrap();
+            let mut rec =
+                resolve(song, Source::Music, services::youtube_music, |_| panic!()).unwrap();
+            assert!(rec.art);
+            assert_eq!(rec.video, topic);
+            assert_eq!(rec.alternative(101), catalog_id != topic);
+            assert_eq!(rec.video, catalog_id);
+        }
+    }
+
+    #[test]
     fn recorded_transition_can_use_topic_and_the_matching_clip_offline() {
         for (artist, title, topic, clip) in [
             (

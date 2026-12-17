@@ -69,6 +69,8 @@ pub struct Profile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub youtube_player: Option<crate::youtube::Source>,
     pub youtube_continue: bool,
+    #[cfg(target_os = "linux")]
+    pub video_renderer: crate::youtube::embedded::Renderer,
     pub name: String,
     pub language: u8,
     pub saver: bool,
@@ -104,6 +106,8 @@ impl Default for Profile {
             google_account: None,
             youtube_player: None,
             youtube_continue: true,
+            #[cfg(target_os = "linux")]
+            video_renderer: Default::default(),
             name: String::new(),
             language: 0,
             saver: false,

@@ -171,6 +171,19 @@ fn media_width(height: f32, album_art: bool) -> f32 {
     }
 }
 
+// A separate catalog image in the title row stays visible even when a
+// recording uses a clip. Never paint it over the official player.
+fn catalog_tile(col: Rect, y: f32) -> Option<Rect> {
+    if col.width() < 330. {
+        return None;
+    }
+    let side = (col.height() * 0.22).clamp(38., 60.).round();
+    Some(Rect::from_center_size(
+        pos2(col.left() + 52. + side / 2., y.round()),
+        vec2(side, side),
+    ))
+}
+
 fn video_dock_size(
     screen: egui::Vec2,
     pixels_per_point: f32,
@@ -328,7 +341,7 @@ impl Sonexo {
         };
         let fallback = self.audio.embedded() && self.audio.video_fallback();
         let source = if fallback {
-            self.tr("Video en vez de carátula", "Video instead of cover art")
+            self.tr("YT Music · Video", "YT Music · Video")
         } else if let Some(service) = video {
             service.label()
         } else if spotify {
@@ -342,7 +355,7 @@ impl Sonexo {
         };
         let h = if compact { 23. } else { 31. };
         let source_width = if fallback {
-            222.
+            166.
         } else if video == Some(youtube::Source::YouTube) {
             120.
         } else if compact {
@@ -357,8 +370,8 @@ impl Sonexo {
             selector,
             if fallback {
                 self.tr(
-                    "YouTube Music · No hay pista con carátula. Cambiar fuente",
-                    "YouTube Music · No cover art track available. Change source",
+                    "YouTube Music · Video de respaldo. Cambiar fuente",
+                    "YouTube Music · Fallback video. Change source",
                 )
             } else {
                 self.tr("Audio y servicios", "Audio and services")
@@ -738,7 +751,30 @@ impl Sonexo {
         };
         let track =
             Rect::from_center_size(pos2(col.right() - step * 1.5, y), vec2(step * 3., step));
-        let left = col.left() + 53.;
+        let mut left = col.left() + 53.;
+        if self.audio.embedded() {
+            if let Some(tile) = catalog_tile(col, y) {
+                let node = Node {
+                    texture: self.art(i),
+                    title: self.db.t[i].title.clone(),
+                    release: self.db.t[i].album.clone(),
+                    subtitle: self.db.t[i].artist.clone(),
+                    ..Default::default()
+                };
+                galaxy::cover(p, tile, &node);
+                if clickable(
+                    ui,
+                    "catalog_cover",
+                    tile,
+                    self.tr("Explorar canción", "Explore track"),
+                )
+                .clicked()
+                {
+                    self.go(Song(i));
+                }
+                left = tile.right() + 10.;
+            }
+        }
         let width = track.left() - left - 10.;
         let delta = if compact { 13. } else { 16. };
         let t = &self.db.t[i];
@@ -754,10 +790,7 @@ impl Sonexo {
         let (subtitle, color) = if issue.is_some() {
             (self.tr("Ver error en Audio", "See error in Audio"), GOLD)
         } else if blocked && self.audio.album_art() {
-            (
-                self.tr("Pulsa Play en la carátula", "Click Play on the cover"),
-                GOLD,
-            )
+            (self.tr("Pulsa ▶ en YouTube", "Press Play on YouTube"), GOLD)
         } else if blocked {
             (
                 self.tr("Pulsa Play en el video", "Click Play in the video"),
@@ -975,6 +1008,23 @@ impl Sonexo {
             self.db.stat(i).saved,
         ) {
             self.toggle_mark(i, false)
+        }
+    }
+}
+
+#[test]
+fn embedded_artwork_stays_beside_the_video_and_clear_of_controls() {
+    for (w, h) in [(840., 460.), (1024., 720.), (1366., 768.), (2048., 1152.)] {
+        for square in [true, false] {
+            let size = video_dock_size(vec2(w, h), 1., 1., square);
+            let right = 9. + media_width(size.y - 18., square);
+            let col = Rect::from_min_max(pos2(right + 14., 0.), pos2(size.x - 13., size.y));
+            let tile = catalog_tile(col, col.height() * 0.577).unwrap();
+            assert!(tile.left() >= right + 14. + 46.);
+            assert!(tile.right() + 10. + 135. < col.right() - 3. * 37.);
+            assert!(tile.top() > col.height() * 0.317 + 18.);
+            assert!(tile.bottom() < col.height() * 0.866 - 18.);
+            assert_eq!(tile.width(), tile.height());
         }
     }
 }

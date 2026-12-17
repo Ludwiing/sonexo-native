@@ -5,7 +5,11 @@ use eframe::egui;
 impl Sonexo {
     pub(crate) fn video_diagnostics(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "linux")]
-        linux::panel(ui, self.en);
+        {
+            let old = self.db.p.video_renderer;
+            linux::panel(ui, self.en, &mut self.db.p.video_renderer);
+            self.dirty |= old != self.db.p.video_renderer;
+        }
         #[cfg(target_os = "windows")]
         ui.collapsing(self.tr("Ayuda con el reproductor", "Player help"), |ui| {
             ui.label(self.tr(
@@ -185,10 +189,26 @@ mod linux {
         result
     }
 
-    pub(super) fn panel(ui: &mut egui::Ui, en: bool) {
+    pub(super) fn panel(
+        ui: &mut egui::Ui,
+        en: bool,
+        renderer: &mut crate::youtube::embedded::Renderer,
+    ) {
+        use crate::youtube::embedded::Renderer;
         use Status::*;
         let tr = |es, eng| if en { eng } else { es };
         ui.collapsing(tr("Comprobar el reproductor en Linux", "Check the Linux player"), |ui| {
+            ui.strong(tr("Imagen del video", "Video rendering"));
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(renderer, Renderer::Shared, tr("Compatible", "Compatible"));
+                ui.selectable_value(renderer, Renderer::Software, tr("Por software", "Software"));
+                ui.selectable_value(renderer, Renderer::System, tr("Del sistema", "System"));
+            });
+            ui.label(tr(
+                "Si se oye la música y el video queda en blanco, elige «Por software» y vuelve a pulsar YouTube o YouTube Music arriba. La canción empezará de nuevo.",
+                "If you hear audio but see a blank player, choose Software and click YouTube or YouTube Music above again. The track will restart.",
+            ));
+            ui.separator();
             let id = egui::Id::new("video system probe");
             let job = ui.ctx().data_mut(|d| d.get_temp::<Arc<Mutex<Check>>>(id)).unwrap_or_else(|| {
                 let job = start(ui.ctx());
@@ -241,6 +261,18 @@ mod linux {
             assert_eq!(parse("Sonexo -42"), Status::NoDisplay);
             assert_eq!(parse("another 0"), Status::Failed);
             assert_eq!(parse("Sonexo 01"), Status::Failed);
+        }
+        #[test]
+        fn old_linux_profiles_use_shared_frames_and_remember_software_choice() {
+            use crate::{library::Profile, youtube::embedded::Renderer};
+            let mut profile: Profile =
+                serde_json::from_str(r#"{"youtube_continue":false}"#).unwrap();
+            assert_eq!(profile.video_renderer, Renderer::Shared);
+            profile.video_renderer = Renderer::Software;
+            let loaded: Profile =
+                serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
+            assert_eq!(loaded.video_renderer, Renderer::Software);
+            assert!(!loaded.youtube_continue);
         }
         #[test]
         fn suggest_only_matching_packages_and_never_interpolate_system_text() {

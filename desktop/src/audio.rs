@@ -181,6 +181,7 @@ impl Audio {
         track: &crate::model::Track,
         source: crate::youtube::Source,
         en: bool,
+        #[cfg(target_os = "linux")] renderer: crate::youtube::embedded::Renderer,
     ) {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
@@ -190,7 +191,14 @@ impl Audio {
                 .take()
                 .filter(|r| r.matches(id, track, source))
                 .unwrap_or_else(|| Request::new(id, track, source));
-            if self.between_videos && self.youtube == Some(source) {
+            #[cfg(target_os = "linux")]
+            let same_mode = self
+                .surface
+                .as_ref()
+                .is_some_and(|s| s.renderer == renderer);
+            #[cfg(not(target_os = "linux"))]
+            let same_mode = true;
+            if same_mode && self.between_videos && self.youtube == Some(source) {
                 if let (Some(surface), Some(session)) = (&self.surface, &self.session) {
                     self.between_videos = false;
                     self.current = Some(id);
@@ -204,6 +212,9 @@ impl Audio {
                     return;
                 }
             }
+            #[cfg(target_os = "linux")]
+            let surface = embedded::Surface::with_renderer(renderer);
+            #[cfg(not(target_os = "linux"))]
             let surface = embedded::Surface::default();
             let remote = surface.clone();
             let volume = self.volume;

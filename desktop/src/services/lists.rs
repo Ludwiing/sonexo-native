@@ -543,6 +543,18 @@ const LOCAL_MUSIC: &[(&str, &str, &str, Option<&str>)] = &[
     ("Sia", "Snowman", "ZSRzCbpIxZo", Some("J_QGZspO4gg")),
     ("Thornhill", "Arkangel", "87DbU_dHJTg", Some("ew04Md9YUvk")),
     (
+        "Thornhill",
+        "Blue Velvet",
+        "T0Ubfweiaxc",
+        Some("9Ty32V6ja0Q"),
+    ),
+    (
+        "Thornhill",
+        "The Hellfire Club",
+        "bHy1CZjLi34",
+        Some("cEfhtQFaLqU"),
+    ),
+    (
         "Wham!",
         "Last Christmas",
         "STuLEs-QOi4",
@@ -596,6 +608,21 @@ const LOCAL_MUSIC: &[(&str, &str, &str, Option<&str>)] = &[
     ),
     ("Drake", "Don’t Worry", "fH5j1LX4C-U", Some("e3Td8oVfhjs")),
     // These recordings already use their Topic ID in the native catalog.
+    // oEmbed credits John Lennon - Topic (Remastered 2010) and Paul
+    // McCartney - Topic (Edited Version / Remastered 2011). Preserve
+    // the exact catalog credits instead of ignoring editions globally.
+    (
+        "John Lennon, The Plastic Ono Band, Yoko Ono & The Harlem Community Choir",
+        "Happy Xmas (War Is Over)",
+        "s8jtfgvSCJ4",
+        None,
+    ),
+    (
+        "Paul McCartney",
+        "Wonderful Christmastime (Edited Version)",
+        "2TfWo3GsIII",
+        None,
+    ),
     ("Arctic Monkeys", "No. 1 Party Anthem", "mGUjVbsYG6E", None),
     ("Mac DeMarco", "Goodbye Weekend", "ZM8mlA_P8-I", None),
     ("Mac DeMarco", "Let My Baby Stay", "cGNZGp1BaMA", None),

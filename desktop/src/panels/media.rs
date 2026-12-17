@@ -84,15 +84,15 @@ impl Sonexo {
         if self.audio.current == Some(i) && self.audio.video_fallback() {
             ui.label(
                 egui::RichText::new(self.tr(
-                    "Esta canción se reproduce en video porque no se encontró una pista con carátula.",
-                    "This song is playing as a video because no track with cover art was found.",
+                    "YouTube Music está usando el video de respaldo. La portada del álbum aparece junto al título.",
+                    "YouTube Music is using the fallback video. Album artwork appears next to the title.",
                 ))
                 .color(ui::GOLD),
             );
         } else {
             ui::muted(ui, self.tr(
-                "YouTube Music busca la pista con carátula. Si no la encuentra, reproduce el video en Sonexo.",
-                "YouTube Music looks for the track with cover art. If it can't find one, it plays the video in Sonexo.",
+                "YouTube Music busca una grabación con imagen fija. Si falta, usa el video. La portada del catálogo se muestra junto al título.",
+                "YouTube Music looks for a recording with still artwork, then falls back to video. Catalog artwork appears next to the title.",
             ));
         }
         ui::muted(

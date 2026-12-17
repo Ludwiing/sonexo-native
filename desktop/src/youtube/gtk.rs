@@ -52,6 +52,7 @@ bindings! { Api,
     gtk_widget_realize(Ptr);
     gtk_widget_get_display(Ptr) -> Ptr;
     gtk_widget_set_visible(Ptr,i32);
+    gtk_widget_queue_draw(Ptr);
     gdk_x11_display_get_xdisplay(Ptr) -> Ptr;
     gdk_x11_display_error_trap_push(Ptr);
     gdk_x11_display_error_trap_pop(Ptr) -> i32;
@@ -255,6 +256,9 @@ impl Player {
             return Err(parent_error());
         }
         (api.gtk_widget_set_visible)(window, 1);
+        // A reparented XWayland child may never get its first expose,
+        // especially after a size change or a hidden transport reappears.
+        (api.gtk_widget_queue_draw)(self.view);
         Ok(())
     }
 }
