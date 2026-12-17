@@ -1,0 +1,197 @@
+SONEXO NATIVE 0.4.1
+Guía de inicio · Windows y Linux de 64 bits · 17 de diciembre de 2026
+
+CÓMO EMPEZAR
+En Windows, extrae el ZIP en una carpeta y abre Sonexo.exe.
+En Linux, extrae el paquete tar.gz y abre sonexo-native. Desde la terminal
+puedes ejecutar ./sonexo-native dentro de la carpeta extraída.
+El programa es portátil. No hace falta instalar Rust, Node, un servidor
+ni una extensión del navegador. Las compilaciones no llevan firma comercial.
+
+En Linux necesitas glibc 2.39 o posterior, ALSA y un escritorio X11 o Wayland
+con OpenGL. Para los diálogos de archivos en Wayland se usa el portal
+de escritorio. Si tu distribución es anterior, puedes compilar el código
+fuente en ella. La codificación de MP4 requiere FFmpeg con libx264 en PATH.
+
+ACTUALIZAR CON UN CLIC
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.1.
+Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
+Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
+
+1. Abre ⋯ → Actualizaciones → Buscar actualizaciones. El paquete inicial
+   consulta las versiones públicas de Ludwiing/sonexo-native en GitHub.
+   Si aún no hay publicaciones, el panel lo indicará. No necesitas JSON.
+   La aplicación verifica el propietario y la primera firma antes de
+   guardar la clave pública para las siguientes comprobaciones.
+2. La app busca una versión superior al abrirse y cada seis horas. El
+   ahorro de datos pausa la búsqueda automática. También puedes pulsar
+   Buscar actualizaciones. Desactiva Sin conexión para usar esta función.
+3. Cuando aparezca el aviso, pulsa Ver cambios para leer las novedades
+   o Actualizar para instalar y reiniciar. Deja abierto el panel de
+   progreso hasta que termine. Finaliza antes cualquier exportación
+   y comprueba que tu perfil permite guardar cambios.
+
+La app verifica la firma de la publicación. Al pulsar Actualizar,
+descarga el ejecutable, verifica su tamaño y su huella, guarda la
+biblioteca y prueba la nueva versión. Conserva el ejecutable anterior
+en la misma carpeta. Tras el reinicio, vuelve a abrir tu perfil cifrado
+si utilizabas uno.
+
+Si quieres publicar tus propias versiones desde tu fork de GitHub,
+sigue la guía PUBLICAR.md. Ahí se explica cómo configurar la firma,
+publicar la primera versión y enviar los siguientes cambios.
+
+MUESTRAS Y LÍMITES DE SOLICITUDES
+Si el servicio responde con un límite temporal (HTTP 429), el reproductor
+conserva la cola y muestra una cuenta atrás. Cuando termine, pulsa
+Reintentar. Si tienes una copia de la canción, puedes vincularla desde
+Audio y servicios. Cada proveedor decide qué muestras tiene disponibles.
+
+MI ÓRBITA ANIMADA
+Para probarla de inmediato, abre ⋯ → Traer mi órbita → Ver órbita de
+ejemplo. Sus ocho canciones pertenecen al catálogo de prueba. Abrir el
+ejemplo deja intactos tus favoritos y contadores. Las portadas se cargan
+por Internet cuando están disponibles.
+
+El Sol representa tu perfil. Cada planeta es una canción y sus lunas son
+recomendaciones. Los arcos azules indican afinidad musical entre canciones.
+Las órbitas elípticas siguen un modelo de Kepler adaptado al mapa.
+Los planetas aceleran al acercarse al Sol y frenan al alejarse. Los más
+próximos completan la vuelta antes. La cámara se ajusta a la ventana.
+Al reproducir una canción visible, la cámara se acerca más despacio y
+sigue una curva suave. Puedes retomar el control al arrastrar o usar la
+rueda. Cuando abres el mapa de una canción, la portada viaja desde donde
+la seleccionaste hasta el centro.
+
+La vista muestra hasta 24 planetas por página. Usa las flechas junto al
+botón de lista para pasar de página.
+
+• El botón de pausa de la barra superior detiene el movimiento. El botón
+  inferior controla el audio. Pulsa la velocidad para cambiar entre 0.5×,
+  1×, 1.5× y 2×. Si activaste movimiento reducido, revisa Ajustes.
+• Deja el puntero en una portada para frenar el movimiento. Un clic
+  selecciona la canción y otro abre su mapa. Pulsa el Sol para recentrar.
+• El cubo alterna entre 2D y 3D. En modo Girar, arrastra el fondo para
+  inclinar el sistema. La rueda permite acercarte a las lunas pequeñas.
+
+FUSIÓN DE PORTADAS EN EL BUCLE DE AFINIDAD
+Abre el mapa de una canción, reproduce el tema central y activa ∞.
+Si la siguiente canción aparece entre sus vecinas directas y se conoce
+la duración del audio, su portada se acerca al centro y se funde con la
+actual durante los últimos tres segundos. En clips de menos de 15 segundos,
+la fusión ocupa el último 20 % del audio.
+
+La transición visual sigue el avance de la reproducción. La mezcla de
+audio depende de la fuente y de que la siguiente canción esté precargada.
+Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
+
+TRAER LAS CANCIONES DE TU CUENTA DE SONEXO.APP
+1. Pulsa ⋯ → Entrar con Google. Se abrirá el selector de cuentas de
+   Google en el navegador predeterminado. Elige la cuenta que usas
+   en Sonexo. La sesión de Google se mantiene en el navegador.
+2. Vuelve a la app y pulsa Abrir Sonexo. En la web, confirma el acceso
+   con ⋯ → Mi perfil → Continuar con Google. Si ya tienes sesión en
+   Sonexo, puedes pasar directamente a tu órbita.
+3. En Mi Órbita → Canciones → Ver lista, deja la lista abierta. Pulsa
+   Ctrl+S y guarda como «Página web, completa» en una carpeta privada.
+4. Vuelve a la aplicación, pulsa Elegir HTML o TXT y selecciona el .html.
+   Revisa la cantidad de canciones, favoritos y guardadas. Si faltan
+   canciones, pulsa Descartar. Para confirmar pulsa Añadir a mi órbita.
+
+Si el navegador guardó una página sin la lista, en la lista web haz clic
+derecho sobre un título y elige Inspeccionar. En Elementos selecciona el
+contenedor div.libraryPanel.orbitList. Copia su HTML exterior (outerHTML)
+y en la aplicación pulsa Pegar lista. No hace falta usar la consola.
+Puedes borrar la página guardada y su carpeta auxiliar al terminar.
+
+El acceso de Google queda en el navegador. La aplicación toma una copia
+local de la lista visible. No se vincula con el servidor de Sonexo ni
+sincroniza cambios. Al repetir la importación se conservan los corazones
+y marcadores locales y el mayor valor de cada contador de reproducciones
+y búsquedas. Los cambios de orden, los empates, las versiones de una
+grabación y las recomendaciones pueden diferir. No se importan otras
+listas, álbumes guardados, archivos de audio ni el historial completo.
+
+Puedes optar por buscar portadas que falten. En ese caso se consulta a
+Apple por título y artista para las canciones nuevas que aparecen en la
+página activa de Mi órbita. La opción está desactivada por defecto. Las
+portadas de catálogo se descargan normalmente cuando hay conexión.
+Sin datos suficientes se muestran los créditos disponibles.
+
+También se acepta TXT con una canción por línea en formato Artista - Título.
+Con TXT se añaden como guardadas y se omiten los contadores y corazones.
+Se aceptan listas en UTF-8 de hasta 8 MiB y 5.000 canciones.
+Nunca copies cookies, contraseñas ni datos de sesión a la aplicación.
+
+VISTA DEL MAPA
+La vista inicial se adapta al tamaño de la ventana. Pulsa el cubo para
+alternar entre 3D y 2D, y el botón de la esquina inferior derecha para
+entrar en pantalla completa. El logo propone otra canción. El menú de
+tres puntos reúne Biblioteca, Comparar, Importar y Ajustes. Los paneles
+aprovechan más altura de la ventana. Si faltan opciones a la vista,
+desplázate dentro del panel con la rueda. Al abrir Ajustes de nuevo,
+la cuenta y las actualizaciones aparecerán en la parte superior.
+
+Si ya usabas Sonexo Native, se conservan tus preferencias. Para ver
+el diseño de la demostración, abre ⋯ → Ajustes → Vista y selecciona
+Clásico y Portadas circulares. Activa también el cubo 3D y deja abierta
+la barra de reproducción. El mapa carga las portadas con conexión.
+
+PRUEBA DE DOS MINUTOS
+1. Pulsa /, busca Coldplay The Scientist y elige la edición de 2002.
+2. Pulsa Mayor afinidad para comparar con Trouble, de Parachutes.
+   También puedes abrir ⋯ → Comparar y elegir otro tema. Con el catálogo,
+   el ajuste Original y sin letras descargadas ni ediciones manuales,
+   obtendrás 86 %. Puedes activar Sin conexión en Ajustes para repetirlo.
+3. Pulsa el corazón o el marcador y abre Mi órbita. Añade más canciones
+   para ver los planetas y sus satélites. El historial incorpora una canción
+   después de 21 inicios de reproducción. Reanudar una pausa no cuenta.
+4. En ⋯ → Audio y servicios puedes vincular un archivo de tu equipo o usar
+   una muestra en línea. Las muestras dependen de la canción y del país.
+   La duración de una muestra puede ser inferior a la de la canción.
+5. Activa el símbolo de infinito para seguir las recomendaciones. En la
+   barra inferior puedes ver la cola y cambiar la fuente de audio.
+6. En ⋯ → Importar puedes abrir listas de YouTube,
+   enlaces de galaxias y archivos .sonexo. Compartir guarda tu mapa,
+   genera imágenes o videos y permite publicar un enlace bajo tu control.
+
+CONTROLES
+/                    Buscar
+Espacio              Reproducir o pausar
+F11                  Alternar pantalla completa
+Flechas e Intro      Seleccionar una portada y explorarla
+Mayús + Intro        Reproducir la selección a continuación
+Esc                  Retroceder o cerrar el panel
+Arrastrar            Girar en 3D cuando esté activa la rotación
+Ctrl + arrastrar     Desplazar el mapa
+Rueda o pellizco     Acercar o alejar
+Clic derecho         Consultar la ficha
+Clic en sonexo       Sugerir otra canción de inicio
+
+DATOS
+La biblioteca de invitado se guarda en el dispositivo. En Ajustes puedes
+crear un perfil portátil con contraseña o abrirlo en otro equipo. Elige
+un nombre de archivo nuevo y conserva la contraseña. La copia portátil
+excluye los archivos de sonido, sus rutas y los enlaces temporales.
+Si usas una carpeta sincronizada, cierra el perfil y espera a que termine
+la sincronización antes de abrirlo en otro equipo. El perfil local de la
+web de Sonexo no se vincula automáticamente. El modo sin conexión evita
+nuevas consultas musicales. Los enlaces externos se abren en el sistema.
+
+QUÉ NECESITA CONEXIÓN
+El mapa, la comparación, la biblioteca y el audio vinculado funcionan
+localmente. Buscar en línea, obtener portadas o letras, actualizar el
+Top 50, resolver muestras, importar listas en línea y publicar enlaces requieren
+conexión y dependen del proveedor. Si una portada tarda en cargar o falta,
+se usa un fondo de color con los créditos disponibles.
+
+Spotify Connect necesita una cuenta compatible, un dispositivo activo
+y autorización. Los enlaces de YouTube y Apple Music abren sus aplicaciones
+o páginas externas. No hay reproductor web incrustado ni video flotante.
+La opción de TV por código envía el mapa de canciones o álbumes y el
+progreso, sin audio. También puedes abrir una segunda ventana nativa.
+El archivo README.md detalla las variables opcionales para desarrolladores,
+las pruebas realizadas y las diferencias respecto al proyecto original.
+
+Basado en sr3m/sonexo 1.1.3, con licencia MIT. Los archivos de audio y
+las letras comerciales no se distribuyen con el programa.

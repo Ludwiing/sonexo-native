@@ -1,0 +1,254 @@
+use super::*;
+use crate::ui::{action, muted, FG, LILAC, SHEET};
+use egui::{RichText as R, Ui};
+use egui_phosphor::regular as ic;
+
+impl Sonexo {
+    pub(crate) fn update_panel(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        ui.label(
+            R::new(format!("Sonexo Native  ·  v{}", protocol::CURRENT))
+                .strong()
+                .size(17.),
+        );
+        let offline = self.db.p.offline;
+        if offline {
+            muted(
+                ui,
+                tr(
+                    "Sin conexión. Desactiva este modo en Ajustes para buscar versiones.",
+                    "Offline. Go online in Settings to check for updates.",
+                ),
+            );
+        }
+        if let Some(e) = &self.updater.error {
+            ui.colored_label(LILAC, e);
+        }
+        if self.updater.blocked {
+            return;
+        }
+        let channel = self.updater.settings.channel.clone();
+        let repo = channel
+            .as_ref()
+            .map_or(fetch::DEFAULT_REPO, |c| c.repository.as_str());
+        muted(ui, format!("GitHub Releases  ·  {repo}"));
+        ui.add_space(8.);
+        if let Some(new) = self.updater.available.clone() {
+            ui.separator();
+            ui.label(
+                R::new(format!(
+                    "{}  v{}",
+                    tr("Disponible", "Available"),
+                    new.version
+                ))
+                .strong()
+                .size(19.),
+            );
+            if !new.notes.is_empty() {
+                ui.label(&new.notes);
+            }
+            let size = new.asset().size;
+            muted(
+                ui,
+                format!(
+                    "{}  ·  {:.1} MiB  ·  {}",
+                    if cfg!(windows) {
+                        "Windows x64"
+                    } else {
+                        "Linux x64"
+                    },
+                    size as f64 / 1048576.,
+                    tr("Versión firmada", "Signed release")
+                ),
+            );
+            ui.label(tr("Al actualizar se guardará tu biblioteca y se reiniciará la app. Se conservará una copia del programa anterior.","Updating saves your library and restarts the app. A backup of the previous program is kept."));
+            if self.vault.is_some() {
+                muted(
+                    ui,
+                    tr(
+                        "Vuelve a abrir tu perfil protegido después del reinicio.",
+                        "Reopen your protected profile after the restart.",
+                    ),
+                );
+            }
+            if let Some(p) = &self.updater.progress {
+                let value = p.load(Ordering::Relaxed) as f32 / size as f32;
+                ui.add(
+                    egui::ProgressBar::new(value)
+                        .show_percentage()
+                        .animate(true),
+                );
+                if action(
+                    ui,
+                    ic::X,
+                    tr("Cancelar actualización", "Cancel update"),
+                    false,
+                ) {
+                    self.updater.cancel();
+                    self.updater.dismissed = true;
+                }
+                return;
+            }
+            if !offline
+                && self.updater.busy.is_none()
+                && action(ui, ic::DOWNLOAD_SIMPLE, tr("Actualizar", "Update"), true)
+            {
+                self.request_update(&ctx)
+            }
+        } else if self.updater.current {
+            ui.label(tr(
+                "Tienes la última versión estable.",
+                "You have the latest stable version.",
+            ));
+        } else if self.updater.unpublished {
+            ui.label(tr(
+                "Todavía no hay una versión pública disponible para descargar.",
+                "There is no public release available for download yet.",
+            ));
+        } else if !offline && self.updater.error.is_none() && self.updater.busy.is_none() {
+            ui.label(tr(
+                "Busca una versión nueva. Podrás descargarla e instalarla desde aquí.",
+                "Check for a new version. You can download and install it here.",
+            ));
+        }
+        if self.updater.busy.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(tr("Consultando la publicación…", "Checking release…"));
+            });
+            return;
+        }
+        if !offline
+            && action(
+                ui,
+                ic::ARROWS_CLOCKWISE,
+                tr("Buscar actualizaciones", "Check for updates"),
+                self.updater.available.is_none(),
+            )
+        {
+            self.updater.check(&ctx, true)
+        }
+        ui.add_space(8.);
+        ui.separator();
+        let mut settings = self.updater.settings.clone();
+        if ui
+            .checkbox(
+                &mut settings.automatic,
+                tr(
+                    "Buscar al abrir y cada 6 horas",
+                    "Check at launch and every 6 hours",
+                ),
+            )
+            .changed()
+        {
+            self.updater.save(settings);
+        }
+        if self.db.p.saver {
+            muted(
+                ui,
+                tr(
+                    "El ahorro de datos pausa las búsquedas automáticas.",
+                    "Data saver pauses automatic checks.",
+                ),
+            );
+        }
+        if let Some(channel) = channel {
+            ui.collapsing(tr("Firma del editor", "Publisher signature"), |ui| {
+                muted(ui, "SHA-256");
+                ui.monospace(channel.fingerprint());
+                if channel.repository != fetch::DEFAULT_REPO
+                    && matches!(Channel::embedded(), Ok(None))
+                    && action(
+                        ui,
+                        ic::ARROWS_CLOCKWISE,
+                        tr("Restaurar fuente predeterminada", "Restore default source"),
+                        false,
+                    )
+                    && self.updater.save(Settings {
+                        channel: None,
+                        automatic: self.updater.settings.automatic,
+                    })
+                {
+                    self.updater.available = None;
+                    self.updater.current = false;
+                    self.updater.unpublished = false;
+                    self.updater.last_check = None;
+                }
+            });
+        }
+    }
+    pub(crate) fn update_banner(&mut self, ctx: &egui::Context) {
+        if self.panel.is_some()
+            || self.more
+            || self.inspect
+            || self.db.p.offline
+            || self.updater.busy.is_some()
+            || self.updater.dismissed
+            || self.updater.closing
+        {
+            return;
+        }
+        let Some(release) = &self.updater.available else {
+            return;
+        };
+        let version = release.version.clone();
+        let mib = release.asset().size as f32 / 1048576.;
+        egui::Area::new("update-notice".into())
+            .order(egui::Order::Foreground)
+            .movable(false)
+            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-18., 66.))
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(SHEET)
+                    .corner_radius(18)
+                    .inner_margin(17)
+                    .stroke(egui::Stroke::new(1., egui::Color32::from_gray(60)))
+                    .show(ui, |ui| {
+                        ui.set_width(270.);
+                        ui.horizontal(|ui| {
+                            ui.label(R::new(ic::DOWNLOAD_SIMPLE).color(LILAC).size(20.));
+                            ui.label(
+                                R::new(self.tr("Actualización disponible", "Update available"))
+                                    .strong()
+                                    .color(FG),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .button(ic::X)
+                                        .on_hover_text(self.tr("Más tarde", "Later"))
+                                        .clicked()
+                                    {
+                                        self.updater.dismissed = true;
+                                    }
+                                },
+                            );
+                        });
+                        muted(ui, format!("Sonexo Native  {version}   ·   {mib:.1} MiB"));
+                        ui.horizontal(|ui| {
+                            if action(
+                                ui,
+                                ic::DOWNLOAD_SIMPLE,
+                                self.tr("Actualizar", "Update"),
+                                true,
+                            ) {
+                                self.request_update(ctx)
+                            }
+                            if action(ui, "", self.tr("Ver cambios", "What's new"), false) {
+                                self.open(Updates)
+                            }
+                        });
+                        muted(
+                            ui,
+                            self.tr(
+                                "La app se reiniciará al terminar.",
+                                "The app will restart when finished.",
+                            ),
+                        );
+                    });
+            });
+    }
+}

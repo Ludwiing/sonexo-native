@@ -1,0 +1,1132 @@
+use super::*;
+use egui::{RichText as R, Ui};
+use egui_phosphor::regular as ic;
+use ui::{action, glyph, muted, section, short, AQUA, LILAC, SOFT};
+mod media;
+mod scoring;
+mod search;
+mod sharing;
+impl Sonexo {
+    pub(super) fn dialog(&mut self, ctx: &egui::Context) {
+        let Some(p) = self.panel else { return };
+        let title = match p {
+            Search => return self.search_dialog(ctx),
+            Shelf => self.tr("Mi biblioteca", "My library"),
+            Compare => self.tr("Comparar", "Compare"),
+            Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
+            Settings => self.tr("Ajustes", "Settings"),
+            Updates => self.tr("Actualizaciones", "Updates"),
+            Queue => self.tr("A continuación", "Up next"),
+            Lyrics => self.tr("Letra", "Lyrics"),
+            Share => self.tr("Guardar y compartir", "Save and share"),
+            BringOrbit => self.tr("Traer mi órbita de Sonexo", "Bring my orbit from Sonexo"),
+            Import => self.tr("Importar", "Import"),
+            Details => self.tr("Ficha musical", "Recording details"),
+            Collection => self.tr("Repertorio", "Tracklist"),
+            Media => self.tr("Audio y servicios", "Audio and services"),
+            Cast => self.tr("Segunda pantalla", "Second screen"),
+            Chart => "Spotify · Top 50",
+            Edit => self.tr("Acordes y estructura", "Chords and structure"),
+        };
+        // All measurements use logical points. A cached egui area can be tiny
+        // after Back or after an initially empty list, so recompute the actual
+        // scroll viewport from the window every frame, including after resize.
+        let screen = ctx.screen_rect().size();
+        let padding = if screen.y < 560. { 16 } else { 22 };
+        let width = (screen.x * 0.70)
+            .clamp(540., 700.)
+            .min((screen.x - 2. * padding as f32 - 36.).max(160.));
+        let limit = match p {
+            Edit | Updates | BringOrbit | Import => 500.,
+            _ => 700.,
+        };
+        let body = (screen.y - 2. * padding as f32 - 96.).clamp(80., limit);
+        let id = egui::Id::new(("pane", p as u8));
+        let area = egui::Modal::default_area(id).default_size(egui::vec2(
+            width + 2. * padding as f32,
+            body + 2. * padding as f32 + 55.,
+        ));
+        let entering = !ctx.memory(|m| m.areas().visible_last_frame(&area.layer()));
+        let frame = egui::Frame::window(&ctx.style()).inner_margin(padding);
+        let response = egui::Modal::new(id)
+            .area(area)
+            .frame(frame)
+            .backdrop_color(egui::Color32::from_black_alpha(174))
+            .show(ctx, |ui| {
+                ui.set_width(width);
+                ui.set_max_height(body + 56.);
+                ui.horizontal(|ui| {
+                    if !self.back_panel.is_empty()
+                        && glyph(ui, ic::CARET_LEFT, self.tr("Volver", "Back"), false)
+                    {
+                        self.back()
+                    }
+                    ui.heading(title);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if glyph(ui, ic::X, self.tr("Cerrar", "Close"), false) {
+                            self.close()
+                        }
+                    });
+                });
+                ui.separator();
+                let scroll = ("scroll", p as u8);
+                if entering {
+                    let id = ui.make_persistent_id(egui::Id::new(scroll));
+                    egui::scroll_area::State::default().store(ctx, id);
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt(scroll)
+                    .min_scrolled_height(body)
+                    .max_height(body)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_width(width - 18.);
+                        if self.panel != Some(p) {
+                            return;
+                        }
+                        match p {
+                            Search => unreachable!(),
+                            Shelf => self.shelf(ui),
+                            Compare => self.compare_panel(ui),
+                            Affinity => self.affinity_panel(ui),
+                            Settings => self.settings(ui),
+                            Updates => self.update_panel(ui),
+                            Queue => self.next_panel(ui),
+                            Lyrics => self.lyrics_panel(ui),
+                            Share => self.share_panel(ui),
+                            BringOrbit => self.orbit_import_panel(ui),
+                            Import => self.import_panel(ui),
+                            Details => self.details(ui),
+                            Collection => self.collection_panel(ui),
+                            Media => self.media_panel(ui),
+                            Cast => self.cast_panel(ui),
+                            Chart => self.chart_panel(ui),
+                            Edit => self.edit_panel(ui),
+                        }
+                    });
+            });
+        if response.backdrop_response.clicked() {
+            self.close()
+        }
+    }
+    fn row(&mut self, ui: &mut Ui, v: View, pos: usize, vote: bool) -> bool {
+        let Some(i) = Vertex::new(&self.db, v).track else {
+            return false;
+        };
+        let (a, b) = Vertex::new(&self.db, v).text(&self.db, self.en);
+        let mut clicked = false;
+        ui.push_id((pos, i), |ui| {
+            ui.horizontal(|ui| {
+                if pos > 0 {
+                    ui.add_sized(
+                        [27., 34.],
+                        egui::Label::new(R::new(format!("{pos:02}")).color(SOFT).size(12.)),
+                    );
+                }
+                self.draw_track(ui, i, 38.);
+                let w = ui.available_width() - if vote { 116. } else { 40. };
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 1.;
+                    ui.set_width(w.max(30.));
+                    let r = ui
+                        .add(
+                            egui::Label::new(R::new(&a).size(14.5).color(ui::FG))
+                                .sense(egui::Sense::click())
+                                .truncate(),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(a.clone());
+                    clicked |= r.clicked();
+                    clicked |= ui
+                        .add(
+                            egui::Label::new(R::new(&b).size(12.).color(SOFT))
+                                .sense(egui::Sense::click())
+                                .truncate(),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked();
+                });
+                if vote {
+                    if glyph(
+                        ui,
+                        ic::HEART,
+                        self.tr("Me gusta", "Like"),
+                        self.db.stat(i).liked,
+                    ) {
+                        self.toggle_mark(i, true)
+                    }
+                    if glyph(
+                        ui,
+                        ic::BOOKMARK_SIMPLE,
+                        self.tr("Guardar canción", "Bookmark"),
+                        self.db.stat(i).saved,
+                    ) {
+                        self.toggle_mark(i, false)
+                    }
+                }
+                if glyph(
+                    ui,
+                    if self.audio.current == Some(i) && !self.audio.paused {
+                        ic::PAUSE
+                    } else {
+                        ic::PLAY
+                    },
+                    self.tr("Escuchar", "Play"),
+                    false,
+                ) {
+                    self.manual(i)
+                }
+            })
+        });
+        clicked
+    }
+    fn chart_panel(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.hyperlink_to(
+                format!("Kworb  ·  {}", self.db.p.chart_date),
+                catalog::CHART_SOURCE,
+            );
+            if !self.db.p.offline
+                && action(
+                    ui,
+                    ic::ARROWS_CLOCKWISE,
+                    self.tr("Actualizar", "Refresh"),
+                    false,
+                )
+            {
+                self.job(|| Reply::Chart(services::chart()))
+            }
+        });
+        let mut rows: Vec<_> = (0..self.db.t.len())
+            .filter(|&i| self.db.t[i].rank > 0)
+            .collect();
+        rows.sort_by_key(|&i| self.db.t[i].rank);
+        for i in rows {
+            if self.row(ui, Song(i), self.db.t[i].rank as usize, true) {
+                self.go(Song(i));
+                break;
+            }
+        }
+    }
+    fn settings(&mut self, ui: &mut Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        section(ui, tr("Cuenta de Sonexo", "Sonexo account"));
+        ui.horizontal_wrapped(|ui| {
+            if action(
+                ui,
+                ic::GOOGLE_LOGO,
+                tr("Entrar con Google", "Sign in with Google"),
+                false,
+            ) {
+                self.google_web();
+            }
+            if action(
+                ui,
+                ic::PLANET,
+                tr("Traer mi órbita de Sonexo", "Import my Sonexo orbit"),
+                false,
+            ) {
+                self.open(BringOrbit);
+            }
+        });
+        muted(ui, tr(
+            "Elige tu cuenta de Google en el navegador. Para traer tu órbita, confirma el acceso por separado en sonexo.app.",
+            "Choose a Google account in your browser. To import your orbit, confirm sign-in separately on sonexo.app.",
+        ));
+        ui.horizontal_wrapped(|ui| {
+            if action(
+                ui,
+                ic::ARROWS_CLOCKWISE,
+                tr("Actualizaciones", "Updates"),
+                false,
+            ) {
+                self.open(Updates);
+            }
+            muted(ui, concat!("Sonexo Native  ·  ", env!("CARGO_PKG_VERSION")));
+        });
+        ui.separator();
+        section(ui, tr("Idioma de la interfaz", "Interface language"));
+        ui.horizontal(|ui| {
+            for (k, name) in [tr("Sistema", "System"), "Español", "English"]
+                .iter()
+                .enumerate()
+            {
+                if ui
+                    .selectable_value(&mut self.db.p.language, k as u8, *name)
+                    .clicked()
+                {
+                    self.dirty = true
+                }
+            }
+        });
+        section(ui, tr("Vista", "Display"));
+        ui.horizontal(|ui| {
+            self.dirty |= ui
+                .selectable_value(&mut self.db.p.neon, true, tr("Neón", "Neon"))
+                .changed();
+            self.dirty |= ui
+                .selectable_value(&mut self.db.p.neon, false, tr("Clásico", "Classic"))
+                .changed();
+            ui.separator();
+            self.dirty |= ui
+                .checkbox(
+                    &mut self.db.p.round_covers,
+                    tr("Portadas circulares", "Round covers"),
+                )
+                .changed();
+        });
+        self.dirty |= ui
+            .checkbox(
+                &mut self.db.p.reduced,
+                tr("Reducir movimiento", "Reduce motion"),
+            )
+            .changed();
+        self.dirty |= ui
+            .checkbox(&mut self.db.p.saver, tr("Ahorrar datos", "Data saver"))
+            .changed();
+        if ui
+            .checkbox(&mut self.db.p.offline, tr("Sin conexión", "Offline"))
+            .changed()
+        {
+            self.dirty = true;
+            if self.db.p.offline {
+                self.tv.disconnect();
+                self.spotify = false;
+                self.remote_after = None;
+                self.candidate = None;
+                self.audio.stop();
+                self.auto = false;
+                self.plan()
+            }
+        }
+        muted(ui,tr("Las búsquedas y las solicitudes de música en línea envían títulos e identificadores a los proveedores.","Online searches and music requests send titles and identifiers to providers."));
+        ui.horizontal_wrapped(|ui| {
+            if action(ui, ic::BROADCAST, "TV", false) {
+                self.open(Cast)
+            }
+            if action(ui, ic::HEADPHONES, "Audio", false) {
+                self.open_media(self.current())
+            }
+            if action(ui, ic::CHART_LINE_UP, "Top 50", false) {
+                self.open(Chart)
+            }
+            if action(ui, ic::DOWNLOAD_SIMPLE, tr("Importar", "Import"), false) {
+                self.open(Import)
+            }
+        });
+        self.profile_panel(ui);
+        self.dirty |= ui
+            .add(
+                egui::TextEdit::singleline(&mut self.db.p.name)
+                    .hint_text(tr("Tu nombre en Mi órbita", "Display name for My Orbit"))
+                    .char_limit(36),
+            )
+            .changed();
+        muted(
+            ui,
+            tr(
+                "Al borrar la actividad se conservan los Me gusta, los marcadores y las listas.",
+                "Clearing activity preserves likes, bookmarks and playlists.",
+            ),
+        );
+        ui.collapsing(tr("Borrar actividad", "Clear activity"), |ui| {
+            if action(
+                ui,
+                ic::TRASH,
+                tr("Confirmar borrado", "Confirm deletion"),
+                false,
+            ) {
+                self.db.p.clear_activity();
+                self.dirty = true;
+                self.rebuild();
+                self.note(tr("Actividad borrada", "Activity cleared"))
+            }
+        });
+        section(ui, tr("Acerca de Sonexo Native", "About Sonexo Native"));
+        muted(
+            ui,
+            format!(
+                "{} {}  ·  {} {}",
+                self.db.t.len(),
+                tr("grabaciones", "recordings"),
+                self.db.genres.len(),
+                tr("géneros", "genres")
+            ),
+        );
+        ui.hyperlink_to("sr3m/sonexo   ·   MIT", "https://github.com/sr3m/sonexo");
+        ui.collapsing(tr("Datos y créditos", "Data and credits"), |ui| {
+            ui.label(include_str!("../assets/SOURCES.md"));
+            ui.label(include_str!("../LICENSE"));
+        });
+    }
+    fn details(&mut self, ui: &mut Ui) {
+        let i = self.selected();
+        let t = self.db.t[i].clone();
+        ui.horizontal(|ui| {
+            self.draw_track(ui, i, 92.);
+            ui.vertical(|ui| {
+                ui.heading(&t.title);
+                ui.label(&t.artist);
+                muted(ui, &t.album);
+            });
+        });
+        let stats = self.db.stat(i);
+        ui.horizontal_wrapped(|ui| {
+            if action(ui, ic::PLAY, self.tr("Escuchar", "Play"), true) {
+                self.manual(i)
+            }
+            if action(
+                ui,
+                ic::LIST_PLUS,
+                self.tr("Reproducir después", "Play next"),
+                false,
+            ) {
+                self.enqueue(i)
+            }
+            if glyph(ui, ic::HEART, self.tr("Me gusta", "Like"), stats.liked) {
+                self.toggle_mark(i, true)
+            }
+            if glyph(
+                ui,
+                ic::BOOKMARK_SIMPLE,
+                self.tr("Guardar", "Save"),
+                stats.saved,
+            ) {
+                self.toggle_mark(i, false)
+            }
+        });
+        let parent = self.graph[self.graph[self.picked].parent]
+            .track
+            .unwrap_or(self.center());
+        let j = if parent != i {
+            parent
+        } else {
+            self.graph.get(1).and_then(|n| n.track).unwrap_or(i)
+        };
+        if i != j {
+            let m = self.db.measure(self.view, i, j);
+            if m.mass > 0 {
+                section(ui, self.tr("Afinidad", "Affinity"));
+                ui.colored_label(
+                    AQUA,
+                    format!("{:.1}%    ·    {}", m.score, self.db.t[j].title),
+                );
+                muted(
+                    ui,
+                    m.shared
+                        .iter()
+                        .map(|s| catalog::term(s, self.en))
+                        .collect::<Vec<_>>()
+                        .join("   ·   "),
+                );
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            if action(
+                ui,
+                ic::ARROWS_LEFT_RIGHT,
+                self.tr("Comparar", "Compare"),
+                false,
+            ) {
+                self.compare(i, j)
+            }
+            if action(ui, ic::MICROPHONE_STAGE, self.tr("Letra", "Lyrics"), false) {
+                self.edit_track = i;
+                self.open(Lyrics)
+            }
+            if action(ui, ic::MUSIC_NOTES, self.tr("Acordes", "Chords"), false) {
+                self.start_edit(i)
+            }
+            if action(ui, ic::HEADPHONES, "Audio", false) {
+                self.open_media(i)
+            }
+        });
+        section(ui, self.tr("Explorar", "Explore"));
+        ui.horizontal_wrapped(|ui| {
+            if action(ui, ic::CROSSHAIR, self.tr("Centrar", "Center"), false) {
+                self.go(Song(i))
+            }
+            if action(ui, ic::DISC, self.tr("Álbum", "Album"), false) {
+                self.show_group(Album(i))
+            }
+            if action(
+                ui,
+                ic::MICROPHONE_STAGE,
+                self.tr("Artista", "Artist"),
+                false,
+            ) {
+                self.go(Artist(i))
+            }
+            if action(
+                ui,
+                ic::SPARKLE,
+                self.tr("Lista similar", "Similar playlist"),
+                false,
+            ) {
+                let mix = self.db.mix(i);
+                self.make_list(format!("{} · Mix", t.title), mix)
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            for g in &t.genres {
+                if ui.link(catalog::term(g, self.en)).clicked() {
+                    if let Some(k) = catalog::genre_index(g, &self.db.genres) {
+                        self.go(Genre(k))
+                    }
+                }
+            }
+        });
+        muted(
+            ui,
+            t.profile
+                .iter()
+                .chain(&t.themes)
+                .map(|s| catalog::term(s, self.en))
+                .collect::<Vec<_>>()
+                .join("   ·   "),
+        );
+        if t.streams > 0 {
+            muted(
+                ui,
+                format!("Spotify  ·  {}  ·  {}", t.streams, t.streams_date),
+            )
+        }
+        muted(
+            ui,
+            format!(
+                "{} {}   ·   {} {}",
+                stats.plays,
+                self.tr("reproducciones", "plays"),
+                stats.searches,
+                self.tr("búsquedas", "searches")
+            ),
+        );
+        if !t.sources.is_empty() {
+            section(ui, self.tr("Fuentes", "Sources"));
+            for source in &t.sources {
+                if let Ok(u) = url::Url::parse(source) {
+                    if u.scheme() == "https" {
+                        ui.hyperlink_to(u.host_str().unwrap_or("HTTPS"), source);
+                    }
+                }
+            }
+        }
+    }
+
+    fn shelf(&mut self, ui: &mut Ui) {
+        let en = self.en;
+        ui.horizontal_wrapped(|ui| {
+            for (k, label) in if en {
+                ["Saved songs", "Albums", "Playlists", "Galaxies", "History"]
+            } else {
+                ["Canciones", "Álbumes", "Listas", "Galaxias", "Historial"]
+            }
+            .iter()
+            .enumerate()
+            {
+                ui.selectable_value(&mut self.library_tab, k, *label);
+            }
+        });
+        ui.separator();
+        match self.library_tab {
+            0 => {
+                let v: Vec<_> = self
+                    .db
+                    .orbit()
+                    .into_iter()
+                    .filter(|&i| self.db.stat(i).saved || self.db.stat(i).liked)
+                    .collect();
+                if v.is_empty() {
+                    muted(
+                        ui,
+                        self.tr(
+                            "Tus canciones favoritas y guardadas aparecerán aquí.",
+                            "Liked and bookmarked songs will appear here.",
+                        ),
+                    )
+                } else if action(ui, ic::PLAY, self.tr("Reproducir todas", "Play all"), true) {
+                    self.ordered(v.clone())
+                }
+                for i in v {
+                    if self.row(ui, Song(i), 0, true) {
+                        self.go(Song(i));
+                        break;
+                    }
+                }
+            }
+            1 => {
+                let v = self.db.ids_for(&self.db.p.albums);
+                if v.is_empty() {
+                    muted(
+                        ui,
+                        self.tr(
+                            "Abre un álbum y pulsa Guardar álbum.",
+                            "Open a release and choose Save album.",
+                        ),
+                    )
+                }
+                for i in v {
+                    if self.row(ui, Album(i), 0, false) {
+                        self.show_group(Album(i));
+                        break;
+                    }
+                }
+            }
+            2 => {
+                ui.horizontal_wrapped(|ui| {
+                    if action(
+                        ui,
+                        ic::SPARKLE,
+                        self.tr("Lista similar", "Similar playlist"),
+                        true,
+                    ) {
+                        let i = self.center();
+                        self.make_list(format!("{} · Mix", self.db.t[i].title), self.db.mix(i))
+                    }
+                    if action(ui, ic::YOUTUBE_LOGO, self.tr("Importar", "Import"), false) {
+                        self.open(Import)
+                    }
+                    if action(ui, ic::PLANET, self.tr("Mi órbita", "My Orbit"), false) {
+                        self.show_group(Orbit)
+                    }
+                });
+                for k in (0..self.db.p.lists.len()).rev() {
+                    ui.horizontal(|ui| {
+                        if glyph(ui, ic::LIST, self.tr("Editar", "Edit"), false) {
+                            self.show_group(Playlist(k))
+                        }
+                        let list = &self.db.p.lists[k];
+                        if ui
+                            .selectable_label(
+                                false,
+                                format!("{}    ·    {}", short(&list.name, 44), list.ids.len()),
+                            )
+                            .clicked()
+                        {
+                            self.go(Playlist(k))
+                        }
+                    });
+                }
+            }
+            3 => {
+                if action(
+                    ui,
+                    ic::DOWNLOAD_SIMPLE,
+                    self.tr("Importar galaxia", "Import galaxy"),
+                    false,
+                ) {
+                    self.open(Import)
+                }
+                for k in (0..self.db.p.maps.len()).rev() {
+                    ui.horizontal(|ui| {
+                        let map = &mut self.db.p.maps[k];
+                        self.dirty |= ui
+                            .add(
+                                egui::TextEdit::singleline(&mut map.name)
+                                    .desired_width(310.)
+                                    .char_limit(90),
+                            )
+                            .changed();
+                        if action(ui, ic::PLANET, self.tr("Abrir", "Open"), false) {
+                            self.open_map(k)
+                        }
+                    });
+                }
+            }
+            _ => {
+                let mut rows = self.db.ids_for(&self.db.p.history);
+                if rows.is_empty() {
+                    muted(
+                        ui,
+                        self.tr(
+                            "Reproduce una canción para comenzar.",
+                            "Play a song to get started.",
+                        ),
+                    )
+                } else {
+                    section(
+                        ui,
+                        self.tr(
+                            "Crear lista de escuchas recientes",
+                            "Make a recent listening playlist",
+                        ),
+                    );
+                    ui.horizontal(|ui| {
+                        for n in [5, 10, 20, 50] {
+                            if ui.button(n.to_string()).clicked() {
+                                rows.truncate(n);
+                                rows.reverse();
+                                self.make_list(
+                                    format!("{} · {}", self.tr("Recientes", "Recent"), rows.len()),
+                                    rows.clone(),
+                                )
+                            }
+                        }
+                    });
+                    for j in rows {
+                        if self.row(ui, Song(j), 0, true) {
+                            self.go(Song(j));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fn next_panel(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            if action(
+                ui,
+                ic::INFINITY,
+                if self.auto {
+                    self.tr("Desactivar Loop", "Disable Loop")
+                } else {
+                    "Affinity Loop"
+                },
+                self.auto,
+            ) {
+                self.toggle_auto()
+            }
+            if action(
+                ui,
+                ic::SLIDERS_HORIZONTAL,
+                self.tr("Ajustar afinidad", "Adjust affinity"),
+                false,
+            ) {
+                self.open(Affinity)
+            }
+            if !self.queue.is_empty()
+                && action(ui, ic::TRASH, self.tr("Vaciar cola", "Clear queue"), false)
+            {
+                self.queue.clear();
+                self.plan()
+            }
+        });
+        let mut remove = None;
+        if self.queue.is_empty() {
+            if let Some(i) = self.successor {
+                self.row(ui, Song(i), 1, false);
+            } else {
+                muted(
+                    ui,
+                    self.tr(
+                        "Usa Mayús + Intro en el mapa para elegir la siguiente.",
+                        "Use Shift + Enter on the map to choose the next track.",
+                    ),
+                )
+            }
+        } else {
+            for (k, i) in self.queue.clone().into_iter().enumerate() {
+                ui.horizontal(|ui| {
+                    if glyph(ui, ic::X, self.tr("Retirar", "Remove"), false) {
+                        remove = Some(k)
+                    }
+                    if self.row(ui, Song(i), k + 1, false) {
+                        self.go(Song(i))
+                    }
+                });
+            }
+        }
+        if let Some(k) = remove {
+            self.queue.remove(k);
+            self.plan()
+        }
+        section(ui, self.tr("Alternativas", "Alternatives"));
+        let seed = self.current();
+        let alternatives: Vec<_> = self
+            .db
+            .ranked(seed, 64)
+            .into_iter()
+            .filter(|(i, m)| {
+                m.linked
+                    && !self.queue.contains(i)
+                    && Some(*i) != self.successor
+                    && !self
+                        .visited
+                        .contains(&affinity::recording_key(&self.db.t[*i]))
+                    && affinity::allows(
+                        &self.db.t[seed],
+                        &self.db.t[*i],
+                        self.db.p.lang,
+                        self.db.p.different,
+                    )
+            })
+            .take(5)
+            .collect();
+        for (i, m) in alternatives {
+            ui.horizontal(|ui| {
+                if glyph(ui, ic::LIST_PLUS, self.tr("Siguiente", "Next"), false) {
+                    self.enqueue(i)
+                }
+                ui.colored_label(LILAC, format!("{:.0}%", m.score));
+                if self.row(ui, Song(i), 0, false) {
+                    self.go(Song(i))
+                }
+            });
+        }
+    }
+    fn collection_panel(&mut self, ui: &mut Ui) {
+        let v = self.collection;
+        let rows = self.db.group(v);
+        let (name, sub) = Vertex::new(&self.db, v).text(&self.db, self.en);
+        if let Playlist(k) = v {
+            self.dirty |= ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.db.p.lists[k].name)
+                        .desired_width(f32::INFINITY)
+                        .char_limit(120),
+                )
+                .changed();
+        } else {
+            ui.heading(&name);
+            muted(ui, sub)
+        }
+        ui.horizontal_wrapped(|ui| {
+            if action(ui, ic::PLAY, self.tr("En orden", "In order"), true) {
+                self.ordered(rows.clone())
+            }
+            if matches!(v, Orbit | DemoOrbit | Playlist(_))
+                && action(
+                    ui,
+                    ic::SHUFFLE,
+                    self.tr("Por afinidad", "By affinity"),
+                    false,
+                )
+            {
+                let order = self.db.path(&rows, false, &mut self.rng);
+                self.ordered(order)
+            }
+            if action(
+                ui,
+                ic::GIT_BRANCH,
+                self.tr("Ruta de afinidad", "Affinity path"),
+                false,
+            ) {
+                let order = self.db.path(&rows, true, &mut self.rng);
+                self.ordered(order)
+            }
+            if matches!(v, Album(_) | Tracks(_)) {
+                let i = match v {
+                    Album(i) | Tracks(i) => i,
+                    _ => unreachable!(),
+                };
+                let album = album_key(&self.db.t[i]);
+                let saved = self
+                    .db
+                    .ids_for(&self.db.p.albums)
+                    .iter()
+                    .find(|&&j| album_key(&self.db.t[j]) == album)
+                    .copied();
+                if action(
+                    ui,
+                    ic::BOOKMARK_SIMPLE,
+                    if saved.is_some() {
+                        self.tr("Quitar álbum", "Remove album")
+                    } else {
+                        self.tr("Guardar álbum", "Save album")
+                    },
+                    false,
+                ) {
+                    if let Some(j) = saved {
+                        self.db.p.albums.retain(|id| id != &self.db.t[j].id)
+                    } else {
+                        self.db.p.albums.push(self.db.t[i].id.clone())
+                    }
+                    self.dirty = true;
+                }
+            }
+            if action(ui, ic::PLANET, self.tr("Ver mapa", "View map"), false) {
+                self.go(match v {
+                    Album(i) => Tracks(i),
+                    _ => v,
+                })
+            }
+        });
+        if self.busy.contains(&v) {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                muted(
+                    ui,
+                    self.tr("Consultando el catálogo…", "Checking the catalog…"),
+                )
+            });
+        } else if !self.db.p.offline
+            && matches!(v, Genre(_) | Tracks(_) | Album(_))
+            && action(
+                ui,
+                ic::GLOBE,
+                self.tr("Actualizar repertorio en línea", "Refresh catalog online"),
+                false,
+            )
+        {
+            self.expanded.remove(&v);
+            match v {
+                Genre(g) => self.expand(v, g, false),
+                Tracks(i) | Album(i) => self.expand(v, i, true),
+                _ => {}
+            }
+        }
+        if rows.is_empty() {
+            muted(
+                ui,
+                self.tr(
+                    "No hay canciones para esta selección.",
+                    "No songs for this selection.",
+                ),
+            );
+            return;
+        }
+        ui.collapsing(
+            self.tr("Exportar o transferir", "Export or transfer"),
+            |ui| {
+                let text = rows
+                    .iter()
+                    .map(|&i| format!("{} - {}", self.db.t[i].artist, self.db.t[i].title))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ui.horizontal_wrapped(|ui| {
+                    if action(ui, ic::COPY, self.tr("Copiar", "Copy"), false) {
+                        ui.ctx().copy_text(text.clone());
+                        self.note(self.tr("Lista copiada", "Playlist copied"))
+                    }
+                    if action(ui, ic::DOWNLOAD_SIMPLE, "TXT", false) {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .set_file_name("Sonexo.txt")
+                            .save_file()
+                        {
+                            if let Err(e) = std::fs::write(path, text) {
+                                self.note(e.to_string())
+                            }
+                        }
+                    }
+                    if !self.db.p.offline
+                        && action(
+                            ui,
+                            ic::YOUTUBE_LOGO,
+                            self.tr("Abrir en YouTube", "Open in YouTube"),
+                            false,
+                        )
+                    {
+                        let items = rows
+                            .iter()
+                            .map(|&i| self.db.t[i].clone())
+                            .collect::<Vec<_>>();
+                        self.job(move || {
+                            Reply::Export(services::transfer("queue", "Sonexo", &items).and_then(
+                                |(url, n)| {
+                                    open::that(url)
+                                        .map(|_| format!("YouTube · {n}"))
+                                        .map_err(|e| e.to_string())
+                                },
+                            ))
+                        })
+                    }
+                });
+                if !self.db.p.offline {
+                    muted(
+                        ui,
+                        self.tr(
+                            "Crear una lista privada en tu cuenta. Requiere autorización.",
+                            "Create a private playlist in your account. Authorization required.",
+                        ),
+                    );
+                    ui.add_enabled_ui(!self.exporting, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for (key, label) in [
+                                ("spotify", "Spotify"),
+                                ("apple", "Apple Music"),
+                                ("youtube", "YouTube"),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    let name = name.clone();
+                                    let items = rows
+                                        .iter()
+                                        .map(|&i| self.db.t[i].clone())
+                                        .collect::<Vec<_>>();
+                                    self.exporting = true;
+                                    self.progress.store(usize::MAX - 1, Ordering::Release);
+                                    self.job(move || {
+                                        Reply::Export(services::transfer(key, &name, &items).map(
+                                            |(url, n)| {
+                                                format!("{label} · {n}/{}  {url}", items.len())
+                                            },
+                                        ))
+                                    })
+                                }
+                            }
+                        })
+                    });
+                }
+            },
+        );
+        let hint = self.tr("Filtrar la lista…", "Filter list…");
+        ui.add(
+            egui::TextEdit::singleline(&mut self.filter)
+                .desired_width(f32::INFINITY)
+                .hint_text(hint),
+        );
+        let f = fold(&self.filter);
+        let mut remove = None;
+        for (k, &i) in rows.iter().enumerate() {
+            let t = &self.db.t[i];
+            if !f.is_empty() && !fold(&format!("{} {} {}", t.artist, t.title, t.album)).contains(&f)
+            {
+                continue;
+            }
+            ui.horizontal(|ui| {
+                if matches!(v, Playlist(_)) && glyph(ui, ic::X, self.tr("Retirar", "Remove"), false)
+                {
+                    remove = Some(k)
+                }
+                if glyph(ui, ic::LIST_PLUS, self.tr("Poner en cola", "Queue"), false) {
+                    self.enqueue(i)
+                }
+                if self.row(ui, Song(i), k + 1, true) {
+                    self.go(Song(i))
+                }
+            });
+        }
+        if let (Some(k), Playlist(j)) = (remove, v) {
+            self.db.p.lists[j].ids.remove(k);
+            self.dirty = true;
+            if self.view == v {
+                self.page = 0;
+                self.rebuild()
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod dialog_tests {
+    use super::*;
+    use egui::{vec2, Event, Id, Pos2, RawInput, Rect, Vec2};
+
+    fn frame(ctx: &egui::Context, app: &mut Sonexo, size: Vec2, events: Vec<Event>) -> Vec<String> {
+        let mut input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .native_pixels_per_point = Some(1.5);
+        let output = ctx.run(input, |ctx| app.dialog(ctx));
+        output
+            .shapes
+            .into_iter()
+            .filter_map(|shape| match shape.shape {
+                egui::Shape::Text(t) if shape.clip_rect.contains(t.pos + t.galley.size() * 0.5) => {
+                    Some(t.galley.text().to_owned())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn dialogs_grow_after_short_viewport_and_stay_centered() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        for panel in [Settings, BringOrbit, Queue, Chart, Updates] {
+            app.open(panel);
+            for size in [vec2(853., 480.), vec2(1364., 936.), vec2(950., 640.)] {
+                for _ in 0..3 {
+                    frame(&ctx, &mut app, size, vec![]);
+                }
+                let bounds = ctx
+                    .memory(|m| m.area_rect(Id::new(("pane", panel as u8))))
+                    .unwrap();
+                let screen = Rect::from_min_size(Pos2::ZERO, size);
+                assert!(
+                    screen.contains_rect(bounds),
+                    "{panel:?} {bounds:?} {size:?}"
+                );
+                assert!(bounds.center().distance(screen.center()) < 2.);
+                assert!(
+                    bounds.height() >= (size.y * 0.78).min(565.),
+                    "{panel:?} {bounds:?}"
+                );
+                assert!(bounds.width() >= 600.);
+            }
+            app.close();
+        }
+    }
+
+    #[test]
+    fn account_chooser_and_sonexo_open_separately_in_the_import_panel() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let size = vec2(1280. / 1.5, 720. / 1.5);
+        for (en, google, site) in [
+            (false, "Entrar con Google", "Abrir Sonexo"),
+            (true, "Sign in with Google", "Open Sonexo"),
+        ] {
+            app.en = en;
+            app.open(BringOrbit);
+            for _ in 0..3 {
+                frame(&ctx, &mut app, size, vec![]);
+            }
+            let labels = frame(&ctx, &mut app, size, vec![]);
+            assert!(labels.iter().any(|s| s.ends_with(google)), "{labels:?}");
+            assert!(labels.iter().any(|s| s.ends_with(site)), "{labels:?}");
+            assert!(
+                labels.iter().any(|s| s.contains("sonexo.app")),
+                "{labels:?}"
+            );
+            app.close();
+        }
+    }
+
+    #[test]
+    fn settings_scroll_to_bottom_and_reopen_on_google_controls() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = false;
+        let size = vec2(1280. / 1.5, 720. / 1.5);
+        app.open(Settings);
+        for _ in 0..4 {
+            frame(&ctx, &mut app, size, vec![]);
+        }
+        let first = frame(&ctx, &mut app, size, vec![]);
+        assert!(first.iter().any(|s| s.contains("Entrar con Google")));
+        assert!(first.iter().any(|s| s.contains("Actualizaciones")));
+        let pointer = Event::PointerMoved((size * 0.5).to_pos2());
+        frame(&ctx, &mut app, size, vec![pointer]);
+        for _ in 0..10 {
+            frame(
+                &ctx,
+                &mut app,
+                size,
+                vec![Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0., -200.),
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
+        }
+        for _ in 0..50 {
+            frame(&ctx, &mut app, size, vec![]);
+        }
+        let last = frame(&ctx, &mut app, size, vec![]);
+        assert!(
+            last.iter().any(|s| s.contains("Datos y créditos")),
+            "{last:?}"
+        );
+        app.close();
+        frame(&ctx, &mut app, size, vec![Event::PointerGone]);
+        app.open(Settings);
+        for _ in 0..3 {
+            frame(&ctx, &mut app, size, vec![]);
+        }
+        let again = frame(&ctx, &mut app, size, vec![]);
+        assert!(
+            again.iter().any(|s| s.contains("Entrar con Google")),
+            "{again:?}"
+        );
+    }
+}

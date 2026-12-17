@@ -1,0 +1,889 @@
+//! Background work posts values only. Navigation and audio commits happen on the UI thread.
+use super::*;
+
+fn provider_error(message: String, en: bool) -> String {
+    if services::is_limited(&message) {
+        services::limit_message(&message, en)
+    } else {
+        message
+    }
+}
+
+impl Sonexo {
+    pub(super) fn job(&self, f: impl FnOnce() -> Reply + Send + 'static) {
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(f());
+        });
+    }
+    pub(super) fn hydrate(&self, i: usize) {
+        let t = &self.db.t[i];
+        if !self.db.p.saver
+            && !self.db.p.offline
+            && (t.genres.is_empty() || t.duration == 0)
+            && t.preview.is_empty()
+        {
+            let t = t.clone();
+            self.job(move || Reply::Hydrate(i, Box::new(enrich::hydrate(&t))))
+        }
+    }
+    pub(super) fn lookup(&mut self) {
+        self.request += 1;
+        self.searching = false;
+        self.remote_error.clear();
+        let q = self.query.trim();
+        self.remote_after = (!self.db.p.offline
+            && !self.db.p.saver
+            && q.chars().count() >= 2
+            && !q.contains("://")
+            && self.search_mode != 3)
+            .then(|| Instant::now() + Duration::from_millis(420));
+        if self.search_mode == 3 {
+            let q = fold(q);
+            let g = &self.db.genres;
+            self.results = g
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| {
+                    if q.is_empty() {
+                        v.parent.is_empty()
+                    } else {
+                        fold(&v.name).contains(&q)
+                            || fold(&v.en).contains(&q)
+                            || v.aliases.iter().any(|a| fold(a).contains(&q))
+                    }
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if let Some(id) = catalog::genre_index(&q, g) {
+                self.results.retain(|&i| i != id);
+                self.results.insert(0, id)
+            }
+            return;
+        }
+        for t in catalog::hits(q) {
+            self.db.insert(t);
+        }
+        self.results = if q.is_empty() {
+            self.db.search(q)
+        } else {
+            catalog::search(&self.db.t, q, self.search_mode == 1)
+        };
+        if self.search_mode == 2 {
+            let mut seen = HashSet::new();
+            let query = fold(q);
+            if query.is_empty() {
+                self.results = (0..self.db.t.len()).collect();
+                self.results.sort_by_key(|&i| {
+                    catalog::TOP_ARTISTS
+                        .iter()
+                        .position(|&s| s == artist(&self.db.t[i]))
+                        .unwrap_or(999)
+                })
+            }
+            self.results.retain(|&i| {
+                let a = artist(&self.db.t[i]);
+                fold(a).contains(&query) && seen.insert(a.to_owned())
+            });
+        }
+    }
+    pub(super) fn online_search(&mut self) {
+        self.remote_after = None;
+        if self.db.p.offline || self.searching || self.query.trim().chars().count() < 2 {
+            return;
+        }
+        let q = self.query.trim().to_owned();
+        let req = self.request;
+        let albums = self.search_mode == 1;
+        self.searching = true;
+        self.job(move || {
+            Reply::Search(
+                req,
+                if albums {
+                    services::search_albums(&q)
+                } else {
+                    services::search(&q)
+                },
+            )
+        })
+    }
+    pub(super) fn expand(&mut self, v: View, i: usize, album: bool) {
+        if self.db.p.offline || !self.expanded.insert(v) {
+            return;
+        }
+        self.busy.insert(v);
+        if let Genre(g) = v {
+            self.job(move || Reply::Expand(v, services::directory(g)));
+            return;
+        }
+        let t = self.db.t[i].clone();
+        self.job(move || {
+            Reply::Expand(
+                v,
+                if album {
+                    services::album(&t)
+                } else {
+                    services::related(&t)
+                },
+            )
+        })
+    }
+    pub(super) fn get_lyrics(&mut self, i: usize) {
+        if self.db.p.offline || self.lyrics.contains_key(&i) || !self.lyric_wait.insert(i) {
+            return;
+        }
+        let t = self.db.t[i].clone();
+        self.job(move || Reply::Lyrics(i, services::lyrics(&t)))
+    }
+    pub(super) fn import_url(&mut self, s: String) {
+        let link = s.trim().to_string();
+        if self.db.p.offline && !link.starts_with("#g=") {
+            return;
+        }
+        if link.contains("sonexo.app/") || link.starts_with("#g=") {
+            let t = self.db.t.clone();
+            self.job(move || Reply::Map(share::fetch(&link, &t)))
+        } else {
+            self.job(move || Reply::Playlist(services::playlist(&link)))
+        }
+        self.note(self.tr("Importando…", "Importing…"));
+        self.close()
+    }
+    pub(super) fn art(&mut self, i: usize) -> Option<egui::TextureId> {
+        let url = &self.db.t[i].cover;
+        if let Some(h) = self.textures.get(url) {
+            return Some(h.id());
+        }
+        if self.db.p.offline
+            || url.is_empty()
+            || self.loading.len() >= if self.db.p.saver { 1 } else { 3 }
+            || self
+                .missed
+                .get(url)
+                .is_some_and(|t| t.elapsed().as_secs() < 900)
+            || !self.loading.insert(url.clone())
+        {
+            return None;
+        }
+        let url = url.clone();
+        let t = self.db.t[i].clone();
+        self.job(move || Reply::Cover(url, enrich::cover(&t)));
+        None
+    }
+    fn source(&self, i: usize) -> Option<String> {
+        let t = &self.db.t[i];
+        self.db.p.files.get(&t.id).cloned().or_else(|| {
+            (!self.db.p.offline && t.preview.starts_with("https://")).then(|| t.preview.clone())
+        })
+    }
+    fn resolve(&mut self, i: usize) {
+        if self.fetching.insert(i) {
+            let t = self.db.t[i].clone();
+            self.job(move || Reply::Preview(i, services::preview(&t)))
+        }
+    }
+    pub(super) fn play(&mut self, i: usize) {
+        self.player_closed = false;
+        if self.db.p.offline && !self.db.p.files.contains_key(&self.db.t[i].id) {
+            self.note(self.tr(
+                "Sin conexión. Vincula un archivo en Audio.",
+                "Offline. Attach a file in Audio.",
+            ));
+            return;
+        }
+        self.clear_preview_hold();
+        self.candidate = Some(i);
+        if self.spotify && !self.db.p.offline {
+            self.audio.play_spotify(i, &self.db.t[i])
+        } else if let Some(s) = self.source(i) {
+            self.audio.play(i, s)
+        } else {
+            self.audio.stop();
+            self.resolve(i)
+        }
+    }
+    pub(super) fn manual(&mut self, i: usize) {
+        self.failures = 0;
+        if self.audio.current == Some(i)
+            && self.candidate.is_none()
+            && self.audio.is_spotify() == self.spotify
+        {
+            self.audio.toggle()
+        } else {
+            self.play(i)
+        }
+    }
+    pub(super) fn ordered(&mut self, items: Vec<usize>) {
+        if let Some((&i, list)) = items.split_first() {
+            self.auto = false;
+            self.queue = list.iter().copied().collect();
+            self.failures = 0;
+            self.play(i);
+            self.plan()
+        }
+    }
+    pub(super) fn enqueue(&mut self, i: usize) {
+        self.queue.retain(|&x| x != i);
+        self.queue.push_front(i);
+        self.plan();
+        self.note(self.tr("Se reproducirá a continuación", "Playing next"))
+    }
+    pub(super) fn plan(&mut self) {
+        // A queued preview is no longer pending if the user removed or
+        // replaced it. Rebuilding the map alone must not lift its hold.
+        if self.preview_hold.is_some()
+            && self.preview_hold == self.successor
+            && self.queue.front().copied() != self.successor
+        {
+            self.clear_preview_hold();
+        }
+        self.audio.set_next(None);
+        self.successor = self.queue.front().copied();
+        if self.successor.is_some() || !self.auto {
+            return;
+        }
+        let i = self.current();
+        let acceptable = |j: usize| {
+            !self
+                .visited
+                .contains(&affinity::recording_key(&self.db.t[j]))
+                && j != i
+                && (!self.db.p.offline || self.db.p.files.contains_key(&self.db.t[j].id))
+                && affinity::allows(
+                    &self.db.t[i],
+                    &self.db.t[j],
+                    self.db.p.lang,
+                    self.db.p.different,
+                )
+        };
+        if self.is_orbit() || self.view == Song(i) {
+            let p = self.graph.iter().position(|n| n.track == Some(i));
+            self.successor = self
+                .graph
+                .iter()
+                .skip(1)
+                .filter(|n| Some(n.parent) == p)
+                .filter_map(|n| n.track)
+                .find(|&j| acceptable(j));
+            if self.is_orbit() && self.successor.is_none() {
+                self.successor = self
+                    .graph
+                    .iter()
+                    .skip(1)
+                    .filter_map(|n| n.track)
+                    .find(|&j| acceptable(j))
+            }
+        }
+        if self.successor.is_none() {
+            self.successor = self
+                .db
+                .ranked(i, 128)
+                .into_iter()
+                .find(|(j, m)| m.linked && acceptable(*j))
+                .map(|x| x.0)
+        }
+    }
+    pub(super) fn toggle_auto(&mut self) {
+        self.auto = !self.auto;
+        self.visited.clear();
+        self.failures = 0;
+        if self.auto {
+            if let Some(i) = self.now {
+                self.visited.insert(affinity::recording_key(&self.db.t[i]));
+            }
+            if self.audio.current.is_none() && self.candidate.is_none()
+                || self.is_orbit()
+                    && !self
+                        .graph
+                        .iter()
+                        .any(|n| n.track.is_some() && n.track == self.now)
+            {
+                if self.is_orbit() && self.graph.len() == 1 {
+                    self.auto = false;
+                    return;
+                }
+                self.play(self.center());
+            }
+        }
+        self.plan()
+    }
+    pub(super) fn advance(&mut self, manual: bool) {
+        if !manual && self.preview_hold.is_some() {
+            return;
+        }
+        let i = self.successor.or_else(|| {
+            if manual {
+                self.preview_hold
+                    .filter(|_| self.audio.current.is_some())
+                    .or_else(|| self.db.ranked(self.current(), 8).first().map(|x| x.0))
+            } else {
+                None
+            }
+        });
+        if let Some(i) = i {
+            if manual {
+                self.failures = 0
+            }
+            self.play(i)
+        } else {
+            self.auto = false;
+            self.note(self.tr("Fin de la ruta", "End of path"))
+        }
+    }
+    pub(super) fn clear_preview_hold(&mut self) {
+        self.preview_hold = None;
+        self.preview_retry = None;
+    }
+
+    // A quota applies to the service, not to this recording. Keep the queue
+    // intact and leave an outgoing track alone if its preload was rejected.
+    fn hold_preview(&mut self, i: usize, e: &str) {
+        self.auto = false;
+        self.plan();
+        self.preview_hold = Some(i);
+        self.preview_retry = Some(Instant::now() + Duration::from_secs(services::limit_seconds(e)));
+        self.note(services::limit_message(e, self.en));
+    }
+
+    fn failure(&mut self, i: usize, e: String) {
+        self.candidate = None;
+        if services::is_limited(&e) {
+            self.hold_preview(i, &e);
+            return;
+        }
+        self.note(e);
+        self.failures = self.failures.saturating_add(1);
+        self.visited.insert(affinity::recording_key(&self.db.t[i]));
+        if self.queue.front() == Some(&i) {
+            self.queue.pop_front();
+        }
+        if self.failures >= 5 {
+            self.auto = false;
+            self.plan();
+            return;
+        }
+        self.plan();
+        if self.successor.is_some() {
+            self.advance(false)
+        }
+    }
+    fn tick_audio(&mut self) {
+        for event in self.audio.tick() {
+            match event {
+                audio::Event::Started(i) => {
+                    self.clear_preview_hold();
+                    let follow = self.successor == Some(i) && self.auto && !self.is_orbit();
+                    self.candidate = None;
+                    self.failures = 0;
+                    if let Some(old) = self.now.replace(i) {
+                        if old != i {
+                            self.played.push(old)
+                        }
+                    }
+                    if self.queue.front() == Some(&i) {
+                        self.queue.pop_front();
+                    }
+                    self.visited.insert(affinity::recording_key(&self.db.t[i]));
+                    let a = self.db.stat_mut(i);
+                    a.plays = a.plays.saturating_add(1);
+                    recent(&mut self.db.p.history, &self.db.t[i].id, 50);
+                    self.dirty = true;
+                    if follow && self.panel.is_none() {
+                        self.go(Song(i))
+                    } else if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
+                        // Resolve page changes by recording after the play affects ranking.
+                        // Preserve the old layout for a moon still below the 21-play threshold.
+                        let group = self.db.group(self.view);
+                        let page = group.iter().position(|&id| id == i).map(|rank| rank / 24);
+                        if let Some(page) = page {
+                            if self.view == Orbit || self.page != page {
+                                self.page = page;
+                                self.rebuild();
+                            }
+                        }
+                    }
+                    self.plan()
+                }
+                audio::Event::Ended(_) => {
+                    if self.candidate.is_none() && self.successor.is_some() {
+                        self.advance(false)
+                    } else if self.successor.is_none() {
+                        self.auto = false
+                    }
+                }
+                audio::Event::Error(_, e) if self.spotify => {
+                    self.auto = false;
+                    self.candidate = None;
+                    self.note(provider_error(e, self.en))
+                }
+                audio::Event::Error(i, e) => self.failure(i, e),
+            }
+        }
+        if !self.db.p.saver
+            && !self.audio.is_spotify()
+            && self.audio.current.is_some()
+            && self.candidate.is_none()
+            && self.preview_hold.is_none()
+            && self.audio.duration > 0.
+            && self.audio.duration - self.audio.elapsed <= 6.
+        {
+            if let Some(i) = self.successor {
+                if let Some(s) = self.source(i) {
+                    self.audio.set_next(Some((i, s)))
+                } else if !self.db.p.offline {
+                    self.resolve(i)
+                }
+            }
+        }
+    }
+    fn lyric_prefetch(&mut self) {
+        let Song(seed) = self.view else { return };
+        if self.db.p.saver
+            || self.db.p.offline
+            || self.panel.is_some()
+            || (self.db.p.weights[3] == 0 && self.db.p.lang == 0)
+        {
+            return;
+        }
+        if self.lyric_due.is_some_and(|time| Instant::now() >= time) {
+            self.lyric_due = None;
+            self.get_lyrics(seed);
+            let count = if self.db.p.weights[3] >= 80 { 8 } else { 3 };
+            self.lyric_targets = self
+                .graph
+                .iter()
+                .skip(1)
+                .filter(|n| n.parent == 0)
+                .filter_map(|n| n.track)
+                .take(count)
+                .collect();
+        }
+        if self.lyrics.get(&seed).is_some_and(Result::is_ok) && self.lyric_wait.len() < 2 {
+            if let Some(j) = self.lyric_targets.pop_front() {
+                self.get_lyrics(j)
+            }
+        }
+    }
+    pub(super) fn tick(&mut self, ctx: &egui::Context) {
+        if self.remote_after.is_some_and(|t| t <= Instant::now()) {
+            self.online_search()
+        }
+        self.tick_audio();
+        self.lyric_prefetch();
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                Reply::Hydrate(i, r) => {
+                    if self.orbit_lookup.active == Some(i) {
+                        self.orbit_lookup.active = None;
+                        self.orbit_lookup.changed |= r.is_ok();
+                    }
+                    if let Ok(mut t) = *r {
+                        let old = &self.db.t[i];
+                        t.rank = old.rank;
+                        t.chords.clone_from(&old.chords);
+                        t.structure.clone_from(&old.structure);
+                        t.youtube.clone_from(&old.youtube);
+                        if old.id.starts_with("orbit:") {
+                            self.dirty = true;
+                        }
+                        self.db.replace(i, t);
+                        if self.view == Song(i) {
+                            self.rebuild();
+                            self.plan()
+                        }
+                    }
+                }
+                Reply::Cover(url, r) => {
+                    self.loading.remove(&url);
+                    if let Ok(image) = r {
+                        if self.textures.len() >= 150 {
+                            if let Some(key) = self
+                                .textures
+                                .keys()
+                                .find(|url| {
+                                    !self
+                                        .graph
+                                        .iter()
+                                        .take(if self.is_orbit() { 125 } else { 12 })
+                                        .filter_map(|n| n.track)
+                                        .any(|i| &self.db.t[i].cover == *url)
+                                })
+                                .cloned()
+                            {
+                                self.textures.remove(&key);
+                                self.pixels.remove(&key);
+                            }
+                        }
+                        let pixels = egui::ColorImage::from_rgba_unmultiplied(
+                            [image.width() as usize, image.height() as usize],
+                            image.as_raw(),
+                        );
+                        self.textures.insert(
+                            url.clone(),
+                            ctx.load_texture("art", pixels, egui::TextureOptions::LINEAR),
+                        );
+                        self.pixels.insert(url, image);
+                    } else {
+                        self.missed.insert(url, Instant::now());
+                    }
+                }
+                Reply::Search(version, r) => {
+                    if version != self.request || self.panel != Some(Search) {
+                        continue;
+                    }
+                    self.searching = false;
+                    match r {
+                        Ok(items) => {
+                            for t in items {
+                                let i = self.db.insert(t);
+                                if self.results.iter().all(|&j| match self.search_mode {
+                                    1 => album_key(&self.db.t[i]) != album_key(&self.db.t[j]),
+                                    2 => artist(&self.db.t[i]) != artist(&self.db.t[j]),
+                                    _ => i != j,
+                                }) {
+                                    self.results.push(i)
+                                }
+                            }
+                        }
+                        Err(e) => self.remote_error = provider_error(e, self.en),
+                    }
+                }
+                Reply::Expand(view, r) => {
+                    self.busy.remove(&view);
+                    if let Ok(items) = r {
+                        let ids = items
+                            .into_iter()
+                            .map(|t| {
+                                let i = self.db.insert(t);
+                                if let Genre(g) = view {
+                                    if !self.db.members[i].contains(&g) {
+                                        self.db.t[i].genres.push(self.db.genres[g].name.clone());
+                                        self.db.members[i] =
+                                            catalog::memberships(&self.db.t[i], &self.db.genres);
+                                    }
+                                }
+                                i
+                            })
+                            .collect::<Vec<_>>();
+                        if let Song(i) = view {
+                            self.related.insert(i, ids);
+                        }
+                        if view == self.view {
+                            self.rebuild()
+                        }
+                    } else if view == self.view
+                        || (self.panel == Some(Collection) && self.collection == view)
+                    {
+                        self.note(
+                            self.tr("No se pudo ampliar el catálogo", "Could not expand catalog"),
+                        )
+                    }
+                }
+                Reply::Preview(i, r) => {
+                    self.fetching.remove(&i);
+                    // Do not restart an audio session that has already taken
+                    // over this request (e.g. a newly attached local file).
+                    let waiting = self.candidate == Some(i) && self.audio.current.is_none();
+                    if waiting && self.spotify {
+                        self.candidate = None;
+                    }
+                    match r {
+                        Ok(s) => {
+                            self.db.t[i].preview = s.clone();
+                            if waiting && !self.spotify {
+                                self.audio.play(i, s)
+                            }
+                        }
+                        Err(e) => {
+                            if waiting && !self.spotify {
+                                self.failure(i, e)
+                            } else if self.successor == Some(i)
+                                && self.candidate.is_none()
+                                && self.audio.current.is_some()
+                                && !self.spotify
+                            {
+                                if services::is_limited(&e) {
+                                    self.hold_preview(i, &e);
+                                } else {
+                                    self.visited.insert(affinity::recording_key(&self.db.t[i]));
+                                    if self.queue.front() == Some(&i) {
+                                        self.queue.pop_front();
+                                    }
+                                    self.plan()
+                                }
+                            }
+                        }
+                    }
+                }
+                Reply::Lyrics(i, r) => {
+                    self.lyric_wait.remove(&i);
+                    if let Ok(ref s) = r {
+                        affinity::register_lyrics(
+                            &self.db.t[i],
+                            s.split("\n\nLRCLIB · ").next().unwrap_or(s),
+                            s.starts_with("Instrumental ·"),
+                        );
+                        let target = self.graph[self.picked].view;
+                        self.rebuild();
+                        self.picked = self
+                            .graph
+                            .iter()
+                            .position(|n| n.view == target)
+                            .unwrap_or(0);
+                        self.plan()
+                    }
+                    if self.lyrics.len() >= 12 {
+                        if let Some(&k) = self.lyrics.keys().next() {
+                            self.lyrics.remove(&k);
+                        }
+                    }
+                    self.lyrics.insert(i, r);
+                }
+                Reply::Playlist(r) => match r {
+                    Ok((items, partial)) => {
+                        let ids = items.into_iter().map(|t| self.db.insert(t)).collect();
+                        self.make_list("YouTube".into(), ids);
+                        if partial {
+                            self.note(self.tr("Importación parcial", "Partial import"))
+                        }
+                    }
+                    Err(e) => self.note(provider_error(e, self.en)),
+                },
+                Reply::Chart(Ok((tracks, date)))
+                    if tracks.len() == 50 && date >= self.db.p.chart_date =>
+                {
+                    for t in &mut self.db.t {
+                        t.rank = 0
+                    }
+                    let ids: Vec<_> = tracks
+                        .into_iter()
+                        .enumerate()
+                        .map(|(k, t)| {
+                            let j = self.db.insert(t);
+                            self.db.t[j].rank = (k + 1) as u8;
+                            j
+                        })
+                        .collect();
+                    self.db.p.chart = self.db.ids_of(&ids);
+                    self.db.p.chart_date = date;
+                    self.dirty = true;
+                }
+                Reply::Chart(_) => {
+                    if self.panel == Some(Chart) {
+                        self.note(self.tr(
+                            "Mostrando la última edición guardada",
+                            "Showing last available edition",
+                        ))
+                    }
+                }
+                Reply::Video(i, r) => match r {
+                    Ok(id) => {
+                        if self.edit_track == i && self.panel == Some(Media) {
+                            self.video_input = id
+                        }
+                    }
+                    Err(e) => self.note(provider_error(e, self.en)),
+                },
+                Reply::Map(r) => match r {
+                    Ok(m) => {
+                        let k = self.db.p.maps.len();
+                        self.db.p.maps.push(m);
+                        self.open_map(k)
+                    }
+                    Err(e) => self.note(e),
+                },
+                Reply::Export(r) => {
+                    self.exporting = false;
+                    self.note(r.unwrap_or_else(|e| e))
+                }
+                Reply::Link(r) => {
+                    self.exporting = false;
+                    match r {
+                        Ok(link) => {
+                            self.link = link.clone();
+                            ctx.copy_text(link);
+                            self.note(self.tr("Enlace copiado", "Link copied"))
+                        }
+                        Err(e) => self.note(e),
+                    }
+                }
+            }
+        }
+        if !self.db.p.offline
+            && !self.db.p.saver
+            && (!self.orbit_lookup.eligible.is_empty() || self.orbit_lookup.changed)
+        {
+            self.pending_artwork();
+        }
+        if self.last_save.elapsed() > Duration::from_secs(2) {
+            self.save()
+        }
+        if self.tv.active() && self.tv.due() {
+            let map = matches!(self.view, Song(_) | Album(_)).then(|| self.snapshot());
+            let play = self.audio.current.map(|i| {
+                (
+                    &self.db.t[i],
+                    !self.audio.paused,
+                    self.audio.elapsed / self.audio.duration.max(1.),
+                    self.auto,
+                )
+            });
+            self.tv.send(
+                map.as_ref(),
+                matches!(self.view, Album(_)),
+                self.db.p.neon,
+                self.db.p.round_covers,
+                self.db.p.depth,
+                play,
+            );
+        }
+        ctx.request_repaint_after(Duration::from_millis(
+            if self.audio.current.is_some() || self.candidate.is_some() || !self.loading.is_empty()
+            {
+                45
+            } else {
+                140
+            },
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn limited_preview(app: &mut Sonexo, ctx: &egui::Context, track: usize) {
+        app.fetching.insert(track);
+        app.tx
+            .send(Reply::Preview(
+                track,
+                Err(services::limited_error("Apple Music", 45)),
+            ))
+            .unwrap();
+        app.tick(ctx);
+    }
+
+    #[test]
+    fn limited_preview_stops_cascade_and_manual_retry_targets_the_same_recording() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let old = app.center();
+        let next = app.graph[1].track.unwrap();
+        let later = app.graph[2].track.unwrap();
+        app.en = false;
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        app.now = Some(old);
+        app.auto = true;
+        app.queue = VecDeque::from([next, later]);
+        app.plan();
+        app.candidate = Some(next);
+        let before = Instant::now();
+        limited_preview(&mut app, &ctx, next);
+        assert!(!app.auto && app.candidate.is_none() && app.fetching.is_empty());
+        assert_eq!(app.now, Some(old));
+        assert_eq!(app.current(), next);
+        assert_eq!(app.preview_hold, Some(next));
+        assert!(app.preview_retry.unwrap() >= before + Duration::from_secs(45));
+        assert_eq!(app.successor, Some(next));
+        assert_eq!(app.queue, [next, later]);
+        assert!(app.visited.is_empty());
+        assert_eq!(app.failures, 0);
+        assert_eq!(
+            app.toast.as_ref().unwrap().0,
+            services::limit_message(&services::limited_error("Apple Music", 45), false)
+        );
+
+        // Simulate an existing lookup so no live provider is used in this test.
+        app.db.t[next].preview.clear();
+        app.fetching.insert(next);
+        app.manual(app.current());
+        assert_eq!(app.candidate, Some(next));
+        assert!(app.preview_hold.is_none() && app.preview_retry.is_none());
+        assert_eq!(app.queue, [next, later]);
+    }
+
+    #[test]
+    fn limited_preload_does_not_skip_or_repeat_while_the_outgoing_track_plays() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let old = app.center();
+        let next = app.graph[1].track.unwrap();
+        app.db.p.offline = false;
+        app.db.p.saver = false;
+        app.lyric_due = None;
+        app.db.t[next].preview.clear();
+        app.audio.current = Some(old);
+        app.audio.duration = 30.;
+        app.audio.elapsed = 26.;
+        app.now = Some(old);
+        app.auto = true;
+        app.enqueue(next);
+        limited_preview(&mut app, &ctx, next);
+        for _ in 0..5 {
+            app.plan();
+            app.tick_audio();
+        }
+        assert_eq!(app.audio.current, Some(old));
+        assert_eq!(app.current(), old);
+        assert_eq!(app.preview_hold, Some(next));
+        assert_eq!(app.successor, Some(next));
+        assert!(app.fetching.is_empty() && app.visited.is_empty());
+        app.audio.stop();
+        app.advance(false);
+        assert!(app.candidate.is_none());
+        assert!(app.fetching.is_empty());
+        assert_eq!(app.current(), next);
+        assert_eq!(app.queue, [next]);
+        app.queue.clear();
+        app.plan();
+        assert!(app.preview_hold.is_none() && app.preview_retry.is_none());
+        assert_eq!(app.current(), old);
+    }
+
+    #[test]
+    fn limited_affinity_preload_keeps_the_target_for_manual_next() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let old = app.center();
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        app.now = Some(old);
+        app.audio.current = Some(old);
+        app.auto = true;
+        app.plan();
+        let next = app.successor.unwrap();
+        limited_preview(&mut app, &ctx, next);
+        assert!(!app.auto && app.successor.is_none());
+        assert_eq!(app.preview_hold, Some(next));
+        assert_eq!(app.audio.current, Some(old));
+        assert!(app.queue.is_empty() && app.visited.is_empty());
+        app.db.t[next].preview.clear();
+        app.fetching.insert(next);
+        app.advance(true);
+        assert_eq!(app.candidate, Some(next));
+        assert!(app.preview_hold.is_none() && app.preview_retry.is_none());
+    }
+
+    #[test]
+    fn stale_preview_limit_cannot_cancel_a_new_selection() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let old = app.center();
+        let new = app.graph[1].track.unwrap();
+        app.enqueue(old);
+        app.auto = true;
+        app.candidate = Some(new);
+        limited_preview(&mut app, &ctx, old);
+        assert_eq!(app.candidate, Some(new));
+        assert!(app.auto && app.preview_hold.is_none());
+        assert_eq!(app.queue, [old]);
+
+        // Switching provider before the previous lookup finishes must
+        // release the pending indicator without dropping the queued song.
+        app.spotify = true;
+        limited_preview(&mut app, &ctx, new);
+        assert!(app.candidate.is_none() && app.preview_hold.is_none());
+        assert_eq!(app.queue, [old]);
+    }
+}

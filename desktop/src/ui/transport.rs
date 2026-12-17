@@ -1,0 +1,780 @@
+//! Floating native player. Playback and navigation remain independent.
+//! Service pictograms follow sr3m/sonexo src/shared/icons.js (MIT).
+use super::*;
+use egui::{CursorIcon, Painter, Pos2, Response, Shape, StrokeKind};
+
+fn clickable(ui: &Ui, id: &str, r: Rect, name: &str) -> Response {
+    let response = ui.interact(r, ui.make_persistent_id(id), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
+    response
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(name)
+}
+
+fn symbol(ui: &Ui, c: Pos2, size: f32, g: &str, hint: &str, active: bool) -> bool {
+    let r = Rect::from_center_size(c, vec2(size, size));
+    let response = clickable(ui, g, r, hint);
+    let hot = response.hovered() || response.has_focus();
+    if hot || active {
+        ui.painter().circle_filled(
+            c,
+            size * 0.48,
+            if active {
+                AQUA.gamma_multiply(0.16)
+            } else {
+                C::from_rgba_premultiplied(22, 22, 22, 22)
+            },
+        );
+    }
+    ui.painter().text(
+        c,
+        Align2::CENTER_CENTER,
+        g,
+        FontId::proportional((size * 0.61).min(22.)),
+        if active {
+            AQUA
+        } else if hot {
+            FG
+        } else {
+            C::from_rgb(204, 204, 215)
+        },
+    );
+    response.clicked()
+}
+
+fn line(p: &Painter, origin: Pos2, width: f32, text: &str, font: FontId, color: C) {
+    let mut job =
+        egui::text::LayoutJob::simple_singleline(text.replace(['\n', '\r'], " "), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(1.));
+    let galley = p.layout_job(job);
+    let at = origin - vec2(0., galley.size().y * 0.5);
+    p.galley(at, galley, color);
+}
+
+fn triangle(p: &Painter, c: Pos2, s: f32, color: C) {
+    p.add(Shape::convex_polygon(
+        vec![
+            c + vec2(-s * 0.62, -s),
+            c + vec2(s, 0.),
+            c + vec2(-s * 0.62, s),
+        ],
+        color,
+        Stroke::NONE,
+    ));
+}
+
+fn brand(p: &Painter, c: Pos2, provider: &str, scale: f32) {
+    let at = |x: f32, y: f32| c + vec2(x - 12., y - 12.) * scale;
+    let square = |w: f32, h: f32| Rect::from_center_size(c, vec2(w, h) * scale);
+    match provider {
+        "youtube" => {
+            p.rect_filled(square(21., 15.), 4, C::from_rgb(255, 0, 51));
+            triangle(p, c, 3.6 * scale, C::WHITE)
+        }
+        "apple" => {
+            p.rect_filled(square(20., 20.), 5, C::from_rgb(250, 52, 85));
+            let stroke = Stroke::new(1.5 * scale, C::WHITE);
+            p.add(Shape::line(
+                vec![at(9., 16.), at(9., 8.), at(17., 6.4), at(17., 14.)],
+                stroke,
+            ));
+            p.line_segment([at(9., 9.4), at(17., 7.8)], stroke);
+            for pos in [at(7.6, 16.), at(15.6, 14.4)] {
+                p.circle_filled(pos, 2.2 * scale, C::WHITE);
+            }
+        }
+        "spotify" => {
+            p.circle_filled(c, 10.3 * scale, C::from_rgb(30, 215, 96));
+            for (x, y) in [(6., 9.), (7., 12.1), (8., 15.3)] {
+                p.add(Shape::line(
+                    (0..=10)
+                        .map(|i| {
+                            let t = i as f32 * 0.1;
+                            at(x + (24. - 2. * x) * t, y - 3.5 * t * (1. - t) + t)
+                        })
+                        .collect(),
+                    Stroke::new(1.45 * scale, C::from_rgb(18, 18, 20)),
+                ));
+            }
+        }
+        _ => {
+            let orange = C::from_rgb(255, 111, 30);
+            for (x, y) in [(1., 13.), (3.5, 11.), (6., 10.), (8.5, 8.)] {
+                p.line_segment([at(x, y), at(x, 17.)], Stroke::new(1.6 * scale, orange));
+            }
+            p.circle_filled(at(15., 12.), 5.8 * scale, orange);
+            p.circle_filled(at(20., 14.2), 3.6 * scale, orange);
+            p.rect_filled(Rect::from_two_pos(at(10.5, 10.), at(20., 17.8)), 1, orange);
+        }
+    }
+}
+
+fn slider(ui: &Ui, id: &str, rect: Rect, value: f32, enabled: bool, label: &str) -> Option<f32> {
+    let r = ui.interact(
+        rect,
+        ui.make_persistent_id(id),
+        if enabled {
+            Sense::click_and_drag()
+        } else {
+            Sense::hover()
+        },
+    );
+    let value = value.clamp(0., 1.);
+    let bar = Rect::from_center_size(rect.center(), vec2(rect.width(), 4.));
+    let pos = bar.left() + bar.width() * value;
+    let p = ui.painter();
+    p.rect_filled(bar, 2, C::from_rgb(72, 72, 85));
+    if pos > bar.left() {
+        p.rect_filled(
+            Rect::from_min_max(bar.min, pos2(pos, bar.bottom())),
+            2,
+            AQUA,
+        );
+    }
+    p.circle_filled(
+        pos2(pos, bar.center().y),
+        if enabled && (r.hovered() || r.dragged()) {
+            6.
+        } else {
+            4.5
+        },
+        FG,
+    );
+    if enabled {
+        let response = r
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .on_hover_text(label);
+        response.widget_info(|| egui::WidgetInfo::slider(true, value as f64, label));
+        if response.clicked() || response.dragged() {
+            return response
+                .interact_pointer_pos()
+                .map(|at| ((at.x - bar.left()) / bar.width()).clamp(0., 1.));
+        }
+        if response.has_focus() {
+            let step = ui.input(|i| {
+                i.key_pressed(egui::Key::ArrowRight) as i8
+                    - i.key_pressed(egui::Key::ArrowLeft) as i8
+            });
+            if step != 0 {
+                return Some((value + step as f32 * 0.05).clamp(0., 1.));
+            }
+        }
+    }
+    None
+}
+
+impl Sonexo {
+    pub(super) fn player(&mut self, ctx: &egui::Context) {
+        if self.player_closed {
+            return;
+        }
+        let size = dock_size(ctx);
+        let screen = ctx.screen_rect();
+        let origin = pos2(
+            (screen.center().x - size.x * 0.5).round(),
+            screen.bottom() - 14. - size.y,
+        );
+        egui::Area::new("transport".into())
+            .order(egui::Order::Middle)
+            .movable(false)
+            .fixed_pos(origin)
+            .default_size(size)
+            .show(ctx, |ui| {
+                let (outer, _) = ui.allocate_exact_size(size, Sense::hover());
+                let p = ui.painter().clone();
+                p.add(
+                    egui::epaint::Shadow {
+                        offset: [0, 7],
+                        blur: 24,
+                        spread: 2,
+                        color: C::from_black_alpha(108),
+                    }
+                    .as_shape(outer, 22),
+                );
+                p.rect_filled(outer, 22, C::from_rgba_unmultiplied(18, 18, 28, 237));
+                p.rect_stroke(
+                    outer,
+                    22,
+                    Stroke::new(1., C::from_rgba_premultiplied(40, 40, 40, 40)),
+                    StrokeKind::Inside,
+                );
+                let i = self.current();
+                let art = Rect::from_min_size(
+                    outer.min + vec2(9., 9.),
+                    egui::Vec2::splat(outer.height() - 18.),
+                );
+                let n = Node {
+                    texture: self.art(i),
+                    title: self.db.t[i].title.clone(),
+                    release: self.db.t[i].album.clone(),
+                    subtitle: self.db.t[i].artist.clone(),
+                    ..Default::default()
+                };
+                galaxy::cover(&p, art, &n);
+                if clickable(
+                    ui,
+                    "cover",
+                    art,
+                    self.tr("Explorar canción", "Explore track"),
+                )
+                .clicked()
+                {
+                    self.go(Song(i))
+                }
+                let col = Rect::from_min_max(
+                    pos2(art.right() + 14., outer.top()),
+                    outer.max - vec2(13., 0.),
+                );
+                let compact = outer.height() < 160.;
+                let y = |t: f32| outer.top() + t * outer.height();
+                self.provider_row(ui, i, col, y(if compact { 0.128 } else { 0.13 }), compact);
+                let strip_y = y(if compact { 0.32 } else { 0.317 });
+                if let (Some(track), Some(until)) = (self.preview_hold, self.preview_retry) {
+                    self.retry_strip(ui, col, strip_y, compact, track, until);
+                } else {
+                    self.queue_strip(ui, col, strip_y, compact);
+                }
+                self.play_row(ui, i, col, y(if compact { 0.586 } else { 0.577 }), compact);
+                self.dock_actions(ui, i, col, y(if compact { 0.856 } else { 0.866 }), compact);
+            });
+    }
+
+    fn provider_row(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
+        let p = ui.painter();
+        let x = col.left();
+        let end = col.right();
+        let local = self.db.p.files.contains_key(&self.db.t[i].id);
+        let spotify = if self.audio.current.is_some() {
+            self.audio.is_spotify()
+        } else {
+            self.spotify
+        };
+        let source = if spotify {
+            "Spotify Connect"
+        } else if local {
+            self.tr("Archivo local", "Local file")
+        } else if self.db.p.offline {
+            self.tr("Vincular audio", "Link audio")
+        } else {
+            self.tr("Muestra de Apple", "Apple preview")
+        };
+        let h = if compact { 23. } else { 31. };
+        let source_width = if compact { 154. } else { 170. };
+        let selector = Rect::from_min_size(pos2(x, y - h / 2.), vec2(source_width, h));
+        let dropdown = clickable(
+            ui,
+            "provider",
+            selector,
+            self.tr("Audio y servicios", "Audio and services"),
+        );
+        if dropdown.hovered() {
+            p.rect_filled(selector, 16, C::from_rgba_premultiplied(15, 15, 15, 15));
+        }
+        if spotify {
+            brand(p, pos2(x + 15., y), "spotify", 0.86)
+        } else {
+            p.text(
+                pos2(x + 15., y),
+                Align2::CENTER_CENTER,
+                if local || self.db.p.offline {
+                    ic::FILE_AUDIO
+                } else {
+                    ic::WAVEFORM
+                },
+                FontId::proportional(19.),
+                AQUA,
+            );
+        }
+        let font = bold(if compact { 12. } else { 13. });
+        let title = p.text(pos2(x + 31., y), Align2::LEFT_CENTER, source, font, FG);
+        p.text(
+            title.right_center() + vec2(14., 0.),
+            Align2::CENTER_CENTER,
+            ic::CARET_DOWN,
+            FontId::proportional(13.),
+            SOFT,
+        );
+        if dropdown.clicked() {
+            self.open_media(i)
+        }
+        let total = if self.audio.duration > 0. {
+            self.audio.duration
+        } else if local || spotify {
+            self.db.t[i].duration as f32
+        } else {
+            0.
+        };
+        let time = format!(
+            "{}  /  {}",
+            clock(self.audio.elapsed),
+            if total > 0. {
+                clock(total)
+            } else {
+                "–:––".into()
+            }
+        );
+        let t = p.text(
+            pos2(end - 5., y),
+            Align2::RIGHT_CENTER,
+            time,
+            FontId::proportional(12.),
+            C::from_rgb(192, 192, 206),
+        );
+        let width = (t.left() - selector.right() - 61.).clamp(35., 85.);
+        let level = Rect::from_center_size(pos2(t.left() - 24. - width * 0.5, y), vec2(width, 17.));
+        if level.left() > selector.right() + 25. {
+            p.text(
+                level.left_center() - vec2(11., 0.),
+                Align2::RIGHT_CENTER,
+                "Vol.",
+                FontId::proportional(11.),
+                SOFT,
+            );
+            if let Some(v) = slider(
+                ui,
+                "volume",
+                level,
+                self.audio.volume,
+                true,
+                &format!(
+                    "{} · {:.0}%",
+                    self.tr("Volumen", "Volume"),
+                    self.audio.volume * 100.
+                ),
+            ) {
+                self.audio.set_volume(v);
+                if !self.audio.is_spotify() {
+                    self.db.p.volume = v;
+                    self.dirty = true;
+                }
+            }
+        }
+    }
+
+    fn retry_strip(
+        &mut self,
+        ui: &Ui,
+        col: Rect,
+        y: f32,
+        compact: bool,
+        track: usize,
+        until: Instant,
+    ) {
+        let h = if compact {
+            26.
+        } else {
+            (col.height() * 0.18).min(37.)
+        };
+        let r = Rect::from_center_size(pos2(col.center().x, y), vec2(col.width(), h));
+        let pending = until
+            .saturating_duration_since(Instant::now())
+            .as_secs_f64()
+            .ceil() as u64;
+        let ready = pending == 0;
+        let p = ui.painter();
+        let accent = C::from_rgb(255, 207, 122);
+        p.rect_filled(r, 18, accent.gamma_multiply(0.085));
+        let label = if self.audio.current.is_some() {
+            format!(
+                "{} · {}",
+                self.tr("Siguiente", "Next"),
+                self.db.t[track].title
+            )
+        } else if ready {
+            self.tr("Muestra en pausa", "Preview paused").to_owned()
+        } else {
+            self.tr("Límite de muestras", "Preview limit").to_owned()
+        };
+        let text = if ready {
+            self.tr("Reintentar", "Retry").to_owned()
+        } else {
+            ui.ctx().request_repaint_after(Duration::from_millis(500));
+            format!(
+                "{} {}:{:02}",
+                self.tr("Espera", "Wait"),
+                pending / 60,
+                pending % 60
+            )
+        };
+        let retry = Rect::from_center_size(pos2(r.right() - 55., y), vec2(106., h - 4.));
+        let x = r.left() + 11.;
+        line(
+            p,
+            pos2(x, y),
+            (retry.left() - x - 3.).max(1.),
+            &label,
+            FontId::proportional(12.),
+            accent,
+        );
+        if ready {
+            let hit = clickable(ui, "retry_preview", retry, &text);
+            p.rect_filled(
+                retry,
+                16,
+                accent.gamma_multiply(if hit.hovered() { 0.26 } else { 0.15 }),
+            );
+            if hit.clicked() {
+                self.manual(track)
+            }
+        }
+        p.text(
+            retry.center(),
+            Align2::CENTER_CENTER,
+            text,
+            bold(12.),
+            accent,
+        );
+    }
+
+    fn queue_strip(&mut self, ui: &Ui, col: Rect, y: f32, compact: bool) {
+        let h = if compact {
+            26.
+        } else {
+            (col.height() * 0.18).min(37.)
+        };
+        let r = Rect::from_center_size(pos2(col.center().x, y), vec2(col.width(), h));
+        let p = ui.painter();
+        p.rect_filled(r, 18, C::from_rgba_premultiplied(12, 12, 12, 12));
+        let x = r.left() + 5.;
+        let step: f32 = if compact { 29. } else { 35. };
+        let size = step.min(h);
+        if symbol(
+            ui,
+            pos2(x + step * 0.5, y),
+            size,
+            ic::SKIP_BACK,
+            self.tr("Anterior", "Previous"),
+            false,
+        ) {
+            if self.audio.elapsed > 4. {
+                self.audio.seek(0.)
+            } else if let Some(j) = self.played.pop() {
+                self.manual(j)
+            } else {
+                self.travel(false)
+            }
+        }
+        if symbol(
+            ui,
+            pos2(x + step * 1.5, y),
+            size,
+            ic::SKIP_FORWARD,
+            self.tr("Siguiente", "Next"),
+            false,
+        ) {
+            self.advance(true)
+        }
+        if symbol(
+            ui,
+            pos2(x + step * 2.5, y),
+            size,
+            ic::SHUFFLE,
+            self.tr("Mezclar afinidad", "Shuffle affinity"),
+            !self.override_rows.is_empty(),
+        ) {
+            if matches!(self.view, Song(_)) {
+                self.shuffle()
+            } else {
+                let tracks = self.db.group(self.view);
+                let order = self.db.path(&tracks, false, &mut self.rng);
+                self.ordered(order);
+            }
+        }
+        let sep = x + step * 3. + 4.;
+        p.line_segment(
+            [pos2(sep, y - 8.), pos2(sep, y + 8.)],
+            Stroke::new(1., C::from_rgba_premultiplied(36, 36, 36, 36)),
+        );
+        let label = if let Some(next) = self.successor {
+            format!(
+                "{} · {}",
+                self.tr("Siguiente", "Next"),
+                self.db.t[next].title
+            )
+        } else {
+            self.tr("Cola de reproducción", "Play queue").to_owned()
+        };
+        let menu = Rect::from_min_max(pos2(sep + 1., r.top()), r.max);
+        let q = clickable(ui, "queue", menu, &label);
+        if q.hovered() {
+            p.rect_filled(menu, 17, C::from_rgba_premultiplied(10, 10, 10, 10));
+        }
+        line(
+            p,
+            pos2(sep + 16., y),
+            menu.width() - 59.,
+            &label,
+            FontId::proportional(12.),
+            FG,
+        );
+        p.text(
+            pos2(r.right() - 20., y),
+            Align2::CENTER_CENTER,
+            ic::QUEUE,
+            FontId::proportional(19.),
+            if self.successor.is_some() { AQUA } else { FG },
+        );
+        if q.clicked() {
+            self.open(Queue)
+        }
+    }
+
+    fn play_row(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
+        let waiting = self.candidate.is_some() || self.audio.loading;
+        let playing = self.audio.current.is_some() && !self.audio.paused;
+        let p = ui.painter();
+        let play = pos2(col.left() + 20., y);
+        let tip = if waiting {
+            self.tr("Cancelar", "Cancel")
+        } else if playing {
+            self.tr("Pausar · Espacio", "Pause · Space")
+        } else {
+            self.tr("Reproducir · Espacio", "Play · Space")
+        };
+        let hit = clickable(
+            ui,
+            "play",
+            Rect::from_center_size(play, vec2(40., 40.)),
+            tip,
+        );
+        let hot = hit.hovered() || hit.has_focus();
+        p.circle_filled(
+            play,
+            if hot { 21. } else { 20. },
+            if hot { C::from_rgb(255, 80, 106) } else { AQUA },
+        );
+        if waiting {
+            p.text(
+                play,
+                Align2::CENTER_CENTER,
+                ic::DOTS_THREE,
+                FontId::proportional(25.),
+                C::WHITE,
+            );
+        } else if playing {
+            for dx in [-4., 4.] {
+                p.rect_filled(
+                    Rect::from_center_size(play + vec2(dx, 0.), vec2(4., 15.)),
+                    1,
+                    C::WHITE,
+                );
+            }
+        } else {
+            triangle(p, play + vec2(0.5, 0.), 8., C::WHITE);
+        }
+        if hit.clicked() {
+            if waiting {
+                self.candidate = None;
+                self.audio.stop();
+                self.auto = false;
+                self.plan();
+            } else {
+                self.manual(i)
+            }
+        }
+        let step = if compact || col.width() < 375. {
+            30.
+        } else {
+            37.
+        };
+        let track =
+            Rect::from_center_size(pos2(col.right() - step * 1.5, y), vec2(step * 3., step));
+        let left = col.left() + 53.;
+        let width = track.left() - left - 10.;
+        let delta = if compact { 13. } else { 16. };
+        let t = &self.db.t[i];
+        line(
+            p,
+            pos2(left, y - delta),
+            width,
+            &t.title,
+            bold(if compact { 13. } else { 15. }),
+            FG,
+        );
+        line(
+            p,
+            pos2(left, y + 1.),
+            width,
+            &t.artist,
+            FontId::proportional(12.),
+            C::from_rgb(196, 196, 208),
+        );
+        let link = Rect::from_min_size(pos2(left, y - delta - 8.), vec2(width, delta + 15.));
+        if clickable(ui, "record", link, &format!("{} · {}", t.title, t.artist)).clicked() {
+            self.go(Song(i))
+        }
+        let seek =
+            Rect::from_center_size(pos2(left + width * 0.5, y + delta + 2.), vec2(width, 14.));
+        if let Some(f) = slider(
+            ui,
+            "seek",
+            seek,
+            self.audio.elapsed / self.audio.duration.max(0.001),
+            self.audio.duration > 0.,
+            self.tr("Posición", "Playback position"),
+        ) {
+            self.audio.seek(f * self.audio.duration)
+        }
+        let action = |k: f32| pos2(track.left() + (k + 0.5) * step, y);
+        if symbol(
+            ui,
+            action(0.),
+            step,
+            ic::HEART,
+            self.tr("Me gusta", "Like"),
+            self.db.stat(i).liked,
+        ) {
+            self.toggle_mark(i, true)
+        }
+        let muted = self.audio.volume <= 0.;
+        if symbol(
+            ui,
+            action(1.),
+            step,
+            if muted {
+                ic::SPEAKER_X
+            } else {
+                ic::SPEAKER_HIGH
+            },
+            self.tr("Silenciar o activar sonido", "Mute or unmute"),
+            muted,
+        ) {
+            self.audio.set_volume(if muted {
+                self.db.p.volume.max(0.25)
+            } else {
+                0.
+            })
+        }
+        if symbol(
+            ui,
+            action(2.),
+            step,
+            ic::X,
+            self.tr("Cerrar reproductor", "Close player"),
+            false,
+        ) {
+            self.audio.stop();
+            self.candidate = None;
+            self.now = None;
+            self.auto = false;
+            self.successor = None;
+            self.queue.clear();
+            self.clear_preview_hold();
+            self.player_closed = true;
+        }
+    }
+
+    fn dock_actions(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
+        let p = ui.painter();
+        let h = if compact {
+            30.
+        } else {
+            (col.height() * 0.2).min(42.)
+        };
+        let w = (col.width() * 0.39).min(178.);
+        let row = Rect::from_min_size(pos2(col.left(), y - h * 0.5), vec2(w, h));
+        p.rect_filled(row, 22, C::from_black_alpha(102));
+        let step = (w - 4.) * 0.25;
+        let size = step.min(h - 2.);
+        for (k, (service, provider)) in [
+            ("YouTube", "youtube"),
+            ("Apple Music", "apple"),
+            ("Spotify", "spotify"),
+            ("SoundCloud", "soundcloud"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let center = pos2(row.left() + 2. + (k as f32 + 0.5) * step, y);
+            let name = format!("{} {service} ↗", self.tr("Abrir en", "Open in"));
+            let hit = clickable(
+                ui,
+                provider,
+                Rect::from_center_size(center, vec2(step, size)),
+                &name,
+            );
+            if hit.hovered() || hit.has_focus() {
+                p.circle_filled(
+                    center,
+                    size * 0.5,
+                    C::from_rgba_premultiplied(22, 22, 22, 22),
+                );
+            }
+            brand(p, center, provider, (size / 32.).clamp(0.83, 1.));
+            if hit.clicked() {
+                if self.db.p.offline {
+                    self.note(self.tr("Modo sin conexión", "Offline mode"));
+                    continue;
+                }
+                let mut url = services::link(&self.db.t[i], provider);
+                if provider == "youtube"
+                    && url.contains("/watch?v=")
+                    && self.audio.current == Some(i)
+                    && self.audio.elapsed > 0.
+                {
+                    url.push_str(&format!("&t={}s", self.audio.elapsed as u32));
+                }
+                if open::that_detached(url).is_err() {
+                    self.note(self.tr("No se pudo abrir el enlace", "Could not open link"));
+                }
+            }
+        }
+        let step = ((col.right() - row.right() - 6.) / 6.).min(44.);
+        let size = step.min(h);
+        let at = |k: f32| pos2(col.right() - step * (5.5 - k), y);
+        if symbol(
+            ui,
+            at(0.),
+            size,
+            ic::MICROPHONE_STAGE,
+            self.tr("Letra", "Lyrics"),
+            false,
+        ) {
+            self.edit_track = i;
+            self.open(Lyrics)
+        }
+        if symbol(ui, at(1.), size, ic::INFINITY, "Affinity Loop", self.auto) {
+            self.toggle_auto()
+        }
+        if symbol(
+            ui,
+            at(2.),
+            size,
+            ic::DISC,
+            self.tr("Ver álbum", "View album"),
+            false,
+        ) {
+            self.show_group(Tracks(i))
+        }
+        if symbol(
+            ui,
+            at(3.),
+            size,
+            ic::AIRPLAY,
+            self.tr("Transmitir a TV", "Cast screen"),
+            self.tv.active(),
+        ) {
+            self.open(Cast)
+        }
+        if symbol(
+            ui,
+            at(4.),
+            size,
+            ic::SHARE_NETWORK,
+            self.tr("Compartir galaxia", "Share galaxy"),
+            false,
+        ) {
+            self.open(Share)
+        }
+        if symbol(
+            ui,
+            at(5.),
+            size,
+            ic::BOOKMARK_SIMPLE,
+            self.tr("Guardar canción", "Save song"),
+            self.db.stat(i).saved,
+        ) {
+            self.toggle_mark(i, false)
+        }
+    }
+}

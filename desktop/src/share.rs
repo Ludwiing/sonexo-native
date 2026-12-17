@@ -1,0 +1,525 @@
+//! Portable snapshots, Sonexo's public links and social media export.
+//! Network publishing is explicit; rendering never fetches audio or artwork.
+use crate::{affinity, model::Track};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use serde::{Deserialize, Serialize};
+use std::{fs, io::Read, path::Path, time::Duration};
+
+mod poster;
+pub use poster::{image_with, preview_with, set_english, video_with};
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Map {
+    pub name: String,
+    pub orbit: bool,
+    /// Center first for a galaxy, planets only for a personal orbit.
+    pub tracks: Vec<Track>,
+    /// Percentages, indexed like tracks. The center's score is ignored.
+    pub scores: Vec<f64>,
+    pub weights: [u8; 8],
+}
+
+type Result<T> = std::result::Result<T, String>;
+const INVALID: &str = "Invalid galaxy / Galaxia no válida";
+const MAX_BYTES: u64 = 4 * 1024 * 1024;
+const ENDPOINT: &str = "https://www.sonexo.app/api/galaxy";
+const CRITERIA: [&str; 8] = [
+    "style",
+    "genre",
+    "tempo",
+    "lyrics",
+    "era",
+    "chords",
+    "progression",
+    "structure",
+];
+
+fn valid_label(s: &str, n: usize) -> bool {
+    s.encode_utf16().count() <= n && !s.chars().any(char::is_control)
+}
+
+pub fn validate(map: &Map) -> Result<()> {
+    if map.tracks.is_empty()
+        || map.tracks.len() > 1000
+        || !valid_label(&map.name, 240)
+        || map.scores.len() != map.tracks.len()
+        || map.scores.iter().any(|s| !(0.0..=100.000_001).contains(s))
+        || map.weights.iter().any(|&w| w > 100)
+        || map.tracks.iter().any(|t| {
+            t.title.trim().is_empty()
+                || t.artist.trim().is_empty()
+                || !valid_label(&t.title, 512)
+                || !valid_label(&t.artist, 512)
+                || !valid_label(&t.album, 512)
+                || !valid_label(&t.id, 1024)
+                || t.year > 2200
+                || !(0.0..=999.0).contains(&t.bpm)
+                || t.chords.len() > 4096
+                || t.structure.len() > 4096
+                || [
+                    &t.tags,
+                    &t.genres,
+                    &t.themes,
+                    &t.profile,
+                    &t.album_genres,
+                    &t.album_themes,
+                ]
+                .iter()
+                .any(|list| list.len() > 128 || list.iter().any(|s| s.len() > 512))
+        })
+    {
+        Err(INVALID.into())
+    } else {
+        Ok(())
+    }
+}
+
+fn public_url(value: &str) -> bool {
+    url::Url::parse(value).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.port().is_none()
+            && url
+                .domain()
+                .is_some_and(|d| d.contains('.') && !d.ends_with(".local"))
+    })
+}
+
+// Snapshots never open local paths, stream URLs, arbitrary artwork hosts or
+// non-web source links. Official catalog metadata wins when the app merges it.
+fn portable(mut map: Map) -> Result<Map> {
+    validate(&map)?;
+    for t in &mut map.tracks {
+        t.preview.clear();
+        // Global chart ranking is tied to the receiving device’s current snapshot.
+        t.rank = 0;
+        if !public_url(&t.cover)
+            || !url::Url::parse(&t.cover).is_ok_and(|u| {
+                let d = u.domain().unwrap_or_default();
+                d.ends_with(".mzstatic.com")
+                    || matches!(d, "i.scdn.co" | "i.ytimg.com" | "coverartarchive.org")
+            })
+        {
+            t.cover.clear();
+        }
+        t.sources.retain(|s| public_url(s));
+        if !identifier(&t.youtube, 11) {
+            t.youtube.clear();
+        }
+        if !identifier(&t.spotify, 22) {
+            t.spotify.clear();
+        }
+        if !numeric(&t.apple) {
+            t.apple.clear();
+        }
+        if !numeric(&t.album_id) {
+            t.album_id.clear();
+        }
+    }
+    Ok(map)
+}
+
+fn identifier(s: &str, len: usize) -> bool {
+    s.len() == len
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
+
+fn numeric(s: &str) -> bool {
+    (1..=15).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn read_limited(r: impl Read, limit: u64) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    r.take(limit + 1)
+        .read_to_end(&mut data)
+        .map_err(|e| e.to_string())?;
+    if data.len() as u64 > limit {
+        return Err(INVALID.into());
+    }
+    Ok(data)
+}
+
+pub fn save(path: &Path, map: &Map) -> Result<()> {
+    let safe = portable(map.clone())?;
+    let data = serde_json::to_vec(&safe).map_err(|e| e.to_string())?;
+    if data.len() as u64 > MAX_BYTES {
+        return Err(INVALID.into());
+    }
+    fs::write(path, data).map_err(|e| e.to_string())
+}
+
+pub fn load(path: &Path) -> Result<Map> {
+    if !path.is_file() {
+        return Err(INVALID.into());
+    }
+    let data = read_limited(fs::File::open(path).map_err(|e| e.to_string())?, MAX_BYTES)?;
+    portable(serde_json::from_slice(&data).map_err(|_| INVALID)?)
+}
+
+// sr3m/sonexo's compact track tuples. The two-field form refers to a song
+// already present in the bundled catalog of the receiver.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum PublicTrack {
+    Seed(String, String),
+    Full(
+        String,
+        String,
+        String,
+        String,
+        u16,
+        String,
+        u64,
+        Vec<String>,
+    ),
+}
+
+pub(crate) fn apple_art(art: &str) -> bool {
+    let Some((host, path)) = art.split_once('/') else {
+        return false;
+    };
+    let Some(server) = host
+        .strip_prefix("is")
+        .and_then(|s| s.strip_suffix(".mzstatic.com"))
+    else {
+        return false;
+    };
+    let rest = server.trim_start_matches(|c: char| c.is_ascii_digit());
+    rest.len() < server.len()
+        && rest.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+        && art.len() <= 320
+        && !art.contains("..")
+        && path.starts_with("image/thumb/")
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"./%_-".contains(&b))
+}
+
+impl PublicTrack {
+    fn encode(t: &Track) -> Result<Self> {
+        if !valid_label(&t.title, 200)
+            || !valid_label(&t.artist, 160)
+            || !valid_label(&t.album, 180)
+        {
+            return Err(INVALID.into());
+        }
+        let album_id = if numeric(&t.album_id) {
+            t.album_id.clone()
+        } else {
+            String::new()
+        };
+        let cover = t
+            .cover
+            .strip_prefix("https://")
+            .filter(|s| apple_art(s))
+            .unwrap_or_default();
+        let genres = t
+            .genres
+            .iter()
+            .filter(|s| valid_label(s, 60))
+            .take(4)
+            .cloned()
+            .collect();
+        let apple = if numeric(&t.apple) {
+            t.apple.parse().unwrap_or_default()
+        } else {
+            0
+        };
+        Ok(Self::Full(
+            album_id,
+            t.title.clone(),
+            t.artist.clone(),
+            t.album.clone(),
+            t.year,
+            cover.to_owned(),
+            apple,
+            genres,
+        ))
+    }
+
+    fn decode(self, catalog: &[Track]) -> Result<Track> {
+        let (id, title) = match &self {
+            Self::Seed(id, t) | Self::Full(id, t, ..) => (id, t),
+        };
+        if !valid_label(id, 120) || !valid_label(title, 200) || title.trim().is_empty() {
+            return Err(INVALID.into());
+        }
+        if let Self::Full(_, _, artist, album, year, art, apple, genres) = &self {
+            if artist.trim().is_empty()
+                || !valid_label(artist, 160)
+                || !valid_label(album, 180)
+                || *year > 2200
+                || (!art.is_empty() && !apple_art(art))
+                || *apple > 9_007_199_254_740_991
+                || genres.len() > 4
+                || genres.iter().any(|s| !valid_label(s, 60))
+            {
+                return Err(INVALID.into());
+            }
+        }
+        if !id.is_empty() {
+            if let Some(t) = catalog
+                .iter()
+                .find(|t| t.album_id == *id && t.title == *title)
+            {
+                return Ok(t.clone());
+            }
+        }
+        let Self::Full(id, title, artist, album, year, art, apple, genres) = self else {
+            return Err(INVALID.into());
+        };
+        if let Some(t) = catalog
+            .iter()
+            .find(|t| t.artist == artist && t.title == title && t.album == album)
+        {
+            return Ok(t.clone());
+        }
+        let cover = if art.is_empty() {
+            String::new()
+        } else {
+            format!("https://{art}")
+        };
+        Ok(Track {
+            id: format!("shared:{artist}:{album}:{title}"),
+            title,
+            artist,
+            album,
+            year,
+            cover,
+            genres,
+            external: true,
+            album_id: if numeric(&id) { id } else { String::new() },
+            apple: if apple == 0 {
+                String::new()
+            } else {
+                apple.to_string()
+            },
+            ..Track::default()
+        })
+    }
+}
+
+type Edge = (PublicTrack, u32, bool, bool, Vec<String>, bool);
+type Selection = (PublicTrack, Vec<Edge>);
+
+fn selection(map: &Map) -> Result<Selection> {
+    validate(map)?;
+    if map.orbit {
+        return Err("Share an individual galaxy / Comparte una galaxia individual".into());
+    }
+    let root = &map.tracks[0];
+    let mut edges = Vec::new();
+    for (song, percent) in map.tracks.iter().zip(&map.scores).skip(1).take(8) {
+        let m = affinity::compare(root, song, &map.weights);
+        let criteria = CRITERIA
+            .iter()
+            .zip(m.criteria)
+            .filter(|(_, active)| *active)
+            .map(|(s, _)| s.to_string())
+            .collect();
+        edges.push((
+            PublicTrack::encode(song)?,
+            (percent * 240.).round() as u32,
+            false,
+            m.star,
+            criteria,
+            m.linked,
+        ));
+    }
+    Ok((PublicTrack::encode(root)?, edges))
+}
+fn from_selection((center, edges): Selection, catalog: &[Track]) -> Result<Map> {
+    if edges.len() > 8 {
+        return Err(INVALID.into());
+    }
+    let root = center.decode(catalog)?;
+    let mut map = Map {
+        name: root.title.clone(),
+        orbit: false,
+        tracks: vec![root],
+        scores: vec![100.],
+        weights: affinity::PRESETS[0],
+    };
+    for (track, score, _, _, criteria, _) in edges {
+        if score > 24000
+            || criteria.len() > 8
+            || criteria.iter().any(|c| !CRITERIA.contains(&c.as_str()))
+        {
+            return Err(INVALID.into());
+        }
+        map.tracks.push(track.decode(catalog)?);
+        map.scores.push(score as f64 / 240.);
+    }
+    validate(&map)?;
+    Ok(map)
+}
+fn client() -> Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(12))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn valid_code(s: &str) -> bool {
+    s.starts_with('g') && identifier(s, 13)
+}
+
+/// Call only on explicit user action. Titles of private maps, weights,
+/// playback history and unselected tracks never enter this payload.
+pub fn publish(map: &Map) -> Result<String> {
+    let data = selection(map)?;
+    let bytes = serde_json::to_vec(&data).map_err(|e| e.to_string())?;
+    if bytes.len() > 24576 {
+        return Err(INVALID.into());
+    }
+    let response = client()?
+        .post(ENDPOINT)
+        .header("Content-Type", "application/json")
+        .body(bytes)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?;
+    let value: serde_json::Value =
+        serde_json::from_slice(&read_limited(response, 1024)?).map_err(|_| INVALID)?;
+    let id = value["id"]
+        .as_str()
+        .filter(|s| valid_code(s))
+        .ok_or(INVALID)?;
+    Ok(format!("https://www.sonexo.app/{id}"))
+}
+
+pub fn fetch(link: &str, catalog: &[Track]) -> Result<Map> {
+    let link = link.trim();
+    if link.len() > 21_000 {
+        return Err(INVALID.into());
+    }
+    let (code, fragment) = if let Some(data) = link.strip_prefix("#g=") {
+        (String::new(), Some(data.to_owned()))
+    } else if valid_code(link) {
+        (link.to_owned(), None)
+    } else {
+        let url = url::Url::parse(link).map_err(|_| INVALID)?;
+        if !public_url(link) || !matches!(url.domain(), Some("sonexo.app" | "www.sonexo.app")) {
+            return Err(INVALID.into());
+        }
+        (
+            url.path().trim_matches('/').to_owned(),
+            url.fragment()
+                .and_then(|s| s.strip_prefix("g="))
+                .map(str::to_owned),
+        )
+    };
+    let payload = if let Some(data) = fragment {
+        let bytes = URL_SAFE_NO_PAD.decode(data).map_err(|_| INVALID)?;
+        serde_json::from_slice(&bytes).map_err(|_| INVALID)?
+    } else {
+        if !valid_code(&code) {
+            return Err(INVALID.into());
+        }
+        let response = client()?
+            .get(ENDPOINT)
+            .query(&[("id", code)])
+            .send()
+            .and_then(|r| r.error_for_status())
+            .map_err(|e| e.to_string())?;
+        #[derive(Deserialize)]
+        struct Response {
+            data: Selection,
+        }
+        serde_json::from_slice::<Response>(&read_limited(response, 32768)?)
+            .map_err(|_| INVALID)?
+            .data
+    };
+    from_selection(payload, catalog)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Map {
+        let tracks = (0..10)
+            .map(|i| Track {
+                id: format!("test:{i}"),
+                title: format!("Luz {i}"),
+                album: "The Night".into(),
+                artist: format!("Dúo {i}"),
+                preview: "/home/private/sample.wav".into(),
+                genres: vec!["Pop".into()],
+                ..Track::default()
+            })
+            .collect();
+        Map {
+            name: "private title".into(),
+            orbit: false,
+            tracks,
+            scores: vec![86.5; 10],
+            weights: affinity::PRESETS[0],
+        }
+    }
+    #[test]
+    fn private_fields_stay_local() {
+        let mut map = sample();
+        map.tracks[0].cover = "file:///etc/passwd".into();
+        map.tracks[0].sources = vec!["file:///secret".into()];
+        let safe = portable(map.clone()).unwrap();
+        assert!(
+            safe.tracks[0].cover.is_empty()
+                && safe.tracks[0].sources.is_empty()
+                && safe.tracks[0].preview.is_empty()
+        );
+        let json = serde_json::to_string(&selection(&map).unwrap()).unwrap();
+        assert!(!json.contains("private"));
+        let link = format!("https://sonexo.app/#g={}", URL_SAFE_NO_PAD.encode(&json));
+        let loaded = fetch(&link, &[]).unwrap();
+        assert_eq!(loaded.tracks.len(), 9);
+        assert_eq!(loaded.scores[1], 86.5);
+        assert_eq!(loaded.tracks[1].title, "Luz 1");
+        map.orbit = true;
+        assert!(selection(&map).is_err());
+    }
+    #[test]
+    fn portable_file_roundtrip_preserves_order_and_weights() {
+        let map = sample();
+        let path =
+            std::env::temp_dir().join(format!("sonexo-{}-roundtrip.json", std::process::id()));
+        save(&path, &map).unwrap();
+        let loaded = load(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert_eq!(loaded.weights, map.weights);
+        assert_eq!(loaded.scores, map.scores);
+        assert_eq!(loaded.tracks[9].title, map.tracks[9].title);
+        assert!(loaded.tracks.iter().all(|t| t.preview.is_empty()));
+    }
+
+    #[test]
+    fn official_seed_tuple_needs_known_song() {
+        let catalog = crate::catalog::load();
+        let json = br#"[["1440838039","Let It Happen"],[]]"#;
+        let link = format!("https://www.sonexo.app/#g={}", URL_SAFE_NO_PAD.encode(json));
+        assert!(fetch(&link, &[]).is_err());
+        let loaded = fetch(&link, &catalog).unwrap();
+        assert_eq!(
+            fetch(&link[link.find('#').unwrap()..], &catalog)
+                .unwrap()
+                .tracks
+                .len(),
+            1
+        );
+        assert_eq!(loaded.tracks[0].artist, "Tame Impala");
+    }
+
+    #[test]
+    fn rejects_unsafe_or_unbounded_data() {
+        let mut map = sample();
+        map.scores[2] = f64::NAN;
+        assert!(validate(&map).is_err());
+        assert!(fetch("https://sonexo.app.local/gABCDEFGHIJKL", &[]).is_err());
+        assert!(!apple_art("is9.mzstatic.com/image/thumb/../test.jpg"));
+        assert!(apple_art("is1-ssl.mzstatic.com/image/thumb/pic.jpg"));
+        assert!(read_limited(&b"abcd"[..], 3).is_err());
+    }
+}

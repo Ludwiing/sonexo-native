@@ -1,0 +1,8 @@
+Sonexo Native 0.4.1
+
+• En Actualizaciones pulsa Buscar actualizaciones. Cuando haya una versión superior verificada, aparecerá Actualizar. El paquete inicial consulta Ludwiing/sonexo-native y ya no necesita que el usuario elija un archivo de canal.
+• Entrar con Google abre el selector de cuentas en el navegador. Abrir Sonexo lleva a la web oficial para confirmar el acceso e importar la lista. La sesión se mantiene en el navegador.
+• El catálogo y el reproductor comparten consultas de muestras. Si un servicio devuelve un límite de solicitudes, la cola se conserva y se muestra una cuenta atrás antes de reintentar.
+• Mejoras en la identificación de canciones que incluyen varios artistas.
+
+Si utilizas la 0.4.0 sin canal, cierra la aplicación y sustituye el ejecutable por esta versión una sola vez. La biblioteca permanece en tu perfil.

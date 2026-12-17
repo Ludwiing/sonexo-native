@@ -1,0 +1,137 @@
+name: Sonexo Native release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonexo-release
+  cancel-in-progress: false
+
+env:
+  SONEXO_REPOSITORY: ${{ github.repository }}
+  SONEXO_PUBLIC_KEY: ${{ vars.SONEXO_PUBLIC_KEY }}
+
+# Run shell commands inside the native project. Actions resolve paths
+# relative to the repository root independently of defaults.run.
+defaults:
+  run:
+    working-directory: desktop
+
+jobs:
+  build:
+    if: github.event.repository.private == false
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-2025
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check release inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SONEXO_PUBLIC_KEY" || { echo "Set the SONEXO_PUBLIC_KEY repository variable"; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          rustup update stable --no-self-update
+          version=$(cargo +stable metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version' | tr -d '\r')
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev
+      - name: Compile native desktop and run checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +stable build --release --locked --bin sonexo-native
+          mkdir bundle
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            ./target/release/sonexo-native.exe --self-test
+            cp target/release/sonexo-native.exe bundle/Sonexo.exe
+          else
+            cargo +stable test --locked --release
+            cargo +stable build --locked --release --bin sonexo-release
+            ./target/release/sonexo-native --self-test
+            cp target/release/sonexo-native target/release/sonexo-release bundle/
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sonexo-${{ matrix.platform }}
+          path: desktop/bundle/
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: sonexo-release
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sonexo-linux
+          path: desktop/dist/
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sonexo-windows
+          path: desktop/dist/
+          digest-mismatch: error
+      - name: Prepare public channel and portable packages
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          chmod +x dist/sonexo-release dist/sonexo-native
+          jq -n --arg repo "$SONEXO_REPOSITORY" --arg key "$SONEXO_PUBLIC_KEY" \
+            '{repository:$repo,public_key:$key}' > dist/Sonexo-channel.json
+          for platform in Windows Linux; do
+            base="Sonexo-Native-$version-$platform-x64"
+            mkdir -p "$base/assets"
+            cp LEEME.txt THIRD_PARTY.txt LICENSE README.md PUBLICAR.md "$base/"
+            cp assets/SOURCES.md assets/*-LICENSE.txt "$base/assets/"
+            if [[ "$platform" == Windows ]]; then
+              cp dist/Sonexo.exe "$base/"
+              (cd "$base" && sha256sum Sonexo.exe > SHA256SUMS.txt)
+              zip -qr "dist/$base.zip" "$base"
+              unzip -tq "dist/$base.zip"
+            else
+              cp dist/sonexo-native "$base/"
+              (cd "$base" && sha256sum sonexo-native > SHA256SUMS.txt)
+              tar czf "dist/$base.tar.gz" "$base"
+              tar tzf "dist/$base.tar.gz" >/dev/null
+            fi
+          done
+      - name: Sign and verify manifest
+        env:
+          SONEXO_SIGNING_KEY: ${{ secrets.SONEXO_SIGNING_KEY }}
+        run: ./dist/sonexo-release sign dist/Sonexo-channel.json dist
+      - name: Publish the complete stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes=(--generate-notes)
+          if [[ -s RELEASE_NOTES.txt ]]; then
+            notes=(--notes-file RELEASE_NOTES.txt)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --latest --title "Sonexo Native $GITHUB_REF_NAME" "${notes[@]}" \
+            dist/sonexo-update.json dist/Sonexo-channel.json dist/Sonexo.exe dist/sonexo-native \
+            dist/Sonexo-Native-*.zip dist/Sonexo-Native-*.tar.gz

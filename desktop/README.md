@@ -1,0 +1,136 @@
+# Sonexo Native 0.4.1
+
+Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic, service clients and tests are Rust. Eframe and egui render the desktop UI through OpenGL. There is no embedded browser, web frontend, JavaScript runtime, Node process or local application server. OAuth consent and provider links use the system browser. OAuth can briefly listen for a loopback callback. Video encoding is delegated to an optional FFmpeg executable.
+
+See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no service credentials or commercial audio files.
+
+## What's new in 0.4.1
+
+- The updater now checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
+- Sign in with Google opens Google's account selector in the default browser. Open Sonexo continues to the official site, where the user confirms access to the existing Sonexo profile.
+- Preview metadata lookups are shared across the player and catalog. A 429 response pauses requests to the affected service, keeps the queue in place and shows a retry timer. The player uses Retry-After when supplied and normally waits a minute if it is absent. The update also improves track matching across variations in featured artist credits.
+
+## Orbit and playback
+
+**My Orbit** uses stylized elliptical paths with Keplerian timing. Planets speed up near the sun and slow down as they move away. Inner orbits have shorter periods than outer ones. The camera adapts to the window and takes a slower, curved path to the playing track. Drag the map or zoom to take control. When you open a song's map, its cover travels from the position you selected to the center.
+
+**Affinity Loop (∞)** now shows the handoff between songs. On the song map, start the center track and enable ∞. When the next song appears as a direct neighbor and the player knows the duration, its cover approaches the center and merges with the current one during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The visual effect follows playback. Audio overlap depends on the source and successful preloading.
+
+**Dialogs and navigation** now use more of the window height and scroll when needed. Reopening Settings brings you back to account and update controls. Enable reduced motion to suppress camera tracking and the merge animation.
+
+### Updating from the desktop
+
+Close Sonexo, extract the 0.4.1 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+
+1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
+2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
+3. When a newer version is available, choose **What's new** to read its notes or click **Update** to install and restart. Leave the progress panel open. Finish active exports first and use a writable profile.
+
+The app checks the Ed25519 signature of the release manifest. Only **Update** starts the executable download. The app verifies the size and SHA-256 digest for your platform, saves the library, runs a version-specific self-test on the staged executable and keeps a backup of the old program alongside it. Reopen encrypted profiles after restart. The updater replaces the executable only. Channel settings live in `updates.json` beside the local library.
+
+[PUBLICAR.md](PUBLICAR.md) explains how to publish signed releases from your public GitHub fork. Keep the application under `desktop/` and the workflow under `.github/workflows/` at the repository root. Keep the private signing key out of the source tree and distribution packages. Only a release with a higher version number triggers the update prompt.
+
+## Exploring My Orbit
+
+Use **⋯ → Import my orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
+
+The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and Sonexo's own solar layout. Projection, hit testing and paths use the same evolving angles in Rust. An integrated clock eases the angular speed. The model includes inclined satellite planes, perspective scaling, depth ordering, directional edge lighting, a procedural solar texture, plasma and a reduced motion option. No external animation player or script is required.
+
+### Importing an existing Sonexo account's song orbit
+
+The current [Sonexo server](https://github.com/sr3m/sonexo/blob/main/server/profiles.js) uses a same-origin POST and session cookie. Its [identity flow](https://github.com/sr3m/sonexo/blob/main/server/identity.js) returns to the website. The desktop app opens the official site in the system browser. It has no direct Google account link or automatic sync with the web account.
+
+1. Use **⋯ → Sign in with Google** to choose an account on Google's own website. This action only signs you in to Google in the browser. Back in the app, select **Open Sonexo** and confirm access in **⋯ → My profile → Continue with Google**. If signed in to Sonexo already, go straight to your profile.
+2. Open **My Orbit → Songs → View list**. Save the complete webpage with Ctrl+S while the list is visible.
+3. Choose the corresponding HTML file in the desktop dialog. Verify the song list before selecting **Add to my orbit**.
+4. If the browser omits the rendered list, inspect a song title in browser developer tools, select its ancestor `div.libraryPanel.orbitList`, copy its outer HTML and use **Paste list**. No console commands are needed.
+
+Only local, user-selected text is parsed. The importer does not execute scripts or follow links from the file. It accepts the current Spanish and English list format as UTF-8, up to 8 MiB and 5,000 rows. Never paste session data. A saved webpage may contain private details. Keep it private and remove the temporary files when finished.
+
+The preview shows counts before a merge. The app matches artist and song title, preferring the displayed album, preserves existing likes and saves, and keeps the larger play and search counts per match. It cannot propagate deletions, distinguish all editions or restore the full history, account profile, separate playlists and album bookmarks. TXT files containing one **Artist - Title** per line add bookmarks only. An optional checkbox enables a paced Apple catalog lookup of missing cover metadata by artist and title for new songs on the visible page during the current session. Regular online artwork and playback services still apply.
+
+## Exploring the song map
+
+The map fills the window and defaults to the classic red theme with round covers. The top bar, global search, central actions, album credits, lens controls and player are separate native layers. Move the pointer over a satellite to preview it or over the center cover to like the song. The upper right cube switches between flat and projected views. The ellipsis opens library and advanced controls. F11 toggles fullscreen.
+
+Existing profile settings take precedence. For the demonstration layout select Settings → Display → Classic and Round covers. Enable 3D and choose The Scientist by Coldplay. The first song varies with the chart or personal history.
+
+## Run and build
+
+The Windows x64 archive contains Sonexo.exe. The Linux x86-64 package contains sonexo-native and requires glibc 2.39 or later. Extract the archive first. Both use native windows, an OpenGL driver and an audio output device. Release manifest signatures are independent of operating system code signing. These binaries have no commercial code-signing certificate. On Linux use ALSA, X11 or Wayland and a working file picker portal. On older Linux distributions build against the system glibc.
+
+Run the following commands in `desktop/`, next to `Cargo.toml`. Use stable Rust 1.89 or compatible, Cargo and a native linker. On Debian-based Linux install build-essential, pkg-config and libasound2-dev. On Arch-based Linux install base-devel, pkgconf and alsa-lib. Windows source builds require a working Rust toolchain and matching linker. Dependencies are locked and fetched on the first build.
+
+```sh
+cargo build --locked --release
+cargo run --locked --release -- "Coldplay The Scientist"
+cargo run --locked --release -- --self-test
+cargo test --locked --release
+cargo clippy --locked --all-targets --release -- -D warnings
+```
+
+The self-test loads the embedded catalog, verifies the published Coldplay comparison and generates a three-level map without opening a display, writing a profile or playing audio. The video test requires ffmpeg with libx264 and ffprobe on PATH.
+
+```sh
+cargo test --locked --release -- --include-ignored
+```
+
+## Behavior and coverage
+
+| Area | Desktop behavior | Limits |
+| --- | --- | --- |
+| Maps | Songs, albums, artists, genres, album tracks, top songs, playlists, snapshots and personal orbits. Camera rotation, pan, pointer zoom, depth sorting, ambient motion, time-based expansion and reduced motion. | Native layout, selection and timing differ from the web renderer. Ordered lists use a radial layout with a numbered list panel. |
+| Search | Local bilingual lookup, stream-aware ranking, recent selections, dated chart, live Kworb, iTunes search, MusicBrainz fallback, optional genre and related-track lookups. | Artist index uses the bundled Billboard top three. No continuous Billboard or artist portrait feed. Sparse metadata can yield fewer connections. |
+| Comparison | Eight adjustable criteria, five presets, manual chord and form edits, lyric comparison, language filter and different-artist Loop option. | Upstream regression measurements cover the static input listed below. Online, partial, inferred or edited data can change scores. |
+| Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual Sonexo list import. | No direct synchronization with Sonexo website accounts, Google or Apple identity linking. The portable file is user-managed. |
+| Listening | Native previews and linked local files, seeking, volume, queue, sequential and affinity routes, Loop with preloading and equal-power transitions for compatible tracks. Spotify Connect controls a separate device. | No embedded Spotify widget, Apple Music subscription player, YouTube video or PiP. Provider links open externally. Track duration can differ from preview duration. |
+| Sharing | Public and unlisted YouTube import, manual video choice, TXT, temporary YouTube queue, optional private playlist exports, local .sonexo files, legacy fragments, public galaxy link requests, 1080 × 1920 JPEG and 15-second MP4 stories. | Remote operations depend on permissions and API availability. A non-song map exports its representative songs. Video uses FFmpeg with libx264. Audio is opt-in from a user-supplied authorized file. No capture of playback streams or hosted clip library. |
+| TV | Second native window or encrypted compatibility messages to the TV receiver for the public song or album map and progress. | No WebRTC tab capture, audio casting or full-interface streaming. |
+| Desktop | Spanish, English and system selection. Native file pickers, offline mode, data saver, local persistence and signed GitHub release updates. | Desktop updates require a signed GitHub release and a writable installation folder. Browser installation, mobile navigation, web analytics and SEO guides are outside this release. |
+
+## Provider configuration
+
+All settings below are optional. Keep credentials out of the repository, profiles, log files and distributable archives. The app reads environment variables at runtime. A provider may restrict a developer account, an app, a storefront or a recording. Independent service tests are needed before using real subscriber accounts.
+
+| Feature | Configuration |
+| --- | --- |
+| Local exploration and samples | No developer key is required. Artwork, samples and lyrics depend on availability. Link a local recording in Audio for full offline playback. |
+| Spotify Connect | Set SONEXO_SPOTIFY_CLIENT_ID and register the exact redirect URI `http://127.0.0.1:43871/callback`. In Audio, choose the appropriate login. Use a compatible Premium account with an active device. The app requests user-read-playback-state and user-modify-playback-state. Export additionally needs playlist-modify-private. A user-supplied short-lived SONEXO_SPOTIFY_TOKEN is an alternative. |
+| YouTube | SONEXO_YOUTUBE_API_KEY is optional for metadata reads. For private playlist creation, supply SONEXO_YOUTUBE_TOKEN or a desktop OAuth client using SONEXO_YOUTUBE_CLIENT_ID and SONEXO_YOUTUBE_CLIENT_SECRET if required. The requested permission is youtube.force-ssl. |
+| Apple Music playlists | Supply SONEXO_APPLE_TOKEN and SONEXO_APPLE_USER_TOKEN for the destination subscriber. The transfer checks the storefront before matching. No Apple private signing key belongs in the app. |
+| MP4 | Install FFmpeg with libx264 on PATH. Audio encoding requires AAC support. Only provide material for which you hold the necessary rights. |
+| TV and public links | Use the TV code from the Sonexo receiver or explicitly publish a map in Share. Both depend on the hosted endpoint. For a private handoff, use a local galaxy file. |
+
+The OS may ask to open a browser for the provider's authorization page. The app does not ask for your streaming service password. OAuth tokens from the interactive login stay in process memory. A partial playlist write can create a playlist before all songs are added. Check the destination before retrying. No private playlist creation, public map publication or real TV pairing was performed as part of release testing.
+
+## Storage and privacy
+
+The guest library is plain JSON in the platform local application-data directory returned by ProjectDirs for SonexoNative. On Linux this is normally `~/.local/share/sonexonative/library.json`. Local guest media links can include absolute paths. Settings can create a separate encrypted .sonexo-profile file, optionally based on the guest library. Opening it on another device requires the password. Paths to local recordings and temporary preview URLs are excluded. Use a single writer per file. Concurrent modifications trigger a conflict instead of overwriting the other version. After interrupted saves, preserve both the profile and any .saving file before attempting recovery.
+
+Online mode can send queries, titles, artist names and identifiers to iTunes, MusicBrainz, ListenBrainz, AcousticBrainz, LRCLIB, Kworb, YouTube, Sonexo and cover providers. Use Offline to stop initiating new music requests. Data saver limits automatic enrichment. Liked songs, activity and library files are not automatically published. Treat any exported .sonexo file or public link as shareable music metadata.
+
+## Implementation guide
+
+| Source | Purpose |
+| --- | --- |
+| src/main.rs, events.rs, ui.rs, ui/ and panels/ | App state, asynchronous replies, navigation and localized controls |
+| src/galaxy.rs and src/galaxy/ | Camera, world coordinates, projection, hit testing, depth, animation and procedural covers |
+| src/catalog.rs, catalog/, model.rs and assets/ | Input data, genre hierarchy, search, edition metadata and credits |
+| src/affinity.rs and affinity/ | Scoring, ranking, artist and album matching, harmonic and lyric profiles |
+| src/library.rs, network.rs, profiles.rs and vault.rs | Persistence, playlists, recommendations, guest and portable profiles |
+| src/web_orbit.rs, migration.rs | Local song list parsing, preview, matching and merge |
+| src/update.rs, update/ and src/bin/sonexo-release.rs | Update channel, release verification, installation and publisher tools |
+| src/audio.rs, audio/, connect.rs and connect/ | Native decoding, audio transport and Spotify Connect |
+| src/services.rs, services/ and enrich.rs | Search, artwork, lyrics, charts, genre directories, playlist import and transfer |
+| src/tv.rs, tv/, share.rs and share/ | TV compatibility transport, portable maps, public links, images and video |
+| src/integration.rs and tests/fixtures/ | Desktop interaction and comparison regression tests |
+
+## Verification and limits
+
+See the packaged `tests/results.txt` where included, or run the commands above. The suite covers headless interface states, song list import, map projection, playback transitions and signed update verification. The initial Windows package is cross-compiled. A physical Windows desktop, live Google account, real TV pairing and a public release through the owner's GitHub account remain unverified. Test the first published update on each target before wider distribution.
+
+The [reference fixtures](tests/fixtures/README.md) cover ranked neighbors, album pairs and directional artist comparisons. The published example for The Scientist and Trouble gives 86.41% using five criteria and a weight sum of 273. These checks establish local scoring compatibility for the specified inputs. Full parity with every website feature remains unverified.
+
+## Credits
+
+See [catalog provenance](assets/SOURCES.md), [MIT attribution](LICENSE), [Open Sans](assets/OpenSans-LICENSE.txt), [Phosphor](assets/Phosphor-LICENSE.txt) and [dependency notices](THIRD_PARTY.txt). Sonexo's MIT notice belongs to sr3m. The software license grants no rights to commercial recordings, lyrics, artist imagery, provider catalogs or marks.
