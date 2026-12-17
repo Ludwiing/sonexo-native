@@ -14,6 +14,9 @@ let language=resolveLanguage(languageMode,navigator);
 function tr(es,en){return language==='en'?en:es}
 
 const interfaceText={
+ 'Actualización disponible':'Update available',
+ 'Recarga la página para aplicar los cambios.':'Reload the page to apply the changes.',
+ 'Más tarde':'Later','Recargar':'Reload',
  'Guías de Sonexo':'Sonexo guides',
  'Canciones similares':'Similar songs',
  'Artistas similares':'Similar artists',

@@ -1252,3 +1252,19 @@ test('A YouTube playlist prepares one next track across pause and resume, withou
  assert.deepEqual(prepared,[tracks[1].id,tracks[2].id]);
  assert.equal(loads,0);
 });
+test('Compact credits keep the artist visible when Loop is active and restore desktop detail on rotation',()=>{
+ const media={matches:true,addEventListener(name,fn){this.change=fn}};
+ const by={};
+ const code=source.slice(source.indexOf('let playerNote;'),source.indexOf('function syncPlayer('));
+ const create=Function('window','$','tr','loopOn','queue','position','streaming','names','playbackSource','awaitingVideo',code+'\nreturn credit;');
+ const credit=create({matchMedia:()=>media},()=>by,(es,en)=>en,true,[1,2],1,false,{},()=>'',false);
+ credit({artist:'Loathe'});
+ assert.equal(by.textContent,'Loathe · Preview');
+ media.matches=false;media.change();
+ assert.equal(by.textContent,'Preview · Apple Music · ∞ Affinity Loop · Loathe');
+ media.matches=true;media.change();
+ assert.equal(by.textContent,'Loathe · Preview');
+ const video=create({matchMedia:()=>media},()=>by,(es,en)=>es,false,[1,2],0,true,{youtube:'YouTube'},()=>'youtube',false);
+ video({artist:'Loathe'});
+ assert.equal(by.textContent,'Loathe · 1/2');
+});

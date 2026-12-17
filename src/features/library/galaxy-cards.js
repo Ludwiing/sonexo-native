@@ -76,12 +76,17 @@ const galaxyCards=(()=>{
       '</div></div>';
     }).join('')+'</div>');
  }
+ function libraryRows(){
+  return savedLibraryRows(profileSession.name?profileSession.orbit:[],saved);
+ }
+ let tracks=[];
  function songs(){
-  const tracks=saved.filter(v=>v.t);
-  return '<div class="shelfTitle"><b>'+tr('Canciones guardadas','Saved songs')+'</b><span>'+tracks.length+'</span></div>'+
+
+  tracks=libraryRows().filter(r=>r.v.t).map(r=>r.v);
+  return '<div class="shelfTitle"><b>'+tr('Canciones guardadas','Saved songs')+'</b><span>'+tracks.length+'</span>'+(tracks.length>8?'<button class="smallLink" data-all-saved>'+tr('Ver todas','View all')+'</button>':'')+'</div>'+
    (tracks.length?'<div class="savedStrip">'+tracks.slice(0,8).map((v,i)=>
     '<button data-library-song="'+i+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></span></button>'
-   ).join('')+'</div>':'<p class="shelfEmpty">'+tr('Toca el marcador de una canción para guardarla.','Tap a song’s bookmark to save it.')+'</p>');
+   ).join('')+'</div>':'<p class="shelfEmpty">'+tr('Toca el corazón o el marcador para guardar una canción.','Tap the heart or bookmark to save a song.')+'</p>');
  }
  function overview(){
   return '<section class="musicShelf">'+songs()+maps(true)+
@@ -113,7 +118,7 @@ const galaxyCards=(()=>{
  }
  function bind(back){
   bindImages();
-  const list=records(),tracks=saved.filter(v=>v.t);
+  const list=records();
   for(const el of panel.querySelectorAll('[data-open-map]'))el.onclick=()=>galaxies.open(list[+el.dataset.openMap].data);
   for(const el of panel.querySelectorAll('[data-library-song]'))el.onclick=()=>go(tracks[+el.dataset.librarySong]);
   for(const el of panel.querySelectorAll('[data-edit-map]'))el.onclick=()=>edit(+el.dataset.editMap,back);
@@ -122,5 +127,5 @@ const galaxyCards=(()=>{
   };
   for(const el of panel.querySelectorAll('[data-all-saved]'))el.onclick=()=>collection('saved');
  }
- return {capture,suggestion,maps,overview,bind,bindImages,preview,records,songs};
+ return {libraryRows,capture,suggestion,maps,overview,bind,bindImages,preview,records,songs};
 })();

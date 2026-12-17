@@ -4,6 +4,7 @@
   display: contents;
   /* La portada y el video comparten el borde interior del reproductor. */
   --cover-inset: 9px;
+  --phone-cover: clamp(81px,calc(100vw - 240px),120px);
   --cover-radius: calc(var(--mobile-radius,22px) - var(--cover-inset));
 }
 
@@ -15,7 +16,7 @@
 #playerRows { display: contents }
 :is(
   #player.servicesOnly.withSong:not(.minimized),
-  #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached) + #player.withSong:not(.minimized)
+  #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached, > #youtubeDock.inPlayer) + #player.withSong:not(.minimized)
 ):not(:has(> #spotifyFrame:not([hidden]))) {
   --cover-size: 100px;
   --cover-gap: 12px;
@@ -32,7 +33,7 @@
     padding-left: calc(var(--cover-size) + var(--cover-gap));
   }
   & #playerMain #playerArt {
-    display: block;
+    display: var(--art-display, block);
     position: absolute;
     inset: 0 auto 0 0;
     width: var(--cover-size);
@@ -48,7 +49,7 @@
     --cover-gap: 8px;
     padding: 8px;
     @media (max-width:500px) {
-      &:not(.servicesOnly) { --cover-size: clamp(81px,calc(100vw - 240px),120px) }
+      &:not(.servicesOnly) { --cover-size: var(--phone-cover) }
     }
     /* Reservar el ancho del título antes de repartir los controles de la cola. */
     @container transport (max-width:355px) {
@@ -263,32 +264,22 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   & #player.withSong {
     width: var(--bar-width);
     margin: 0 0 4px;
-    min-height: calc(var(--mobile-cover) + 18px);
-    padding: 8px 8px 8px calc(var(--mobile-cover) + 16px);
-    row-gap: 4px;
-    & #playerMain #playerArt { display: none }
+    --art-display: none;
+    padding: 8px;
     & #playerTools #musicServices { left: auto; right: 0; transform: none }
-    @container transport (max-width:285px) {
-      & #playerMain:has(#nextAudio:not([hidden])) {
-        flex-wrap: wrap;
-        justify-content: space-evenly;
-        & .playing { flex-basis: 100% }
-      }
-    }
-    /* Con una sola pista, aprovechar el alto de la miniatura para
-       separar el título de la barra de avance y sus controles. */
-    @container transport (max-width:240px) {
-      & #playerMain:has(#playerExplore:not([hidden])):has(#nextAudio[hidden]) {
-        display: grid; grid-template-columns: minmax(0,1fr) repeat(3,32px);
-        grid-template-rows: 14px 12px 30px; gap: 0 2px; margin-block: -3px;
-        & .playing { display: contents }
-        & :is(#now,#by) { grid-column: 1 / 3; line-height: 1.1 }
-        & #now { grid-row: 1; font-size: 13px }
-        & #by { grid-row: 2; font-size: 11px }
-        & :is(#playerExplore,#playerHeart) { width: 32px; height: 26px }
-        & #playerExplore { grid-column: 3 }
-        & #seek { grid-area: 3 / 1 }
-        & :is(#toggleAudio,#volumeButton,#closeAudio) { grid-row: 3; width: 30px; height: 30px }
+  }
+  /* Keep the cover slot and transport rows stable when YouTube mounts.
+     Scale the 16:9 frame independently from the controls below it. */
+  @media (max-width:500px) {
+    & #youtubeDock.floating.inPlayer {
+      --mobile-cover: var(--phone-cover);
+      --frame-factor: 3;
+      @media (max-width:359px) { --frame-factor: 4.5 }
+      & #youtubeFrame { width: 100% }
+      & #youtubeFrame iframe {
+        width: calc(100% * var(--frame-factor));
+        height: calc(100% * var(--frame-factor));
+        transform: scale(calc(1 / var(--frame-factor)));
       }
     }
   }

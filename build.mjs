@@ -126,6 +126,7 @@ const scripts = [
   'features/map/tv-tab.js',
   'features/map/tv-session.js',
   'main.js',
+  'shared/update-notice.js',
 ];
 
 const styles = [
@@ -161,6 +162,7 @@ const styles = [
   'features/map/display.css',
   'features/map/tv.css',
   'features/share/story.css',
+  'styles/update-notice.css',
 ];
 
 // Todo lo que se incluya aquí será público en el navegador.
@@ -275,6 +277,9 @@ self.postMessage(textures,textures);`);
   // a demanda y distingue despliegues aunque compartan número de versión.
   files['index.html'] = versionUrls(source('index.html'), files)
     .replace('<head>', '<head>\n    <meta name="application-version" content="' + version + '">');
+  const revision = fingerprint(files['index.html']);
+  files['version.txt'] = revision;
+  files['index.html'] = files['index.html'].replace('<head>', `<head>\n    <meta name="sonexo-version" content="${revision}">`);
   files['version.json'] = JSON.stringify({
     version,
     commit: typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit) ? commit : null,

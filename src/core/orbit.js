@@ -36,6 +36,13 @@ export function applyOrbit(row,event){
  return true;
 }
 
+function savedLibraryRows(entries,bookmarks){
+ const songs=orbitRanking(entries.filter(r=>r.liked),bookmarks);
+ const marked=new Map(songs.filter(r=>r.bookmark).map(r=>[r.bookmark,r]));
+ return bookmarks.map(v=>v.t?marked.get(v):{v,bookmark:v}).filter(Boolean)
+  .concat(songs.filter(r=>!r.bookmark));
+}
+
 // Los recuentos crecen de forma logarítmica. Un «Me gusta» tiene peso
 // inmediato y una escucha cuenta más que elegir un resultado.
 function orbitRanking(entries,bookmarks=[]){

@@ -329,6 +329,17 @@
     <div id="backdrop" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></section>
     </div>
+    <aside id="updateNotice" aria-labelledby="updateTitle" hidden>
+      <span data-ic="sparkles" aria-hidden="true"></span>
+      <div>
+        <strong id="updateTitle">Actualización disponible</strong>
+        <p id="updateMessage">Recarga la página para aplicar los cambios.</p>
+      </div>
+      <div class="updateActions">
+        <button type="button" id="updateLater">Más tarde</button>
+        <button type="button" id="updateNow">Recargar</button>
+      </div>
+    </aside>
     <div id="toast" role="status" hidden></div>
     <div id="live" class="sr" aria-live="polite"></div>
   </body>

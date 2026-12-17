@@ -13,7 +13,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('features/account/orbit-layout.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {savedLibraryRows,orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitQueue,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -533,4 +533,15 @@ test('La profundidad de campo cubre ambos extremos y recupera las miniaturas al 
  assert.equal(env.orbitDefocus(moon,.78),0);
  assert.equal(env.orbitDefocus({...moon,width:15},.36),0);
  assert.ok(env.orbitDefocus({...center(0),layer:5},.36)>.6);
+});
+
+test('Saved includes likes and bookmarks once, excluding play-only tracks',()=>{
+ const album={id:'album'};
+ const entries=[event(0),event(1),{...event(2,'play',false),plays:40}];
+ const rows=env.savedLibraryRows(entries,[album,songs[1],songs[3]]);
+ assert.deepEqual(rows.map(r=>r.v.id),[album,songs[1],songs[3],songs[0]].map(v=>v.id));
+ assert.ok(rows[1].liked&&rows[1].bookmark);
+ assert.equal(rows[3].bookmark,undefined);
+ assert.equal(env.savedLibraryRows(entries,[]).length,2);
+ assert.equal(env.savedLibraryRows([],[]).length,0);
 });

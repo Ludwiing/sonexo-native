@@ -15,6 +15,12 @@
       ]
     },
     {
+      "source": "/version.txt",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
       "source": "/assets/:path*",
       "has": [
         { "type": "query", "key": "v", "value": "^[a-f0-9]{12}$" }

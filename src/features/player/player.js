@@ -70,11 +70,13 @@ function credit(v) {
  if(awaitingVideo)return setPlayerNote('YouTube · Elige un video','YouTube · Choose a video');
  const prefix = loopOn ? '∞ Affinity Loop · ' : queue.length > 1 ? (position+1)+'/'+queue.length+' · ' : '';
  const artist=prefix+v.artist;
+ // El botón de Loop ya indica su estado. En el teléfono priorizar al artista.
+ const short=v.artist+(!loopOn&&queue.length>1?' · '+(position+1)+'/'+queue.length:'');
  if(streaming){
   const full=artist+' · '+names[playbackSource()];
-  setPlayerNote(full,full,artist,artist);
+  setPlayerNote(full,full,short,short);
  }else setPlayerNote('Fragmento · Apple Music · '+artist,'Preview · Apple Music · '+artist,
-  'Fragmento · '+artist,'Preview · '+artist);
+  short+' · Fragmento',short+' · Preview');
 }
 
 function syncPlayer({startingPreview=false}={}){

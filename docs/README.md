@@ -384,6 +384,8 @@ An autoplay rejection before `onReady` leaves the SDK request pending. A confirm
 
 ## Library and profiles
 
+**My library → Saved songs** includes both liked and bookmarked songs. A song with both marks appears once and stays until you remove both. Frequent plays alone only qualify a song for My Orbit.
+
 | Action | Saved data |
 |---|---|
 | Save a song | Musical reference in the library |
@@ -513,7 +515,7 @@ Each command is an independent example. Count a change once across all files, co
 
 The [build](../build.mjs) emits static `version.json`. `pending.minor` and `pending.important` report the counters. `commit` is the Vercel Git SHA or `null` without a valid revision. `assets.js` and `assets.css` hold the first twelve hexadecimal digits of each final file's SHA-256, matching the `v` query parameters.
 
-An open tab may run an older build. Inspect `meta[name="application-version"]` in the app or TV page and compare asset fingerprints. This check needs no periodic requests.
+An open tab may run an older build. Inspect `meta[name="application-version"]` in the app or TV page and compare asset fingerprints. Visible tabs check the HTML fingerprint at `/version.txt` every two minutes. **Later** postpones the same notice for 30 minutes. Updates never interrupt playback automatically. On phones, the inline video shares the artwork slot so the controls stay in place.
 
 ## Code index
 

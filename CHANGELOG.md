@@ -4,14 +4,20 @@
 
 ## Pending changes
 
+- **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
+
+## 1.1.3 · 2026-12-17
+
 - **Minor** Keep sparse song maps expanding and wait for in-flight catalog searches.
 - **Minor** Mix saved songs with unsaved affinity picks across personalized home refreshes.
-- **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Minor** Prepare the next YouTube video for albums and playlists, recover missed end events and hand off to YouTube Music.
 - **Minor** Reduce search and playlist allocations, share portrait observers and skip redundant media resets during streaming.
 - **Minor** Pan the map and My Orbit with Ctrl-drag or Command-drag while keeping rotation enabled.
 - **Minor** Fall back to recent album covers when artist portraits are missing or fail to load.
 - **Minor** Move Adjust affinity above Saved in Your music and remove zoom buttons from More options.
+- **Minor** Include liked songs in Saved and My library without duplicating bookmarks.
+- **Minor** Keep the mobile player height stable when YouTube loads and show the artist first.
+- **Minor** Notify open tabs when a new build is available and let listeners postpone reloading.
 
 ## 1.1.2 · 2026-12-16
 

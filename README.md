@@ -36,6 +36,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.1.3
+
+Liked songs now appear alongside bookmarks in **My library**. The phone player keeps its height when YouTube loads and puts the artist first. When a new build is available, choose **Reload** or **Later** to keep listening.
+
 ## What's new in 1.1.2
 
 Use **Back** to return one menu level. Find **Cast screen** in **More options → View** or in the player. Only phones and tablets show **Enable desktop view** and the rotation tip. This release also expands the home rotation to 50 songs and improves Spotify playback. See the [changelog](CHANGELOG.md).
@@ -115,6 +119,8 @@ The header and browser tab use the same orbital wave. Neon shifts the background
 7. Enable **∞ Affinity Loop** to follow eligible connections automatically. To choose a specific next track, inspect a cover and select the queue action or focus it and press **Shift+Enter**.
 
 ### Save and share galaxies
+
+**My library → Saved songs** includes both liked and bookmarked songs. A song with both marks appears once and stays until you remove both. Frequent plays alone only qualify a song for My Orbit.
 
 Choose **Share** beside the song bookmark. Accept the suggested title or enter your own. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
 
