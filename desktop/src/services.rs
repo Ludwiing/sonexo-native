@@ -17,7 +17,15 @@ pub(crate) mod limits;
 mod waittime;
 #[cfg(test)]
 pub(crate) use limits::limited_error;
-pub(crate) use limits::{is_limited, limit_message, limit_seconds};
+#[cfg(test)]
+pub(crate) use limits::terminal_error;
+pub(crate) use limits::{
+    is_limited, limit_message, limit_provider, limit_seconds, preview_message, preview_terminal,
+};
+mod previews;
+pub use previews::preview;
+#[cfg(test)]
+use previews::resolve_preview;
 mod genres;
 pub use genres::directory;
 mod lists;
@@ -126,11 +134,21 @@ fn numeric(s: &str) -> bool {
 fn safe_https(u: &Url) -> bool {
     u.scheme() == "https" && u.port().is_none() && u.username().is_empty() && u.password().is_none()
 }
+fn provider_id(value: &Value) -> Option<String> {
+    let id = match value {
+        Value::String(s) => s.clone(),
+        _ => value.as_u64()?.to_string(),
+    };
+    numeric(&id).then_some(id)
+}
+
 fn apple_preview(s: &str) -> bool {
+    if s.len() > 2048 || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
     let Ok(u) = Url::parse(s) else { return false };
     let host = u.host_str().unwrap_or("");
     safe_https(&u)
-        && s.len() <= 2048
         && [".itunes.apple.com", ".itunes.com", ".mzstatic.com"]
             .iter()
             .any(|s| host.ends_with(s))
@@ -284,12 +302,14 @@ pub(crate) fn parse_song(row: &Value) -> Option<Track> {
     let title = string(row, "trackName");
     let artist = string(row, "artistName");
     let album = string(row, "collectionName");
-    let apple = row["trackId"].as_u64()?.to_string();
-    let album_id = row["collectionId"].as_u64()?.to_string();
-    if title.is_empty() || artist.is_empty() || !numeric(&apple) || !numeric(&album_id) {
+    let apple = provider_id(&row["trackId"])?;
+    let album_id = provider_id(&row["collectionId"])?;
+    if title.is_empty() || artist.is_empty() {
         return None;
     }
-    let preview = string(row, "previewUrl");
+    // Signed media URLs can be longer than the display-text cap. Never
+    // truncate the URL, including its query string, before validation.
+    let preview = row["previewUrl"].as_str().unwrap_or("");
     let cover = string(row, "artworkUrl100").replace("100x100bb", "400x400bb");
     let year = string(row, "releaseDate")
         .get(..4)
@@ -325,8 +345,8 @@ pub(crate) fn parse_song(row: &Value) -> Option<Track> {
             .and_then(|n| n.try_into().ok())
             .unwrap_or(0),
         duration: (row["trackTimeMillis"].as_u64().unwrap_or(0) / 1000).min(86400) as u32,
-        preview: if apple_preview(&preview) {
-            preview
+        preview: if apple_preview(preview) {
+            preview.to_string()
         } else {
             String::new()
         },
@@ -433,49 +453,78 @@ impl Lookups {
     }
 }
 
-pub(crate) fn itunes(field: &str, value: &str, limit: &str) -> Response<Vec<Track>> {
-    static LOOKUPS: OnceLock<Lookups> = OnceLock::new();
-    let key = format!("{field}/{limit}/{}", value.trim().to_lowercase());
-    LOOKUPS
-        .get_or_init(Lookups::default)
-        .query(key, || itunes_fetch(field, value, limit))
+static LOOKUPS: OnceLock<Lookups> = OnceLock::new();
+fn store() -> &'static Lookups {
+    LOOKUPS.get_or_init(Lookups::default)
 }
 
-fn itunes_fetch(field: &str, value: &str, limit: &str) -> Response<Vec<Track>> {
-    let results = if field == "album" {
-        lookup_albums(value)?
-    } else {
-        let endpoint = if field == "id" {
-            "https://itunes.apple.com/lookup"
-        } else {
-            "https://itunes.apple.com/search"
+fn lookup_key(field: &str, value: &str, limit: &str) -> String {
+    format!("{field}/{limit}/{}", value.trim().to_lowercase())
+}
+
+fn catalog_rows(data: &Value, field: &str, value: &str) -> Response<Vec<Track>> {
+    let items = data["results"].as_array().ok_or("Catálogo no válido")?;
+    Ok(items
+        .iter()
+        .take(250)
+        .filter_map(parse_song)
+        .filter(|t| match field {
+            "track" => t.apple == value,
+            "id" => t.album_id == value || t.apple == value,
+            _ => true,
+        })
+        .collect())
+}
+
+fn apple_query(field: &str, value: &str, limit: &str) -> Response<Vec<Track>> {
+    store().query(lookup_key(field, value, limit), || {
+        let data = match field {
+            "album" => return lookup_albums(value),
+            // A song ID is not an album request. Keep this small and avoid
+            // server-side filtering by collectionId on /api/search?id=...
+            "track" => get(
+                "https://itunes.apple.com/lookup",
+                &[("id", value), ("country", "US")],
+            )?,
+            "id" => get(
+                "https://itunes.apple.com/lookup",
+                &[
+                    ("id", value),
+                    ("entity", "song"),
+                    ("limit", limit),
+                    ("country", "US"),
+                ],
+            )?,
+            "term" => get(
+                "https://itunes.apple.com/search",
+                &[
+                    ("term", value),
+                    ("entity", "song"),
+                    ("limit", limit),
+                    ("country", "US"),
+                ],
+            )?,
+            _ => return Err("Consulta no válida".into()),
         };
-        let data = get(
-            endpoint,
-            &[
-                (field, value),
-                ("entity", "song"),
-                ("limit", limit),
-                ("country", "US"),
-            ],
-        )
-        .or_else(|e| {
-            if is_limited(&e) {
-                Err(e)
-            } else {
-                get("https://www.sonexo.app/api/search", &[(field, value)])
-            }
-        })?;
-        let mut results = rows(&data["results"])
-            .iter()
-            .filter_map(parse_song)
-            .collect::<Vec<_>>();
-        if field == "id" {
-            results.retain(|t| t.album_id == value || t.apple == value)
+        catalog_rows(&data, field, value)
+    })
+}
+
+// Only catalog callers use /api/search. Playback has a dedicated fallback,
+// called at most once after trying Apple directly. No relay after an Apple 429.
+pub(crate) fn itunes(field: &str, value: &str, limit: &str) -> Response<Vec<Track>> {
+    apple_query(field, value, limit).or_else(|e| {
+        if is_limited(&e)
+            || !matches!(field, "id" | "term")
+            || (field == "term" && value.chars().count() > 140)
+        {
+            return Err(e);
         }
-        results
-    };
-    Ok(results)
+        store().query(format!("relay/{}", lookup_key(field, value, limit)), || {
+            let data = get("https://www.sonexo.app/api/search", &[(field, value)])?;
+            catalog_rows(&data, field, value)
+        })
+    })
 }
 
 pub fn search(query: &str) -> Response<Vec<Track>> {
@@ -528,64 +577,6 @@ pub fn album(track: &Track) -> Response<Vec<Track>> {
         return Err("Álbum sin canciones disponibles".into());
     }
     Ok(result)
-}
-
-pub fn preview(track: &Track) -> Response<String> {
-    resolve_preview(track, itunes, get)
-}
-
-fn resolve_preview(
-    track: &Track,
-    mut lookup: impl FnMut(&str, &str, &str) -> Response<Vec<Track>>,
-    relay: impl FnOnce(&str, &[(&str, &str)]) -> Response<Value>,
-) -> Response<String> {
-    if apple_preview(&track.preview) {
-        return Ok(track.preview.clone());
-    }
-    let id = if numeric(&track.album_id) {
-        &track.album_id
-    } else {
-        &track.apple
-    };
-    let term = crate::enrich::search_term(track);
-    for (field, value, limit) in [("id", id.as_str(), "200"), ("term", term.as_str(), "40")] {
-        if (field == "id" && !numeric(value)) || value.trim().is_empty() {
-            continue;
-        }
-        match lookup(field, value, limit) {
-            Ok(rows) => {
-                if let Some(url) =
-                    crate::enrich::preview_match(track, &rows).filter(|url| apple_preview(url))
-                {
-                    return Ok(url);
-                }
-            }
-            // A rate limit is not a missing recording. Do not turn one
-            // rejected lookup into a title search and another relay call.
-            Err(e) if is_limited(&e) => return Err(e),
-            Err(_) => continue,
-        }
-    }
-    let mut args = vec![
-        ("title", track.title.as_str()),
-        ("artist", track.artist.as_str()),
-        ("album", track.album.as_str()),
-    ];
-    if numeric(&track.apple) {
-        args.push(("appleId", &track.apple))
-    } else if numeric(id) {
-        args.push(("appleId", id))
-    }
-    let data = relay("https://www.sonexo.app/api/preview", &args)?;
-    let url = string(&data, "url");
-    if !apple_preview(&url)
-        || (numeric(&track.apple) && string(&data, "appleId") != track.apple)
-        || clean(&string(&data, "artist")) != clean(&track.artist)
-        || clean(&string(&data, "title")) != clean(&track.title)
-    {
-        return Err("No hay muestra disponible para esta grabación".into());
-    }
-    Ok(url)
 }
 
 pub fn lyrics(track: &Track) -> Response<String> {

@@ -17,6 +17,34 @@ pub(crate) fn is_limited(e: &str) -> bool {
 pub(crate) fn limit_seconds(e: &str) -> u64 {
     parts(e).map_or(60, |v| v.1.clamp(1, 86400))
 }
+// Preserve the standard delay grammar for all 429s. A second failed
+// relay window changes the action to source selection, never the deadline.
+const REPEATED: &str = "Sonexo · Audio";
+pub(crate) fn terminal_error(seconds: u64) -> String {
+    limited_error(REPEATED, seconds)
+}
+pub(crate) fn preview_terminal(e: &str) -> bool {
+    parts(e).is_some_and(|(name, _)| name == REPEATED)
+}
+pub(crate) fn limit_provider(e: &str) -> &str {
+    match parts(e) {
+        Some((REPEATED, _)) => "Sonexo",
+        Some((name, _)) => name,
+        None => "",
+    }
+}
+pub(crate) fn preview_message(e: &str, en: bool) -> String {
+    if preview_terminal(e) {
+        if en {
+            "Sonexo is still rate limited. Open Audio to choose another source."
+        } else {
+            "Sonexo sigue limitado. Abre Audio para elegir otra fuente."
+        }
+        .to_owned()
+    } else {
+        limit_message(e, en)
+    }
+}
 pub(crate) fn limit_message(e: &str, en: bool) -> String {
     if let (true, Some((name, t))) = (en, parts(e)) {
         format!("{name} · Request limit reached. Try again in {t} s.")

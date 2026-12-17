@@ -370,60 +370,93 @@ impl Sonexo {
             .saturating_duration_since(Instant::now())
             .as_secs_f64()
             .ceil() as u64;
-        let ready = pending == 0;
+        let terminal = services::preview_terminal(&self.preview_error);
+        let provider = services::limit_provider(&self.preview_error);
         let p = ui.painter();
         let accent = C::from_rgb(255, 207, 122);
         p.rect_filled(r, 18, accent.gamma_multiply(0.085));
-        let label = if self.audio.current.is_some() {
-            format!(
-                "{} · {}",
-                self.tr("Siguiente", "Next"),
-                self.db.t[track].title
-            )
-        } else if ready {
-            self.tr("Muestra en pausa", "Preview paused").to_owned()
+        let status = if pending > 0 {
+            self.tr("en pausa", "paused")
+        } else if terminal {
+            self.tr("sin muestra", "no preview")
         } else {
-            self.tr("Límite de muestras", "Preview limit").to_owned()
+            self.tr("muestra", "preview")
         };
-        let text = if ready {
-            self.tr("Reintentar", "Retry").to_owned()
-        } else {
+        let mut label = format!("{provider} · {status}");
+        if self.audio.current.is_some() {
+            label.push_str(&format!(" · {}", self.db.t[track].title));
+        }
+        let ready = pending == 0 && !terminal;
+        let end = r.right() - 2.;
+        let source = Rect::from_center_size(
+            pos2(end - 53. - if ready { 99. } else { 0. }, y),
+            vec2(106., h - 4.),
+        );
+        let mut text_end = source.left();
+        if pending > 0 {
             ui.ctx().request_repaint_after(Duration::from_millis(500));
-            format!(
-                "{} {}:{:02}",
-                self.tr("Espera", "Wait"),
-                pending / 60,
-                pending % 60
-            )
-        };
-        let retry = Rect::from_center_size(pos2(r.right() - 55., y), vec2(106., h - 4.));
+            let timer = p.text(
+                pos2(source.left() - 9., y),
+                Align2::RIGHT_CENTER,
+                format!("{}:{:02}", pending / 60, pending % 60),
+                bold(12.),
+                accent,
+            );
+            text_end = timer.left();
+        }
         let x = r.left() + 11.;
         line(
             p,
             pos2(x, y),
-            (retry.left() - x - 3.).max(1.),
+            text_end - x - 6.,
             &label,
             FontId::proportional(12.),
             accent,
         );
-        if ready {
-            let hit = clickable(ui, "retry_preview", retry, &text);
+        let action = |id, rect: Rect, text, hint: &str| {
+            let hit = clickable(ui, id, rect, hint);
             p.rect_filled(
-                retry,
+                rect,
                 16,
-                accent.gamma_multiply(if hit.hovered() { 0.26 } else { 0.15 }),
+                accent.gamma_multiply(if hit.hovered() || hit.has_focus() {
+                    0.26
+                } else {
+                    0.15
+                }),
             );
-            if hit.clicked() {
+            p.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                text,
+                bold(12.),
+                accent,
+            );
+            hit.clicked()
+        };
+        if action(
+            "preview_source",
+            source,
+            self.tr("Otra fuente", "Other source"),
+            &format!(
+                "{} · {}",
+                self.tr("Audio y servicios", "Audio and services"),
+                self.db.t[track].title
+            ),
+        ) {
+            self.open_media(track)
+        }
+        if ready {
+            let retry = Rect::from_center_size(pos2(end - 48., y), vec2(96., h - 4.));
+            let text = self.tr("Reintentar", "Retry");
+            if action(
+                "retry_preview",
+                retry,
+                text,
+                &format!("{text} · {}", self.db.t[track].title),
+            ) {
                 self.manual(track)
             }
         }
-        p.text(
-            retry.center(),
-            Align2::CENTER_CENTER,
-            text,
-            bold(12.),
-            accent,
-        );
     }
 
     fn queue_strip(&mut self, ui: &Ui, col: Rect, y: f32, compact: bool) {
@@ -526,6 +559,8 @@ impl Sonexo {
         let play = pos2(col.left() + 20., y);
         let tip = if waiting {
             self.tr("Cancelar", "Cancel")
+        } else if self.preview_blocked(i) {
+            self.tr("Elegir otra fuente de audio", "Choose another audio source")
         } else if playing {
             self.tr("Pausar · Espacio", "Pause · Space")
         } else {
@@ -776,5 +811,67 @@ impl Sonexo {
         ) {
             self.toggle_mark(i, false)
         }
+    }
+}
+
+#[test]
+fn held_preview_source_and_retry_target_the_queued_track_even_during_playback() {
+    use egui::{Event, Modifiers, PointerButton, RawInput};
+    for (width, height) in [(960., 640.), (1440., 900.)] {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        let map = app.view;
+        let current = app.center();
+        let next = app.graph[1].track.unwrap();
+        app.db.t[current].cover.clear();
+        app.db.t[next].cover.clear();
+        app.db.t[next].preview.clear();
+        app.audio.current = Some(current);
+        app.enqueue(next);
+        app.preview_hold = Some(next);
+        app.preview_retry = Some(Instant::now() + Duration::from_secs(65));
+        app.preview_error = services::terminal_error(65);
+        let frame = |app: &mut Sonexo, events| {
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, height))),
+                    focused: true,
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.player(ctx),
+            );
+        };
+        frame(&mut app, vec![]);
+        let size = dock_size(&ctx);
+        let pos = pos2((width + size.x) * 0.5 - 66., height - 14. - size.y * 0.68);
+        let click = |app: &mut Sonexo| {
+            frame(app, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+            }
+        };
+        click(&mut app);
+        assert_eq!(app.panel, Some(Media));
+        assert_eq!(app.edit_track, next);
+        assert_eq!(app.audio.current, Some(current));
+        assert!(app.fetching.is_empty());
+        app.close();
+        app.preview_error = services::limited_error("Sonexo", 65);
+        app.preview_retry = Some(Instant::now());
+        app.db.p.offline = false;
+        app.fetching.insert(next); // existing lookup, no network
+        click(&mut app);
+        assert_eq!(app.candidate, Some(next));
+        assert_eq!(app.view, map);
+        assert_eq!(app.queue, [next]);
     }
 }

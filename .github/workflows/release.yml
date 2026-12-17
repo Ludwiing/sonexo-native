@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: New stable tag matching desktop/Cargo.toml, for example v0.4.2
+        description: New stable tag matching desktop/Cargo.toml, for example v0.4.3
         required: true
         type: string
   push:
@@ -29,9 +29,33 @@ defaults:
     working-directory: desktop
 
 jobs:
+  preflight:
+    # Publishing a portable copy from the GitHub UI also pushes a tag.
+    # Only explicit dispatch signs by default. Tag automation is opt-in.
+    if: github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && vars.SONEXO_SIGN_ON_TAG == 'true'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check release and tag before compiling or signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$SONEXO_PUBLIC_KEY"
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
+          test "$RELEASE_TAG" = "v$version"
+          bash packaging/release.sh check
+
+  macos:
+    needs: preflight
+    uses: ./.github/workflows/macos.yml
+
   build:
-    # A portable release can be attached manually before this publisher has a signing key.
-    if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || vars.SONEXO_PUBLIC_KEY != '')
+    needs: preflight
     strategy:
       matrix:
         include:
@@ -84,12 +108,10 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  publish:
-    needs: build
+  sign:
+    needs: [build, macos]
     runs-on: ubuntu-24.04
     environment: sonexo-release
-    permissions:
-      contents: write
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -105,6 +127,17 @@ jobs:
           name: sonexo-windows
           path: desktop/dist/
           digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Sonexo-macOS-Universal
+          path: desktop/mac/
+          digest-mismatch: error
+      - name: Verify the macOS archive from this run
+        run: |
+          set -euo pipefail
+          mac="Sonexo-Native-${RELEASE_TAG#v}-macOS-Universal.zip"
+          (cd mac && sha256sum --check "$mac.sha256")
+          cp "mac/$mac" dist/
       - name: Prepare public channel and portable packages
         run: |
           set -euo pipefail
@@ -135,30 +168,38 @@ jobs:
         env:
           SONEXO_SIGNING_KEY: ${{ secrets.SONEXO_SIGNING_KEY }}
         run: ./dist/sonexo-release sign dist/Sonexo-channel.json dist
+      - name: Save only public assets for a resumable publication
+        run: |
+          cd dist
+          rm sonexo-release
+          sha256sum Sonexo-Native-*.zip Sonexo-Native-*.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-release
+          path: desktop/dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: signed-release
+          path: desktop/dist/
+          digest-mismatch: error
       - name: Publish the complete stable release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          notes=(--generate-notes)
-          if [[ -s RELEASE_NOTES.txt ]]; then
-            notes=(--notes-file RELEASE_NOTES.txt)
-          fi
-          (cd dist && sha256sum Sonexo-Native-*.zip Sonexo-Native-*.tar.gz > SHA256SUMS.txt)
-          tag_args=(--verify-tag)
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            # Refuse to attach this build to a tag pointing at another commit.
-            gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > tags.txt
-            if grep -Fxq "$RELEASE_TAG" tags.txt; then
-              echo "That tag already exists. Choose a new version."
-              exit 1
-            fi
-            tag_args=(--target "$GITHUB_SHA")
-          fi
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${tag_args[@]}" \
-            --latest --title "Sonexo Native $RELEASE_TAG" "${notes[@]}" \
-            dist/SHA256SUMS.txt dist/sonexo-update.json dist/Sonexo-channel.json dist/Sonexo.exe dist/sonexo-native \
-            dist/Sonexo-Native-*.zip dist/Sonexo-Native-*.tar.gz
+        run: bash packaging/release.sh publish
 
   packages:
     needs: publish

@@ -1,20 +1,13 @@
 name: Sonexo Native macOS
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/macos.yml'
-      - 'desktop/packaging/macos/**'
-      - 'desktop/Cargo.*'
-      - 'desktop/assets/**'
-      - 'desktop/src/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-preview-${{ github.ref }}
+  group: macos-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

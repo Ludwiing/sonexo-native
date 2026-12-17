@@ -1,9 +1,5 @@
-Sonexo Native 0.4.2
+Sonexo Native 0.4.3
 
-• El menú de los tres puntos se abre en un panel lateral desplazable. Mi perfil, Entrar con Google y Actualizaciones quedan arriba.
-• El icono dorado y la opción Mi Órbita abren el mismo mapa personal. Si todavía no tienes canciones, puedes iniciar la importación, buscar música o ver un ejemplo.
-• Cambia entre Álbumes, Canciones, Géneros y Artistas. Puedes pausar el movimiento o cambiar la velocidad sin detener la música.
-
-Google se abre en el navegador. Para traer tu lista de sonexo.app a la aplicación, usa «Traer mi órbita de Sonexo». La importación es manual.
-
-Si ya tienes la 0.4.1, la aplicación solo ofrecerá «Actualizar» cuando encuentre una publicación firmada. También puedes cerrar Sonexo y sustituir únicamente el ejecutable. Tu biblioteca se guarda por separado.
+• El reproductor busca la canción por su identificador de Apple y reutiliza las muestras encontradas.
+• Si el servicio pide una pausa, verás un solo contador y la opción Otra fuente.
+• El botón Actualizar queda encima de las novedades en las próximas versiones.

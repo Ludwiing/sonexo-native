@@ -1,10 +1,16 @@
-# Sonexo Native 0.4.2
+# Sonexo Native 0.4.3
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic, service clients and tests are Rust. Eframe and egui render the desktop UI through OpenGL. There is no embedded browser, web frontend, JavaScript runtime, Node process or local application server. OAuth consent and provider links use the system browser. OAuth can briefly listen for a loopback callback. Video encoding is delegated to an optional FFmpeg executable.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no service credentials or commercial audio files.
 
-## What's new in 0.4.2
+## What's new in 0.4.3
+
+- The player tries the Apple song identifier before falling back to the album or title. A cached match can play during a metadata cooldown. The Apple listing of Last Christmas (Single Version) must match the pinned song, artist and edition.
+- An interrupted preview now shows one countdown and **Other source**. A second refusal from the Sonexo relay offers the source selector. The current queue remains available.
+- The update action now appears above long release notes. In versions 0.4.1 and 0.4.2, scroll within the dialog if needed.
+
+## Menu and personal map
 
 - The three-dot menu opens a full-height side panel. Profile, Google and Updates stay near the top. Scroll to reach playback and display options.
 - Use the gold icon or **More → My Orbit** to open the same personal map, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers sign-in and import, search and a separate demo.
@@ -28,7 +34,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.2 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.3 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.

@@ -1,4 +1,4 @@
-SONEXO NATIVE 0.4.2
+SONEXO NATIVE 0.4.3
 Guía de inicio · Windows y Linux de 64 bits · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
@@ -18,7 +18,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.2.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.3.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -46,10 +46,12 @@ sigue la guía PUBLICAR.md. Ahí se explica cómo configurar la firma,
 publicar la primera versión y enviar los siguientes cambios.
 
 MUESTRAS Y LÍMITES DE SOLICITUDES
-Si el servicio responde con un límite temporal (HTTP 429), el reproductor
-conserva la cola y muestra una cuenta atrás. Cuando termine, pulsa
-Reintentar. Si tienes una copia de la canción, puedes vincularla desde
-Audio y servicios. Cada proveedor decide qué muestras tiene disponibles.
+Si el proveedor pausa las consultas (HTTP 429), el reproductor muestra su
+nombre y una cuenta atrás. Conserva la cola. Puedes pulsar Otra fuente
+para usar un archivo propio o consultar los servicios disponibles.
+Si vuelve a fallar la misma consulta de Sonexo, el reproductor ofrece
+Otra fuente para evitar una cadena de reintentos. La disponibilidad de
+las muestras depende del proveedor.
 
 MI ÓRBITA ANIMADA
 Pulsa el icono dorado de la esquina superior derecha o ⋯ → Mi Órbita.

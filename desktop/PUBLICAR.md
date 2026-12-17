@@ -15,7 +15,7 @@ cd sonexo-fork
 git remote -v
 ```
 
-3. Extrae `Sonexo-Native-0.4.2-Rust.zip` aparte. Desde la carpeta extraída `sonexo-native`, copia `desktop/` y los tres archivos de `.github/workflows/` a la raíz de `sonexo-fork`. Activa la vista de archivos ocultos para ver `.github`. Conserva los archivos de la web y sus flujos. Si hay archivos con el mismo nombre, revisa las diferencias antes de integrarlos.
+3. Extrae `Sonexo-Native-0.4.3-Rust.zip` aparte. Desde la carpeta extraída `sonexo-native`, copia `desktop/` y los tres archivos de `.github/workflows/` a la raíz de `sonexo-fork`. Activa la vista de archivos ocultos para ver `.github`. Conserva los archivos de la web y sus flujos. Si hay archivos con el mismo nombre, revisa las diferencias antes de integrarlos.
 4. Revisa los flujos heredados y abre **Actions** en tu fork. [Habilita GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories) si está desactivado.
 
 **Alternativa con un repositorio vacío.** Clónalo y copia los mismos archivos. En ambos casos deben quedar `desktop/Cargo.toml` y `.github/workflows/release.yml` directamente bajo la raíz del clon.
@@ -47,25 +47,19 @@ Anota la huella SHA-256 de la terminal. Guarda una copia cifrada de la carpeta y
 
 ## 3. Publicar una versión firmada
 
-En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.2`.
+En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.3`.
 
-También puedes crear la etiqueta desde una copia local de ese mismo commit. Elige un solo método. Si ya existe una versión publicada con esa etiqueta, consérvala y prepara una versión superior.
+El flujo comprueba la versión, compila para Linux, Windows y macOS, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
-```sh
-git status
-git ls-remote --tags origin refs/tags/v0.4.2
-# Solo si la etiqueta no existe y ya subiste el commit correcto a main
-git tag v0.4.2
-git push origin v0.4.2
-```
+Como alternativa puedes activar `SONEXO_SIGN_ON_TAG=true` en las variables del repositorio y subir una etiqueta nueva `vX.Y.Z` desde el commit de esa versión. Usa un solo método por versión. Antes de crear una etiqueta, comprueba que no exista en el servidor.
 
 En **Actions**, comprueba que termina **Sonexo Native release**. En **Releases**, verifica que la versión estable incluye los paquetes, `Sonexo-channel.json`, `sonexo-update.json`, `Sonexo.exe` y `sonexo-native`. El flujo de **Packages** guarda una copia de los archivos portátiles de Linux y Windows. La aplicación obtiene las actualizaciones desde Releases. Una publicación manual que solo tenga ZIP y TAR no activa el botón.
 
 ## 4. Publicar los próximos cambios
 
-Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.2 a 0.4.3, usa `0.4.3` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
+Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.3 a 0.4.4, usa `0.4.4` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
 
-Repite el paso 3 sustituyendo `0.4.2` por `0.4.3` en todos los comandos. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
+Repite el paso 3 sustituyendo `0.4.3` por `0.4.4` en todos los comandos. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
 
 ## 5. Probar el botón Actualizar
 

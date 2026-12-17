@@ -182,8 +182,25 @@ impl Sonexo {
             self.job(move || Reply::Preview(i, services::preview(&t)))
         }
     }
+    // A hold on a lookup must not block Spotify, a newly linked file or
+    // an Apple URL supplied by a different lookup while we were waiting.
+    pub(super) fn preview_blocked(&self, i: usize) -> bool {
+        let t = &self.db.t[i];
+        self.preview_hold == Some(i)
+            && self
+                .preview_retry
+                .is_some_and(|until| until > Instant::now())
+            && !self.spotify
+            && !self.db.p.files.contains_key(&t.id)
+            && (services::limit_provider(&self.preview_error) == "Apple Music"
+                || !t.preview.starts_with("https://"))
+    }
     pub(super) fn play(&mut self, i: usize) {
         self.player_closed = false;
+        if self.preview_blocked(i) {
+            self.note(self.preview_notice());
+            return;
+        }
         if self.db.p.offline && !self.db.p.files.contains_key(&self.db.t[i].id) {
             self.note(self.tr(
                 "Sin conexión. Vincula un archivo en Audio.",
@@ -209,6 +226,8 @@ impl Sonexo {
             && self.audio.is_spotify() == self.spotify
         {
             self.audio.toggle()
+        } else if self.preview_blocked(i) {
+            self.open_media(i)
         } else {
             self.play(i)
         }
@@ -333,6 +352,19 @@ impl Sonexo {
     pub(super) fn clear_preview_hold(&mut self) {
         self.preview_hold = None;
         self.preview_retry = None;
+        self.preview_error.clear();
+    }
+
+    fn preview_notice(&self) -> String {
+        if services::preview_terminal(&self.preview_error) {
+            return services::preview_message(&self.preview_error, self.en);
+        }
+        let provider = services::limit_provider(&self.preview_error);
+        if self.en {
+            format!("{provider} temporarily paused previews. Try another source or link a file.")
+        } else {
+            format!("{provider} ha pausado las muestras. Elige otra fuente o vincula un archivo.")
+        }
     }
 
     // A quota applies to the service, not to this recording. Keep the queue
@@ -342,12 +374,13 @@ impl Sonexo {
         self.plan();
         self.preview_hold = Some(i);
         self.preview_retry = Some(Instant::now() + Duration::from_secs(services::limit_seconds(e)));
-        self.note(services::limit_message(e, self.en));
+        self.preview_error = e.to_owned();
+        self.note(self.preview_notice());
     }
 
     fn failure(&mut self, i: usize, e: String) {
         self.candidate = None;
-        if services::is_limited(&e) {
+        if services::preview_terminal(&e) || services::is_limited(&e) {
             self.hold_preview(i, &e);
             return;
         }
@@ -604,7 +637,7 @@ impl Sonexo {
                                 && self.audio.current.is_some()
                                 && !self.spotify
                             {
-                                if services::is_limited(&e) {
+                                if services::preview_terminal(&e) || services::is_limited(&e) {
                                     self.hold_preview(i, &e);
                                 } else {
                                     self.visited.insert(affinity::recording_key(&self.db.t[i]));
@@ -791,18 +824,54 @@ mod tests {
         assert_eq!(app.queue, [next, later]);
         assert!(app.visited.is_empty());
         assert_eq!(app.failures, 0);
-        assert_eq!(
-            app.toast.as_ref().unwrap().0,
-            services::limit_message(&services::limited_error("Apple Music", 45), false)
-        );
+        let message = &app.toast.as_ref().unwrap().0;
+        assert!(message.contains("Apple Music") && !message.contains("45"));
+        let map = app.view;
+        app.manual(app.current());
+        assert_eq!(app.panel, Some(Media));
+        assert_eq!(app.edit_track, next);
+        app.play(next);
+        assert!(app.fetching.is_empty() && app.candidate.is_none());
+        assert_eq!(app.view, map);
+        app.close();
 
         // Simulate an existing lookup so no live provider is used in this test.
+        app.preview_retry = Some(Instant::now());
         app.db.t[next].preview.clear();
         app.fetching.insert(next);
         app.manual(app.current());
         assert_eq!(app.candidate, Some(next));
         assert!(app.preview_hold.is_none() && app.preview_retry.is_none());
         assert_eq!(app.queue, [next, later]);
+
+        // A second refusal is a source problem, never a reason to skip songs.
+        let error = services::terminal_error(75);
+        app.tx
+            .send(Reply::Preview(next, Err(error.clone())))
+            .unwrap();
+        app.tick(&ctx);
+        assert_eq!(
+            app.toast.as_ref().unwrap().0,
+            services::preview_message(&error, false)
+        );
+        for _ in 0..3 {
+            app.advance(false);
+            app.manual(next);
+            app.tick(&ctx);
+        }
+        assert_eq!(app.queue, [next, later]);
+        assert_eq!(app.current(), next);
+        assert_eq!(app.view, map);
+        assert_eq!(app.panel, Some(Media));
+        assert!(app.fetching.is_empty() && app.candidate.is_none());
+        app.spotify = true;
+        assert!(!app.preview_blocked(next));
+        app.spotify = false;
+        app.db
+            .p
+            .files
+            .insert(app.db.t[next].id.clone(), "local.flac".into());
+        assert!(!app.preview_blocked(next));
     }
 
     #[test]
@@ -861,6 +930,7 @@ mod tests {
         assert_eq!(app.audio.current, Some(old));
         assert!(app.queue.is_empty() && app.visited.is_empty());
         app.db.t[next].preview.clear();
+        app.preview_retry = Some(Instant::now());
         app.fetching.insert(next);
         app.advance(true);
         assert_eq!(app.candidate, Some(next));

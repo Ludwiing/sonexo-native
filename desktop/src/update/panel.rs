@@ -69,9 +69,6 @@ impl Sonexo {
                 .strong()
                 .size(19.),
             );
-            if !new.notes.is_empty() {
-                ui.label(&new.notes);
-            }
             let size = new.asset().size;
             muted(
                 ui,
@@ -120,6 +117,9 @@ impl Sonexo {
             {
                 self.request_update(&ctx)
             }
+            if !new.notes.is_empty() {
+                ui.label(&new.notes);
+            }
         } else if self.updater.current {
             ui.label(tr(
                 "Tienes la última versión estable.",
@@ -127,8 +127,8 @@ impl Sonexo {
             ));
         } else if self.updater.unpublished {
             ui.label(tr(
-                "Todavía no hay una versión pública disponible para descargar.",
-                "There is no public release available for download yet.",
+                "GitHub no devolvió el canal o el manifiesto firmado. Vuelve a buscar más tarde.",
+                "GitHub did not return the channel or the signed manifest. Check again later.",
             ));
         } else if !offline && self.updater.error.is_none() && self.updater.busy.is_none() {
             ui.label(tr(
