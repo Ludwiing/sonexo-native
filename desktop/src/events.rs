@@ -229,10 +229,12 @@ impl Sonexo {
             self.audio.play_spotify(i, &self.db.t[i])
         } else if let Some(source) = self.video_service() {
             self.audio.play_youtube(i, &self.db.t[i], source, self.en);
-            self.note(self.tr(
-                "YouTube · Pulsa ▶ en el navegador si hace falta.",
-                "YouTube · Press Play in your browser if needed.",
-            ));
+            if !self.audio.embedded() {
+                self.note(self.tr(
+                    "YouTube · Pulsa ▶ en el navegador si hace falta.",
+                    "YouTube · Press Play in your browser if needed.",
+                ));
+            }
         } else if let Some(s) = self.source(i) {
             self.audio.play(i, s)
         } else {
@@ -243,10 +245,14 @@ impl Sonexo {
     pub(super) fn manual(&mut self, i: usize) {
         self.failures = 0;
         if self.audio.current == Some(i)
-            && self.candidate.is_none()
+            && (self.candidate.is_none() || self.audio.embedded())
             && self.audio.is_spotify() == self.spotify
             && self.audio.youtube == self.video_service()
         {
+            if self.audio.paused && !self.audio.loading {
+                self.galaxy.visit_track(Some(i));
+                self.second.visit_track(Some(i));
+            }
             self.audio.toggle()
         } else if self.preview_blocked(i) {
             self.open_media(i)
@@ -426,6 +432,8 @@ impl Sonexo {
         for event in self.audio.tick() {
             match event {
                 audio::Event::Started(i) => {
+                    self.galaxy.visit_track(Some(i));
+                    self.second.visit_track(Some(i));
                     self.clear_preview_hold();
                     let follow = self.successor == Some(i) && self.auto && !self.is_orbit();
                     self.candidate = None;

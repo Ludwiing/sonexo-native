@@ -31,6 +31,7 @@ for arch in aarch64 x86_64; do
     cargo +stable build --locked --release --bin sonexo-native --target "$arch-apple-darwin"
 done
 
+cargo +stable test --locked --release --bin sonexo-native --target x86_64-apple-darwin youtube::macos::tests
 app="$stage/Sonexo.app"
 resources="$app/Contents/Resources"
 binary="$app/Contents/MacOS/sonexo-native"

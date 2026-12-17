@@ -10,6 +10,9 @@ concurrency:
   group: macos-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  SONEXO_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.SONEXO_GOOGLE_DESKTOP_CLIENT_ID }}
+
 jobs:
   universal:
     name: Build and verify Sonexo.app

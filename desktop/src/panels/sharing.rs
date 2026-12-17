@@ -346,8 +346,8 @@ impl Sonexo {
         ui::section(
             ui,
             self.tr(
-                "Galaxia de Sonexo o lista de YouTube",
-                "Sonexo galaxy or YouTube playlist",
+                "Órbita, galaxia o lista de YouTube",
+                "Orbit, galaxy or YouTube playlist",
             ),
         );
         ui::muted(ui,self.tr("Pega un enlace de Sonexo o una lista pública o no listada de YouTube o YouTube Music. Se importan hasta 100 videos, respetando el primer orden de aparición.","Paste a Sonexo link or a public or unlisted YouTube or YouTube Music playlist. Import up to 100 videos in first-seen order."));

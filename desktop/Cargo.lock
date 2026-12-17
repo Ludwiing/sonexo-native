@@ -3443,15 +3443,20 @@ dependencies = [
 
 [[package]]
 name = "sonexo-native"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "ab_glyph",
  "base64 0.22.1",
+ "block2 0.6.2",
  "directories",
  "eframe",
  "egui-phosphor",
  "image",
+ "libloading",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "open",
+ "raw-window-handle",
  "reqwest",
  "rfd",
  "ring",
@@ -3463,6 +3468,7 @@ dependencies = [
  "sys-locale",
  "unicode-normalization",
  "url",
+ "winit",
  "zbus",
 ]
 

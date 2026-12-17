@@ -266,7 +266,7 @@ impl Sonexo {
                 0.
             }
         } else {
-            dock_size(ctx).y
+            self.dock_size(ctx).y
         };
         let y = screen.bottom() - dock - 52.;
         strip(
@@ -378,7 +378,7 @@ mod tests {
         }
         let pos =
             frame(&mut app, vec![]).expect("Sign in should be visible even with the player open");
-        assert!(pos.y < 460. - dock_size(&ctx).y - 14.);
+        assert!(pos.y < 460. - app.dock_size(&ctx).y - 14.);
         frame(&mut app, vec![egui::Event::PointerMoved(pos)]);
         for pressed in [true, false] {
             frame(

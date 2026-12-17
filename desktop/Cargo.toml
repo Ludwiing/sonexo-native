@@ -1,7 +1,7 @@
 [package]
 name = "sonexo-native"
 edition = "2021"
-version = "0.4.4"
+version = "0.4.5"
 default-run = "sonexo-native"
 rust-version = "1.89"
 license = "MIT"
@@ -27,7 +27,15 @@ open = "5"
 unicode-normalization = "0.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8.9"
+winit = {version="0.30", default-features=false, features=["x11","rwh_06"]}
 zbus = { version="5.19.0", default-features=false, features=["blocking-api","async-io"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = {version="0.3.2",default-features=false,features=["std","NSString","NSURL","NSGeometry","objc2-core-foundation","NSObject"]}
+block2 = "0.6.2"
+raw-window-handle = "0.6.2"
 
 [dev-dependencies]
 sonexo-desktop-link = { path = "desktop-link" }

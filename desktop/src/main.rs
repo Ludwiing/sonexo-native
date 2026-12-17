@@ -7,6 +7,7 @@ mod connect;
 mod enrich;
 mod events;
 mod galaxy;
+mod google;
 #[cfg(test)]
 mod integration;
 mod library;
@@ -104,6 +105,7 @@ struct Sonexo {
     inspect: bool,
     player_closed: bool,
     orbit_mode: usize,
+    google: google::Link,
     web_link: web_link::Link,
     orbit_import: migration::Preview,
     override_rows: Vec<usize>,
@@ -237,6 +239,7 @@ impl Sonexo {
             inspect: false,
             player_closed: false,
             orbit_mode: 0,
+            google: Default::default(),
             web_link: Default::default(),
             orbit_import: Default::default(),
             override_rows: vec![],
@@ -391,6 +394,13 @@ impl Sonexo {
         self.inspect = false;
         self.close();
         self.view = v;
+        let visit = if let Snapshot(k) = v {
+            self.db.p.maps[k].orbit.then_some(k)
+        } else {
+            None
+        };
+        self.galaxy.visit(visit);
+        self.second.visit(visit);
         self.lyric_due = Some(Instant::now() + Duration::from_millis(1200));
         self.lyric_targets.clear();
         self.page = 0;
@@ -479,6 +489,7 @@ impl Sonexo {
             if p != last {
                 if last == WebProfile {
                     self.web_link.cancel();
+                    self.google.cancel();
                 }
                 self.back_panel.push(last)
             }
@@ -504,6 +515,7 @@ impl Sonexo {
     }
     fn close(&mut self) {
         self.web_link.cancel();
+        self.google.cancel();
         self.orbit_import = Default::default();
         self.panel = None;
         self.passphrase.clear();
@@ -515,6 +527,7 @@ impl Sonexo {
     fn back(&mut self) {
         if self.panel == Some(WebProfile) {
             self.web_link.cancel();
+            self.google.cancel();
         }
         if self.panel == Some(BringOrbit) {
             self.orbit_import = Default::default();
@@ -658,8 +671,11 @@ impl Sonexo {
     }
 }
 impl eframe::App for Sonexo {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
-        self.render(ctx)
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.render(ctx);
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        self.audio
+            .place_video(_frame, self.panel.is_none() && !self.player_closed);
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.save();
@@ -667,6 +683,17 @@ impl eframe::App for Sonexo {
     }
 }
 fn main() -> eframe::Result {
+    #[cfg(target_os = "linux")]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--sonexo-youtube")
+    {
+        if let Err(err) = youtube::widget() {
+            eprintln!("Sonexo player: {err}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     if std::env::args_os().any(|s| s == "--self-test") {
         if std::env::args_os()
             .filter_map(|s| s.into_string().ok())
@@ -695,7 +722,19 @@ fn main() -> eframe::Result {
     update::install::remember();
     let native = eframe::NativeOptions {
         run_and_return: true,
+        // GTK3 video uses a real child surface. Prefer XWayland on mixed
+        // desktops. Keep native Wayland when no X server is available.
+        #[cfg(target_os = "linux")]
+        event_loop_builder: Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11;
+            if std::env::var_os("DISPLAY").is_some_and(|s| !s.is_empty())
+                && std::env::var_os("SONEXO_NATIVE_WAYLAND").is_none()
+            {
+                builder.with_x11();
+            }
+        })),
         viewport: egui::ViewportBuilder::default()
+            .with_app_id("io.github.ludwiing.sonexo-native")
             .with_inner_size([1420., 880.])
             .with_min_inner_size([840., 460.])
             .with_icon(ui::icon()),

@@ -248,10 +248,10 @@ impl Sonexo {
             if action(
                 ui,
                 ic::GOOGLE_LOGO,
-                tr("Vincular con Google", "Link with Google"),
+                tr("Cuenta de Google", "Google account"),
                 false,
             ) {
-                self.google_web();
+                self.open(WebProfile);
             }
             if action(
                 ui,
@@ -1127,20 +1127,41 @@ mod dialog_tests {
 
     #[test]
     fn profile_shows_browser_access_and_import_without_file_picker() {
-        let ctx = egui::Context::default();
-        let mut app = Sonexo::new(&ctx);
         let size = vec2(1280. / 1.5, 720. / 1.5);
         for (en, google, site) in [
-            (false, "Vincular con Google", "Copiar enlace"),
-            (true, "Link with Google", "Copy link"),
+            (false, "Iniciar sesión con Google", "Copiar enlace"),
+            (true, "Sign in with Google", "Copy link"),
         ] {
+            // Each language starts with a fresh window. Wheel inertia from the
+            // previous case would otherwise keep scrolling the new panel.
+            let ctx = egui::Context::default();
+            let mut app = Sonexo::new(&ctx);
             app.en = en;
             app.open(WebProfile);
             for _ in 0..3 {
                 frame(&ctx, &mut app, size, vec![]);
             }
-            let labels = frame(&ctx, &mut app, size, vec![]);
+            let mut labels = frame(&ctx, &mut app, size, vec![]);
             assert!(labels.iter().any(|s| s.ends_with(google)), "{labels:?}");
+            // The manual transfer row follows Google and Sonexo on small screens.
+            frame(
+                &ctx,
+                &mut app,
+                size,
+                vec![Event::PointerMoved((size * 0.5).to_pos2())],
+            );
+            for _ in 0..8 {
+                labels.extend(frame(
+                    &ctx,
+                    &mut app,
+                    size,
+                    vec![Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0., -160.),
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                ));
+            }
             assert!(
                 labels.iter().any(|s| s.contains(if en {
                     "Import my orbit"
@@ -1172,7 +1193,7 @@ mod dialog_tests {
             frame(&ctx, &mut app, size, vec![]);
         }
         let first = frame(&ctx, &mut app, size, vec![]);
-        assert!(first.iter().any(|s| s.contains("Vincular con Google")));
+        assert!(first.iter().any(|s| s.contains("Cuenta de Google")));
         assert!(first.iter().any(|s| s.contains("Actualizaciones")));
         let pointer = Event::PointerMoved((size * 0.5).to_pos2());
         frame(&ctx, &mut app, size, vec![pointer]);
@@ -1204,7 +1225,7 @@ mod dialog_tests {
         }
         let again = frame(&ctx, &mut app, size, vec![]);
         assert!(
-            again.iter().any(|s| s.contains("Vincular con Google")),
+            again.iter().any(|s| s.contains("Cuenta de Google")),
             "{again:?}"
         );
     }

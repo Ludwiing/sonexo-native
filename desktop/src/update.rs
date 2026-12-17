@@ -2,6 +2,8 @@
 //! Only the user's explicit Update action can start a binary download.
 mod fetch;
 pub(crate) mod install;
+#[cfg(any(test, target_os = "macos"))]
+mod mac;
 mod panel;
 mod protocol;
 
@@ -141,6 +143,8 @@ fn inspect(
 
 #[derive(Default)]
 pub(crate) struct Updater {
+    #[cfg(any(test, target_os = "macos"))]
+    mac: mac::Check,
     settings: Settings,
     blocked: bool,
     unpublished: bool,

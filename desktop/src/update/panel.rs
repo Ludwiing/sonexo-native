@@ -15,26 +15,9 @@ impl Sonexo {
         );
         let offline = self.db.p.offline;
         // An executable-only update would break the signature on a Mac app bundle.
+        #[cfg(any(test, target_os = "macos"))]
         if cfg!(target_os = "macos") {
-            muted(
-                ui,
-                tr(
-                    "macOS Universal · Apple Silicon e Intel",
-                    "macOS Universal · Apple silicon and Intel",
-                ),
-            );
-            ui.label(tr(
-                "Esta edición de prueba se actualiza sustituyendo Sonexo.app completa. Tu biblioteca se guarda por separado.",
-                "To update this preview, replace the entire Sonexo.app bundle. Your library is stored separately.",
-            ));
-            if offline {
-                muted(ui, tr("Sin conexión.", "Offline."));
-            } else {
-                ui.hyperlink_to(
-                    tr("Ver compilaciones para Mac", "View Mac builds"),
-                    "https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml",
-                );
-            }
+            self.mac_update_panel(ui);
             return;
         }
         if offline {
@@ -200,6 +183,116 @@ impl Sonexo {
                     self.updater.last_check = None;
                 }
             });
+        }
+    }
+    #[cfg(any(test, target_os = "macos"))]
+    fn mac_update_panel(&mut self, ui: &mut Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        muted(
+            ui,
+            format!(
+                "macOS Universal  ·  GitHub Releases  ·  {}",
+                fetch::DEFAULT_REPO
+            ),
+        );
+        ui.label(tr(
+            "Descarga el ZIP y descomprímelo. Cierra Sonexo y reemplaza Sonexo.app completa en Aplicaciones. Tu biblioteca se guarda por separado.",
+            "Download and unzip the archive. Quit Sonexo and replace the entire Sonexo.app in Applications. Your library is stored separately.",
+        ));
+        muted(ui, tr(
+            "Esta versión de prueba para Apple Silicon e Intel no está notarizada por Apple. macOS puede impedir que se abra.",
+            "This preview for Apple silicon and Intel is not notarized by Apple. macOS may prevent it from opening.",
+        ));
+        if self.db.p.offline {
+            muted(ui, tr("Sin conexión.", "Offline."));
+            return;
+        }
+        ui.separator();
+        let check = &mut self.updater.mac;
+        if check.poll() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(tr("Consultando la publicación…", "Checking release…"));
+            });
+            return;
+        }
+        match &check.result {
+            Some(Ok(Some(zip))) => {
+                ui.label(
+                    R::new(format!(
+                        "{}  v{}  ·  {:.1} MiB",
+                        tr("Disponible", "Available"),
+                        zip.version,
+                        zip.size as f64 / 1048576.
+                    ))
+                    .strong()
+                    .size(19.),
+                );
+                if action(
+                    ui,
+                    ic::DOWNLOAD_SIMPLE,
+                    tr("Descargar ZIP en el navegador", "Download ZIP in browser"),
+                    true,
+                ) {
+                    check.open_failed = open::that(&zip.url).is_err();
+                }
+                if check.open_failed {
+                    ui.colored_label(
+                        LILAC,
+                        tr(
+                            "No se pudo abrir el navegador.",
+                            "Could not open the browser.",
+                        ),
+                    );
+                    ui.hyperlink_to(
+                        tr("Descargar desde GitHub", "Download from GitHub"),
+                        &zip.url,
+                    );
+                }
+            }
+            Some(Ok(None)) => {
+                ui.label(tr(
+                    "No hay una versión estable más reciente.",
+                    "No newer stable version is available.",
+                ));
+            }
+            Some(Err(e)) => {
+                let message = match e {
+                    mac::Error::Limited(_) => tr(
+                        "GitHub limitó las consultas. Inténtalo más tarde.",
+                        "GitHub limited requests. Try again later.",
+                    ),
+                    mac::Error::Missing => tr(
+                        "No se encontró un ZIP Universal para la última versión estable.",
+                        "No Universal ZIP found for the latest stable release.",
+                    ),
+                    mac::Error::Invalid => tr(
+                        "La publicación no coincide con el paquete esperado.",
+                        "The release did not match the expected package.",
+                    ),
+                    mac::Error::Network => {
+                        tr("No se pudo consultar GitHub.", "Could not reach GitHub.")
+                    }
+                };
+                ui.colored_label(LILAC, message);
+            }
+            None => {}
+        }
+        let wait = check.wait();
+        if wait > 0 {
+            muted(
+                ui,
+                format!("{} {wait} s", tr("Volver a buscar en", "Check again in")),
+            );
+            ui.ctx().request_repaint_after(Duration::from_secs(1));
+        } else if action(
+            ui,
+            ic::ARROWS_CLOCKWISE,
+            tr("Buscar actualizaciones", "Check for updates"),
+            !matches!(&check.result, Some(Ok(Some(_)))),
+        ) {
+            check.start(ui.ctx());
         }
     }
     pub(crate) fn update_banner(&mut self, ctx: &egui::Context) {

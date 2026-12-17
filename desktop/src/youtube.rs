@@ -1,5 +1,18 @@
-//! Open the official player with the user's browser session. Audio, ads,
+//! Integrated playback on Linux and macOS, plus explicit browser playback. Audio, ads,
 //! sign-in and service controls stay with YouTube. No media URL extraction.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod embedded;
+#[cfg(target_os = "linux")]
+mod gtk;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod page;
+#[cfg(target_os = "linux")]
+pub(crate) fn widget() -> Result<(), String> {
+    gtk::run()
+}
+
 use crate::{
     audio::{Command, Event},
     browser,

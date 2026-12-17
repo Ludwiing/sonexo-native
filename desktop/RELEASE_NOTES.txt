@@ -1,5 +1,7 @@
-Sonexo Native 0.4.4
+Sonexo Native 0.4.5
 
-• En ⋯ → Google para YouTube puedes elegir la cuenta del navegador.
-• Pulsa Muestra de Apple y elige YouTube o YouTube Music para abrir la canción en el navegador. Linux admite controles si detecta el video exacto.
-• Mi perfil comprueba si sonexo.app admite la vinculación de la órbita. Falta activarla en el servidor. Sigue disponible la importación manual.
+• Linux y macOS. En la barra inferior, pulsa la fuente actual y elige Reproducir en Sonexo → YouTube. Si el video queda en pausa, pulsa ▶ en él. Linux requiere WebKitGTK 4.1, GStreamer y X11 o XWayland.
+• YouTube Music se abre en el navegador. En Windows también se usa el navegador para YouTube.
+• En ⋯ → Cuenta de Google puedes vincular tu nombre y correo al perfil local. Se necesita un cliente OAuth de escritorio. La sesión Premium y la órbita privada de sonexo.app se gestionan por separado.
+• En ⋯ → Abrir órbita o playlist puedes abrir una órbita compartida mediante su enlace. El cohete rodea el Sol y vuela hacia la canción que empieza a sonar. Reducir movimiento desactiva el vuelo.
+• En macOS, Actualizaciones busca el ZIP Universal. Descárgalo y sustituye Sonexo.app completa. La firma de prueba carece de notarización de Apple.

@@ -77,6 +77,7 @@ impl Sonexo {
                     if let Some(path)=rfd::FileDialog::new().set_file_name("Sonexo.sonexo-profile").add_filter("Sonexo",&["sonexo-profile"]).save_file(){
                         let mut p=if self.copy_profile{self.db.snapshot()}else{Profile{language:self.db.p.language,offline:self.db.p.offline,saver:self.db.p.saver,..Default::default()}};
                         p.files.clear();
+                        p.google_account = None;
                         let res=vault::Vault::create(path,&self.passphrase,&p);self.passphrase.clear();
                         match res{Ok(v)=>self.switch_to(p,Some(v)),Err(e)=>self.note(e)}
                     }

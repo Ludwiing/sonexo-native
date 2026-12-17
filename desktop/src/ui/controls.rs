@@ -522,9 +522,17 @@ impl Sonexo {
     pub(super) fn toolbar(&mut self, ctx: &egui::Context) {
         let r = ctx.screen_rect();
         let w = r.width();
-        let compact = w < 1310. && !self.player_closed;
+        let dock = self.dock_size(ctx);
+        let margin = (w - dock.x) * 0.5;
+        let compact = !self.player_closed && (w < 1310. || margin < 356.);
         let inset = if compact { 12. } else { (w * 0.024).min(54.) };
-        let y = r.height() - 44.;
+        // Niri and other tiling desktops can leave no room on either side.
+        // Keep the zoom and fullscreen buttons off the embedded player.
+        let y = if !self.player_closed && margin < 226. {
+            r.bottom() - dock.y - 44.
+        } else {
+            r.bottom() - 44.
+        };
         let width = if w < 990. {
             134.
         } else if compact {
@@ -796,14 +804,15 @@ impl Sonexo {
         let bounds = Rect::from_center_size(center, vec2(width * k, h));
         if !screen.intersects(bounds)
             || center.y < 68.
-            || (!self.player_closed && center.y > screen.bottom() - dock_size(ctx).y - 32.)
+            || (!self.player_closed && center.y > screen.bottom() - self.dock_size(ctx).y - 32.)
         {
             return;
         }
         floating(ctx, "song-actions", bounds, |ui, r| {
             let cell = |at: f32| centered(r.left() + at * k, r.center().y, h, h);
             let fill = C::from_rgba_premultiplied(26, 26, 26, 40);
-            let playing = self.audio.current == Some(i) && !self.audio.paused;
+            let playing =
+                self.audio.current == Some(i) && !self.audio.paused && !self.audio.video_blocked();
             let btn = cell(18.5);
             capsule(ui, btn, accent, C::TRANSPARENT);
             let press = target(

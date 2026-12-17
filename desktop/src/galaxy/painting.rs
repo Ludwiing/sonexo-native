@@ -416,6 +416,9 @@ impl Galaxy {
                 b.primary,
             );
         }
+        if orbit {
+            self.visitor.draw(p, cam, true);
+        }
         for &i in visible {
             let mut p = p.clone();
             let n = &nodes[i];
@@ -542,6 +545,9 @@ impl Galaxy {
             art::mist(p, cam.stage, self.flow, alpha)
         }
         self.labels(p, cam, nodes, bodies, visible, hovered);
+        if orbit {
+            self.visitor.draw(p, cam, false);
+        }
     }
 
     fn labels(

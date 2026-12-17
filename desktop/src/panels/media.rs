@@ -57,18 +57,26 @@ impl Sonexo {
         let online = !self.db.p.offline;
         self.media_heading(ui, i);
         let attached = self.db.p.files.get(&id).cloned();
+        let inside = cfg!(any(target_os = "linux", target_os = "macos"));
         ui::section(
             ui,
-            self.tr("Canción completa en el navegador", "Full song in browser"),
+            if inside {
+                self.tr("Reproducir en Sonexo", "Play in Sonexo")
+            } else {
+                self.tr("Canción completa en el navegador", "Full song in browser")
+            },
         );
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for source in [youtube::Source::YouTube, youtube::Source::Music] {
+                    if inside && source == youtube::Source::Music {
+                        continue;
+                    }
                     if ui::action(
                         ui,
                         ic::YOUTUBE_LOGO,
                         source.label(),
-                        self.video_service() == Some(source),
+                        self.video_service().is_some_and(|s| inside || s == source),
                     ) {
                         self.listen_video(i, source);
                     }
@@ -76,17 +84,27 @@ impl Sonexo {
                 if ui::action(
                     ui,
                     ic::GOOGLE_LOGO,
-                    self.tr("Google para YouTube", "Google for YouTube"),
+                    self.tr("Cuenta de Google", "Google account"),
                     false,
                 ) {
-                    self.google_youtube();
+                    self.open(WebProfile);
                 }
             });
         });
         if self.panel != Some(Media) {
             return;
         }
-        ui::muted(ui,self.tr("Elige un servicio para abrir la canción y usarlo en las siguientes. Si falta el video, elige una versión en el navegador.","Select a service to open this song and use it for the next ones. If the video is missing, choose a version in the browser."));
+        if inside {
+            ui::muted(ui,self.tr("YouTube se reproduce aquí y se guarda como fuente. Puedes pegar un enlace de YouTube Music en Video de YouTube. La sesión del navegador se mantiene aparte.","YouTube plays here and stays selected. Paste a YouTube Music link under YouTube video. The browser session stays separate."));
+        } else {
+            ui::muted(
+                ui,
+                self.tr(
+                    "Elige un servicio para abrir la canción y usarlo en las siguientes.",
+                    "Select a service to open this song and use it for the next ones.",
+                ),
+            );
+        }
         ui::section(ui, self.tr("Fuente de reproducción", "Playback source"));
         ui.horizontal_wrapped(|ui| {
             let source = if attached.is_some() {
@@ -127,6 +145,9 @@ impl Sonexo {
             ui.add_enabled_ui(enabled, |ui| {
                 if ui::action(ui, ic::PLAY, self.tr("Reproducir ahora", "Play now"), true) {
                     self.failures = 0;
+                    if self.video_service().is_some() {
+                        self.close();
+                    }
                     self.play(i)
                 }
             });
@@ -144,8 +165,12 @@ impl Sonexo {
                 ui,
                 format!(
                     "{} · {}",
-                    service.label(),
-                    self.tr("Activa en el navegador", "Active in browser")
+                    if inside { "YouTube" } else { service.label() },
+                    if inside {
+                        self.tr("En Sonexo", "In Sonexo")
+                    } else {
+                        self.tr("En el navegador", "In browser")
+                    }
                 ),
             );
         } else if self.spotify {
@@ -320,6 +345,26 @@ impl Sonexo {
         );
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
+                if inside {
+                    for source in [youtube::Source::YouTube, youtube::Source::Music] {
+                        if ui::action(ui, ic::ARROW_SQUARE_OUT, source.label(), false) {
+                            self.close();
+                            self.player_closed = false;
+                            self.clear_preview_hold();
+                            self.candidate = Some(i);
+                            self.audio.play_browser(i, &self.db.t[i], source, self.en);
+                            return;
+                        }
+                    }
+                }
+                if ui::action(
+                    ui,
+                    ic::GOOGLE_LOGO,
+                    self.tr("Cuenta del navegador", "Browser account"),
+                    false,
+                ) {
+                    self.google_youtube();
+                }
                 for (icon, label, provider) in [
                     (ic::SPOTIFY_LOGO, "Spotify", "spotify"),
                     (ic::APPLE_LOGO, "Apple Music", "apple"),

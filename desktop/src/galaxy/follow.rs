@@ -162,6 +162,9 @@ impl Galaxy {
             self.motion.target = None;
             return None;
         };
+        if orbit && !self.visitor.can_follow(id) {
+            return None;
+        }
         if !orbit && !nodes[i].quick_action {
             return None;
         }

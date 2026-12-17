@@ -391,6 +391,107 @@ pub fn publish(map: &Map) -> Result<String> {
     Ok(format!("https://www.sonexo.app/{id}"))
 }
 
+// Public links now include ranked shared orbits as well as galaxies. The
+// local map is a snapshot, not a profile import or a playback-history merge.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharedOrbit {
+    view: String,
+    orbit: Vec<PublicTrack>,
+    albums: Vec<PublicTrack>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Shared {
+    Galaxy(Box<Selection>),
+    Orbit(SharedOrbit),
+}
+
+impl Shared {
+    fn decode(self, catalog: &[Track]) -> Result<Map> {
+        let data = match self {
+            Self::Galaxy(selection) => return from_selection(*selection, catalog),
+            Self::Orbit(data) => data,
+        };
+        if !matches!(
+            data.view.as_str(),
+            "songs" | "albums" | "artists" | "genres"
+        ) || data.orbit.len() + data.albums.len() > 500
+        {
+            return Err(INVALID.into());
+        }
+        // A song snapshot cannot represent album bookmarks. Never turn
+        // them into fictitious recordings or overwrite local preferences.
+        if data.orbit.is_empty() {
+            if data.view == "albums" && !data.albums.is_empty() {
+                return Err("Solo contiene álbumes / This orbit contains only albums".into());
+            }
+            return Err(INVALID.into());
+        }
+        let tracks = data
+            .orbit
+            .into_iter()
+            .map(|t| t.decode(catalog))
+            .collect::<Result<Vec<_>>>()?;
+        portable(Map {
+            name: "Órbita compartida".into(),
+            orbit: true,
+            scores: vec![0.; tracks.len()],
+            tracks,
+            weights: [0; 8],
+        })
+    }
+}
+
+// Read only the inert JSON block for this exact code. No page scripts run.
+fn embedded(page: &[u8], code: &str) -> Result<Option<Shared>> {
+    let html = std::str::from_utf8(page).map_err(|_| INVALID)?;
+    let marker =
+        format!(r#"<script type="application/json" id="sharedGalaxy" data-code="{code}">"#);
+    let Some((_, tail)) = html.split_once(&marker) else {
+        if html.contains(r#"id="sharedGalaxy""#) {
+            return Err(INVALID.into());
+        }
+        return Ok(None);
+    };
+    let (payload, _) = tail.split_once("</script>").ok_or(INVALID)?;
+    serde_json::from_str(payload)
+        .map(Some)
+        .map_err(|_| INVALID.into())
+}
+
+fn public_link(code: &str) -> Result<Shared> {
+    if !valid_code(code) {
+        return Err(INVALID.into());
+    }
+    let client = client()?;
+    let page = client
+        .get(format!("https://www.sonexo.app/{code}"))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.without_url().to_string())?;
+    if let Some(payload) = embedded(&read_limited(page, MAX_BYTES)?, code)? {
+        return Ok(payload);
+    }
+    // Older deployments serve an HTML shell and supply the data separately.
+    let response = client
+        .get(ENDPOINT)
+        .query(&[("id", code)])
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.without_url().to_string())?;
+    #[derive(Deserialize)]
+    struct Response {
+        data: Shared,
+    }
+    Ok(
+        serde_json::from_slice::<Response>(&read_limited(response, MAX_BYTES)?)
+            .map_err(|_| INVALID)?
+            .data,
+    )
+}
+
 pub fn fetch(link: &str, catalog: &[Track]) -> Result<Map> {
     let link = link.trim();
     if link.len() > 21_000 {
@@ -412,28 +513,13 @@ pub fn fetch(link: &str, catalog: &[Track]) -> Result<Map> {
                 .map(str::to_owned),
         )
     };
-    let payload = if let Some(data) = fragment {
+    let payload: Shared = if let Some(data) = fragment {
         let bytes = URL_SAFE_NO_PAD.decode(data).map_err(|_| INVALID)?;
         serde_json::from_slice(&bytes).map_err(|_| INVALID)?
     } else {
-        if !valid_code(&code) {
-            return Err(INVALID.into());
-        }
-        let response = client()?
-            .get(ENDPOINT)
-            .query(&[("id", code)])
-            .send()
-            .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?;
-        #[derive(Deserialize)]
-        struct Response {
-            data: Selection,
-        }
-        serde_json::from_slice::<Response>(&read_limited(response, 32768)?)
-            .map_err(|_| INVALID)?
-            .data
+        public_link(&code)?
     };
-    from_selection(payload, catalog)
+    payload.decode(catalog)
 }
 
 #[cfg(test)]
@@ -460,6 +546,46 @@ mod tests {
             weights: affinity::PRESETS[0],
         }
     }
+    #[test]
+    fn embedded_orbit_keeps_song_order_art_and_known_videos() {
+        let mut known = sample().tracks.remove(0);
+        known.album_id = "123".into();
+        known.youtube = "Abc-def_456".into();
+        let page = r#"<script type="application/json" id="sharedGalaxy" data-code="g-12abcDEF567">{"view":"songs","orbit":[["123","Luz 0"],["234","Test","Artist","Album",2024,"is1-ssl.mzstatic.com/image/thumb/path.jpg",5678,["Pop"]]],"albums":[]}</script>"#;
+        let id = "g-12abcDEF567";
+        assert!(valid_code(id));
+        assert!(embedded(page.as_bytes(), "g-12abcDEF569").is_err());
+        assert!(embedded(b"<html></html>", id).unwrap().is_none());
+        let map = embedded(page.as_bytes(), id)
+            .unwrap()
+            .unwrap()
+            .decode(&[known])
+            .unwrap();
+        assert!(map.orbit);
+        assert_eq!(map.tracks.len(), 2);
+        assert_eq!(map.tracks[0].youtube, "Abc-def_456");
+        assert_eq!(map.tracks[1].apple, "5678");
+        assert!(map.tracks[1]
+            .cover
+            .starts_with("https://is1-ssl.mzstatic.com/"));
+        assert!(map.tracks.iter().all(|t| t.preview.is_empty()));
+        assert_eq!(map.weights, [0; 8]);
+    }
+
+    #[test]
+    fn public_orbit_limits_and_invalid_songs_are_enforced() {
+        let track = serde_json::json!(["123", "Song", "Artist", "Album", 2024, "", 0, []]);
+        for (view, tracks) in [
+            ("songs", vec![]),
+            ("invalid", vec![track.clone()]),
+            ("songs", vec![track; 501]),
+        ] {
+            let data = serde_json::json!({"view":view,"orbit":tracks,"albums":[]});
+            let payload: Shared = serde_json::from_value(data).unwrap();
+            assert!(payload.decode(&[]).is_err());
+        }
+    }
+
     #[test]
     fn private_fields_stay_local() {
         let mut map = sample();

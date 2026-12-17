@@ -13,7 +13,9 @@ mod follow;
 mod geometry;
 mod orbits;
 mod painting;
+mod ship;
 mod sun;
+mod visitor;
 use geometry::{layout, Body, Camera, Slot, PITCH};
 const GOLD: C = C::from_rgb(255, 204, 96);
 const RED: C = C::from_rgb(250, 40, 72);
@@ -65,6 +67,7 @@ pub struct Galaxy {
     pub orbit_speed: f32,
     pub orbit_paused: bool,
     pub bonds: Vec<(usize, usize, f32)>,
+    visitor: visitor::Flight,
     motion: follow::Motion,
     clock: orbits::Clock,
     pressed_orbit: Option<usize>,
@@ -108,6 +111,7 @@ impl Default for Galaxy {
             orbit_speed: 1.,
             orbit_paused: false,
             bonds: Vec::new(),
+            visitor: Default::default(),
             motion: Default::default(),
             clock: Default::default(),
             pressed_orbit: None,
@@ -535,6 +539,18 @@ impl Galaxy {
             let before = self.pointer_node;
             self.pointer_node = event.hovered;
             if before != self.pointer_node && !self.orbit_paused && !self.reduced {
+                ui.ctx().request_repaint();
+            }
+            let flight_dt = if self.orbit_paused {
+                0.
+            } else {
+                active_dt * self.orbit_speed.clamp(0.35, 2.)
+            };
+            if self
+                .visitor
+                .step(cam, nodes, &bodies, flight_dt, self.reduced)
+                && flight_dt > 0.
+            {
                 ui.ctx().request_repaint();
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);

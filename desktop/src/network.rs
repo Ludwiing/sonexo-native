@@ -75,7 +75,7 @@ impl Vertex {
                 if let Some(i) = self.track {
                     (db.t[i].title.clone(), db.t[i].artist.clone())
                 } else {
-                    (db.p.maps[k].name.clone(), label("Mi órbita", "My Orbit"))
+                    (db.p.maps[k].name.clone(), label("De visita", "Visiting"))
                 }
             }
         }

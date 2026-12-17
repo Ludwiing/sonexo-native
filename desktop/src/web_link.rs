@@ -22,7 +22,7 @@ const ID: &str = "sonexo-native";
 const SCOPE: &str = "orbit.read";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Error {
+pub(crate) enum Error {
     Unsupported,
     Network,
     Limited,
@@ -168,7 +168,13 @@ fn parse_callback(line: &str, state: &str) -> Option<Result<String, Error>> {
     }
 }
 
-fn receive(listener: TcpListener, state: &str, cancelled: &AtomicBool) -> Result<String, Error> {
+/// Share the bounded loopback listener. Each provider must validate its
+/// own callback path, state and parameter set before the request is accepted.
+pub(crate) fn receive(
+    listener: TcpListener,
+    cancelled: &AtomicBool,
+    parse: impl Fn(&str) -> Option<Result<String, Error>>,
+) -> Result<String, Error> {
     let deadline = Instant::now() + Duration::from_secs(180);
     let host = listener.local_addr().map_err(|_| Error::Local)?.to_string();
     while Instant::now() < deadline {
@@ -195,7 +201,7 @@ fn receive(listener: TcpListener, state: &str, cancelled: &AtomicBool) -> Result
         if reader.read_line(&mut line).is_err() {
             continue;
         }
-        let Some(answer) = parse_callback(&line, state) else {
+        let Some(answer) = parse(&line) else {
             continue;
         };
         let mut seen = false;
@@ -269,7 +275,7 @@ fn connect(
     ]);
     guard(cancelled)?;
     open(url.as_str()).map_err(|_| Error::Browser)?;
-    let code = receive(listener, &state, cancelled)?;
+    let code = receive(listener, cancelled, |line| parse_callback(line, &state))?;
     guard(cancelled)?;
     let start = Instant::now();
     let raw = http.send(Request::Token(vec![

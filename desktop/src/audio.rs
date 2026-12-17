@@ -49,6 +49,8 @@ pub struct Audio {
     pub duration: f32,
     pub volume: f32,
     pub youtube: Option<crate::youtube::Source>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    surface: Option<crate::youtube::embedded::Surface>,
     next: Plan,
     session: Option<Session>,
 }
@@ -63,6 +65,8 @@ impl Default for Audio {
             duration: 0.0,
             volume: 0.75,
             youtube: None,
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            surface: None,
             next: None,
             session: None,
         }
@@ -86,6 +90,72 @@ impl Audio {
     }
 
     pub fn play_youtube(
+        &mut self,
+        id: usize,
+        track: &crate::model::Track,
+        source: crate::youtube::Source,
+        en: bool,
+    ) {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            use crate::youtube::embedded;
+            let surface = embedded::Surface::default();
+            let remote = surface.clone();
+            let volume = self.volume;
+            let track = track.clone();
+            let (state, updates) = mpsc::channel();
+            self.launch(id, Some(updates), move |commands, notices, position| {
+                let out = crate::youtube::Output {
+                    commands,
+                    notices,
+                    position,
+                    state,
+                };
+                if let Err(message) = embedded::play(id, &track, en, volume, remote, &out) {
+                    let _ = notices.send((Event::External(message.to_owned()), 0.));
+                }
+                Ok(())
+            });
+            self.surface = Some(surface);
+            self.youtube = Some(source);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        self.play_browser(id, track, source, en);
+    }
+
+    pub fn embedded(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        return self.surface.is_some();
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        false
+    }
+
+    pub fn video_blocked(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        return self.surface.as_ref().is_some_and(|s| s.blocked());
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        false
+    }
+
+    pub fn show_video(&mut self, _ctx: &eframe::egui::Context, _rect: eframe::egui::Rect) {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        if let Some(surface) = &mut self.surface {
+            surface.show(_ctx.pixels_per_point(), _rect);
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub fn place_video(&mut self, frame: &eframe::Frame, visible: bool) {
+        if let Some(surface) = &mut self.surface {
+            surface.commit(frame, visible);
+            #[cfg(target_os = "macos")]
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        crate::youtube::embedded::close(frame);
+    }
+
+    pub fn play_browser(
         &mut self,
         id: usize,
         track: &crate::model::Track,
@@ -163,7 +233,7 @@ impl Audio {
 
     pub fn toggle(&mut self) {
         if self.current.is_some() {
-            self.paused = !self.paused;
+            self.paused = !self.video_blocked() && !self.paused;
             self.send(Command::Pause(self.paused));
         }
     }
@@ -194,6 +264,10 @@ impl Audio {
         let Some(session) = &self.session else {
             return events;
         };
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        if let Some(duration) = self.surface.as_ref().and_then(|v| v.duration()) {
+            self.duration = duration;
+        }
         if let Some(updates) = &session.remote {
             for (paused, volume) in updates.try_iter() {
                 self.paused = paused;

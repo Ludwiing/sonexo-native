@@ -163,12 +163,45 @@ fn slider(ui: &Ui, id: &str, rect: Rect, value: f32, enabled: bool, label: &str)
     None
 }
 
+fn video_width(height: f32) -> f32 {
+    (height * 16. / 9.).round()
+}
+
+fn video_dock_size(screen: egui::Vec2, pixels_per_point: f32) -> egui::Vec2 {
+    // Leave room for the transport even when the app is tiled. Never shrink
+    // YouTube below its minimum 200 pixel height on zoomed-out desktops.
+    let min_height = (200. / pixels_per_point).ceil().max(200.);
+    let height = (screen.y * 0.25)
+        .min((screen.x - 442.) * 9. / 16.)
+        .min(270.)
+        .round()
+        .max(min_height);
+    let video = video_width(height);
+    let controls = (screen.x - video - 456.).clamp(418., 500.);
+    vec2((video + controls).min(screen.x - 24.), height + 18.)
+}
+
 impl Sonexo {
-    pub(super) fn player(&mut self, ctx: &egui::Context) {
-        if self.player_closed {
-            return;
+    pub(super) fn dock_size(&self, ctx: &egui::Context) -> egui::Vec2 {
+        let r = ctx.screen_rect();
+        if self.audio.embedded() {
+            return video_dock_size(r.size(), ctx.pixels_per_point());
         }
-        let size = dock_size(ctx);
+        let height = if r.width() >= 1280. && r.height() >= 800. {
+            218.
+        } else if r.height() >= 715. {
+            174.
+        } else {
+            146.
+        };
+        vec2((r.width() - 658.).clamp(538., 784.), height)
+    }
+
+    pub(super) fn player(&mut self, ctx: &egui::Context) -> Option<Rect> {
+        if self.player_closed {
+            return None;
+        }
+        let size = self.dock_size(ctx);
         let screen = ctx.screen_rect();
         let origin = pos2(
             (screen.center().x - size.x * 0.5).round(),
@@ -178,6 +211,7 @@ impl Sonexo {
             .order(egui::Order::Middle)
             .movable(false)
             .fixed_pos(origin)
+            .constrain(false)
             .default_size(size)
             .show(ctx, |ui| {
                 let (outer, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -199,27 +233,35 @@ impl Sonexo {
                     StrokeKind::Inside,
                 );
                 let i = self.current();
+                let video = self.audio.embedded();
+                let h = outer.height() - 18.;
                 let art = Rect::from_min_size(
                     outer.min + vec2(9., 9.),
-                    egui::Vec2::splat(outer.height() - 18.),
+                    vec2(if video { video_width(h) } else { h }, h),
                 );
-                let n = Node {
-                    texture: self.art(i),
-                    title: self.db.t[i].title.clone(),
-                    release: self.db.t[i].album.clone(),
-                    subtitle: self.db.t[i].artist.clone(),
-                    ..Default::default()
-                };
-                galaxy::cover(&p, art, &n);
-                if clickable(
-                    ui,
-                    "cover",
-                    art,
-                    self.tr("Explorar canción", "Explore track"),
-                )
-                .clicked()
-                {
-                    self.go(Song(i))
+                if video {
+                    // Behind the native child, never over the player controls.
+                    p.rect_filled(art, 8, C::BLACK);
+                    brand(&p, art.center(), "youtube", 1.6);
+                } else {
+                    let n = Node {
+                        texture: self.art(i),
+                        title: self.db.t[i].title.clone(),
+                        release: self.db.t[i].album.clone(),
+                        subtitle: self.db.t[i].artist.clone(),
+                        ..Default::default()
+                    };
+                    galaxy::cover(&p, art, &n);
+                    if clickable(
+                        ui,
+                        "cover",
+                        art,
+                        self.tr("Explorar canción", "Explore track"),
+                    )
+                    .clicked()
+                    {
+                        self.go(Song(i))
+                    }
                 }
                 let col = Rect::from_min_max(
                     pos2(art.right() + 14., outer.top()),
@@ -236,7 +278,20 @@ impl Sonexo {
                 }
                 self.play_row(ui, i, col, y(if compact { 0.586 } else { 0.577 }), compact);
                 self.dock_actions(ui, i, col, y(if compact { 0.856 } else { 0.866 }), compact);
-            });
+                (video
+                    && screen.contains_rect(art)
+                    && !ctx.input(|i| i.viewport().minimized.unwrap_or(false)))
+                .then_some(art)
+            })
+            .inner
+    }
+
+    fn browser_video(&self) -> bool {
+        if self.audio.current.is_some() {
+            self.audio.youtube.is_some() && !self.audio.embedded()
+        } else {
+            !cfg!(any(target_os = "linux", target_os = "macos")) && self.video_service().is_some()
+        }
     }
 
     fn provider_row(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
@@ -254,7 +309,10 @@ impl Sonexo {
         } else {
             self.video_service()
         };
-        let source = if let Some(service) = video {
+        let in_app = video.is_some() && !self.browser_video();
+        let source = if in_app {
+            "YouTube"
+        } else if let Some(service) = video {
             service.label()
         } else if spotify {
             "Spotify Connect"
@@ -266,7 +324,13 @@ impl Sonexo {
             self.tr("Muestra de Apple", "Apple preview")
         };
         let h = if compact { 23. } else { 31. };
-        let source_width = if compact { 154. } else { 170. };
+        let source_width = if in_app {
+            120.
+        } else if compact {
+            154.
+        } else {
+            170.
+        };
         let selector = Rect::from_min_size(pos2(x, y - h / 2.), vec2(source_width, h));
         let dropdown = clickable(
             ui,
@@ -329,7 +393,7 @@ impl Sonexo {
             FontId::proportional(12.),
             C::from_rgb(192, 192, 206),
         );
-        if video.is_some() {
+        if self.browser_video() {
             line(
                 p,
                 pos2(selector.right() + 3., y),
@@ -577,8 +641,9 @@ impl Sonexo {
     }
 
     fn play_row(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
-        let waiting = self.candidate.is_some() || self.audio.loading;
-        let playing = self.audio.current.is_some() && !self.audio.paused;
+        let blocked = self.audio.video_blocked();
+        let waiting = !blocked && (self.candidate.is_some() || self.audio.loading);
+        let playing = !blocked && self.audio.current.is_some() && !self.audio.paused;
         let p = ui.painter();
         let play = pos2(col.left() + 20., y);
         let tip = if waiting {
@@ -650,13 +715,23 @@ impl Sonexo {
             bold(if compact { 13. } else { 15. }),
             FG,
         );
+        let (subtitle, color) = if blocked {
+            (
+                self.tr("Pulsa Play en el video", "Click Play in the video"),
+                GOLD,
+            )
+        } else if self.audio.embedded() && self.audio.loading {
+            (self.tr("Cargando video…", "Loading video…"), SOFT)
+        } else {
+            (t.artist.as_str(), C::from_rgb(196, 196, 208))
+        };
         line(
             p,
             pos2(left, y + 1.),
             width,
-            &t.artist,
+            subtitle,
             FontId::proportional(12.),
-            C::from_rgb(196, 196, 208),
+            color,
         );
         let link = Rect::from_min_size(pos2(left, y - delta - 8.), vec2(width, delta + 15.));
         if clickable(ui, "record", link, &format!("{} · {}", t.title, t.artist)).clicked() {
@@ -686,9 +761,7 @@ impl Sonexo {
             self.toggle_mark(i, true)
         }
         let muted = self.audio.volume <= 0.;
-        if self.audio.youtube.is_some()
-            || (self.audio.current.is_none() && self.video_service().is_some())
-        {
+        if self.browser_video() {
             if symbol(
                 ui,
                 action(1.),
@@ -761,7 +834,13 @@ impl Sonexo {
         .enumerate()
         {
             let center = pos2(row.left() + 2. + (k as f32 + 0.5) * step, y);
-            let name = format!("{} {service} ↗", self.tr("Abrir en", "Open in"));
+            let name =
+                if cfg!(any(target_os = "linux", target_os = "macos")) && provider == "youtube" {
+                    self.tr("Reproducir YouTube en Sonexo", "Play YouTube in Sonexo")
+                        .to_owned()
+                } else {
+                    format!("{} {service} ↗", self.tr("Abrir en", "Open in"))
+                };
             let hit = clickable(
                 ui,
                 provider,
@@ -852,6 +931,27 @@ impl Sonexo {
 }
 
 #[test]
+fn embedded_player_preserves_video_and_transport_in_tiled_windows() {
+    for (width, height, scale) in [
+        (840., 460., 1.),
+        (840., 1080., 1.),
+        (1024., 720., 1.5),
+        (1366., 768., 1.),
+        (1920., 1080., 1.),
+        (1280., 800., 0.75),
+    ] {
+        let size = video_dock_size(vec2(width, height), scale);
+        let h = size.y - 18.;
+        let w = video_width(h);
+        assert!(h >= 200. && w >= 356. && h * scale >= 200.);
+        assert!((w / h - 16. / 9.).abs() < 0.003);
+        assert!(size.x <= width - 24.);
+        assert!(size.x - w - 36. >= 380.);
+        assert!(height - size.y - 60. >= 180.);
+    }
+}
+
+#[test]
 fn held_preview_source_and_retry_target_the_queued_track_even_during_playback() {
     use egui::{Event, Modifiers, PointerButton, RawInput};
     for (width, height) in [(960., 640.), (1440., 900.)] {
@@ -876,11 +976,13 @@ fn held_preview_source_and_retry_target_the_queued_track_even_during_playback() 
                     events,
                     ..Default::default()
                 },
-                |ctx| app.player(ctx),
+                |ctx| {
+                    app.player(ctx);
+                },
             );
         };
         frame(&mut app, vec![]);
-        let size = dock_size(&ctx);
+        let size = app.dock_size(&ctx);
         let pos = pos2((width + size.x) * 0.5 - 66., height - 14. - size.y * 0.68);
         let click = |app: &mut Sonexo| {
             frame(app, vec![Event::PointerMoved(pos)]);

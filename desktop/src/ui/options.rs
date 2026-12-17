@@ -174,9 +174,9 @@ impl Sonexo {
         if item(
             ui,
             ic::GOOGLE_LOGO,
-            tr("Google para YouTube", "Google for YouTube"),
+            tr("Cuenta de Google", "Google account"),
         ) {
-            self.google_youtube();
+            self.open(WebProfile);
         }
         if item(ui, ic::ARROWS_CLOCKWISE, tr("Actualizaciones", "Updates")) {
             self.open(Updates);
@@ -208,8 +208,8 @@ impl Sonexo {
         }
         if item(
             ui,
-            ic::YOUTUBE_LOGO,
-            tr("Importar playlist de YouTube", "Import YouTube playlist"),
+            ic::ROCKET_LAUNCH,
+            tr("Abrir órbita o playlist", "Open orbit or playlist"),
         ) {
             self.open(Import);
         }
@@ -322,7 +322,7 @@ mod tests {
             let top = frame(&mut app, size, vec![]);
             for label in [
                 "Mi perfil",
-                "Google para YouTube",
+                "Cuenta de Google",
                 "Actualizaciones",
                 "Tu música",
                 "Mi Órbita",

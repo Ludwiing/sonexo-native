@@ -261,34 +261,16 @@ impl Sonexo {
         self.web_link.expire();
         let linked = self.web_link.session.is_some();
         ui.add_space(4.);
-        ui.horizontal_wrapped(|ui| {
-            if action(
-                ui,
-                ic::GOOGLE_LOGO,
-                tr("Google para YouTube", "Google for YouTube"),
-                false,
-            ) {
-                self.google_youtube();
-            }
-            if action(
-                ui,
-                ic::PLAY,
-                tr("Escuchar canción completa", "Listen to full song"),
-                false,
-            ) {
-                self.open_media(self.current());
-            }
-        });
-        if self.panel != Some(WebProfile) {
+        self.google_panel(ui);
+        if action(
+            ui,
+            ic::PLAY,
+            tr("Elegir reproductor", "Choose player"),
+            false,
+        ) {
+            self.open_media(self.current());
             return;
         }
-        muted(
-            ui,
-            tr(
-                "YouTube usa la cuenta del navegador. La órbita se vincula por separado.",
-                "YouTube uses your browser account. Link your orbit separately.",
-            ),
-        );
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(
@@ -365,14 +347,14 @@ impl Sonexo {
                 let label = if linked {
                     tr("Sincronizar", "Sync again")
                 } else {
-                    tr("Vincular con Google", "Link with Google")
+                    tr("Conectar órbita de sonexo.app", "Connect sonexo.app orbit")
                 };
                 if action(
                     ui,
                     if linked {
                         ic::ARROWS_CLOCKWISE
                     } else {
-                        ic::GOOGLE_LOGO
+                        ic::PLANET
                     },
                     label,
                     true,

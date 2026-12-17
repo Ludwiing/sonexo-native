@@ -31,18 +31,6 @@ pub fn icon() -> egui::IconData {
     }
 }
 
-fn dock_size(ctx: &egui::Context) -> egui::Vec2 {
-    let r = ctx.screen_rect();
-    let height = if r.width() >= 1280. && r.height() >= 800. {
-        218.
-    } else if r.height() >= 715. {
-        174.
-    } else {
-        146.
-    };
-    vec2((r.width() - 658.).clamp(538., 784.), height)
-}
-
 pub(super) fn round_art(painter: &egui::Painter, rect: Rect, texture: Option<egui::TextureId>) {
     let radius = rect.width().min(rect.height()) * 0.5;
     if let Some(id) = texture {
@@ -665,7 +653,13 @@ impl Sonexo {
         } else {
             (self.audio.elapsed, self.audio.duration)
         };
+        let visit = if let Snapshot(k) = self.view {
+            self.db.p.maps[k].orbit.then_some(k)
+        } else {
+            None
+        };
         for scene in [&mut self.galaxy, &mut self.second] {
+            scene.visit(visit);
             scene.playing_id = playing;
             scene.playing = index;
             scene.playing_elapsed = time;
@@ -682,7 +676,7 @@ impl Sonexo {
         self.galaxy.player_height = if self.player_closed {
             0.
         } else {
-            dock_size(ctx).y
+            self.dock_size(ctx).y
         };
         if empty_orbit {
             // Leave room for the invitation above the player. The sky still fills
@@ -799,6 +793,11 @@ impl Sonexo {
                     _ if orbit => self.inspect = false,
                     _ => self.show_group(v),
                 }
+            } else if matches!(self.view, Snapshot(_)) && orbit && hit.double_clicked.is_some() {
+                if let Some(i) = self.graph[k].track {
+                    self.inspect = false;
+                    self.manual(i);
+                }
             } else if orbit && self.picked != k {
                 self.picked = k;
                 self.inspect = true
@@ -848,11 +847,14 @@ impl Sonexo {
         if self.panel != Some(Search) {
             self.header(ctx);
         }
-        if !self.player_closed {
-            self.player(ctx);
-        }
+        let video = self.player(ctx);
         self.toolbar(ctx);
         self.inspector(ctx);
+        // A native child is always on top of the GL canvas. Give dialogs
+        // priority, including on the frame when the user opens one.
+        if let Some(rect) = video.filter(|_| self.panel.is_none() && self.audio.embedded()) {
+            self.audio.show_video(ctx, rect);
+        }
         self.dialog(ctx);
         self.update_banner(ctx);
         if let Some((s, t)) = &self.toast {
@@ -866,7 +868,7 @@ impl Sonexo {
                             if self.player_closed {
                                 -75.
                             } else {
-                                -dock_size(ctx).y - 28.
+                                -self.dock_size(ctx).y - 28.
                             },
                         ),
                     )
