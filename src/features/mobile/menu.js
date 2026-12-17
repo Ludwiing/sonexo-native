@@ -195,9 +195,9 @@ function showMoreMenu(){
  ]:[['explore3d','cube']];
  const music=tr('Tu música','Your music');
  const items=[
-  ...group(music,[['tune','tune']]),
   ['bookmarks','bookmark',tr('Guardados','Saved'),music,()=>collection('saved')],
   ...group(music,[
+   ['tune','tune'],
    ...(!phone?[['saved','myOrbit']]:[]),...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
   ]),
   ['importPlaylist','youtube',tr('Importar playlist de YouTube','Import YouTube playlist'),music,showPlaylistImport],
