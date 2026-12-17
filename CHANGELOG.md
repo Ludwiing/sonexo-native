@@ -10,6 +10,7 @@
 - **Minor** Prepare the next YouTube video for albums and playlists, recover missed end events and hand off to YouTube Music.
 - **Minor** Reduce search and playlist allocations, share portrait observers and skip redundant media resets during streaming.
 - **Minor** Pan the map and My Orbit with Ctrl-drag or Command-drag while keeping rotation enabled.
+- **Minor** Fall back to recent album covers when artist portraits are missing or fail to load.
 
 ## 1.1.2 · 2026-12-16
 

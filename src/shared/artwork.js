@@ -51,8 +51,28 @@ const artistPortraits=(()=>{
   if(entry?.until>Date.now())return entry;
   cache.delete(key);
  }
+ function albumCover(node){
+  if(!node.isConnected||node.querySelector('img'))return;
+  const key=keyOfName(node.dataset.portrait);
+  const candidates=albums.filter(a=>a.artist&&keyOfName(a.artist)===key)
+   .sort((a,b)=>Number(b.tracks?.length>1)-Number(a.tracks?.length>1)||(b.year||0)-(a.year||0));
+  const sources=candidates.map(artSources).filter(list=>list.length);
+  if(!sources.length)return;
+  // Try the primary covers before slower archive mirrors.
+  const urls=unique([...sources.map(list=>list[0]),...sources.flat()]);
+  const img=document.createElement('img');
+  img.alt='';img.draggable=false;img.decoding='async';img.referrerPolicy='no-referrer';
+  img.onload=()=>{img.className='ready'};
+  img.onerror=()=>{
+   if(!node.isConnected||!urls.length){img.remove();return}
+   img.src=urls.shift();
+  };
+  node.append(img);
+  img.src=urls.shift();
+ }
  function paint(node,row){
-  if(!row?.image||!node.isConnected||node.querySelector('img'))return;
+  if(!node.isConnected||node.querySelector('img'))return;
+  if(!row?.image)return albumCover(node);
   const img=document.createElement('img');
   img.alt='';img.draggable=false;img.decoding='async';img.referrerPolicy='no-referrer';
   img.onload=()=>{
@@ -66,7 +86,7 @@ const artistPortraits=(()=>{
     link.title=node.title=tr('Foto de ','Photo from ')+row.source+' ↗';
    }
   };
-  img.onerror=()=>{img.remove();row.image=null;row.until=Date.now()+900000};
+  img.onerror=()=>{img.remove();row.image=null;row.until=Date.now()+900000;albumCover(node)};
   node.append(img);
   img.src=row.image;
  }
@@ -92,7 +112,7 @@ const artistPortraits=(()=>{
   const name=node.dataset.portrait,id=node.dataset.appleArtist,key=keyOfName(name);
   const hit=cached(key);
   if(hit)return paint(node,hit);
-  if(navigator.onLine===false)return;
+  if(navigator.onLine===false)return albumCover(node);
   if(pending.has(key)){pending.get(key).nodes.push(node);return}
   const job={key,name,id,nodes:[node]};
   pending.set(key,job);

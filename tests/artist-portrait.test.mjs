@@ -67,7 +67,7 @@ test('La carga diferida reutiliza retratos sin modificar imÃ¡genes de pistas o Ã
  const waiting=[],calls=[],images=[],tasks=[];
  const {picture,loadArt,artistPortraits}=runInNewContext([read('shared/ui.js'),read('shared/artwork.js'),
   '({picture,loadArt,artistPortraits})'].join('\n'),{
-   navigator:{onLine:true},URLSearchParams,document:{createElement:()=>({})},
+   albums:[],navigator:{onLine:true},URLSearchParams,document:{createElement:()=>({})},
    IntersectionObserver:class{constructor(cb){waiting.push(cb)}observe(){}unobserve(){}},
    jsonGet:url=>{calls.push(url);return new Promise(resolve=>tasks.push(resolve))}
   });
@@ -94,4 +94,31 @@ test('La carga diferida reutiliza retratos sin modificar imÃ¡genes de pistas o Ã
  images[0].onload();
  assert.equal(nodes[0].dataset.provider,'Spotify');
  for(const finish of tasks)finish({image:null});
+});
+
+test('Artist tiles try the latest album and then earlier covers without changing the portrait source',async()=>{
+ const read=p=>readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
+ const albums=JSON.parse(read('data/catalog.json'));
+ const covers=albums.filter(a=>a.artist==='Bad Bunny').sort((a,b)=>b.year-a.year);
+ for(const mode of ['missing','broken','offline']){
+  let img;
+  const node={dataset:{portrait:'BAD BUNNY'},isConnected:true,closest:()=>null,
+   querySelector:()=>img,append:image=>{img=image}};
+  const {loadArt,artistPortraits}=runInNewContext([read('shared/ui.js'),read('shared/artwork.js'),
+   '({loadArt,artistPortraits})'].join('\n'),{
+   albums,unique:arr=>[...new Set(arr)],navigator:{onLine:mode!=='offline'},URLSearchParams,queueMicrotask,
+   document:{createElement:()=>({remove(){img=null}})},
+   jsonGet:async()=>({image:mode==='broken'?spotify:null})
+  });
+  loadArt({querySelectorAll:()=>[node]});
+  await new Promise(resolve=>setImmediate(resolve));
+  if(mode==='broken'){assert.equal(img.src,spotify);img.onerror()}
+  assert.equal(img.src,covers[0].cover);
+  img.onerror();
+  assert.equal(img.src,covers[1].cover);
+  img.onload();
+  assert.equal(img.className,'ready');
+  assert.equal(node.dataset.provider,undefined);
+  assert.ok(!artistPortraits.source('Bad Bunny'));
+ }
 });

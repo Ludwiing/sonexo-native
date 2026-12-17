@@ -220,7 +220,7 @@ The [server](api/artists.js) allows four seconds, checks date, positions 1–3 a
 
 ### Artist photos
 
-The [portrait resolver](server/artist-portrait.js) checks known Spotify and Apple Music profiles before falling back to Deezer. With only a name it tries an exact Deezer match, then Apple. Select the photo beside the artist's name in Songs to visit the source profile. Ambiguous or missing images use initials. Providers can show different photos with unknown capture dates.
+The [portrait resolver](server/artist-portrait.js) checks known Spotify and Apple Music profiles before falling back to Deezer. With only a name it tries an exact Deezer match, then Apple. Select the photo beside the artist's name in Songs to visit the source profile. If a portrait is unavailable or fails to load, Sonexo tries the artist’s newest album cover in the local catalog, then other covers with the same artist credit. Initials remain when no image loads. Providers can show different photos with unknown capture dates.
 
 The [artwork loader](src/shared/artwork.js) requests visible images, shares results between views and limits concurrency to three requests or one with data saver. Each cache layer keeps successes for up to 12 hours and misses for 15 minutes. Stories can reuse portraits when their origin permits canvas access.
 
