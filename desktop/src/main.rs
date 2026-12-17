@@ -7,6 +7,7 @@ mod connect;
 mod enrich;
 mod events;
 mod galaxy;
+mod github;
 mod google;
 #[cfg(test)]
 mod integration;
@@ -53,6 +54,7 @@ enum Panel {
     Affinity,
     Settings,
     WebProfile,
+    GitHub,
     GoogleSetup,
     OrbitLink,
     Updates,
@@ -109,6 +111,7 @@ struct Sonexo {
     inspect: bool,
     player_closed: bool,
     orbit_mode: usize,
+    github: github::Link,
     google: google::Link,
     web_link: web_link::Link,
     orbit_import: migration::Preview,
@@ -245,6 +248,7 @@ impl Sonexo {
             inspect: false,
             player_closed: false,
             orbit_mode: 0,
+            github: Default::default(),
             google: Default::default(),
             web_link: Default::default(),
             orbit_import: Default::default(),
@@ -496,6 +500,9 @@ impl Sonexo {
     fn open(&mut self, p: Panel) {
         if let Some(last) = self.panel {
             if p != last {
+                if last == GitHub {
+                    self.github.cancel();
+                }
                 if matches!(last, WebProfile | GoogleSetup | OrbitLink) {
                     self.web_link.cancel();
                     self.google.cancel();
@@ -523,6 +530,7 @@ impl Sonexo {
         }
     }
     fn close(&mut self) {
+        self.github.cancel();
         self.web_link.cancel();
         self.google.cancel();
         self.orbit_import = Default::default();
@@ -534,6 +542,9 @@ impl Sonexo {
         self.request += 1
     }
     fn back(&mut self) {
+        if self.panel == Some(GitHub) {
+            self.github.cancel();
+        }
         if matches!(self.panel, Some(WebProfile | GoogleSetup | OrbitLink)) {
             self.web_link.cancel();
             self.google.cancel();

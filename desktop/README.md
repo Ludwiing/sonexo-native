@@ -1,10 +1,14 @@
-# Sonexo Native 0.4.10
+# Sonexo Native 0.4.11
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## What's new in 0.4.10
+## What's new in 0.4.11
+
+**⋯ → My profile → GitHub library** lets you [back up your music and merge it on another computer](#back-up-your-library-to-github). You review each operation before confirming. Backups are manual and independent of sonexo.app, Google sign-in and YouTube playback.
+
+## Playback changes in 0.4.10
 
 - **YouTube Music · Cover art** looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **Video instead of cover art**. Choose **YouTube · Video** to go straight to the video.
 - **Affinity Loop (∞)** starts by default when you play a single song from either YouTube source with an empty queue. Click ∞ to turn it off. Sonexo remembers your choice. Playlists keep their order and stop at the end.
@@ -57,7 +61,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.10 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.11 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
@@ -66,6 +70,25 @@ From 0.4.1 use the steps below when a signed release is available. To upgrade ma
 The app checks the Ed25519 signature of the release manifest. Only **Update** starts the executable download. The app verifies the size and SHA-256 digest for your platform, saves the library, runs a version-specific self-test on the staged executable and keeps a backup of the old program alongside it. Reopen encrypted profiles after restart. The updater replaces the executable only. Channel settings live in `updates.json` beside the local library.
 
 [PUBLICAR.md](PUBLICAR.md) explains how to publish signed releases from your public GitHub fork. Keep the application under `desktop/` and the workflow under `.github/workflows/` at the repository root. Keep the private signing key out of the source tree and distribution packages. Only a release with a higher version number triggers the update prompt.
+
+## Back up your library to GitHub
+
+Use the same GitHub account on Linux, Windows and macOS. Set up the repository once per account. On another computer, skip straight to step 3 and use step 5 to restore. Keep Sonexo online and open a library that you can save.
+
+1. On GitHub, create a **private** repository under your personal account, for example `my-sonexo-library`. Initialize it with a README so it has a default branch. Use a dedicated repository with no collaborators. Forks, organization repositories, archived repositories and the public Sonexo code repository are ineligible.
+2. Open **⋯ → My profile → GitHub library → Install on GitHub**. Install the public [Sonexo Native Library](https://github.com/apps/sonexo-native-library/installations/new) GitHub App on your personal account. Choose **Only select repositories** and select just the private repository from step 1. Review **Contents → Read and write**. This permission covers all files in the selected repository. Keep the repository private.
+3. Return to Sonexo, click **Continue with GitHub**, then **Copy code → Open GitHub**. Enter the code shown by Sonexo only at `github.com/login/device`. Confirm the account, app name and permissions. Keep the code private and leave the Sonexo panel open until GitHub responds. If the code expires, request another one.
+4. Check the displayed GitHub username and select the repository. Click **Save backup**, review the location and counts, then choose **Create backup** or **Replace backup**. Wait for GitHub’s confirmation. Replacing the file omits any music found only in the previous backup. If another computer has newer music, restore and merge it first.
+5. On the other computer, repeat step 3 with the same GitHub account. Select the same repository, click **Restore backup**, review the counts and choose **Merge into my library**. Sonexo keeps local items, adds missing music and keeps the higher play count per song. It appends missing songs to playlists with matching names. Restoring leaves the GitHub copy unchanged. Save again to upload the combined library.
+6. Choose **Sign out on this device** or quit Sonexo to end the in-memory session. **Manage access** opens GitHub’s installation settings. Sign in again after changing permissions. If an upload was interrupted or another device changed the file, check the backup again before retrying. Cancelling cannot undo an upload already sent.
+
+### What the backup contains
+
+Sonexo writes `sonexo-library-v1.json` at the root of the default branch. It includes your numeric GitHub ID, recording and album metadata, likes, saved items, play counts for orbit songs, named playlists and galaxies with track order and affinity data. A song enters the orbit through a like, a bookmark or at least 21 plays. Songs in playlists and galaxies can also appear in the file. Audio, local file paths, credentials, searches and listening history are excluded.
+
+**Anyone with repository access can read the JSON and earlier versions in Git history.** Even a password-protected local profile exports this file without a password. Replacing or deleting the current file leaves earlier commits in history. Review playlist and galaxy names before uploading.
+
+The JSON limit is **600 KiB (614,400 bytes)**, with up to 5,000 distinct tracks, 256 playlists, 256 galaxies and 1,000 tracks per galaxy. Orbit entries, album bookmarks and track appearances in playlists and galaxies count toward a combined limit of 10,000 references. Sonexo rejects oversized, invalid and wrong-account backups.
 
 ## Exploring My Orbit
 
@@ -152,7 +175,7 @@ cargo test --locked --release -- --include-ignored
 | Maps | Songs, albums, artists, genres, album tracks, top songs, playlists, snapshots and personal orbits. Camera rotation, pan, pointer zoom, depth sorting, ambient motion, time-based expansion and reduced motion. | Native layout, selection and timing differ from the web renderer. Ordered lists use a radial layout with a numbered list panel. |
 | Search | Local bilingual lookup, stream-aware ranking, recent selections, dated chart, live Kworb, iTunes search, MusicBrainz fallback, optional genre and related-track lookups. | Artist index uses the bundled Billboard top three. No continuous Billboard or artist portrait feed. Sparse metadata can yield fewer connections. |
 | Comparison | Eight adjustable criteria, five presets, manual chord and form edits, lyric comparison, language filter and different-artist Loop option. | Upstream regression measurements cover the static input listed below. Online, partial, inferred or edited data can change scores. |
-| Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual Sonexo list import and one-way orbit sync. | Read-only sync requires operator activation at sonexo.app and user consent for up to 15 minutes. Portable files are user-managed. |
+| Library | Likes, saves, album bookmarks, search counts, playback history, 21-play qualification, named lists, portable galaxies, local guest and password-protected personal files, manual GitHub backups, Sonexo list import and one-way orbit sync. | GitHub backups require a private personal repository. Read-only orbit sync requires operator activation at sonexo.app and user consent for up to 15 minutes. |
 | Listening | YouTube and YouTube Music share the official embedded player on Windows, Linux and macOS. External playback is optional. Native previews and linked files support seeking, volume, queues and affinity routes. Spotify Connect controls a separate device. | Cover art depends on a matching Art Track. YouTube can pause between tracks. No embedded Spotify widget, Apple Music subscription player or PiP. Track duration can differ from preview duration. |
 | Sharing | Shared Sonexo orbit links, public and unlisted YouTube import, manual video choice, TXT, temporary YouTube queue, optional private playlist exports, local .sonexo files, legacy fragments, public galaxy link requests, 1080 × 1920 JPEG and 15-second MP4 stories. | Remote operations depend on permissions and API availability. A non-song map exports its representative songs. Video uses FFmpeg with libx264. Audio is opt-in from a user-supplied authorized file. No capture of playback streams or hosted clip library. |
 | TV | Second native window or encrypted compatibility messages to the TV receiver for the public song or album map and progress. | No WebRTC tab capture, audio casting or full-interface streaming. |
@@ -167,6 +190,7 @@ All settings below are optional. Keep private credentials out of the repository,
 | Local exploration and samples | No developer key is required. Artwork, samples and lyrics depend on availability. Link a local recording in Audio for full offline playback. |
 | Spotify Connect | Set SONEXO_SPOTIFY_CLIENT_ID and register the exact redirect URI `http://127.0.0.1:43871/callback`. In Audio, choose the appropriate login. Use a compatible Premium account with an active device. The app requests user-read-playback-state and user-modify-playback-state. Export additionally needs playlist-modify-private. A user-supplied short-lived SONEXO_SPOTIFY_TOKEN is an alternative. |
 | Sonexo orbit sync | The website operator must enable [desktop access](desktop-link/README.md). Your browser handles consent. No Google client configuration is required on this device. |
+| GitHub library | The official desktop builds include the public client ID and slug for Sonexo Native Library. A custom GitHub App needs device flow and read/write access to repository contents. Set both `SONEXO_GITHUB_CLIENT_ID` and `SONEXO_GITHUB_APP_SLUG` at build time. A different runtime ID disables the installation shortcut. Keep client secrets, private keys and tokens out of the build. |
 | Local Google identity in Settings | Choose a complete local desktop OAuth JSON or supply both `SONEXO_YOUTUBE_CLIENT_ID` and its matching `SONEXO_YOUTUBE_CLIENT_SECRET` at runtime. A complete runtime configuration enables **Continue with Google** in **Settings → Google account** before file selection. The public build-time `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` alone cannot enable local sign-in. The app uses the authorization code flow with S256 PKCE and an ephemeral IPv4 loopback port. |
 | YouTube | SONEXO_YOUTUBE_API_KEY is optional for metadata reads. For private playlist creation, supply SONEXO_YOUTUBE_TOKEN or a desktop OAuth client using SONEXO_YOUTUBE_CLIENT_ID and SONEXO_YOUTUBE_CLIENT_SECRET if required. The requested permission is youtube.force-ssl. |
 | Apple Music playlists | Supply SONEXO_APPLE_TOKEN and SONEXO_APPLE_USER_TOKEN for the destination subscriber. The transfer checks the storefront before matching. No Apple private signing key belongs in the app. |
@@ -194,6 +218,7 @@ Online mode can send queries, titles, artist names and identifiers to iTunes, Mu
 | src/web_link.rs, src/sync_model.rs and [desktop-link/](desktop-link/README.md) | Desktop authorization, read-only orbit sync and Rust handlers for the website operator |
 | src/update.rs, update/ and src/bin/sonexo-release.rs | Update channel, release verification, installation and publisher tools |
 | src/google.rs | Desktop Google consent and local profile association |
+| src/github.rs and github/ | GitHub device authorization, private repository checks, backup review and local merge |
 | src/youtube.rs and youtube/ | In-app WebKit and WebView2 players, official iframe bridge and external playback |
 | src/audio.rs, audio/, connect.rs and connect/ | Native decoding, audio transport and Spotify Connect |
 | src/services.rs, services/ and enrich.rs | Search, artwork, lyrics, charts, genre directories, playlist import and transfer |

@@ -45,6 +45,22 @@ Anota la huella SHA-256 de la terminal. Guarda una copia cifrada de la carpeta y
 
 **Nunca publiques la clave privada ni la envíes por chat.** Restringe quién puede modificar los flujos y crear etiquetas. Puedes compartir el archivo público `Sonexo-channel.json`.
 
+### Configurar y probar Biblioteca en GitHub
+
+El canal de actualizaciones y las copias de música son independientes. La app de escritorio consulta **Releases** para actualizarse. Las copias se guardan únicamente por petición del usuario en un repositorio privado de su cuenta. La sesión de GitHub tampoco da acceso a sonexo.app, Google o YouTube.
+
+1. Para distribuir la integración, usa la GitHub App pública **Sonexo Native Library** con autorización por código de dispositivo (**Device Flow**) y el permiso de repositorio **Contents → Read and write**. El permiso abarca todos los archivos de los repositorios seleccionados. Deja fuera el repositorio de publicación y cualquier otro proyecto.
+2. Las compilaciones incluyen el ID público y el enlace de [Sonexo Native Library](https://github.com/apps/sonexo-native-library). Para distribuir una variante con tu propia GitHub App, proporciona su ID público en `SONEXO_GITHUB_CLIENT_ID` y su nombre de URL en `SONEXO_GITHUB_APP_SLUG` al compilar. Si cambias el ID al ejecutar Sonexo, el botón de instalación se oculta para evitar vincular otra app. Mantén fuera de los paquetes los secretos de cliente, claves privadas y tokens. Las credenciales de firma de versiones tienen un uso aparte.
+3. Para una prueba con datos ficticios, crea en tu cuenta personal un repositorio privado nuevo, sin colaboradores, e inicialízalo con un README. Dedícalo exclusivamente a la biblioteca. En **⋯ → Mi perfil → Biblioteca en GitHub → Instalar en GitHub**, selecciona tu cuenta y **Only select repositories**. Autoriza solo ese repositorio. Debe ser propio, sin bifurcar y estar activo.
+4. Con conexión y una biblioteca que permita guardar cambios, pulsa **Continuar con GitHub → Copiar código → Abrir GitHub**. Introduce el código mostrado por Sonexo solo en `github.com/login/device`, verifica la cuenta, el nombre de la aplicación y los permisos, y confirma. Mantén el panel abierto hasta que aparezca el usuario. Excluye los códigos de capturas y registros.
+5. Selecciona el destino, pulsa **Guardar copia** y comprueba el resumen antes de elegir **Crear copia** o **Reemplazar copia**. Si quieres conservar datos que solo estén en GitHub, restáuralos antes de reemplazar. Revisa que GitHub confirme la operación. Si se interrumpe un envío o cambia la revisión remota, consulta la copia otra vez antes de repetir.
+6. Abre otra biblioteca de prueba y autoriza la misma cuenta. En **Restaurar copia**, revisa el contenido y pulsa **Combinar con mi biblioteca**. Verifica que conserva la colección local, añade los elementos ausentes, mantiene el máximo de escuchas por canción y añade las pistas nuevas al final de las listas del mismo nombre. La combinación deja intacta la copia remota.
+7. Comprueba **Cerrar sesión en este equipo** y el cierre de la aplicación. La sesión de Sonexo permanece solo en memoria. Para revisar la instalación, usa **Administrar acceso**. Vuelve a iniciar sesión después de cambiar permisos.
+
+La copia `sonexo-library-v1.json` se escribe en la rama predeterminada. Incluye el ID numérico de GitHub y metadatos de la biblioteca, incluidos nombres de listas y galaxias, afinidades y recuentos de la órbita. Se excluyen audio, rutas locales, credenciales, búsquedas e historial de escucha. El archivo carece de contraseña y las revisiones anteriores permanecen en el historial de Git. Comprueba la privacidad del repositorio antes de cada prueba.
+
+Cada copia admite hasta **600 KiB**, 5000 canciones distintas, 256 listas y 256 galaxias de hasta 1000 canciones por galaxia. La suma de referencias en la órbita, los álbumes guardados, las listas y las galaxias no puede superar 10 000. Prueba el rechazo de archivos inválidos o demasiado grandes con datos locales ficticios. Documenta por separado las comprobaciones locales y las pruebas reales con autorización de GitHub.
+
 ### Probar la sincronización con sonexo.app
 
 Publicar la actualización no habilita el servicio en la web. El equipo de sonexo.app debe desplegar la [integración de escritorio en Rust](desktop-link/README.md). La sincronización usa la sesión del navegador y no requiere configurar un cliente de Google ni descargar un JSON.
@@ -66,7 +82,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 ## 3. Publicar una versión firmada
 
-Para actualizar de la 0.4.9 a la 0.4.10, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.4.10`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe `v0.4.10`.
+Para actualizar de la 0.4.10 a la 0.4.11, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.4.11`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe `v0.4.11`.
 
 El flujo comprueba la versión, compila para Linux, Windows y macOS, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
@@ -76,9 +92,9 @@ En **Actions**, comprueba que termina **Sonexo Native release**. En **Releases**
 
 ## 4. Publicar los próximos cambios
 
-Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.10 a 0.4.11, usa `0.4.11` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
+Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.11 a 0.4.12, usa `0.4.12` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
 
-Repite el paso 3 con la etiqueta `v0.4.11`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
+Repite el paso 3 con la etiqueta `v0.4.12`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
 
 ## 5. Probar el botón Actualizar
 
@@ -86,7 +102,7 @@ Si tienes la 0.4.0 sin canal, cierra la app y sustituye el ejecutable por el de 
 
 El paquete inicial de la 0.4.1 consulta exclusivamente el repositorio público `Ludwiing/sonexo-native` al iniciar la configuración. Comprueba el nombre y el identificador de la cuenta del propietario por HTTPS, descarga `Sonexo-channel.json` y verifica la firma de `sonexo-update.json` antes de fijar la clave. Esa primera comprobación depende del control de la cuenta y del repositorio en GitHub. Las versiones generadas por el flujo llevan la clave incorporada. Para otro repositorio, distribuye desde el principio una compilación con el canal incorporado.
 
-En Linux o Windows, cuando la 0.4.10 sea la última versión estable firmada de **Releases**, abre la 0.4.9 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.4.10 y que la biblioteca y los ajustes se conservan.
+En Linux o Windows, cuando la 0.4.11 sea la última versión estable firmada de **Releases**, abre la 0.4.10 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.4.11 y que la biblioteca y los ajustes se conservan.
 
 Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. Para sincronizar la órbita se requiere un servicio compatible y autorización desde **Mi perfil**.
 

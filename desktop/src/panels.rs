@@ -16,6 +16,7 @@ impl Sonexo {
             Compare => self.tr("Comparar", "Compare"),
             Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
             Settings => self.tr("Ajustes", "Settings"),
+            GitHub => self.tr("Biblioteca en GitHub", "GitHub library"),
             WebProfile => self.tr("Mi perfil", "My profile"),
             GoogleSetup => self.tr("Google en este equipo", "Google on this device"),
             OrbitLink => self.tr("Órbita de sonexo.app", "Sonexo.app orbit"),
@@ -46,7 +47,8 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
-            WebProfile => 295.,
+            WebProfile => 356.,
+            GitHub => 480.,
             GoogleSetup => 310.,
             OrbitLink => 420.,
             Edit | Updates | BringOrbit | Import => 500.,
@@ -126,6 +128,7 @@ impl Sonexo {
                             Affinity => self.affinity_panel(ui),
                             Settings => self.settings(ui),
                             WebProfile => self.web_profile(ui),
+                            GitHub => self.github_panel(ui),
                             GoogleSetup => self.google_panel(ui),
                             OrbitLink => self.orbit_link_panel(ui),
                             Updates => self.update_panel(ui),
@@ -338,6 +341,7 @@ impl Sonexo {
         {
             self.dirty = true;
             if self.db.p.offline {
+                self.github = Default::default();
                 self.tv.disconnect();
                 self.spotify = false;
                 self.remote_after = None;
@@ -1190,6 +1194,14 @@ mod dialog_tests {
                 ] {
                     assert!(!labels.iter().any(|s| s.contains(technical)), "{labels:?}");
                 }
+                let github = if en {
+                    "GitHub library"
+                } else {
+                    "Biblioteca en GitHub"
+                };
+                assert!(labels.iter().any(|s| s.ends_with(github)), "{labels:?}");
+                let gh = inspect(&mut app, GitHub);
+                assert!(gh.iter().any(|s| s.contains("GitHub")), "{gh:?}");
                 let labels = inspect(&mut app, GoogleSetup);
                 assert!(labels.iter().any(|s| s.ends_with(choose)), "{labels:?}");
                 assert!(!labels.iter().any(|s| s.ends_with(import)));

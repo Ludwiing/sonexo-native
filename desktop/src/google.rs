@@ -553,6 +553,20 @@ impl Sonexo {
         if self.panel != Some(crate::Panel::WebProfile) {
             return;
         }
+        if let Some(name) = self.github.username() {
+            ui.add_space(5.);
+            ui.strong(format!("GitHub · @{name}"));
+        }
+        ui.add_space(5.);
+        if action(
+            ui,
+            ic::GITHUB_LOGO,
+            tr("Biblioteca en GitHub", "GitHub library"),
+            false,
+        ) {
+            self.open(crate::Panel::GitHub);
+            return;
+        }
         if let Some(account) = &self.db.p.google_account {
             ui.add_space(6.);
             ui.label(format!(

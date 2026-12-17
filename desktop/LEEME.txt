@@ -1,5 +1,11 @@
-SONEXO NATIVE 0.4.10
+SONEXO NATIVE 0.4.11
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
+
+NOVEDADES DE LA 0.4.11
+En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia de tu
+música y combinarla con la biblioteca de otro equipo. Cada operación es
+manual y requiere tu confirmación. Consulta los pasos en BIBLIOTECA EN
+GITHUB. Esta función es independiente de sonexo.app, Google y YouTube.
 
 NOVEDADES DE LA 0.4.10
 • En ⋯ → Reproducción, elige YouTube · Video para ver el videoclip o
@@ -53,7 +59,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.10.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.11.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -170,6 +176,78 @@ ESCUCHAR CON YOUTUBE
 En Linux, Sonexo también puede controlar la reproducción externa si un
 solo navegador compatible identifica el video exacto mediante MPRIS.
 Si faltan datos o cambias de video, usa los controles del navegador.
+
+BIBLIOTECA EN GITHUB
+En Linux, Windows y macOS puedes usar la misma cuenta de GitHub. Si ya
+tienes una copia, ve al paso 3 y restaura desde el mismo repositorio.
+Necesitas conexión y una biblioteca que puedas guardar.
+
+Preparar el repositorio una vez
+
+1. En tu cuenta personal de GitHub, crea un repositorio privado dedicado
+   a tu música, por ejemplo «mi-biblioteca-sonexo». Inicialízalo con un
+   README para crear la rama predeterminada. No añadas colaboradores.
+   Los repositorios públicos, de organizaciones, archivados o creados
+   como copias de otros repositorios (forks) no son compatibles.
+2. En Sonexo, abre ⋯ → Mi perfil → Biblioteca en GitHub → Instalar en
+   GitHub. Instala Sonexo Native Library en tu cuenta personal desde
+   https://github.com/apps/sonexo-native-library/installations/new
+   Elige Only select repositories y marca únicamente
+   el repositorio privado del paso anterior. Revisa el permiso Contents
+   → Read and write. Permite leer y escribir todos los archivos de ese
+   repositorio. Mantenlo privado y úsalo solo para la biblioteca.
+
+Autorizar este equipo
+
+3. Vuelve a Sonexo. Pulsa Continuar con GitHub, Copiar código y Abrir
+   GitHub. Introduce el código que muestra Sonexo únicamente en
+   github.com/login/device. Comprueba tu cuenta, el nombre de la
+   aplicación y los permisos antes de autorizar. No compartas el código.
+   Si caduca, solicita otro. Deja el panel abierto hasta que aparezca
+   tu usuario de GitHub.
+
+Guardar o combinar
+
+4. Elige el repositorio privado y pulsa Guardar copia. Revisa la cuenta,
+   el destino y las cantidades de canciones, álbumes, listas y galaxias.
+   Pulsa Crear copia o Reemplazar copia y espera la confirmación de GitHub.
+   Al reemplazar, los elementos que solo estaban en GitHub quedan fuera
+   de la nueva copia. Si quieres conservarlos, combínalos primero.
+5. En el otro equipo repite el paso 3 con la misma cuenta. Elige el mismo
+   repositorio y pulsa Restaurar copia. Revisa el resumen y confirma con
+   Combinar con mi biblioteca. Se mantiene lo local, se añade la música
+   que falta y se conserva el mayor recuento de escuchas de cada canción.
+   Las listas con el mismo nombre reciben al final las canciones que
+   falten. La copia de GitHub queda intacta. Para subir la biblioteca
+   combinada, vuelve a pulsar Guardar copia y revisa los cambios.
+6. Pulsa Cerrar sesión en este equipo o cierra Sonexo. La sesión de la app
+   se guarda solo en memoria. Para cambiar permisos, pulsa Administrar
+   acceso y vuelve a iniciar sesión tras el cambio.
+
+Si otro equipo modificó la copia o la subida se interrumpió, consulta
+de nuevo la copia antes de reintentar. Cancelar un envío ya iniciado
+no revierte los cambios que GitHub haya recibido.
+
+Privacidad y límites de la copia
+
+Sonexo guarda sonexo-library-v1.json en la raíz de la rama predeterminada.
+Incluye tu ID numérico de GitHub, los datos de canciones y álbumes, Me
+gusta, guardados, recuentos de las canciones en órbita, listas y galaxias
+con sus nombres, orden y afinidades. La órbita incluye las canciones que
+te gustan, las guardadas y las que escuchaste al menos 21 veces. También
+se incluyen las canciones de listas y galaxias. Se excluyen audio, rutas
+locales, credenciales, búsquedas e historial de escucha.
+
+El JSON no lleva contraseña, aunque tu perfil local esté cifrado. Quien
+tenga acceso al repositorio podrá leerlo. Las versiones anteriores siguen
+en el historial de Git aunque reemplaces o borres el archivo actual.
+Revisa los nombres de tus listas y galaxias antes de subirlos.
+
+El límite es de 600 KiB (614 400 bytes), 5000 canciones distintas, 256
+listas y 256 galaxias de hasta 1000 canciones cada una. Los elementos de
+la órbita, los álbumes guardados y las apariciones en listas y galaxias
+suman como máximo 10 000 referencias. Sonexo rechaza copias inválidas,
+demasiado grandes o que pertenezcan a otra cuenta de GitHub.
 
 MI PERFIL Y MI ÓRBITA DE SONEXO.APP
 Abre ⋯ → Mi perfil con conexión y un perfil que permita guardar cambios.

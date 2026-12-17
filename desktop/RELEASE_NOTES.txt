@@ -1,8 +1,14 @@
-Sonexo Native 0.4.10
+Sonexo Native 0.4.11
 
-• Abre ⋯ → Reproducción o pulsa el nombre de la fuente en la barra inferior. Elige YouTube · Video para ver el videoclip o YouTube Music · Carátula para buscar un Art Track del canal Topic del artista. Ambas opciones usan el reproductor oficial dentro de Sonexo.
-• Si no se encuentra una pista con carátula, el reproductor muestra el videoclip y el aviso «Video en vez de carátula». La fila Siguiente conserva el nombre del próximo tema.
-• Al reproducir una canción suelta de YouTube o YouTube Music con la cola vacía, ∞ continúa por afinidad de forma predeterminada. Pulsa ∞ para desactivarlo. Sonexo recuerda tu elección. Las listas conservan su orden y terminan con la última canción.
-• Sonexo busca la próxima canción con antelación y reutiliza el reproductor si mantienes la misma fuente. En el mapa, si el próximo tema es vecino directo y se conoce la duración, su portada se acerca en espiral y se funde con la central. La carga de YouTube puede generar una pausa entre canciones.
-• El reproductor integrado no hereda tu cuenta de Google ni tu sesión de YouTube Premium del navegador.
-• En macOS, descarga el ZIP Universal y sustituye Sonexo.app completa. Esta versión usa firma ad hoc y carece de notarización de Apple.
+• En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia manual de tu música y combinarla en otro equipo. Es independiente de sonexo.app.
+• Crea un repositorio privado personal con README, solo para tu biblioteca y sin colaboradores. Instala la GitHub App pública Sonexo Native Library. Concede lectura y escritura de contenidos solo en ese repositorio.
+• Pulsa Continuar con GitHub. Introduce el código de Sonexo únicamente en github.com/login/device y confirma la cuenta y los permisos. La sesión se guarda en memoria hasta que cierres sesión o salgas de Sonexo.
+• Revisa el resumen antes de guardar o restaurar. Reemplazar la copia puede excluir música que solo esté en GitHub. Restaurar añade lo que falta y conserva lo local.
+• El JSON de hasta 600 KiB incluye tu ID de GitHub y datos musicales. Excluye audio y credenciales. No lleva contraseña. Git conserva versiones anteriores.
+
+Reproducción de la 0.4.10
+
+• YouTube Music busca una pista con carátula. Si falta, muestra el videoclip en Sonexo. ∞ continúa por afinidad al elegir una canción suelta. Las listas terminan con la última pista.
+• El reproductor se reutiliza y las portadas se funden al cambiar de canción. Puede haber pausas de carga. La sesión del navegador se mantiene aparte.
+
+En macOS, sustituye Sonexo.app completa con el ZIP Universal. Firma ad hoc sin notarización de Apple.

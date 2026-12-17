@@ -3,11 +3,18 @@ use url::Url;
 
 pub(crate) fn open_account(address: &str) -> Result<(), String> {
     let url = Url::parse(address).map_err(|_| "Dirección de cuenta no válida")?;
+    let github = matches!(
+        address,
+        "https://github.com/login/device"
+            | "https://github.com/settings/installations"
+            | "https://github.com/new"
+    ) || crate::github::installation_url().as_deref() == Some(address);
     if url.scheme() != "https"
-        || !matches!(
-            url.host_str(),
-            Some("www.sonexo.app" | "accounts.google.com")
-        )
+        || !github
+            && !matches!(
+                url.host_str(),
+                Some("www.sonexo.app" | "accounts.google.com")
+            )
         || !url.username().is_empty()
         || url.password().is_some()
         || url.port().is_some()
@@ -136,6 +143,11 @@ mod linux {
 #[test]
 fn rejects_invalid_account_urls_before_launch() {
     for url in [
+        "https://github.com/login/device?code=abc",
+        "https://github.com/login/device#bad",
+        "https://github.com/settings/apps",
+        "https://github.com/apps/unknown/installations/new",
+        "https://github.com.bad.example/login/device",
         "file:///tmp/credential",
         "http://www.sonexo.app/",
         "https://accounts.google.com.evil.example/",
