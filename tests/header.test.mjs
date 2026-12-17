@@ -44,6 +44,7 @@ function menu(visualViewport,phone=false,orbit=false,locale='en'){
  const bar=Object.assign($('header'),{classList:{add:c=>calls.push(c),toggle(c,v){this[c]=v}},querySelectorAll:()=>['clear','songs','artists','language','lucky','help','explore3d'].map($)});
  const env={
   $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>locale==='es'?es:en,
+  displayMode:{open:()=>calls.push('displayMode')},
   collection:which=>calls.push('collection:'+which),showPlaylistImport:()=>calls.push('importPlaylist'),
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
@@ -112,11 +113,23 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  assert.deepEqual(calls,['close','prev','importPlaylist']);
 });
 
-test('Reproducción aparece una vez en Ajustes, el zoom admite varios toques y el reparto evita duplicar Cast',()=>{
+test('Más siempre ofrece Transmitir pantalla en Vista y abre el panel sin cerrar el menú',()=>{
+ for(const phone of [true,false])for(const visible of [true,false]){
+  const {$,view,actions,calls}=menu(undefined,phone,false,phone?'es':'en');
+  $('playerCast').visible=visible;
+  $('mobileMore').onclick();
+  assert.equal(actions().filter(id=>id==='displayMode').length,1);
+  const group=phone?'Vista':'View',name=phone?'Transmitir pantalla':'Cast screen';
+  assert.ok(view.content.split('data-action="displayMode"')[0].split('<h3').at(-1).includes('>'+group+'</h3>'));
+  assert.ok(view.content.includes('data-action="displayMode">[cast]<span>'+name+'</span>'));
+  view.buttons[actions().indexOf('displayMode')].onclick();
+  assert.deepEqual(calls,['displayMode']);
+ }
+});
+
+test('Reproducción aparece una vez en Ajustes y el zoom admite varios toques',()=>{
  const {$,view,actions,calls}=menu();
- $('playerCast').visible=true;
  $('mobileMore').onclick();
- assert.ok(!actions().includes('displayMode'));
  assert.equal(actions().filter(id=>id==='musicAccount').length,1);
  assert.match(view.content,/Settings<.h3><button data-action="musicAccount">.music.<span>Playback/);
  for(const id of ['in','out','musicAccount'])view.buttons[actions().indexOf(id)].onclick();

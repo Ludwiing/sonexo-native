@@ -209,7 +209,7 @@ function showMoreMenu(){
    ...camera,['tune','tune'],['in','plus'],['out','minus'],
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
-  ...(offscreen('playerCast')?[['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()]]:[]),
+  ['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()],
   ...group(tr('Ajustes','Settings'),[['musicAccount','music',tr('Reproducción','Playback')],['help','help',$('help').title]])
  ];
  toolbarMenu(tr('Más opciones','More options'),'more',items,offscreen('language'));

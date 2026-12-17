@@ -314,7 +314,7 @@ The player reserves a key **when scheduling**. A track skipped during loading st
 
 ## Playback
 
-**More** gives Profile and Saved separate entries. Playback groups providers and preferences. Change video loads results on demand. Screen sharing appears in the menu when its shortcut is missing from the player.
+**More** gives Profile and Saved separate entries. Playback groups providers and preferences. Change video loads results on demand. **More options → View → Cast screen** and the player’s cast icon both open the same [screen sharing panel](../src/features/map/display.js). The menu entry stays available even when the player is visible. **Back** returns to More options when you enter through the menu.
 
 The [panel controller](../src/shared/panel.js) keeps a stack of callbacks for menus that can be reopened. **Back** rebuilds the previous panel with current settings and restores its scroll position and triggering button when available. Reopening a panel after a service refresh adds no extra step. **×**, **Escape** and a click on the backdrop clear the stack. To check this, open **More → Playback → Change video**, go back twice and confirm that Playback has focus in More.
 

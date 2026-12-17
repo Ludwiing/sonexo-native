@@ -145,7 +145,7 @@ Imports process up to 100 videos. Partial results can mean more pages remain or 
 
 ### Sonexo on TV
 
-On the same Wi-Fi network, open [sonexo.app/tv](https://sonexo.app/tv) on the TV. On the controller open **Sonexo on TV**, enter the ten digits and link the TV.
+On the same Wi-Fi network, open [sonexo.app/tv](https://sonexo.app/tv) on the TV. On your phone or computer, choose **More options → View → Cast screen** or select the cast icon in the player. Under **Sonexo on TV**, enter the ten digits and link the TV.
 
 | What to display | How |
 |---|---|
