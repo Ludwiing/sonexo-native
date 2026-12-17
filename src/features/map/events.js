@@ -353,7 +353,7 @@ const syncMapGestures=(()=>{
  return enabled=>setRotation(enabled&&preferRotation);
 })();
 let lastSize='';
-const mapSizeObserver=new ResizeObserver(()=>{
+function measureMapStage(){
  const w=app.clientWidth,full=app.clientHeight;
  if(!w||!full)return;
  // Medir el espacio del reproductor dentro del mapa. En móvil la cuadrícula
@@ -371,6 +371,12 @@ const mapSizeObserver=new ResizeObserver(()=>{
  stage.style.bottom=overlap?overlap+'px':'';
  stage.classList.toggle('compactFocus',overlap>0&&h<380);
  stage.classList.toggle('tinyFocus',overlap>0&&h<210);
+ return {w,h,size,overlap};
+}
+const mapSizeObserver=new ResizeObserver(()=>{
+ const measured=measureMapStage();
+ if(!measured)return;
+ const {w,h,size,overlap}=measured;
  if(lastSize?lastSize!==size:overlap&&graph?.h!==h){
   cancelClick();
   if(graph){

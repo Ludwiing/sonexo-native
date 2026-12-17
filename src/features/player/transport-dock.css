@@ -49,7 +49,7 @@
     --cover-gap: 8px;
     padding: 8px;
     @media (max-width:500px) {
-      &:not(.servicesOnly) { --cover-size: var(--phone-cover) }
+      --cover-size: var(--phone-cover);
     }
     /* Keep playback beside the title and reserve the right edge for
        close and volume. Optional actions only take space beside the seek bar. */

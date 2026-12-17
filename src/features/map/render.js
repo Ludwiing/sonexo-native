@@ -490,6 +490,11 @@ function showBranches(continuous=false,automatic=false){
 }
 function draw(animate=true,depth=-1,stored=null){
  if(motion.backgrounded)animate=false;
+ // Reserve the song bar before projecting the first orbit, including on reload.
+ if(!graph&&cur.t&&!trail[at]?.atlas&&phoneTabs?.matches){
+  syncPlayer();
+  measureMapStage();
+ }
  const w=app.clientWidth,h=stage.clientHeight||app.clientHeight,disc=mode==='tracks';
  let g;
  const atlas=trail[at]?.atlas;
