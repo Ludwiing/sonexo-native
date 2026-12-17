@@ -134,10 +134,7 @@ function youtubePlaylistLink(value){
 }
 function playlistTracks(videos){
  const known=new Map(),songs=new Map();
- for(const a of albums)if(a.origin!=='youtube')for(const t of a.tracks){
-  const v=item(a,t);
-  if(!known.has(searchKey(v)))known.set(searchKey(v),v);
- }
+ const wanted=new Set(),entries=[];
  for(const {id,title,channel} of videos.slice(0,100)){
   if(!/^[\w-]{11}$/.test(id)||!title||!channel)continue;
   const artistName=channel.replace(/(?:\s*-\s*Topic|VEVO)$/i,'').trim()||channel;
@@ -146,7 +143,16 @@ function playlistTracks(videos){
   const parts=credits.join(' | ').replace(/\s*[(\[]\s*(?:(?:official|oficial|full|hd|4k|music|video|audio|lyrics?|visualizer|letra|vídeo)\s*)+[)\]]/gi,'').trim().split(/\s+[-–—]\s+/);
   const artist=parts.length>1?parts.shift().slice(0,160):artistName;
   const t=parts.join(' - ').trim()||title;
-  const match=known.get(clean(artist)+'|'+clean(t));
+  const lookup=clean(artist)+'|'+clean(t);
+  wanted.add(lookup);entries.push({artist,t,id,lookup});
+ }
+ // Crear fichas solo para los títulos solicitados, respetando la primera edición.
+ for(const a of albums)if(a.origin!=='youtube')for(const t of a.tracks){
+  const name=clean(t),key=clean(a.artists?.[name]||a.artist)+'|'+name;
+  if(wanted.has(key)&&!known.has(key))known.set(key,item(a,t));
+ }
+ for(const {artist,t,id,lookup} of entries){
+  const match=known.get(lookup);
   const v=match||item(addAlbum({id:'yt-'+id,title:t,tracks:[t],artist,tags:[],origin:'youtube',
    complete:false,cover:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}),t);
   const key=keyOf(v);

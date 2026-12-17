@@ -166,7 +166,7 @@ const styles = [
 // Todo lo que se incluya aquí será público en el navegador.
 function serviceConfig() {
   // Keep embeds available while Spotify sign-in is suspended.
-  const spotifyId = process.env.SONEXO_SPOTIFY_PAUSED === '1' ? '' : process.env.SONEXO_SPOTIFY_CLIENT_ID || '';
+  const spotifyId = process.env.SONEXO_SPOTIFY_PAUSED === '1' || process.env.SONEXO_SPOTIFY_PROFILE_SHA256 ? '' : process.env.SONEXO_SPOTIFY_CLIENT_ID || '';
   const appleToken = process.env.SONEXO_MUSICKIT_WEB_TOKEN || '';
   if (spotifyId && !/^[a-zA-Z0-9]{32}$/.test(spotifyId))
     throw Error('ID público de Spotify incorrecto');

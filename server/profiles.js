@@ -1,3 +1,4 @@
+import {spotifyConfig,spotifyAction} from './spotify-link.js';
 import {identityService} from './identity.js';
 import {readPrivateJson} from './private-json.js';
 import {applyOrbit} from '../src/core/orbit.js';
@@ -296,7 +297,33 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
         await store.write(id,row,existing.etag);
         return send(200,{orbit:row.orbit});
       }
-      if(action==='read')return send(200,{...view(row),batchKey,orbitIds:row.orbitIds||[]});
+      if(action==='read'||['spotifyBegin','spotifyLink','spotifyToken','spotifyUnlink'].includes(action)){
+        const config=spotifyConfig(row,origin,local);
+        if(action==='read')return send(200,{...view(row),batchKey,orbitIds:row.orbitIds||[],
+          ...(config?{spotifyPlayback:{linked:!!row.spotify,label:row.spotify?.label}}:{})});
+        if(!config||body.batchKey!==batchKey||name!==row.name)return send(403);
+        if(throttle('spotify:'+id,30))return send(429);
+        const owner=validSession(row,session),before=row.spotify?.secret,flow=owner.spotifyFlow;
+        // A preference or orbit write may race the OAuth round trip. Merge
+        // only when the link and login session have not changed meanwhile.
+        async function save(){
+          try{await store.write(id,row,existing.etag)}
+          catch(e){
+            if(!conflict(e))throw e;
+            const fresh=await store.load(id),data=fresh?.data;
+            const active=validSession(data,session);
+            if(!active||active.spotifyFlow?.state!==flow?.state||data.spotify?.secret!==before||
+              !spotifyConfig(data,origin,local))throw e;
+            if(action==='spotifyUnlink')for(const s of data.sessions)delete s.spotifyFlow;
+            else if(owner.spotifyFlow)active.spotifyFlow=owner.spotifyFlow;
+            else delete active.spotifyFlow;
+            if(row.spotify)data.spotify=row.spotify;
+            else delete data.spotify;
+            await store.write(id,data,fresh.etag);
+          }
+        }
+        return await spotifyAction({config,id,row,session:owner,body,save,send});
+      }
       if(action==='logout'){
         row.sessions=row.sessions.filter(s=>s.id!==session);
         await store.write(id,row,existing.etag);

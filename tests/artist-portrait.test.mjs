@@ -68,7 +68,7 @@ test('La carga diferida reutiliza retratos sin modificar imÃ¡genes de pistas o Ã
  const {picture,loadArt,artistPortraits}=runInNewContext([read('shared/ui.js'),read('shared/artwork.js'),
   '({picture,loadArt,artistPortraits})'].join('\n'),{
    navigator:{onLine:true},URLSearchParams,document:{createElement:()=>({})},
-   IntersectionObserver:class{constructor(cb){waiting.push(cb)}observe(){}disconnect(){}},
+   IntersectionObserver:class{constructor(cb){waiting.push(cb)}observe(){}unobserve(){}},
    jsonGet:url=>{calls.push(url);return new Promise(resolve=>tasks.push(resolve))}
   });
  const album={title:'Sencillo',id:'42',artist:'Artista',storeArtist:9};
@@ -81,7 +81,8 @@ test('La carga diferida reutiliza retratos sin modificar imÃ¡genes de pistas o Ã
  }));
  loadArt({querySelectorAll:()=>nodes});
  assert.equal(calls.length,0);
- for(const cb of waiting)cb([{isIntersecting:true}]);
+ assert.equal(waiting.length,1);
+ waiting[0](nodes.map(target=>({target,isIntersecting:true})));
  assert.equal(calls.length,3);
  nodes[1].isConnected=false;
  tasks[0]({image:spotify,source:'Spotify'});

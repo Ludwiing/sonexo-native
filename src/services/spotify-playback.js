@@ -2,7 +2,10 @@
 const spotifyPlayback = (() => {
  // Only the deployment selects the OAuth client. Discard legacy per-tab overrides.
  remove('sonexo.playback.client');
- const client = services.spotifyId;
+ const linkedProfile=()=>typeof profileSession!=='undefined'&&profileSession.spotifyPlayback;
+ const managed=!!linkedProfile();
+ const client = managed?'profile':services.spotifyId;
+ if(managed)remove('sonexo.playback.session');
  const validClient = value => typeof value==='string' && /^[a-z0-9]{32}$/i.test(value);
  let returnTo = null;
  const accounts = 'https://accounts.spotify.com';
@@ -28,7 +31,25 @@ const spotifyPlayback = (() => {
  function remove(key) {
   try { sessionStorage.removeItem(key); } catch {}
  }
+ async function profileRequest(action,params){
+  try{return await profileSession.spotify(action,params)}
+  catch(error){
+   if(error.reason==='expired'||error.status===401)throw Error(expired());
+   if(error.status===429)throw Error(tr('Espera un minuto antes de volver a conectar Spotify.','Wait a minute before reconnecting Spotify.'));
+   if(error.reason==='denied')throw Error(tr('Spotify no autoriza esta cuenta. Revisa los usuarios permitidos en Spotify for Developers.','Spotify denied this account. Check the allowed users in Spotify for Developers.'));
+   if(error.reason==='scope')throw Error(tr('Autoriza la reproducción en Spotify.','Allow Spotify playback.'));
+   if(error.status===409||error.status===403)throw Error(tr('Vuelve a abrir tu perfil de Sonexo e inténtalo de nuevo.','Reopen your Sonexo profile and try again.'));
+   throw Error(tr('No se pudo confirmar la vinculación con Spotify. Vuelve a intentarlo.','Could not confirm your Spotify link. Try again.'));
+  }
+ }
  async function connect(selection) {
+  if(managed){
+   const {state,url}=await profileRequest('spotifyBegin');
+   if(!url?.startsWith(accounts+'/authorize?')||!state?.startsWith('sx-play-'))throw Error(unavailable());
+   save(pendingKey,{state,client,profile:profile(),uri:redirect(),at:Date.now(),selection});
+   location.assign(url);
+   return;
+  }
   if (!validClient(client) || (location.protocol !== 'https:' &&
       !(location.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(location.hostname)))) {
    throw Error(tr('La conexión con Spotify no está disponible aquí.','Spotify sign-in is unavailable here.'));
@@ -53,6 +74,13 @@ const spotifyPlayback = (() => {
  }
  async function exchange(params) {
   const epoch = generation;
+  if(managed){
+   const data=params.code?await profileRequest('spotifyLink',{code:params.code,state:params.state}):
+    await profileRequest('spotifyToken',{rejectedUntil:session?.rejectedUntil});
+   if(epoch!==generation||!data.access||!(data.until>Date.now()))throw Error(expired());
+   session={access:data.access,until:data.until};
+   return session.access;
+  }
   const response = await request(accounts + '/api/token', {
    method:'POST', body:new URLSearchParams({client_id:client, ...params}),
    headers:{'Content-Type':'application/x-www-form-urlencoded'}
@@ -77,9 +105,9 @@ const spotifyPlayback = (() => {
  }
  async function access() {
   if (session?.access && session.until > Date.now() + 30000) return session.access;
-  if (!session?.refresh) throw Error(expired());
+  if (managed?!linkedProfile()?.linked:!session?.refresh) throw Error(expired());
   if (!refresh) {
-   const job = exchange({grant_type:'refresh_token',refresh_token:session.refresh});
+   const job = exchange({grant_type:'refresh_token',refresh_token:session?.refresh});
    refresh = job;
    try { return await job; } finally { if (refresh === job) refresh = null; }
   }
@@ -101,7 +129,7 @@ const spotifyPlayback = (() => {
    returnTo=pending.selection;
    if (denied) throw Error(tr('Se canceló la conexión con Spotify.','Spotify connection canceled.'));
    try {
-    await exchange({grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
+    await exchange(managed?{code,state}:{grant_type:'authorization_code',code,redirect_uri:pending.uri,code_verifier:pending.verifier});
     // Wait for a usable browser device before switching away from the previous source.
     await prepare();
     return true;
@@ -111,6 +139,9 @@ const spotifyPlayback = (() => {
     throw error;
    }
   } else {
+   // A linked account can be selected on any signed-in device. Request
+   // a short-lived token and load the SDK only when playback is needed.
+   if(managed)return !!linkedProfile()?.linked;
    const saved = read(sessionKey);
    if (!saved) return false;
    if (!client || saved.client !== client || saved.profile!==profile() || !saved.access) {
@@ -137,7 +168,7 @@ const spotifyPlayback = (() => {
    {...init,headers:{...init.headers,Authorization:'Bearer ' + bearer}});
   if (epoch!==generation || owner && owner !== current) throw Error(expired());
   if (response.status === 401 && session && retry) {
-   if (session.access === bearer) session.until = 0;
+   if (session.access === bearer) {session.rejectedUntil=session.until;session.until=0}
    return api(path, init, false, owner);
   }
   if (response.status === 401) {
@@ -401,7 +432,7 @@ const spotifyPlayback = (() => {
   if (t.started) t.callbacks.error?.(message);
  }
  async function play(v, callbacks = {}) {
-  if (!session) throw Error(tr('Conecta Spotify primero.','Connect Spotify first.'));
+  if (!session&&!(managed&&linkedProfile()?.linked)) throw Error(tr('Conecta Spotify primero.','Connect Spotify first.'));
   if (deviceError) throw Error(deviceError());
   if (retryAt>Date.now())throw rateLimit();
   stop();
@@ -456,14 +487,20 @@ const spotifyPlayback = (() => {
   remove(pendingKey);
   returnTo=null;
  }
+ async function unlink(){
+  disconnect();
+  if(managed)await profileRequest('spotifyUnlink');
+ }
  return {
-  service:'spotify',connect,resume,play,stop,disconnect,setLoopGain,getVolume,setVolume,trackById,
+  service:'spotify',connect,resume,play,stop,disconnect,unlink,managed,
+  get account(){return linkedProfile()?.label},
+  setLoopGain,getVolume,setVolume,trackById,
   allowPreviewFallback:false,
   takeSelection(){const result=returnTo;returnTo=null;return result},
   pause:() => control('pause'),
   resumeAudio,
   seek:fraction => control('seek',Math.round((current?.duration || 0) * Math.min(1,Math.max(0,Number(fraction) || 0)))),
-  get connected(){ return Boolean(session && (session.refresh || session.until > Date.now())); },
+  get connected(){ return managed?!!linkedProfile()?.linked:Boolean(session && (session.refresh || session.until > Date.now())); },
   get url(){ return current?.uri ? 'https://open.spotify.com/track/' + current.uri.split(':')[2] : ''; }
  };
 })();

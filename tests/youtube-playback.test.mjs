@@ -2328,3 +2328,35 @@ test('Un PiP que solo confirma onReady no queda cargando indefinidamente ni inte
   api.stop();
  }
 });
+
+test('YouTube Music uses the active ID and time or an encoded search without network requests',async()=>{
+ const {api,callbacks,requests,players}=setup(),link={};
+ assert.equal(api.musicLink(other),'https://music.youtube.com/search?q='+encodeURIComponent(other.title+' '+other.artist));
+ await api.play({...track,playlistVideo:custom},callbacks);
+ const [player]=players;player.ready();player.state(1);
+ assert.equal(api.musicLink(track),'https://music.youtube.com/watch?v='+custom);
+ api.openExternal(link,false,true);
+ assert.equal(link.href,'https://music.youtube.com/watch?v='+custom+'&t=60s');
+ assert.equal(player.calls.at(-1),'pause');
+ assert.equal(requests.length,0);
+ api.stop();
+});
+
+test('A missing final event advances once only when the active YouTube player reports ENDED',async()=>{
+ const {api,callbacks,players,events,timers}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ let state=1,id=video;
+ p.getCurrentTime=()=>239.9;
+ p.getPlayerState=()=>state;
+ p.getVideoUrl=()=>watch(id);
+ p.ready();p.state(1);
+ const [tick]=timers;
+ state=2;tick();
+ id=custom;state=0;tick();
+ assert.equal(events.filter(([name])=>name==='ended').length,0);
+ id=video;tick();p.state(0);tick();
+ assert.equal(events.filter(([name])=>name==='ended').length,1);
+ assert.equal(timers.size,0);
+ api.stop();
+});

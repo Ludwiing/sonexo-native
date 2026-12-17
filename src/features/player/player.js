@@ -9,11 +9,11 @@ function cancelVideoPlan(){
  youtubePlayback.cancelPreparation?.();
 }
 function planNextVideo(fraction,seconds){
- if(!loopOn||streaming!==youtubePlayback||!streamPlaying||document.hidden||
+ if(streaming!==youtubePlayback||!streamPlaying||document.hidden||
     navigator.onLine===false||navigator.connection?.saveData||(!autoVideoOn()&&currentService()!==youtubePlayback))return;
  if(!(fraction>0&&fraction<1)||fraction<.4&&(!(seconds>0)||seconds*(1-fraction)>35))return;
- const next=loopCandidate();
- if(!next){cancelVideoPlan();return}
+ const next=loopOn?loopCandidate():queue[position+1];
+ if(!next?.t||next.a?.origin==='soundcloud'){cancelVideoPlan();return}
  if(next.id===preparedVideo)return;
  cancelVideoPlan();
  preparedVideo=next.id;
@@ -78,7 +78,10 @@ function credit(v) {
 }
 
 function syncPlayer({startingPreview=false}={}){
- if(!loopOn){cancelPreviewPlan();cancelVideoPlan()}
+ if(!loopOn){
+  cancelPreviewPlan();
+  if(preparedVideo!==queue[position+1]?.id)cancelVideoPlan();
+ }
  const running=isRunning();
  app.classList.toggle('audible',running);
  const directApple=!previewIssue&&!awaitingVideo&&!streaming&&!loadingSample&&!fullProblem&&!previewRetry&&playbackSource()!=='youtube'&&currentSample?.t&&
@@ -168,10 +171,12 @@ function resetAudio(handoff,nextVideo){
  if(!nextVideo||nextVideo.id!==preparedVideo)cancelVideoPlan();
  else preparedVideo='';
  streaming?.stop(nextVideo);
- audio.onended=audio.onerror=audio.onplaying=null;audio.pause();
+ audio.onended=audio.onerror=audio.onplaying=null;
+ if(!audio.paused)audio.pause();
  loopMotion.resetTrack();
  streaming=null;streamPlaying=false;
- audio.removeAttribute('src');audio.load();updateSeek(0);
+ if(audio.src){audio.removeAttribute('src');audio.load()}
+ updateSeek(0);
  if(handoff){
   audio.onplay=audio.onpause=audio.ontimeupdate=null;
   previewMix.recycle(audio);
@@ -644,7 +649,7 @@ function setPlaybackPosition(fraction,seconds){
  }
  updateSeek(fraction*100);
  if(streaming?.service==='spotify')return;
- if(loopOn&&streaming)planNextVideo(fraction,seconds);
+ if(streaming===youtubePlayback)planNextVideo(fraction,seconds);
  loopMotion.seek(fraction,seconds);
 }
 function bindPreview(){

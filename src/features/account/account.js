@@ -15,7 +15,7 @@ function appleSessionProblem() {
   if(!['spotify','apple'].includes(name)||currentService())return '';
   if(appleRestoreError)return appleRestoreError;
   if(name==='spotify'){
-    return !services.spotifyId ? tr('Falta conectar Spotify en esta pestaña.','Connect Spotify in this tab.') :
+    return !services.spotifyId&&!spotifyPlayback.managed ? tr('Falta conectar Spotify en esta pestaña.','Connect Spotify in this tab.') :
       tr('Vuelve a conectar tu cuenta de Spotify Premium.','Reconnect your Spotify Premium account.');
   }
   if(!services.appleToken&&!services.appleServer)return tr('La conexión con MusicKit aún no está configurada.','MusicKit is not configured yet.');
@@ -129,7 +129,8 @@ function accountPanel(action) {
   const spotifyChoice=!restoring?
     '<button class="provider spotify" id="spotifyChoice">'+ic('spotify')+'<span><b>Spotify</b><small>'+
       (connected===spotifyPlayback?tr('Reproducir un enlace de canción','Play a track link'):
-       spotifyPlayback.connected?tr('Usar mi cuenta','Use my account'):services.spotifyId?tr('Iniciar sesión con Spotify · Premium','Sign in with Spotify · Premium'):
+       spotifyPlayback.connected?tr('Usar mi cuenta','Use my account'):
+       spotifyPlayback.managed?tr('Vincular a mi perfil · Premium','Link to my profile · Premium'):services.spotifyId?tr('Iniciar sesión con Spotify · Premium','Sign in with Spotify · Premium'):
       tr('Reproductor integrado · Vinculación pausada','Embedded player · Linking paused'))+'</small></span>'+ic('next')+'</button>':'';
   const choices = '<button class="provider youtube" data-service="youtube">'+ic('youtube')+
       '<span><b>YouTube</b><small>'+tr('Reproducir videos completos en el mapa','Play full videos on the map')+'</small></span>'+ic('next')+'</button>'+
@@ -142,11 +143,14 @@ function accountPanel(action) {
     '<button id="playYouTubeOnce" class="provider youtube">'+ic('youtube')+'<span><b>YouTube</b><small>'+
     tr('Reproducir solo esta canción completa','Play this full song only')+'</small></span>'+ic('play')+'</button>':'';
   const ytUrl=v.t?(youtubePlayback.url||youtubePlayback.link(v)):'';
+  const musicUrl=v.t&&youtubePlayback.musicLink?.(v);
   const youtubeAccess='<div class="youtubeAccess">'+
     '<a id="youtubeSignIn" href="https://www.youtube.com/signin" target="_blank" rel="noopener noreferrer">'+
     ic('youtube')+tr('Iniciar sesión en YouTube ↗','Sign in to YouTube ↗')+'</a>'+
     '<p class="note">'+tr('Con Premium, abre el video en la app de YouTube para escuchar con la pantalla bloqueada. YouTube gestiona tu sesión.',
      'With Premium, open the video in the YouTube app to listen with your screen locked. YouTube manages your sign-in.')+'</p>'+
+    (musicUrl?'<a id="youtubeMusic" href="'+safeUrl(musicUrl)+'" target="_blank" rel="noopener noreferrer">'+
+     tr('Abrir en YouTube Music ↗','Open in YouTube Music ↗')+'</a>':'')+
     (v.t?'<a id="youtubeContinue" href="'+safeUrl(ytUrl||youtubePlayback.search(v))+'" target="_blank" rel="noopener noreferrer">'+
      (ytUrl?tr('Continuar en YouTube ↗','Continue on YouTube ↗'):tr('Buscar en YouTube ↗','Search YouTube ↗'))+'</a>':'')+'</div>';
   const videoChoice=videoMode&&v.t?'<details class="playbackExtra"><summary>'+tr('Pegar enlace de YouTube','Paste a YouTube link')+'</summary><form id="youtubeForm">'+
@@ -165,9 +169,13 @@ function accountPanel(action) {
   const track=v.t?'<div class="playbackTrack"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></div>':'';
   const preferences=!videoMode&&auto?.markup();
   const selected=connected?'<div class="playbackSource"><b>'+esc(names[serviceName]||'YouTube')+'</b>'+
-    '<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):tr('Desconectar','Disconnect'))+'</button></div>':'';
+    '<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):
+     connected===spotifyPlayback&&spotifyPlayback.managed?tr('Dejar de usar Spotify','Stop using Spotify'):tr('Desconectar','Disconnect'))+'</button></div>':'';
   const loading=restoring||gettingToken?'<p role="status" id="accountLoading">'+
     (restoring?tr('Recuperando tu sesión…','Restoring your session…'):tr('Preparando Apple Music…','Preparing Apple Music…'))+'</p>':'';
+  const profileLink=spotifyPlayback.managed&&spotifyPlayback.connected?
+   '<div class="playbackSource"><span>'+tr('Spotify vinculado · ','Linked Spotify · ')+esc(spotifyPlayback.account||'Spotify')+
+   '</span><button class="smallLink" id="unlinkSpotify">'+tr('Desvincular','Unlink')+'</button></div>':'';
   const statusLine='<p id="connectionStatus" role="status"></p>';
   const body=videoMode?'<div class="instructions accountPanel videoSelection">'+track+videoChoice+statusLine+'</div>':
     '<div class="instructions accountPanel playbackPanel">'+
@@ -176,7 +184,7 @@ function accountPanel(action) {
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
     (preferences?'<div class="playbackGroup">'+preferences+'</div>':'')+
     '<h3>'+tr('Servicios de música','Music services')+'</h3><div class="playbackGroup">'+
-    (selected||loading||choices)+quickVideo+spotifyChoice+
+    (selected||loading||choices)+quickVideo+spotifyChoice+profileLink+
     '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span><b>SoundCloud</b><small>'+
     tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button></div>'+
     (appleSessionProblem()?'<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>':'')+
@@ -194,6 +202,10 @@ function accountPanel(action) {
   const status=$('connectionStatus');
   auto?.bind(v);
   if(!videoMode)$('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);
+  if(!videoMode&&musicUrl)$('youtubeMusic').onclick=e=>{
+    if(streaming===youtubePlayback)youtubePlayback.openExternal(e.currentTarget,false,true);
+    else if(isRunning())toggleAudio();
+  };
   if(!videoMode&&v.t)$('youtubeContinue').onclick=e=>{
     if(streaming===youtubePlayback)youtubePlayback.openExternal(e.currentTarget);
     else if(ytUrl&&isRunning())toggleAudio();
@@ -243,8 +255,21 @@ function accountPanel(action) {
       button.disabled=value;
     }
   }
+  if(!videoMode&&profileLink)$('unlinkSpotify').onclick=async()=>{
+    busy(true);
+    $('unlinkSpotify').disabled=true;
+    if(playbackChoice()==='spotify'||streaming===spotifyPlayback){stopSample();selectService('')}
+    try{
+      await spotifyPlayback.unlink();
+      if(version===panelVersion)accountPanel();
+      notify(tr('Spotify desvinculado de tu perfil.','Spotify unlinked from your profile.'));
+    }catch(e){
+      if(version!==panelVersion)return;
+      busy(false);$('unlinkSpotify').disabled=false;status.textContent=e.message;
+    }
+  };
   if($('spotifyChoice'))$('spotifyChoice').onclick=()=>{
-    if(!services.spotifyId||connected===spotifyPlayback)return spotifyPanel(v);
+    if(!services.spotifyId&&!spotifyPlayback.managed||connected===spotifyPlayback)return spotifyPanel(v);
     if(!spotifyPlayback.connected){
       busy(true);
       status.textContent=tr('Conectando con Spotify…','Connecting to Spotify…');

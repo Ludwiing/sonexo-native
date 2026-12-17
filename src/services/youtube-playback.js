@@ -398,10 +398,16 @@ const youtubePlayback=(()=>{
      !(row.at>Date.now()-86400000))return;
   return {...row,url:watch(row.id)+'&t='+row.time+'s'};
  }
- function openExternal(link,signIn=false){
+ function musicLink(v){
+  const id=current?.key===key(v)&&current.id||idsOf(v)[0];
+  return valid(id)?'https://music.youtube.com/watch?v='+id:
+   'https://music.youtube.com/search?q='+encodeURIComponent(v.title+' '+v.artist);
+ }
+ function openExternal(link,signIn=false,music=false){
   if(!current?.id)return;
   const url=externalUrl(current);
   rememberPosition(current);
+  if(music)url.hostname='music.youtube.com';
   link.href=signIn?'https://www.youtube.com/signin?next='+encodeURIComponent(url.pathname+url.search):url.href;
   pause();
  }
@@ -679,9 +685,18 @@ const youtubePlayback=(()=>{
     },run.advanced?20000:12000);
    };
    function progress(){
-    if(!alive())return;
+    if(!alive()||run.ended)return;
     const player=pip?.started?pip.player:run.player;
     const d=run.end||player.getDuration(),t=player.getCurrentTime();
+    // Si falta el evento final, confirmar ENDED con el visor activo.
+    // Nunca dar por terminada una pausa, una búsqueda ni una carga lenta.
+    if(run.started&&!run.paused&&!run.blocked&&d>0&&run.lastTime>=d-2&&
+       playerState(player)===0&&(loadedId(player)||id)===id){
+     run.ended=true;clearInterval(run.timer);clearStall(run);
+     cb.ended();
+     if(pip?.run===run)closePip();
+     return;
+    }
     // El SDK descarta endSeconds tras seekTo. Mantener el límite al buscar.
     if(run.end&&t>=run.end){
      if(!run.ended){
@@ -1262,7 +1277,7 @@ const youtubePlayback=(()=>{
  $('youtubeMaximize').onclick=maximize;
  $('youtubeClose').onclick=()=>stopSample();
  return {
-  play,stop,pause,resumeAudio,seek,getVolume,setVolume,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
+  musicLink,play,stop,pause,resumeAudio,seek,getVolume,setVolume,assign,search,lastVideo,prepare,cancelPreparation,candidates,cancelCandidates:release,choose,retry,failedIds,openExternal,showForLyrics,
   issue(v){return v?.t&&lastIssue?.key===key(v)?lastIssue:null},
   link(v){const id=idsOf(v)[0];return valid(id)?watch(id):''},
   // Consultar el visor sin iniciar ni interrumpir una reproducción.

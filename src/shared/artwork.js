@@ -99,19 +99,19 @@ const artistPortraits=(()=>{
   if(node.closest('.center'))queue.unshift(job);else queue.push(job);
   drain();
  }
- function observe(node){
+ // Un solo observador por lote, sin conservar referencias globales a mapas anteriores.
+ function observe(nodes){
   if(typeof IntersectionObserver==='undefined'){
-   queueMicrotask(()=>{if(node.isConnected)request(node)});
+   queueMicrotask(()=>{for(const node of nodes)if(node.isConnected)request(node)});
    return;
   }
-  // No registrar los elementos en una lista global: al desmontar una
-  // vista, sus observadores sin referencias se pueden liberar con ella.
   const observer=new IntersectionObserver(entries=>{
-   if(!entries.some(e=>e.isIntersecting))return;
-   observer.disconnect();
-   request(node);
+   for(const {target,isIntersecting} of entries){
+    if(!target.isConnected||isIntersecting)observer.unobserve(target);
+    if(target.isConnected&&isIntersecting)request(target);
+   }
   });
-  observer.observe(node);
+  for(const node of nodes)observer.observe(node);
  }
  function markup(a,name){
   const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
@@ -135,10 +135,11 @@ function artSources(a){
  return unique([readyArt.get(a.id),a.cover,a.group&&'https://coverartarchive.org/release-group/'+a.group+'/front-250',a.mbid&&'https://coverartarchive.org/release/'+a.mbid+'/front-250']).filter(u=>validUrl(u)&&!noArt.has(u));
 }
 function loadArt(root=document,depth=root.dataset?.depth){
+ let portraits;
  for(const node of root.querySelectorAll(':is([data-art],[data-portrait]):not([data-loaded])')){
   if(node.dataset.portrait){
    node.dataset.loaded='yes';
-   artistPortraits.observe(node);
+   (portraits??=[]).push(node);
    continue;
   }
   const a=byId.get(node.dataset.art);if(!a)continue;
@@ -179,4 +180,5 @@ function loadArt(root=document,depth=root.dataset?.depth){
    });
   }else start();
  }
+ if(portraits)artistPortraits.observe(portraits);
 }

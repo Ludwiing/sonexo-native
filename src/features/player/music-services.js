@@ -12,7 +12,7 @@ async function playFromService(v,name,embedded=false){
   await pendingService;
   if(token!==sampleRequest)return;
  }
- if(name==='spotify'&&!embedded&&!service.connected&&services.spotifyId){
+ if(name==='spotify'&&!embedded&&!service.connected&&(service.managed||services.spotifyId)){
   try{return await service.connect(spotifySelection(v))}catch(e){notify(e.message);return}
  }
  if(!v.t)return currentService()===service?playSample(v):playAlbum(v,name);
@@ -80,8 +80,8 @@ function spotifyPanel(v,id='',message=''){
   (!id&&v?'<h3 dir="auto">'+esc(v.title)+'</h3><p dir="auto">'+esc(v.artist)+'</p>':'')+
   (message?'<p class="playbackWarning" role="alert">'+esc(message)+'</p>':'')+
   '<div id="spotifyLinkPlayer"></div>'+
-  (!linked&&services.spotifyId?'<button id="spotifyAuthorize" class="provider spotify">'+ic('spotify')+
-   '<span><b>'+tr('Iniciar sesión con Spotify','Sign in with Spotify')+'</b><small>'+
+  (!linked&&(api.managed||services.spotifyId)?'<button id="spotifyAuthorize" class="provider spotify">'+ic('spotify')+
+   '<span><b>'+(api.managed?tr('Vincular Spotify a mi perfil','Link Spotify to my profile'):tr('Iniciar sesión con Spotify','Sign in with Spotify'))+'</b><small>'+
    tr('Canciones completas con Premium','Full songs with Premium')+'</small></span>'+ic('next')+'</button>':
    !linked?'<div class="provider spotify" id="spotifyLinkState">'+ic('spotify')+'<span><b>'+
     tr('Vincular cuenta de Spotify','Link Spotify account')+'</b><small>'+
@@ -209,8 +209,10 @@ function syncMusicServices(){
  if(!source)return;
  const name=names[source]||'Apple Music';
  const icon={soundcloud:'soundcloud',apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'appleMusic'}[source];
- badge.dataset.service=source;
+ if(badge.dataset.service!==source){
+  badge.dataset.service=source;
+  badge.innerHTML=ic(icon)+'<span>'+name+'</span>';
+ }
  badge.title=tr('Fuente de audio','Audio source')+' · '+name;
  badge.setAttribute('aria-label',badge.title);
- badge.innerHTML=ic(icon)+'<span>'+name+'</span>';
 }

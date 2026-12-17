@@ -7,7 +7,7 @@ function musicQuery(str){
 }
 // Los recuentos pertenecen a grabaciones, nunca a un álbum completo.
 // La posición del proveedor desempata cuando falta un recuento publicado.
-const searchPopularity=(()=>{
+function indexPopularity(){
  const tracks=new Map(),artists=new Map(),hits=new Map();
  if(typeof streamSources!=='undefined')for(const [who,report] of Object.entries(streamSources)){
   const artist=clean(who);
@@ -28,7 +28,13 @@ const searchPopularity=(()=>{
   }
  }
  return {artists,tracks,hits};
-})();
+}
+let popularityIndex;
+const searchPopularity={
+ get artists(){return (popularityIndex??=indexPopularity()).artists},
+ get tracks(){return (popularityIndex??=indexPopularity()).tracks},
+ get hits(){return (popularityIndex??=indexPopularity()).hits}
+};
 function searchKey(v){return clean(v.artist)+'|'+clean(v.title)+(v.t?'':'|album')}
 // Cada actualización del Top global sustituye la lista completa. Indexar
 // sus puestos una vez por edición y reutilizarlos al escribir y ordenar.
@@ -55,7 +61,14 @@ function compactMatch(left,right,compact){
  return i===compact.length;
 }
 function scoreTitle(a,name,credit,track,{q,joined,compact,tokens,words},position){
- const artist=clean(credit),both=name+' '+artist;
+ const artist=clean(credit);
+ // El primer término debe aparecer en los créditos o el título. Solo una
+ // coincidencia sin espacios puede atravesar el límite entre ambos.
+ const first=tokens[0];
+ if(!name.includes(first)&&!artist.includes(first)&&
+    !(track&&a.artist!==credit&&clean(a.artist).includes(first))&&
+    name[0]!==compact[0]&&artist[0]!==compact[0])return 0;
+ const both=name+' '+artist;
  const all=track&&a.artist!==credit?both+' '+clean(a.artist):both;
  const reverse=artist+' '+name;
  let score=0;
@@ -102,7 +115,8 @@ function searchLocal(str,scope=albums){
  // Los resultados ajenos a la consulta no necesitan fichas, perfiles
  // instrumentales ni identificadores. Leer los créditos actuales de cada disco.
  for(const a of scope){
-  check(item(a));
+  const albumScore=scoreTitle(a,clean(a.title),a.artists?.['']||a.artist,'',query);
+  if(albumScore)out.push({v:item(a),score:albumScore});
   for(const t of a.tracks){
    if(!t){check(item(a,t));continue}
    const name=clean(t),artist=a.artists?.[name]||a.artist;

@@ -210,6 +210,8 @@ The same projected coordinates must reach the cover and both ends of its SVG lin
 
 ## Performance measurements
 
+Local search builds its popularity index on first use. It checks the first term before assembling full comparison strings and creates album records only for matches. Playlist import materializes only requested tracks. Artist portraits share one visibility observer per render batch. Streaming transitions skip empty preview resets.
+
 The December 16, 2026 comparison runs from [e405bf0](https://github.com/sr3m/sonexo/tree/e405bf0a8bd6d021885581c4b13945e89d2781a5) to [f19cef6](https://github.com/sr3m/sonexo/tree/f19cef6bfae5fdb5062761c5c927e2ca8b35331a). The [full diff](https://github.com/sr3m/sonexo/compare/e405bf0a8bd6d021885581c4b13945e89d2781a5...f19cef6bfae5fdb5062761c5c927e2ca8b35331a) excludes later Firefox and Spotify work. Both builds already contained [minification](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717).
 
 ### Local engine timing
@@ -338,7 +340,11 @@ A saved YouTube choice wins. Keyed searches use API candidates. Public links and
 
 ### Spotify sign-in and playback
 
-The deployment supplies `SONEXO_SPOTIFY_CLIENT_ID` at build time. Register the exact return URL `https://www.sonexo.app/` for production. Other production aliases retain the embedded player. For local tests, register a loopback URL with its exact port. Keep the client secret out of the app. Set `SONEXO_SPOTIFY_PAUSED=1` and rebuild to suspend account access and direct playlist export without disabling embedded tracks.
+Register the exact Spotify return URL `https://www.sonexo.app/`. A local loopback URL must include its port. Set `SONEXO_SPOTIFY_CLIENT_ID` and keep the client secret out of the app. Public browser authorization and direct export are disabled at build time when `SONEXO_SPOTIFY_PAUSED=1` or a profile restriction is present. Embeds remain available.
+
+For private playback, set `SONEXO_SPOTIFY_PROFILE_SHA256` to the lowercase hexadecimal SHA-256 of the lowercased Sonexo profile name in UTF-8 without a newline. Set `SONEXO_SPOTIFY_LINK_KEY` to 32 random bytes encoded as 64 lowercase hex digits. Keep both in production server variables. The profile must have Google sign-in linked. Removing the key disables private authorization and replacing it requires relinking. Unlink before retiring the key.
+
+[Profile actions](../server/spotify-link.js) use the authenticated session, canonical origin and session batch key. `spotifyBegin` stores a PKCE verifier and single pending state on that session. `spotifyLink` checks the callback, exchanges the code and validates access with Spotify's current-user endpoint. The server encrypts playback tokens with AES-256-GCM and binds them to the profile ID and OAuth client. Profile reads expose only link status and display name. `spotifyToken` reuses a valid access token or renews it and saves any rotated refresh token. `spotifyUnlink` clears credentials and pending flows. A provider-issued access token can remain valid until it expires. Run `node --test tests/profiles.test.mjs tests/spotify-playback.test.mjs` for isolation and renewal tests.
 
 The [playback client](../src/services/spotify-playback.js) requests `streaming` and `user-modify-playback-state` through authorization code with PKCE. It checks the state, origin, client, tab, profile and 15-minute time limit. After authorization, the [account panel](../src/features/account/account.js) waits for the Web Playback SDK device before selecting Spotify. It restores the song, album or track link unless the listener has already moved on. The play request targets that local device. A canceled or rejected connection offers the original selection without starting another service. Playlist export requests its own permission separately.
 
@@ -353,6 +359,10 @@ The [Personal tier](https://developer.spotify.com/personal/documentation/web-api
 Run `node --test tests/spotify*.test.mjs tests/music-shortcuts.test.mjs tests/apple-playback.test.mjs` for simulated sign-in, rejection, renewal, device and playback checks. With approved access, verify a real track beyond preview length, pause, seek, reload and disconnect. The Spotify player does not feed lyrics, story audio or My Orbit listening counts.
 
 ### YouTube and tab changes
+
+Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at 40% progress or within 35 seconds of the end. Sonexo skips speculative requests when offline, hidden or saving data. When possible it switches tracks in the same visible player. A missed end event can be recovered when the player reports that the current video has ended.
+
+Choose **Playback → External links and accounts → Open in YouTube Music** to open the current video with a time parameter or search for a song. The receiving app controls availability and seeking. Embeds can still pause for buffering, ads, autoplay restrictions or a hidden player.
 
 **More → Playback** exposes automatic YouTube playback and, where Document PiP is supported, continuous playback. `youtubeAutoplay` and `youtubeContinuous` default to `on` and respect a stored `off`. The obsolete pop-up preference has no effect.
 

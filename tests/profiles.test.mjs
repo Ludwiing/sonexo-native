@@ -111,3 +111,88 @@ test('Un lote de corazones se confirma completo, solo una vez y en la sesión qu
  assert.equal((await post(batch,next.cookie)).status,409);
  assert.deepEqual((await post({action:'read'},next.cookie)).body.orbit,body.orbit);
 });
+
+test('Spotify is private to the configured Google-linked profile and its current session',async t=>{
+ const {createHash,randomBytes}=await import('node:crypto');
+ const hash=value=>createHash('sha256').update(value);
+ const {post,users}=setup(),name='listener',password='a test password',client='a'.repeat(32);
+ const env={SONEXO_SPOTIFY_CLIENT_ID:client,SONEXO_SPOTIFY_PROFILE_SHA256:hash(name).digest('hex'),
+  SONEXO_SPOTIFY_LINK_KEY:randomBytes(32).toString('hex'),SONEXO_SPOTIFY_PAUSED:'1'};
+ for(const [key,value] of Object.entries(env)){
+  const previous=process.env[key];
+  t.after(()=>{if(previous==null)delete process.env[key];else process.env[key]=previous});
+  process.env[key]=value;
+ }
+ const {cookie}=await post({action:'register',name,password});
+ const read=async cookie=>(await post({action:'read'},cookie)).body;
+ const row=()=>users.get(hash(name).digest('hex')).data;
+ assert.equal((await read(cookie)).spotifyPlayback,undefined);
+ row().googleLink={id:'google'};
+ const {batchKey,spotifyPlayback}=await read(cookie);
+ assert.deepEqual(spotifyPlayback,{linked:false});
+ const run=(action,extra={},session=cookie)=>post({action,name,batchKey,...extra},session);
+ const other=await post({action:'register',name:'other-person',password});
+ users.get(hash('other-person').digest('hex')).data.googleLink={id:'separate'};
+ assert.equal((await read(other.cookie)).spotifyPlayback,undefined);
+ assert.equal((await run('spotifyBegin',{name:'other-person',batchKey:(await read(other.cookie)).batchKey},other.cookie)).status,403);
+ assert.equal((await run('spotifyBegin',{batchKey:'fake'})).status,403);
+ const alt={'host':'alias.example','origin':'https://alias.example'};
+ assert.equal((await post({action:'spotifyBegin',name,batchKey},cookie,alt)).status,403);
+ assert.equal((await run('spotifyToken')).status,422);
+ const {body:begin}=await run('spotifyBegin'),state=begin.state,code='one-use';
+ const q=new URL(begin.url).searchParams;
+ assert.equal(q.get('redirect_uri'),'https://www.sonexo.app/');
+ assert.equal(q.get('client_id'),client);
+ assert.equal(q.get('scope'),'streaming user-modify-playback-state');
+ assert.equal(q.get('state'),state);
+ assert.equal((await run('spotifyLink',{state:'wrong',code})).status,422);
+ const second=(await post({action:'login',name,password})).cookie;
+ const otherBatch=(await read(second)).batchKey;
+ assert.equal((await run('spotifyLink',{state,code,batchKey:otherBatch},second)).status,422);
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  calls++;
+  assert.equal(opts.redirect,'error');
+  if(url==='https://api.spotify.com/v1/me'){
+   assert.equal(opts.headers.Authorization,'Bearer access-example');
+   // Preference progress during the exchange must survive an ETag conflict.
+   await run('update',{revision:0,changes:{theme:'neon'}});
+   return Response.json({account_id:'opaque-account',display_name:'Artist & Listener'});
+  }
+  assert.equal(url,'https://accounts.spotify.com/api/token');
+  const params=opts.body;
+  if(params.get('grant_type')==='authorization_code'){
+   assert.equal(hash(params.get('code_verifier')).digest('base64url'),q.get('code_challenge'));
+   return Response.json({scope:q.get('scope'),access_token:'access-example',refresh_token:'secret-example',expires_in:3600});
+  }
+  if(params.get('refresh_token')==='rotated-example')return Response.json({error:'invalid_grant'},{status:400});
+  assert.equal(params.get('refresh_token'),'secret-example');
+  return Response.json({access_token:'new-example',refresh_token:'rotated-example',expires_in:7200});
+ });
+ const linked=await run('spotifyLink',{state,code});
+ assert.equal(linked.status,200);
+ assert.equal(linked.body.access,'access-example');
+ assert.equal((await run('spotifyLink',{state,code})).status,422);
+ const view=await read(second);
+ assert.deepEqual(view.spotifyPlayback,{linked:true,label:'Artist & Listener'});
+ assert.equal(view.preferences.theme,'neon');
+ assert.doesNotMatch(JSON.stringify(view),/secret|access-example|spotifyFlow/);
+ assert.doesNotMatch(JSON.stringify(row()),/access-example|secret-example|opaque-account/);
+ assert.doesNotMatch(JSON.stringify(linked.body),/secret-example/);
+ assert.equal((await run('spotifyToken',{batchKey:otherBatch},second)).body.access,'access-example');
+ assert.equal(calls,2);
+ const next=await run('spotifyToken',{rejectedUntil:linked.body.until});
+ assert.equal(next.body.access,'new-example');
+ assert.equal((await run('spotifyToken',{rejectedUntil:linked.body.until})).body.access,'new-example');
+ assert.equal(calls,3);
+ const original=row().spotify;
+ assert.equal((await run('spotifyToken',{rejectedUntil:next.body.until})).body.error,'expired');
+ assert.equal(row().spotify,undefined);
+ row().spotify=original;
+ await run('spotifyBegin');
+ assert.equal((await run('spotifyUnlink',{batchKey:otherBatch},second)).status,200);
+ assert.equal(row().spotify,undefined);
+ assert.ok(row().sessions.every(s=>!s.spotifyFlow));
+ assert.equal((await run('spotifyToken')).status,422);
+ assert.equal((await read(cookie)).spotifyPlayback.linked,false);
+});

@@ -460,3 +460,34 @@ test('Spotify resolves both reported songs and ignores conflicting report IDs',a
  embed.indexReport([{...fresh,spotifyTrack:'b'.repeat(22)}]);
  assert.equal(embed.identify(fresh),'');
 });
+
+test('A profile link survives a new tab and a local disconnect without persisting bearer tokens',async t=>{
+ const f=setup(''),actions=[];
+ f.profile.name='listener';
+ f.profile.spotifyPlayback={linked:false};
+ f.profile.spotify=async(action,params)=>{
+  actions.push(action);
+  if(action==='spotifyBegin')return {state:'sx-play-xyz',url:'https://accounts.spotify.com/authorize?state=sx-play-xyz'};
+  if(action==='spotifyLink')assert.deepEqual(params,{state:'sx-play-xyz',code:'test'});
+  f.profile.spotifyPlayback={linked:action!=='spotifyUnlink',label:'Music'};
+  return {access:'memory-only',until:Date.now()+3600000};
+ };
+ await f.begin();
+ const app=f.load();
+ assert.equal(await app.resume(),true);
+ assert.equal(f.settings.auth,'memory-only');
+ assert.equal(app.account,'Music');
+ assert.equal(f.cache.size,0);
+ app.disconnect();
+ assert.equal(app.connected,true);
+ const next=f.load();t.after(()=>next.disconnect());
+ assert.equal(await next.resume(),true);
+ assert.deepEqual(actions,['spotifyBegin','spotifyLink']);
+ await next.play(song,f.callbacks);
+ assert.equal(f.requests.at(-1).init.headers.Authorization,'Bearer memory-only');
+ assert.equal(f.cache.size,0);
+ await next.unlink();
+ assert.equal(next.connected,false);
+ assert.deepEqual(actions,['spotifyBegin','spotifyLink','spotifyToken','spotifyUnlink']);
+ assert.equal(await f.load().resume(),false);
+});

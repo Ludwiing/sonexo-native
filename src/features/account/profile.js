@@ -177,6 +177,10 @@ function libraryPanel(){
   '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
   '<button class="chip" type="submit">'+tr('Eliminar mi cuenta y mis datos','Delete my account and data')+'</button></form></details><small id="authMsg" role="status"></small>':'';
  showPanel(tr('Mi biblioteca','My library'),'bookmark','<div class="libraryPanel">'+account+
+  (user?'<button class="profileEntry" id="profileMusic">'+ic('music')+'<span><b>'+tr('Servicios de música','Music services')+
+   '</b><small>'+(profileSession.spotifyPlayback?.linked?tr('Spotify vinculado · ','Linked Spotify · ')+esc(profileSession.spotifyPlayback.label):
+    profileSession.spotifyPlayback?tr('Vincular Spotify · Premium','Link Spotify · Premium'):tr('Gestionar reproducción','Manage playback'))+
+   '</small></span>'+ic('next')+'</button>':'')+
   (user?'<button class="profileEntry orbitEntry" id="openOrbit">'+ic('myOrbit')+'<span><b>'+tr('Mi Órbita','My Orbit')+'</b><small>'+
    tr('Tus Me gusta, guardados y canciones frecuentes','Liked, saved and frequently played songs')+'</small></span>'+ic('next')+'</button>'+
    '<details><summary>'+tr('Actividad de Mi Órbita','My Orbit activity')+'</summary><p>'+
@@ -197,6 +201,7 @@ function libraryPanel(){
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
   googleAccount();
+  $('profileMusic').onclick=accountPanel;
   $('openOrbit').onclick=myOrbit.open;
   $('clearOrbit').onclick=()=>{
    if(confirm(tr('¿Borrar todos los recuentos de búsquedas y reproducciones de Mi Órbita?','Clear all My Orbit search and play counts?'))){

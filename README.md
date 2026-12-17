@@ -258,10 +258,13 @@ Create an account under **More → My profile**. Store the password securely bec
 | Local | `chart`, `chartRotation`, `harmony` | Latest chart, round history and composition edits |
 | Local | `mapDimension`, `mapDrag`, `youtubeAutoplay`, `youtubeContinuous` | Camera and video preferences |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Service, Apple session recovery and up to 200 manual video associations |
-| Tab | `sonexo.playback.pkce`, `sonexo.playback.session` | Spotify authorization state, verifier, session tokens and expiry |
+| Tab | `sonexo.playback.pkce` | Pending selection and OAuth state. Browser-only deployments also store the verifier and use `sonexo.playback.session` for playback tokens. |
+| Private profile | Spotify link | Display name and encrypted playback credentials. The browser holds short-lived access in memory. |
 | Tab | `sonexo.spotify.pending.v1` | Pending Spotify export and redirect state |
 
 Online requests may transmit queries, artists, titles and identifiers to providers. Pasted comparison texts are processed locally and discarded when the panel closes. Library entries refer to recordings. Audio and video stream from their providers.
+
+Local search builds its popularity index on first use. It checks the first term before assembling full comparison strings and creates album records only for matches. Playlist import materializes only requested tracks. Artist portraits share one visibility observer per render batch. Streaming transitions skip empty preview resets.
 
 ## How affinity works
 
@@ -478,7 +481,9 @@ An external link opens Apple Music. The embedded player owns its own session. Fo
 
 ### Spotify
 
-Select a song or album and choose **Spotify** in the player, or go to **More → Playback → Spotify**. When sign-in is available, sign in on Spotify and allow playback. Sonexo restores the selection in the same tab and requests playback on this browser. Tap **Play** if the browser requires a gesture. Choose **More → Playback → Disconnect** to end the session.
+Open **More options → Playback → Spotify** or **My library → Music services**. If you see **Link to my profile**, authorize your Spotify Premium account. Sonexo returns to your selection. Press **Play** if your browser asks for a gesture. In a new tab or on another device, sign in to the same Sonexo profile and choose **Spotify** to use the saved connection.
+
+**Stop using Spotify** releases the browser player and keeps the link. **Unlink** removes the saved connection from the profile. To revoke access at Spotify, visit [Connected apps](https://www.spotify.com/account/apps/). Your Sonexo sign-in stays separate from music playback.
 
 Full playback requires Spotify Premium and an account with access to Sonexo. When account access is unavailable, Sonexo keeps the [official embedded player](src/services/spotify-embed.js) available for recognized tracks. You can also paste a Spotify track URL or URI in Search. Use the Spotify card to pause, resume and seek. The controls below it manage the queue, Affinity Loop and Sonexo actions. Spotify determines availability and playback length. When linking is paused, **Sign in on Spotify** opens Spotify separately. It does not connect the account to Sonexo.
 
@@ -506,7 +511,9 @@ Playback starts in the bar. On desktop the video replaces the left cover. Detach
 
 Manual links take priority. The resolver favors clean title matches, then lyric videos and short artist or audio labels. With a server key it searches embeddable videos and checks availability in batches. Without one it can use public results, bundled links, MusicBrainz and [TheAudioDB](https://www.theaudiodb.com/free_music_api). Channel restrictions or provider changes can prevent a match.
 
-Loop prepares the next video ID at 40% progress or within 35 seconds of the end. It skips speculative requests when offline, hidden or saving data. A new target invalidates the old preparation.
+Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at 40% progress or within 35 seconds of the end. Sonexo skips speculative requests when offline, hidden or saving data. When possible it switches tracks in the same visible player. A missed end event can be recovered when the player reports that the current video has ended.
+
+Choose **Playback → External links and accounts → Open in YouTube Music** to open the current video with a time parameter or search for a song. The receiving app controls availability and seeking. Embeds can still pause for buffering, ads, autoplay restrictions or a hidden player.
 
 ### YouTube Picture-in-Picture
 
@@ -531,7 +538,8 @@ Set environment values before starting Node or deploying to Vercel. The [build](
 | `SONEXO_GOOGLE_CLIENT_ID`, `SONEXO_GOOGLE_CLIENT_SECRET` | Set authorized origins for Google sign-in. The optional server secret enables the code flow with PKCE. |
 | `SONEXO_APPLE_SERVICE_ID`, `SONEXO_APPLE_TEAM_ID`, `SONEXO_APPLE_KEY_ID`, `SONEXO_APPLE_PRIVATE_KEY` | Sign in with Apple. Register the HTTPS `/api/auth` callback for every domain using a code flow. |
 | `SONEXO_SPOTIFY_CLIENT_ID` | Public Spotify ID for Sonexo. Production uses `https://www.sonexo.app/`. |
-| `SONEXO_SPOTIFY_PAUSED` | Set to `1` and rebuild to suspend Spotify sign-in and direct playlist export while retaining embeds. |
+| `SONEXO_SPOTIFY_PAUSED` | Set to `1` to suspend public browser sign-in and direct export. Private profile linking is configured separately. |
+| `SONEXO_SPOTIFY_PROFILE_SHA256`, `SONEXO_SPOTIFY_LINK_KEY` | Server-only profile restriction and encryption key. See [profile setup](docs/README.md#spotify-sign-in-and-playback). |
 | `SONEXO_MUSICKIT_TEAM_ID`, `SONEXO_MUSICKIT_KEY_ID` | [Apple Developer](https://developer.apple.com/account/) team and MusicKit Media Services key identifiers. |
 | `SONEXO_MUSICKIT_PRIVATE_KEY` | P-256 `.p8` PEM, allowing actual line breaks or escaped `\n`. Use a sensitive server variable. |
 | `SONEXO_MUSICKIT_ORIGINS` | Comma-separated HTTPS origins without trailing slashes. Defaults include `https://www.sonexo.app`, `https://sonexo.app` and `https://sonexo-music.vercel.app`. Local development adds `http://127.0.0.1` with the server port. |

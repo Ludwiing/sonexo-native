@@ -12,8 +12,23 @@ const profileSession=(()=>{
   const res=await fetch('/api/profile',{method:'POST',redirect:'error',credentials:'same-origin',
    referrerPolicy:'strict-origin',headers:{'Content-Type':'application/json'},body,
    keepalive:body.length<20000,signal:AbortSignal.timeout(12000)});
-  if(!res.ok)throw Object.assign(Error(),{status:res.status});
+  if(!res.ok){
+   const reason=action.startsWith('spotify')?(await res.json().catch(()=>null))?.error:null;
+   throw Object.assign(Error(),{status:res.status,reason});
+  }
   return res.json();
+ }
+ async function spotify(action,params={}){
+  if(!current?.spotifyPlayback)throw Error();
+  if(action!=='spotifyToken'&&!await flush())throw Error();
+  try{
+   const result=await request(action,{...params,name:current.name,batchKey:current.batchKey});
+   if(typeof result.linked==='boolean')current.spotifyPlayback={linked:result.linked,label:result.label};
+   return result;
+  }catch(e){
+   if(action==='spotifyToken'&&e.reason==='expired')current.spotifyPlayback={linked:false};
+   throw e;
+  }
  }
  function mark(on){
   try{if(on)localStorage.setItem(marker,'1');else localStorage.removeItem(marker)}catch{}
@@ -194,7 +209,8 @@ const profileSession=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&(pending.size||events.length))flush()});
  window.addEventListener('pagehide',()=>{if(pending.size||events.length)flush()});
  window.addEventListener('online',()=>{if(pending.size||events.length)flush()});
- return {init,change,flush,set,status,prefix,record,authorize,signIn,
+ return {init,change,flush,set,status,prefix,record,authorize,signIn,spotify,
+  get spotifyPlayback(){return current?.spotifyPlayback},
   providers:()=>request('providers'),
   get googleLinked(){return current?.provider==='google'||!!current?.googleLinked},
   get provider(){return current?.provider},get orbit(){return current?.orbit||[]},

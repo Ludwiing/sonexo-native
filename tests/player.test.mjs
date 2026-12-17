@@ -1231,3 +1231,24 @@ test('Spotify loop skips an unresolved match and stays on Spotify with automatic
  app.$('prevAudio').onclick();
  assert.equal(app.current(),first);
 });
+
+test('A YouTube playlist prepares one next track across pause and resume, without a second player',async()=>{
+ const {tracks,playQueue,prepared,stopped,videos,navigator,document,audio}=setup({connected:false,auto:true});
+ let loads=0;
+ audio.load=()=>loads++;
+ playQueue(tracks,'playlist');
+ const cb=videos[0].cb;
+ document.hidden=true;cb.progress(.45,200);document.hidden=false;
+ navigator.connection={saveData:true};cb.progress(.55,200);navigator.connection.saveData=false;
+ assert.deepEqual(prepared,[]);
+ cb.progress(.6,200);cb.pause();cb.playing();cb.progress(.8,200);
+ assert.deepEqual(prepared,[tracks[1].id]);
+ assert.equal(videos.length,1);
+ cb.ended();await flush();
+ assert.equal(stopped.at(-1),tracks[1].id);
+ assert.equal(videos[1].v,tracks[1]);
+ videos[1].cb.progress(.9,180);videos[1].cb.ended();await flush();
+ videos[2].cb.progress(.95,150);
+ assert.deepEqual(prepared,[tracks[1].id,tracks[2].id]);
+ assert.equal(loads,0);
+});

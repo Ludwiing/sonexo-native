@@ -29,6 +29,8 @@
   color:var(--accent);
   text-decoration:none;
 }
+.accountPanel .youtubeAccess #youtubeMusic { display:flex }
+.accountPanel .playbackSource span { overflow-wrap:anywhere }
 .accountPanel .youtubeAccess #youtubeSignIn { color:var(--ink) }
 .accountPanel .youtubeAccess .ic { color:#ff4563; width:21px; height:21px; flex:none }
 .accountPanel .youtubeAccess .note { margin:0 0 5px; font-size:13px }
