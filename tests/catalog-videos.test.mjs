@@ -17,7 +17,7 @@ test('La edición solicitada y las palabras del título se respetan al comparar 
   assert.deepEqual(orderVideoCandidates(song,rows),[rows[4],rows[2],rows[3],rows[1],rows[0]]);
 });
 
-test('Un título limpio y un video de letras preceden a los títulos promocionales',()=>{
+test('El canal del artista tiene prioridad y, entre terceros, las letras preceden a los títulos promocionales',()=>{
   const song=videoIdentity('Mi Banda','Señales');
   const plain={title:'Señales',channel:'Mi Banda - Topic'};
   const clip={title:'Mi Banda - Señales (Official Music Video)',channel:'Mi Banda'};
@@ -26,7 +26,9 @@ test('Un título limpio y un video de letras preceden a los títulos promocional
     const remix={title:'Señales (Remix) '+tag,channel:'Mi Banda'};
     const wrong={title:'Mi Banda - Otro tema (Lyrics)',channel:'Mi Banda'};
     const rows=[clip,remix,wrong,lyric];
-    assert.equal(orderVideoCandidates(song,rows)[0],lyric);
+    assert.equal(orderVideoCandidates(song,rows)[0],clip);
+    const thirdParty={...clip,channel:'Promociones'};
+    assert.equal(orderVideoCandidates(song,[thirdParty,remix,wrong,lyric])[0],lyric);
     assert.equal(orderVideoCandidates(song,[...rows,plain])[0],plain);
     assert.equal(rows[0],clip);
   }
