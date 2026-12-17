@@ -51,18 +51,30 @@
     @media (max-width:500px) {
       &:not(.servicesOnly) { --cover-size: var(--phone-cover) }
     }
-    /* Reservar el ancho del título antes de repartir los controles de la cola. */
+    /* Keep playback beside the title and reserve the right edge for
+       close and volume. Optional actions only take space beside the seek bar. */
     @container transport (max-width:355px) {
       &:not(.servicesOnly) #playerRows #playerMain {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-evenly;
-        gap: 0 1px;
-        & .playing { order: -1; flex: 0 0 100% }
-        & > .icon { width: clamp(26px,14cqi,34px); height: 32px }
-        & #toggleAudio { width: 32px; height: 32px }
-        & #listenMore { padding: 0 2px; font-size: 11px }
-        & #storeLink { width: 26px }
+        display: grid;
+        grid-template-columns: 40px minmax(0,1fr) auto auto 34px;
+        grid-template-rows: 21px 19px 36px;
+        align-items: center;
+        gap: 0;
+        & .playing { display: contents }
+        & #toggleAudio { grid-area: 1 / 1 / 3 / 2; width: 36px; height: 36px }
+        & :is(#now,#by) { grid-column: 2 / -2; min-width: 0; padding-inline: 3px }
+        & #now { grid-row: 1 }
+        & #by { grid-row: 2 }
+        & #closeAudio { grid-area: 1 / -2 / 3 / -1 }
+        & #seek { grid-area: 3 / 1 / 4 / 3; width: calc(100% - 8px); height: 32px; margin-inline: 4px }
+        & #playerExplore { grid-area: 3 / 3 }
+        & #playerHeart { grid-area: 3 / 4 }
+        & #volumeButton { grid-area: 3 / 5 }
+        & :is(#closeAudio,#volumeButton,#playerExplore,#playerHeart) { width: 34px; height: 34px }
+        & #prevAudio { grid-area: 4 / 1 }
+        & #nextAudio { grid-area: 4 / 2; justify-self: start }
+        & #listenMore { grid-area: 4 / 3 / 5 / 5; padding: 0 2px; font-size: 11px }
+        & #storeLink { grid-area: 4 / 5; width: 26px }
       }
     }
   }
