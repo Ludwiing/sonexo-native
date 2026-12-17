@@ -100,6 +100,8 @@ With `SONEXO_YOUTUBE_API_KEY`, the server requests up to two pages of 50 `playli
 
 [Pairing instructions](../README.md#sonexo-on-tv)
 
+The [Cast screen panel](../src/features/map/display.js) shows the rotation tip and **Enable desktop view** only on phones and tablets. It checks device information from the browser, including multi-touch support when iPadOS reports a Mac identity. A narrow desktop window or a touchscreen alone keeps the controls hidden. TV pairing and monitor selection remain independent of this setting.
+
 The receiver opens `/tv` and displays ten digits. Browsers derive keys at both ends. `/api/galaxy?tv=1` temporarily stores encrypted signaling for 180 seconds and the latest encrypted compatibility state for 30 seconds. Decryption keys remain at the endpoints.
 
 - **Direct map.** The receiver validates the selection and camera before rebuilding the desktop scene. Orbital views, including imported lists, suspend map updates.

@@ -3,6 +3,10 @@
 const displayMode=(()=>{
  const viewport=document.querySelector('meta[name="viewport"]');
  const original=viewport.content;
+ // iPadOS puede identificarse como un Mac. Una ventana estrecha o una pantalla táctil por sí solas no indican un móvil.
+ const ipad=(navigator.platform==='MacIntel'||/Macintosh/.test(navigator.userAgent))&&navigator.maxTouchPoints>1;
+ const phoneOrTablet=ipad||navigator.userAgentData?.mobile||/iPhone|iPod|iPad|Tablet|Windows Phone/i.test(navigator.userAgent)||
+  (/Android/i.test(navigator.userAgent)&&!/Android TV|GoogleTV|SmartTV|AFT[A-Z]/i.test(navigator.userAgent));
  let active=false,ownsFullscreen=false,wake=null;
  async function keepAwake(){
   if((!active&&!mirror)||document.hidden||wake||!navigator.wakeLock)return;
@@ -26,7 +30,7 @@ const displayMode=(()=>{
   if(ownsFullscreen&&!document.fullscreenElement)leave();
  });
  function fitDesktop(){
-  if(!active||!navigator.maxTouchPoints)return;
+  if(!active||!phoneOrTablet)return;
   const view=window.visualViewport;
   const width=Math.round(view?view.width*view.scale:innerWidth);
   if(!width)return;
@@ -46,6 +50,11 @@ const displayMode=(()=>{
     await document.documentElement.requestFullscreen(screen?{screen}:{navigationUI:'hide'});
     ownsFullscreen=active&&!!document.fullscreenElement;
    }catch{
+    if(!phoneOrTablet){
+     leave();
+     notify(tr('No se pudo abrir el monitor seleccionado.','Could not open the selected display.'));
+     return;
+    }
     notify(tr('No se pudo abrir en pantalla completa. La vista de escritorio sigue activa.',
      'Full screen was unavailable. Desktop view is still active.'));
    }
@@ -174,11 +183,12 @@ const displayMode=(()=>{
   const extended=window.getScreenDetails&&document.fullscreenEnabled;
   const pairing=typeof tvSession!=='undefined'?tvSession.card():'';
   const systemFirst=(apple||android||windows)&&!document.documentElement.classList.contains?.('tvLinked');
+  const desktopView=phoneOrTablet?
+   '<p>'+tr('Para ver la app en formato de escritorio, gira el dispositivo en horizontal y activa esta vista.',
+    'For a desktop layout, turn your device sideways and enable this view.')+'</p>'+
+   '<button id="displayToggle">'+ic(active?'shrink':'full')+(active?tr('Salir de la vista de escritorio','Exit desktop view'):tr('Activar vista de escritorio','Enable desktop view'))+'</button>':'';
   const native='<h3>'+tr('Duplicar toda la pantalla','Mirror your entire screen')+'</h3>'+
-   routes[0].replace('<details>','<details open>')+
-   '<p>'+tr('Para ver la app en formato de escritorio, gira el móvil en horizontal y activa esta vista.',
-    'For a desktop layout, turn your phone sideways and enable this view.')+'</p>'+
-   '<button id="displayToggle">'+ic(active?'shrink':'full')+(active?tr('Salir de la vista de escritorio','Exit desktop view'):tr('Activar vista de escritorio','Enable desktop view'))+'</button>';
+   routes[0].replace('<details>','<details open>')+desktopView;
   const version=showPanel(tr('Transmitir pantalla','Cast screen'),'cast',
    '<div class="displayOptions">'+(systemFirst?native+pairing:pairing+native)+
    routes.slice(1).join('')+
@@ -186,7 +196,7 @@ const displayMode=(()=>{
    (extended?'<button id="displaySelect">'+ic('cast')+tr('Elegir monitor conectado','Choose connected display')+'</button><div id="displayList" role="status"></div>':'')+
    '<small>'+tr('La duplicación puede mostrar notificaciones. Para detenerla, usa el mismo menú de Chrome o del sistema.',
     'Mirroring may show notifications. Stop mirroring from the same Chrome or system menu.')+'</small></div>');
-  $('displayToggle').onclick=()=>{if(active){dismiss();leave()}else enter()};
+  if(phoneOrTablet)$('displayToggle').onclick=()=>{if(active){dismiss();leave()}else enter()};
   if(canMirror)mirrorControls(version);
   if(typeof tvSession!=='undefined')tvSession.bind(version);
   if(!extended)return;

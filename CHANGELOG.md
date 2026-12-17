@@ -4,6 +4,8 @@
 
 ## Pending changes
 
+## 1.1.2 · 2026-12-16
+
 - **Minor** Keep YouTube Picture-in-Picture open when autoplay is blocked and let the listener press Play inside the video.
 - **Minor** Show account linking status and separate Spotify sign-in when linking is unavailable.
 - **Minor** Keep one set of artwork and playback controls for embedded Spotify tracks.
@@ -13,6 +15,7 @@
 - **Minor** Start signed-in listeners on a saved My Orbit song or a related discovery.
 - **Minor** Add a Back arrow to submenus and restore the previous panel’s scroll position and focus.
 - **Minor** Keep Cast screen in More options alongside the player shortcut.
+- **Minor** Show the desktop layout prompt and switch in Cast screen only on phones and tablets.
 
 ## 1.1.1 · 2026-12-16
 

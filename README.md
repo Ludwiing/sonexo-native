@@ -36,6 +36,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.1.2
+
+Use **Back** to return one menu level. Find **Cast screen** in **More options → View** or in the player. Only phones and tablets show **Enable desktop view** and the rotation tip. This release also expands the home rotation to 50 songs and improves Spotify playback. See the [changelog](CHANGELOG.md).
+
 ## What's new in 1.1.1
 
 The Spotify embed resumes from the paused position. Sonexo manages Spotify sign-in for eligible accounts. In YouTube Picture-in-Picture, a blocked start now leaves the video open so you can press **Play**. Automatic PiP returns to the inline player when you come back. See the [changelog](CHANGELOG.md) for the full batch, including the **Different artist** filter and My Orbit settings.
