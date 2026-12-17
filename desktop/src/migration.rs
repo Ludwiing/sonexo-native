@@ -57,9 +57,9 @@ impl Preview {
                 self.rows=rows;
             }
             _=>self.error=Some(if en{
-                "Could not read a complete song list. Open My Orbit → Songs → View list in Sonexo and save the complete page again. See the alternative below."
+                "Could not read a complete song list. Open My Orbit > Songs > View list in Sonexo and save the complete page again. See the alternative below."
             }else{
-                "No se pudo leer la lista completa. Abre Mi Órbita → Canciones → Ver lista en Sonexo y guarda la página completa de nuevo. Hay otra opción más abajo."
+                "No se pudo leer la lista completa. Abre Mi Órbita > Canciones > Ver lista en Sonexo y guarda la página completa de nuevo. Hay otra opción más abajo."
             }.into()),
         }
     }
@@ -372,7 +372,7 @@ mod tests {
         app.open(Settings);
         app.google_web();
         app.google_web();
-        assert_eq!(app.panel, Some(WebProfile));
+        assert_eq!(app.panel, Some(OrbitLink));
         assert_eq!(app.back_panel, [Settings]);
         assert!(app.orbit_import.rows.is_empty());
         assert_eq!(app.db.orbit(), before);

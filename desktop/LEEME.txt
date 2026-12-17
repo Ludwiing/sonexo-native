@@ -1,4 +1,4 @@
-SONEXO NATIVE 0.4.7
+SONEXO NATIVE 0.4.8
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
@@ -41,7 +41,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.7.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.8.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -77,12 +77,12 @@ Otra fuente para evitar una cadena de reintentos. La disponibilidad de
 las muestras depende del proveedor.
 
 MI ÓRBITA ANIMADA
-Pulsa el icono dorado de la esquina superior derecha o ⋯ → Mi Órbita.
+Pulsa el icono dorado de la esquina superior derecha para abrir Mi Órbita.
 Explora las pestañas Álbumes, Canciones, Géneros y Artistas. Pulsa la X
 de la cabecera para regresar al mapa anterior. Si la órbita está vacía,
-puedes iniciar la importación, buscar música o ver un ejemplo.
-Para probarla de inmediato, abre ⋯ → Traer mi órbita de Sonexo → Ver órbita de
-ejemplo. Sus ocho canciones pertenecen al catálogo de prueba. Abrir el
+puedes abrir Mi perfil, buscar música o pulsar Ver ejemplo.
+También puedes abrir ⋯ → Ajustes → Órbita de sonexo.app → Traer mi órbita
+→ Ver órbita de ejemplo. Las ocho canciones son del catálogo de prueba. El
 ejemplo deja intactos tus favoritos y contadores. Las portadas se cargan
 por Internet cuando están disponibles.
 
@@ -129,7 +129,7 @@ Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
 
 ESCUCHAR CON YOUTUBE
 1. Selecciona una canción. Pulsa la fuente de la barra inferior, por
-   ejemplo Muestra de Apple, o abre ⋯ → Mi perfil → Elegir reproductor.
+   ejemplo Muestra de Apple, o abre ⋯ → Reproducción.
 2. Elige YouTube o YouTube Music en Reproducir en Sonexo. Los dos
    utilizan el reproductor oficial de video de YouTube. Se guardará
    la fuente para las próximas canciones. Si el video queda en pausa,
@@ -150,20 +150,35 @@ En Linux, Sonexo también puede controlar la reproducción externa si un
 solo navegador compatible identifica el video exacto mediante MPRIS.
 Si faltan datos o cambias de video, usa los controles del navegador.
 
-INICIAR SESIÓN CON GOOGLE
-Con conexión y un perfil que permita guardar cambios, abre ⋯ → Cuenta de
-Google → Iniciar sesión con Google. Elige tu cuenta en el navegador y
-vuelve a Sonexo. Mantén abierto el panel hasta que termine la operación.
-Se guardan el nombre si está disponible, el correo verificado y una huella
-del identificador de Google en este perfil. Desvincular borra la asociación
-local. La sesión Premium de Firefox permanece en el navegador.
+MI PERFIL
+Abre ⋯ → Mi perfil. Pulsa Mis guardados en este dispositivo para ver tu
+biblioteca local. Si ya vinculaste Google en este equipo, verás tu correo
+verificado y tu nombre si está disponible.
 
-Si tu versión carece de cliente configurado, te pedirá el JSON de un
-cliente OAuth de escritorio de Google Cloud. Si Google exige datos
-adicionales para el intercambio de código, puedes elegir Usar cliente
-de escritorio local antes de iniciar sesión y seleccionar el JSON original.
-Ese archivo se lee en tu equipo. Consérvalo en privado. La app no guarda
-el archivo, tu contraseña ni las claves de acceso de la sesión.
+Si aún no has vinculado Google y solo tienes el ID público de la app,
+pulsa Abrir sonexo.app. En la web, abre ⋯ → Mi perfil para continuar con
+Google o crear una cuenta. La sesión se queda en el navegador. Para traer
+una copia de tus canciones, consulta la sección de importación manual.
+
+VINCULAR GOOGLE EN ESTE EQUIPO
+1. Con conexión y un perfil que permita guardar cambios, abre
+   ⋯ → Ajustes → Cuenta de Google → Usar cliente de escritorio local.
+2. Selecciona el JSON completo de tu cliente OAuth de tipo Aplicación de
+   escritorio. La app comprueba los datos antes de abrir Google. El ID
+   público por sí solo no permite completar el acceso con este cliente.
+3. Google se abre automáticamente. Elige tu cuenta en el navegador y
+   deja el panel de Sonexo abierto hasta que aparezca tu correo verificado.
+
+Si perdiste el JSON, abre No tengo el archivo JSON → Clientes de Google
+Cloud. Si administras el proyecto, añade un secreto al cliente de escritorio
+y descarga el JSON completo al crearlo. Si esa opción no aparece, crea
+otro cliente de tipo Aplicación de escritorio y descarga el JSON en ese
+momento. Guarda el archivo en privado. No lo subas a GitHub ni al chat.
+
+El perfil local guarda el nombre si está disponible, el correo verificado
+y una huella del ID de Google. Desvincular borra la asociación local. La
+app no guarda el JSON ni los tokens. YouTube Premium y la órbita privada
+de sonexo.app requieren sus propias sesiones.
 
 ABRIR UNA ÓRBITA COMPARTIDA
 En sonexo.app, copia el enlace de la órbita desde Compartir. Quien tenga
@@ -177,10 +192,10 @@ La sincronización aún no está activa. El responsable de sonexo.app debe
 habilitarla en su servidor. Mientras tanto, puedes traer la lista de
 canciones con los pasos de la sección siguiente.
 
-Con conexión y un perfil que permita guardar cambios, pulsa
-⋯ → Mi perfil → Conectar órbita de sonexo.app. La aplicación comprueba
-si el sitio admite la vinculación antes de abrir el navegador. Iniciar sesión en la web
-por sí solo no da acceso a la aplicación.
+Con conexión y un perfil que permita guardar cambios, abre
+⋯ → Ajustes → Órbita de sonexo.app y pulsa Conectar órbita de sonexo.app.
+La aplicación comprueba si el sitio admite la vinculación antes de abrir
+el navegador. Iniciar sesión en la web por sí solo no da acceso a la app.
 
 Cuando sonexo.app habilite la vinculación, sigue estos pasos.
 
@@ -192,11 +207,11 @@ Cuando sonexo.app habilite la vinculación, sigue estos pasos.
    álbumes y listas se han identificado. Si faltan datos, comprueba el
    número de referencias sin identificar. Pulsa Aplicar cambios para
    incorporar la música a tu perfil local o Descartar para cancelar.
-3. Vuelve a Mi perfil y pulsa Sincronizar para revisar otra copia. La
-   autorización dura como máximo 15 minutos. Desconectar cierra el acceso
-   local y solicita que el servidor revoque el permiso. Conservas la música
-   importada. Tras desconectarte o al caducar el permiso, vuelve a autorizar
-   el acceso para sincronizar de nuevo.
+3. Vuelve a ⋯ → Ajustes → Órbita de sonexo.app y pulsa Sincronizar
+   para revisar otra copia. El permiso dura como máximo 15 minutos.
+   Desconectar cierra el acceso local y solicita que el servidor revoque
+   el permiso. Conservas la música importada. Tras desconectarte o al
+   caducar el permiso, vuelve a autorizar el acceso para sincronizar.
 
 Cada sincronización añade música al equipo. Conserva tus Me gusta y
 guardados y toma el mayor recuento de reproducciones y búsquedas por
@@ -212,14 +227,14 @@ cuenta. La guía técnica para el operador está en desktop-link/README.md
 del código fuente.
 
 IMPORTAR LA LISTA DE CANCIONES MANUALMENTE
-1. Pulsa ⋯ → Mi perfil → Abrir sonexo.app. Si prefieres otro navegador,
-   usa Copiar enlace.
+1. Abre ⋯ → Ajustes → Órbita de sonexo.app y pulsa Abrir sonexo.app.
+   Si prefieres otro navegador, usa Copiar enlace.
 2. En la web, abre ⋯ → Mi perfil → Continuar con Google. Si ya tienes
    sesión en Sonexo, puedes pasar directamente a tu órbita.
 3. En Mi Órbita → Canciones → Ver lista, deja la lista abierta. Pulsa
    Ctrl+S y guarda como «Página web, completa» en una carpeta privada.
-4. En la app, pulsa Mi perfil → Traer mi órbita. Selecciona el archivo
-   con Elegir HTML o TXT.
+4. En la app, vuelve a ⋯ → Ajustes → Órbita de sonexo.app. Pulsa
+   Traer mi órbita → Elegir HTML o TXT y selecciona el archivo guardado.
    Revisa la cantidad de canciones, favoritos y guardadas. Si faltan
    canciones, pulsa Descartar. Para confirmar pulsa Añadir a mi órbita.
 
@@ -251,7 +266,8 @@ VISTA DEL MAPA
 La vista inicial se adapta al tamaño de la ventana. Pulsa el cubo para
 alternar entre 3D y 2D, y el botón de la esquina inferior derecha para
 entrar en pantalla completa. El logo propone otra canción. El menú de
-tres puntos reúne Mi perfil, Guardados, Comparar y Ajustes. Los paneles
+tres puntos reúne Mi perfil, Guardados, Comparar y Ajustes. Abre
+⋯ → Ajustes → Top 50 para consultar la clasificación. Los paneles
 aprovechan más altura de la ventana. Si faltan opciones a la vista,
 desplázate dentro del panel con la rueda. Al abrir Ajustes de nuevo,
 la cuenta y las actualizaciones aparecerán en la parte superior.

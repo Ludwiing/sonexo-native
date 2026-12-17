@@ -117,6 +117,20 @@ impl Desktop {
         Ok(self)
     }
 
+    // The desktop client used by these releases rejects an ID-only
+    // exchange after consent. Check locally before opening the browser.
+    // Read the ID and secret from the same configuration, never mix them.
+    fn ready(self) -> Result<Self, Error> {
+        let valid = self.valid()?;
+        let Some(value) = valid.client_secret.as_deref() else {
+            return Err(Error::MissingDesktopData);
+        };
+        if value.contains('*') || value.contains("...") {
+            return Err(Error::MissingDesktopData);
+        }
+        Ok(valid)
+    }
+
     fn from_json(reader: impl Read) -> Result<Self, Error> {
         #[derive(Deserialize)]
         struct Config {
@@ -133,7 +147,7 @@ impl Desktop {
         serde_json::from_slice::<Config>(&bytes)
             .map_err(|_| Error::Unsupported)?
             .installed
-            .valid()
+            .ready()
     }
 }
 
@@ -400,7 +414,7 @@ impl Link {
             return;
         }
         let desktop = if let Some(config) = desktop {
-            config.valid()
+            config.ready()
         } else {
             let Some(path) = rfd::FileDialog::new()
                 .set_title(if en {
@@ -417,9 +431,12 @@ impl Link {
                 .map_err(|_| Error::Unsupported)
                 .and_then(Desktop::from_json)
         };
-        let Ok(desktop) = desktop else {
-            self.error = Some(Error::Unsupported);
-            return;
+        let desktop = match desktop {
+            Ok(value) => value,
+            Err(e) => {
+                self.error = Some(e);
+                return;
+            }
         };
         self.error = None;
         let (tx, result) = mpsc::channel();
@@ -470,8 +487,8 @@ fn reason(error: Error, en: bool) -> &'static str {
             "Google rejected the return to Sonexo. The OAuth client must be a Desktop app.",
         ),
         Error::MissingDesktopData => (
-            "Google pide la configuración completa del cliente de escritorio para terminar el acceso. Si tienes un cliente propio, selecciona su JSON original en este equipo.",
-            "Google requires the full desktop client configuration to finish sign-in. If you have your own client, select its original JSON on this device.",
+            "Faltan datos del cliente de escritorio. Selecciona el JSON completo que descargaste al crear el cliente o su nuevo secreto.",
+            "Incomplete desktop client. Select the full JSON downloaded when you created the client or its new secret.",
         ),
         Error::InvalidClient => (
             "Google no reconoce la configuración de la aplicación. El autor debe revisar el cliente OAuth. También puedes usar un cliente de escritorio propio.",
@@ -526,7 +543,67 @@ fn reason(error: Error, en: bool) -> &'static str {
 }
 
 impl Sonexo {
-    pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui) {
+    /// The web profile lives on sonexo.app. A verified local identity must
+    /// never be presented as a cloud session or an active subscription.
+    pub(crate) fn web_profile(&mut self, ui: &mut egui::Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        ui.add_space(6.);
+        let local = self.db.p.google_account.is_some();
+        let configured = Desktop::configured().is_some_and(|d| d.ready().is_ok());
+        if local || configured || self.google.job.is_some() || self.google.error.is_some() {
+            self.google_panel(ui, false);
+            if self.google.job.is_some() {
+                return;
+            }
+        } else {
+            ui.label(egui::RichText::new(tr("Iniciar sesión", "Sign in")).font(ui::bold(20.)));
+            ui.add_space(4.);
+            ui.label(tr(
+                "En sonexo.app, abre el menú de tres puntos y elige «Mi perfil» para entrar con Google o crear una cuenta.",
+                "On sonexo.app, select “My profile” from the three-dot menu to continue with Google or create an account.",
+            ));
+            muted(ui, tr("La sesión se queda en el navegador. Tu biblioteca local se guarda por separado.",
+                        "Your session stays in the browser. This device has its own library."));
+            ui.add_space(6.);
+            ui.add_enabled_ui(!self.db.p.offline, |ui| {
+                if action(
+                    ui,
+                    ic::ARROW_SQUARE_OUT,
+                    tr("Abrir sonexo.app", "Open sonexo.app"),
+                    true,
+                ) {
+                    self.open_account_page();
+                }
+            });
+            if self.db.p.offline {
+                muted(ui, tr("Estás sin conexión.", "You're offline."));
+            }
+        }
+        ui.add_space(7.);
+        ui.separator();
+        ui.add_space(6.);
+        if action(
+            ui,
+            ic::BOOKMARK_SIMPLE,
+            tr("Mis guardados en este dispositivo", "Saved on this device"),
+            false,
+        ) {
+            self.library_tab = 0;
+            self.open(crate::Panel::Shelf);
+        }
+        if !local && !configured {
+            muted(
+                ui,
+                tr(
+                    "Para vincular Google en este equipo, abre «Cuenta de Google» en Ajustes.",
+                    "To link Google on this device, open “Google account” in Settings.",
+                ),
+            );
+        }
+    }
+
+    pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui, setup: bool) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let allowed = !self.db.p.offline && !self.protect;
@@ -537,8 +614,11 @@ impl Sonexo {
             self.db.p.google_account = Some(account);
             self.dirty = true;
         }
-        ui.strong(tr("Cuenta de Google", "Google account"));
         if let Some(account) = &self.db.p.google_account {
+            ui.strong(tr(
+                "Cuenta de Google vinculada en este equipo",
+                "Google account linked on this device",
+            ));
             if !account.name.is_empty() {
                 ui.label(ui::short(&account.name, 56));
             }
@@ -553,8 +633,8 @@ impl Sonexo {
             ui.horizontal_wrapped(|ui| {
                 ui.spinner();
                 ui.label(tr(
-                    "Confirma tu cuenta en el navegador.",
-                    "Confirm your account in the browser.",
+                    "Confirma tu cuenta en el navegador. Deja este panel abierto.",
+                    "Confirm your account in the browser. Keep this panel open.",
                 ));
                 if action(ui, ic::X, tr("Cancelar", "Cancel"), false) {
                     self.google.cancel();
@@ -562,60 +642,72 @@ impl Sonexo {
             });
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         } else {
-            let config = Desktop::configured();
+            ui.strong(tr("Iniciar sesión", "Sign in"));
+            let config = Desktop::configured().and_then(|d| d.ready().ok());
+            if !allowed {
+                muted(
+                    ui,
+                    if self.protect {
+                        tr(
+                            "Abre un perfil que permita guardar.",
+                            "Open a writable profile.",
+                        )
+                    } else {
+                        tr(
+                            "Desactiva el modo sin conexión para iniciar sesión.",
+                            "Turn off offline mode to sign in.",
+                        )
+                    },
+                );
+            }
             if let Some(e) = self.google.error {
                 ui.colored_label(ui::GOLD, reason(e, en));
             }
-            let needs_config = matches!(
-                self.google.error,
-                Some(
-                    Error::MissingDesktopData
-                        | Error::Unsupported
-                        | Error::WrongRedirect
-                        | Error::InvalidClient
-                )
-            );
-            if allowed && (config.is_none() || needs_config) {
-                muted(ui, tr("Usa únicamente el JSON de tu propio cliente de escritorio de Google Cloud. Se lee en este equipo. No lo compartas.", "Only use your own Google Cloud desktop client JSON. It is read on this device. Keep it private."));
-            }
-            ui.add_enabled_ui(allowed, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    let start = action(
-                        ui,
-                        ic::GOOGLE_LOGO,
-                        tr("Iniciar sesión con Google", "Sign in with Google"),
-                        !needs_config || config.is_none(),
-                    );
-                    if config.is_none() || needs_config {
-                        ui.hyperlink_to(
-                            tr(
-                                "Crear cliente en Google Cloud",
-                                "Create client in Google Cloud",
-                            ),
-                            CLIENTS,
-                        );
-                    }
-                    if config.is_some()
-                        && action(
+            let has_client = config.is_some();
+            if has_client
+                && ui
+                    .add_enabled_ui(allowed, |ui| {
+                        action(
                             ui,
-                            ic::FOLDER_OPEN,
-                            tr(
-                                "Usar cliente de escritorio local",
-                                "Use local desktop client",
-                            ),
-                            needs_config,
+                            ic::GOOGLE_LOGO,
+                            tr("Continuar con Google", "Continue with Google"),
+                            true,
                         )
-                        && !cfg!(test)
+                    })
+                    .inner
+                && !cfg!(test)
+            {
+                self.google.start(config, en);
+            }
+            if setup {
+                ui.add_space(6.);
+                ui.label(tr("Elige el archivo JSON de tu cliente OAuth de escritorio. Google se abrirá en el navegador para que elijas tu cuenta.",
+                            "Choose your desktop OAuth client JSON. Google will open in the browser so you can select your account."));
+                ui.add_enabled_ui(allowed, |ui| {
+                    if action(
+                        ui,
+                        ic::FOLDER_OPEN,
+                        tr(
+                            "Usar cliente de escritorio local",
+                            "Use local desktop client",
+                        ),
+                        !has_client,
+                    ) && !cfg!(test)
                     {
                         self.google.start(None, en);
                     }
-                    if start && !cfg!(test) {
-                        self.google.start(config, en);
-                    }
                 });
-            });
+                ui.add_space(4.);
+                ui.collapsing(tr("No tengo el archivo JSON", "I don't have the JSON file"),|ui|{
+                    ui.label(tr("Si administras el proyecto, abre el cliente de escritorio en Google Cloud. Añade un secreto y guarda el JSON al crearlo. Si esa opción no está disponible, crea otro cliente de tipo Aplicación de escritorio.",
+                    "If you manage the project, open its desktop client in Google Cloud. Add a secret and save the JSON when it's created. If this isn't available, create a new Desktop app client."));
+                    ui.hyperlink_to(tr("Clientes de Google Cloud","Google Cloud clients"),CLIENTS);
+                    muted(ui,tr("Conserva el archivo en tu equipo. No lo compartas.","Keep the file on your device. Do not share it."));
+                });
+            }
         }
-        muted(ui, tr("Solo se guardan los datos de perfil en esta biblioteca. YouTube Premium y la órbita de sonexo.app se gestionan por separado.", "Only profile details are saved in this library. YouTube Premium and the sonexo.app orbit are managed separately."));
+        ui.add_space(5.);
+        muted(ui, tr("Se guardan tu nombre y correo verificado en este perfil. La sesión de YouTube y la órbita privada de sonexo.app se gestionan por separado.", "Your name and verified email are saved in this profile. Your YouTube session and private sonexo.app orbit are managed separately."));
     }
 }
 
@@ -633,6 +725,21 @@ mod tests {
         assert!(Desktop::bundled(Some(&format!("http://{ID}/"))).is_none());
         assert!(Desktop::bundled(None).is_none());
         assert!(Desktop::bundled(Some("")).is_none());
+    }
+
+    #[test]
+    fn missing_or_redacted_config_is_reported_before_browser_consent() {
+        let mut link = Link::default();
+        link.start(Desktop::bundled(Some(ID)), false);
+        assert!(link.job.is_none());
+        assert_eq!(link.error, Some(Error::MissingDesktopData));
+        for secret in [None, Some("****fake"), Some("...test")] {
+            let data = serde_json::json!({"installed":{"client_id":ID,"client_secret":secret}});
+            assert!(matches!(
+                Desktop::from_json(data.to_string().as_bytes()),
+                Err(Error::MissingDesktopData)
+            ));
+        }
     }
 
     #[test]

@@ -421,8 +421,8 @@ pub(crate) fn play(
         .and_then(|id| services::video_id(&id))
     else {
         return Err(tr(
-            "No se encontró el video. Pega su enlace en Audio → Video de YouTube.",
-            "Video not found. Paste its link under Audio → YouTube video.",
+            "No se encontró el video. Pega su enlace en Audio > Video de YouTube.",
+            "Video not found. Paste its link under Audio > YouTube video.",
         ));
     };
     let mut playback = Playback::default();

@@ -1,8 +1,8 @@
-Sonexo Native 0.4.7
+Sonexo Native 0.4.8
 
-• Abre una órbita compartida y verás al cohete despegar de tu mapa, saltar a velocidad luz y dar vueltas alrededor del Sol de quien te invitó.
-• Haz clic en un planeta para acercarte y entrar en su órbita. Puedes elegir otra canción en pleno vuelo. Usa doble clic o Escuchar para iniciar la reproducción.
-• Pulsa Mayor afinidad para viajar a otra canción de la invitación. La cámara acompaña la salida y la llegada al nuevo planeta. El bucle respeta tu cola.
-• Ajustes → Reducir movimiento permite omitir el viaje.
-• Incluye el reproductor integrado de YouTube de la 0.4.6. La sincronización privada requiere que sonexo.app habilite el acceso de escritorio.
+• El menú de tres puntos tiene una sola entrada para Mi perfil. Guardados aparece primero en Tu música. Actualizaciones está junto a Ajustes.
+• Mi perfil muestra tus guardados y distingue la sesión del navegador de la biblioteca de este equipo.
+• En Ajustes → Cuenta de Google puedes usar un cliente OAuth de escritorio completo. La app comprueba los datos antes de abrir el navegador. El ID incluido por sí solo no permite completar el acceso.
+• La importación está en Ajustes → Órbita de sonexo.app. Elige el reproductor en ⋯ → Reproducción.
+• El acceso a la órbita privada sigue pendiente de sonexo.app. La cuenta de Google local no activa YouTube Premium.
 • En Mac, descarga el ZIP Universal y sustituye Sonexo.app completa. Versión de prueba sin notarización de Apple.

@@ -53,6 +53,8 @@ enum Panel {
     Affinity,
     Settings,
     WebProfile,
+    GoogleSetup,
+    OrbitLink,
     Updates,
     Queue,
     Lyrics,
@@ -488,7 +490,7 @@ impl Sonexo {
     fn open(&mut self, p: Panel) {
         if let Some(last) = self.panel {
             if p != last {
-                if last == WebProfile {
+                if matches!(last, WebProfile | GoogleSetup | OrbitLink) {
                     self.web_link.cancel();
                     self.google.cancel();
                 }
@@ -526,7 +528,7 @@ impl Sonexo {
         self.request += 1
     }
     fn back(&mut self) {
-        if self.panel == Some(WebProfile) {
+        if matches!(self.panel, Some(WebProfile | GoogleSetup | OrbitLink)) {
             self.web_link.cancel();
             self.google.cancel();
         }

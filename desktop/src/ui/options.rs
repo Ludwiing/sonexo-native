@@ -102,17 +102,13 @@ fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) 
     }
     let start = r.left_center();
     let mark = start + vec2(24., 0.);
-    if icon == ic::PLANET {
-        orbit_symbol(ui, mark, GOLD);
-    } else {
-        paint.text(
-            mark,
-            Align2::CENTER_CENTER,
-            icon,
-            FontId::proportional(if card { 24. } else { 20. }),
-            accent,
-        );
-    }
+    paint.text(
+        mark,
+        Align2::CENTER_CENTER,
+        icon,
+        FontId::proportional(if card { 24. } else { 20. }),
+        accent,
+    );
     let title = start + vec2(48., 0.);
     // Clip long localized strings away from the trailing navigation arrow.
     let text = paint.with_clip_rect(Rect::from_min_max(r.min, r.max - vec2(38., 0.)));
@@ -164,37 +160,21 @@ impl Sonexo {
             ic::USER_CIRCLE,
             tr("Mi perfil", "My profile"),
             accent,
-            Some(tr(
-                "Vincular cuenta e importar música",
-                "Link account and import music",
-            )),
+            Some(if self.db.p.google_account.is_some() {
+                tr(
+                    "Canciones, galaxias y playlists",
+                    "Songs, galaxies and playlists",
+                )
+            } else {
+                tr("Iniciar sesión o crear cuenta", "Sign in or create account")
+            }),
         ) {
             self.open(WebProfile);
-        }
-        if item(
-            ui,
-            ic::GOOGLE_LOGO,
-            tr("Cuenta de Google", "Google account"),
-        ) {
-            self.open(WebProfile);
-        }
-        if item(ui, ic::ARROWS_CLOCKWISE, tr("Actualizaciones", "Updates")) {
-            self.open(Updates);
         }
         section_title(ui, tr("Tu música", "Your music"));
-        if item(ui, ic::PLANET, tr("Mi Órbita", "My Orbit")) {
-            self.toggle_personal_orbit();
-        }
         if item(ui, ic::BOOKMARK_SIMPLE, tr("Guardados", "Saved")) {
             self.library_tab = 0;
             self.open(Shelf);
-        }
-        if item(
-            ui,
-            ic::CLOUD_ARROW_DOWN,
-            tr("Traer mi órbita de Sonexo", "Import my Sonexo orbit"),
-        ) {
-            self.open(BringOrbit);
         }
         if !self.is_orbit()
             && item(
@@ -213,7 +193,10 @@ impl Sonexo {
         ) {
             self.open(Import);
         }
-        if item(ui, ic::QUEUE, tr("A continuación", "Up next")) {
+        // The player replaces both queue and shuffle controls during a preview cooldown.
+        let queue_hidden =
+            self.player_closed || (self.preview_hold.is_some() && self.preview_retry.is_some());
+        if queue_hidden && item(ui, ic::QUEUE, tr("A continuación", "Up next")) {
             self.open(Queue);
         }
         section_title(ui, tr("Explorar", "Explore"));
@@ -233,6 +216,8 @@ impl Sonexo {
             self.compare(self.center(), j);
         }
         if matches!(self.view, Song(_))
+            && queue_hidden
+            && ui.ctx().screen_rect().width() < 1040.
             && item(
                 ui,
                 ic::SHUFFLE,
@@ -253,12 +238,6 @@ impl Sonexo {
             self.override_rows.clear();
             self.rebuild();
         }
-        if !self.is_orbit() && item(ui, ic::SPARKLE, tr("Sorpréndeme", "Surprise me")) {
-            self.home();
-        }
-        if item(ui, ic::CHART_LINE_UP, "Spotify · Top 50") {
-            self.open(Chart);
-        }
         if item(
             ui,
             ic::SIDEBAR_SIMPLE,
@@ -271,12 +250,19 @@ impl Sonexo {
         if item(ui, ic::BROADCAST, tr("Transmitir pantalla", "Cast screen")) {
             self.open(Cast);
         }
-        if item(ui, ic::SHARE, tr("Guardar y compartir", "Save and share")) {
+        if self.player_closed
+            && !self.is_orbit()
+            && !matches!(self.view, Tracks(_) | Top(_))
+            && item(ui, ic::SHARE, tr("Guardar y compartir", "Save and share"))
+        {
             self.open(Share);
         }
         section_title(ui, tr("Ajustes", "Settings"));
         if item(ui, ic::HEADPHONES, tr("Reproducción", "Playback")) {
             self.open_media(self.selected());
+        }
+        if item(ui, ic::ARROWS_CLOCKWISE, tr("Actualizaciones", "Updates")) {
+            self.open(Updates);
         }
         if item(ui, ic::GEAR_SIX, tr("Ajustes", "Settings")) {
             self.open(Settings);
@@ -289,52 +275,80 @@ mod tests {
     use super::*;
     use egui::{Event, Pos2, RawInput, Vec2};
 
+    fn frame(
+        ctx: &egui::Context,
+        app: &mut Sonexo,
+        size: Vec2,
+        events: Vec<Event>,
+    ) -> Vec<(String, Pos2)> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            events,
+            ..Default::default()
+        };
+        ctx.run(input, |ctx| app.dialog(ctx))
+            .shapes
+            .into_iter()
+            .filter_map(|s| {
+                let egui::Shape::Text(t) = s.shape else {
+                    return None;
+                };
+                let mid = t.pos + t.galley.size() * 0.5;
+                s.clip_rect
+                    .contains(mid)
+                    .then(|| (t.galley.text().to_owned(), mid))
+            })
+            .collect()
+    }
+
     #[test]
-    fn options_sheet_scrolls_and_reopens_with_profile_and_orbit_visible() {
+    fn options_sheet_scrolls_and_reopens_with_one_profile_and_saved_first() {
         let ctx = egui::Context::default();
         let mut app = Sonexo::new(&ctx);
         app.en = false;
-        let frame = |app: &mut Sonexo, size: Vec2, events: Vec<Event>| {
-            let input = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
-                events,
-                ..Default::default()
-            };
-            ctx.run(input, |ctx| app.dialog(ctx))
-                .shapes
-                .into_iter()
-                .filter_map(|s| {
-                    let egui::Shape::Text(t) = s.shape else {
-                        return None;
-                    };
-                    let mid = t.pos + t.galley.size() * 0.5;
-                    s.clip_rect
-                        .contains(mid)
-                        .then(|| (t.galley.text().to_owned(), mid))
-                })
-                .collect::<HashMap<_, _>>()
-        };
+        let render = |app: &mut Sonexo, size: Vec2, events| frame(&ctx, app, size, events);
         for size in [vec2(853., 480.), vec2(1366., 768.), vec2(1920., 1080.)] {
             app.open(Options);
             for _ in 0..3 {
-                frame(&mut app, size, vec![]);
+                render(&mut app, size, vec![]);
             }
-            let top = frame(&mut app, size, vec![]);
-            for label in [
-                "Mi perfil",
+            let top = render(&mut app, size, vec![]);
+            let labels = top
+                .iter()
+                .filter(|(s, _)| s.chars().count() > 1)
+                .map(|(s, _)| s.as_str())
+                .collect::<Vec<_>>();
+            assert!(
+                labels.starts_with(&[
+                    "Más opciones",
+                    "Mi perfil",
+                    "Iniciar sesión o crear cuenta",
+                    "Tu música",
+                    "Guardados",
+                    "Playlist similar",
+                    "Abrir órbita o playlist",
+                ]),
+                "{size:?} {labels:?}"
+            );
+            assert_eq!(labels.iter().filter(|s| **s == "Mi perfil").count(), 1);
+            for duplicate in [
                 "Cuenta de Google",
-                "Actualizaciones",
-                "Tu música",
                 "Mi Órbita",
-                "Guardados",
                 "Traer mi órbita de Sonexo",
+                "A continuación",
+                "Mezclar afinidades",
+                "Sorpréndeme",
+                "Guardar y compartir",
             ] {
-                assert!(top.contains_key(label), "{size:?} {label} {top:?}");
+                assert!(
+                    !labels.contains(&duplicate),
+                    "{size:?} {duplicate} {labels:?}"
+                );
             }
-            let pointer = top["Mi Órbita"];
-            frame(&mut app, size, vec![Event::PointerMoved(pointer)]);
+            let pointer = top.iter().find(|(s, _)| s == "Guardados").unwrap().1;
+            render(&mut app, size, vec![Event::PointerMoved(pointer)]);
             for _ in 0..10 {
-                frame(
+                render(
                     &mut app,
                     size,
                     vec![Event::MouseWheel {
@@ -345,12 +359,49 @@ mod tests {
                 );
             }
             for _ in 0..45 {
-                frame(&mut app, size, vec![]);
+                render(&mut app, size, vec![]);
             }
-            let bottom = frame(&mut app, size, vec![]);
-            assert!(bottom.contains_key("Reproducción"), "{size:?} {bottom:?}");
+            let bottom = render(&mut app, size, vec![]);
+            for label in ["Reproducción", "Actualizaciones", "Ajustes"] {
+                assert!(
+                    bottom.iter().any(|(s, _)| s == label),
+                    "{size:?} {bottom:?}"
+                );
+            }
             app.close();
-            frame(&mut app, size, vec![Event::PointerGone]);
+            render(&mut app, size, vec![Event::PointerGone]);
+        }
+    }
+
+    #[test]
+    fn menu_recovers_hidden_controls_when_the_player_is_closed() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = true;
+        app.player_closed = true;
+        app.db.p.google_account = Some(
+            serde_json::from_str(
+                r#"{"name":"Example","email":"test@example.org","subject_hash":"test"}"#,
+            )
+            .unwrap(),
+        );
+        app.open(Options);
+        for width in [853., 1366.] {
+            let size = vec2(width, 1080.);
+            for _ in 0..3 {
+                frame(&ctx, &mut app, size, vec![]);
+            }
+            let labels = frame(&ctx, &mut app, size, vec![]);
+            let visible = |label| labels.iter().any(|(s, _)| s == label);
+            for label in [
+                "Songs, galaxies and playlists",
+                "Up next",
+                "Save and share",
+                "Updates",
+            ] {
+                assert!(visible(label), "{width} {labels:?}");
+            }
+            assert_eq!(visible("Shuffle affinity"), width < 1040.);
         }
     }
 }

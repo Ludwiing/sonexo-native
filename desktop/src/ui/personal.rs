@@ -278,8 +278,8 @@ impl Sonexo {
                 let lines = if self.orbit_mode == 0 {
                     [
                         self.tr(
-                            "Inicia sesión para traer tus canciones de Sonexo.",
-                            "Sign in to import your songs from Sonexo.",
+                            "Puedes importar tu órbita desde Ajustes.",
+                            "You can import your orbit from Settings.",
                         ),
                         self.tr(
                             "También puedes guardar música o marcar Me gusta.",
@@ -307,15 +307,15 @@ impl Sonexo {
                         C::from_rgb(228, 223, 216),
                     );
                 }
-                let login = self.tr("Iniciar sesión", "Sign in");
+                let profile_label = self.tr("Mi perfil", "My profile");
                 let search = self.tr("Buscar música", "Find music");
                 let demo = self.tr("Ver ejemplo", "View demo");
                 if chip(
                     ui,
                     area(x - 143., y, 148., 40.),
                     ic::USER_CIRCLE,
-                    login,
-                    login,
+                    profile_label,
+                    profile_label,
                     true,
                 ) {
                     self.open(WebProfile);
@@ -350,7 +350,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn empty_orbit_opens_sign_in_above_the_player_at_minimum_size() {
+    fn empty_orbit_opens_profile_above_the_player_at_minimum_size() {
         let ctx = egui::Context::default();
         let mut app = Sonexo::new(&ctx);
         app.db.p.offline = true;
@@ -367,7 +367,7 @@ mod tests {
                 |c| app.render(c),
             );
             result.shapes.into_iter().find_map(|s| match s.shape {
-                egui::Shape::Text(t) if t.galley.text() == "Iniciar sesión" => {
+                egui::Shape::Text(t) if t.galley.text() == "Mi perfil" => {
                     Some(t.pos + t.galley.size() * 0.5)
                 }
                 _ => None,
@@ -376,8 +376,8 @@ mod tests {
         for _ in 0..3 {
             frame(&mut app, vec![]);
         }
-        let pos =
-            frame(&mut app, vec![]).expect("Sign in should be visible even with the player open");
+        let pos = frame(&mut app, vec![])
+            .expect("My profile should be visible even with the player open");
         assert!(pos.y < 460. - app.dock_size(&ctx).y - 14.);
         frame(&mut app, vec![egui::Event::PointerMoved(pos)]);
         for pressed in [true, false] {

@@ -215,8 +215,8 @@ impl Error {
 
 impl Sonexo {
     pub(crate) fn google_web(&mut self) {
-        if self.panel != Some(WebProfile) {
-            self.open(WebProfile);
+        if self.panel != Some(OrbitLink) {
+            self.open(OrbitLink);
         }
         self.web_link.expire();
         if !self.db.p.offline && !self.protect && self.web_link.preview.is_none() {
@@ -249,7 +249,7 @@ impl Sonexo {
             ));
         }
     }
-    pub(crate) fn web_profile(&mut self, ui: &mut Ui) {
+    pub(crate) fn orbit_link_panel(&mut self, ui: &mut Ui) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let allowed = !self.db.p.offline && !self.protect;
@@ -261,17 +261,6 @@ impl Sonexo {
         self.web_link.expire();
         let linked = self.web_link.session.is_some();
         ui.add_space(4.);
-        self.google_panel(ui);
-        if action(
-            ui,
-            ic::PLAY,
-            tr("Elegir reproductor", "Choose player"),
-            false,
-        ) {
-            self.open_media(self.current());
-            return;
-        }
-        ui.separator();
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new(ic::USER_CIRCLE)
@@ -363,7 +352,7 @@ impl Sonexo {
                 }
             });
         }
-        if self.panel != Some(WebProfile) {
+        if self.panel != Some(OrbitLink) {
             return;
         }
         if linked {
@@ -438,7 +427,7 @@ mod tests {
     fn only_confirmed_import_binds_a_profile_and_a_second_account_cannot_merge() {
         let mut app = Sonexo::new(&egui::Context::default());
         app.db.p.offline = false;
-        app.open(WebProfile);
+        app.open(OrbitLink);
         let before = app.db.orbit();
         app.web_link
             .accept(grant(), music("first-pseudonym"), &app.db)
@@ -449,7 +438,7 @@ mod tests {
         assert!(app.web_link.preview.is_none());
         app.apply_web_music();
         assert_eq!(app.db.orbit(), before);
-        app.open(WebProfile);
+        app.open(OrbitLink);
         app.web_link
             .accept(grant(), music("first-pseudonym"), &app.db)
             .unwrap();

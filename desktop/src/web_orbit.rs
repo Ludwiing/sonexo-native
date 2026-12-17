@@ -3,7 +3,7 @@
 //! markup, or looks for account/session data in a saved page.
 
 const MAX_ROWS: usize = 5_000;
-const INVALID: &str = "Se esperaba Mi Órbita → Canciones → Ver lista o un TXT «Artista - Título».";
+const INVALID: &str = "Se esperaba Mi Órbita > Canciones > Ver lista o un TXT «Artista - Título».";
 
 #[derive(Clone, Debug)]
 pub(super) struct Row {

@@ -1,10 +1,16 @@
-# Sonexo Native 0.4.7
+# Sonexo Native 0.4.8
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
-See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings. The publisher can include a public Google desktop client ID.
+See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## What's new in 0.4.7
+## What's new in 0.4.8
+
+- **My profile** opens your saved music on this device and shows your verified local Google identity if linked. When the public build has only a client ID and no linked account, **Open sonexo.app** takes you to the website to sign in.
+- **Settings** contains the desktop Google setup and the sonexo.app orbit import. The app checks for a complete desktop client before opening Google.
+- **More options** shows **Saved** first under **Your music**. It keeps the queue and shuffle actions available when their other controls are hidden.
+
+## Shared orbits
 
 - **Shared orbit flight** leaves the map you were viewing, accelerates through the star field and slows down around the host’s Sun. The planets are the recordings from the invitation.
 - **Choose a planet** to fly to it immediately. A single click opens the song details. Double-click or choose Listen to start playback. Changing the selection redirects the rocket, even during buffering.
@@ -12,14 +18,14 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## Menu and personal map
 
-- The three-dot menu opens a full-height side panel. Profile, Google and Updates stay near the top. Scroll to reach playback and display options.
-- Use the gold icon or **More → My Orbit** to open the same personal map, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers sign-in and import, search and a separate demo.
+- The three-dot menu opens a full-height side panel. Scroll down for **Playback**, **Updates** and **Settings**. Open **⋯ → Settings → Top 50** to see the chart.
+- Use the gold icon at the top right to open **My Orbit**, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers **My profile**, **Find music** and **View demo**.
 - The updater checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
 - Preview metadata lookups are shared across the player and catalog. A 429 response pauses requests to the affected service, keeps the queue in place and shows a retry timer. The player uses Retry-After when supplied and normally waits a minute if it is absent. The update also improves track matching across variations in featured artist credits.
 
 ## Listening with YouTube
 
-1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → My profile → Choose player**.
+1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → Playback**.
 2. Select **Play in Sonexo → YouTube** or **YouTube Music** on Windows, Linux or macOS. Both use the official YouTube video player. The app remembers the source. If autoplay is blocked, press Play on the video itself. The panel must remain visible. Opening a dialog that covers it pauses playback. Use Sonexo's transport to pause, seek, adjust volume and move through the queue.
 3. If the wrong video plays, paste a YouTube or YouTube Music track URL under **YouTube video → Use video**, then select YouTube again. Sonexo uses the video ID with the official YouTube player. A recording may be unavailable in your region or restricted from embedding.
 4. For your browser session, use **Open in another app → YouTube** or **YouTube Music**. **Browser account** lets you choose the account there. Select **Apple preview** or **Local file** and click **Play now** to switch back.
@@ -50,7 +56,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.7 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.8 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
@@ -62,15 +68,23 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 ## Exploring My Orbit
 
-Use **⋯ → Import my Sonexo orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
+Use **⋯ → Settings → Sonexo.app orbit → Import my orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
 
 The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and Sonexo's own solar layout. Projection, hit testing and paths use the same evolving angles in Rust. An integrated clock eases the angular speed. The model includes inclined satellite planes, perspective scaling, depth ordering, directional edge lighting, a procedural solar texture, plasma and a reduced motion option. No external animation player or script is required.
 
-### Link your Google identity
+### My profile
 
-Open **⋯ → Google account → Sign in with Google** while online with a writable profile. Choose your account in the browser and return to Sonexo. Keep the profile panel open during authorization. The app requests only `openid email profile` and checks the Google UserInfo response. It saves your name if provided, verified email and a hash of your Google account ID to the current profile. **Unlink** removes that local association. No token or OAuth file is saved. This does not sign the embedded video player into Premium, sync your library across computers or authorize access to sonexo.app.
+Choose **⋯ → My profile → Saved on this device** to open your local library. If your Google account is linked locally, this panel shows the verified email and name if available. With only the bundled public ID and no linked account, choose **Open sonexo.app** and use **⋯ → My profile** on the website to sign in or create an account. The website session stays in your browser.
 
-A build without a configured client prompts for the **Desktop app** OAuth JSON downloaded from [Google Cloud](https://console.cloud.google.com/auth/clients). **Use local desktop client** also accepts that file before signing in. This may be necessary if Google requires additional desktop client data for the code exchange. Keep it private. See [publisher configuration](PUBLICAR.md) to provide a public client ID at build time.
+### Link your Google identity on this device
+
+1. While online with a writable profile, open **⋯ → Settings → Google account → Use local desktop client**.
+2. Choose the complete **Desktop app** OAuth JSON from [Google Cloud](https://console.cloud.google.com/auth/clients). The client used by this release requires its matching secret during the code exchange. Sonexo checks the configuration before opening the browser.
+3. Google opens automatically. Select your account and keep the Sonexo panel open until your verified email appears.
+
+If you lost the file, choose **I don't have the JSON file → Google Cloud clients**. If you manage the project, add a secret to the desktop client and download the complete JSON at creation. If that option is unavailable, create a new **Desktop app** client and download its JSON immediately. Keep the file private and out of chats and repositories.
+
+The app requests only `openid email profile`, checks Google UserInfo and saves your name if provided, verified email and a hash of your Google ID to the current profile. **Unlink** removes that local association. No token or OAuth file is saved. YouTube Premium and access to your private sonexo.app orbit require separate authorization.
 
 ### Open a shared orbit
 
@@ -78,21 +92,21 @@ Copy the orbit URL from **Share** on sonexo.app. In Sonexo Native, open **⋯ �
 
 ### Linking a Google-backed Sonexo profile
 
-While online with a writable profile, select **⋯ → My profile → Connect sonexo.app orbit**. The app checks for support before opening a browser. Until the Sonexo operator enables linking, use the manual import below. Signing in on the website alone cannot give the desktop access to your music.
+While online with a writable profile, open **⋯ → Settings → Sonexo.app orbit** and choose **Connect sonexo.app orbit**. The app checks for support before opening a browser. Until the Sonexo operator enables linking, use the manual import below. Signing in on the website alone cannot give the desktop access to your music.
 
 Once the operator enables linking, follow these steps.
 
 1. Approve read-only access in your browser at **https://www.sonexo.app** using your existing Google-linked Sonexo session. If needed, sign in there and return to the approval page. This transfer does not read browser cookies or request your Google password.
 2. Review the counts in the app before choosing **Apply changes**. The preview includes tracks, likes, saved songs, album bookmarks, playlists and any entries the app could not match.
-3. Return to **My profile** and use **Sync again** to review another snapshot. Access lasts at most 15 minutes. Choose **Disconnect** to stop local access and request revocation from the server. Imported music stays on your device. To sync after expiry or disconnection, authorize again.
+3. Return to **⋯ → Settings → Sonexo.app orbit** and use **Sync again** to review another snapshot. Access lasts at most 15 minutes. Choose **Disconnect** to stop local access and request revocation from the server. Imported music stays on your device. To sync after expiry or disconnection, authorize again.
 
 Each transfer adds music locally. It preserves likes and bookmarks and keeps the higher play and search counts for each track, including activity below the 21-play threshold. Playlists use the suffix **· sonexo.app**. Repeated imports append missing tracks and preserve existing order and additions. The app does not upload edits or mirror deletions. After you apply changes, the local profile retains a hash of an opaque account identifier to prevent mixing web accounts, even after disconnecting. Use a separate local profile for another account.
 
 ### Importing a song list manually
 
-1. Choose **⋯ → My profile → Open sonexo.app**. To use another browser, choose **Copy link**. On **www.sonexo.app** select **⋯ → My profile → Continue with Google** if you are signed out.
+1. Open **⋯ → Settings → Sonexo.app orbit** and choose **Open sonexo.app**. To use another browser, choose **Copy link**. On **www.sonexo.app** select **⋯ → My profile → Continue with Google** if you are signed out.
 2. Open **My Orbit → Songs → View list**. Save the complete webpage with Ctrl+S while the list is visible.
-3. Back in the app, select **My profile → Import my orbit** and choose the corresponding HTML file. Verify the song list before selecting **Add to my orbit**.
+3. Back in the app, open **⋯ → Settings → Sonexo.app orbit → Import my orbit → Choose HTML or TXT** and select the corresponding HTML file. Verify the song list before selecting **Add to my orbit**.
 4. If the browser omits the rendered list, inspect a song title in browser developer tools, select its ancestor `div.libraryPanel.orbitList`, copy its outer HTML and use **Paste list**. No console commands are needed.
 
 Only local, user-selected text is parsed. The importer does not execute scripts or follow links from the file. It accepts the current Spanish and English list format as UTF-8, up to 8 MiB and 5,000 rows. Never paste session data. A saved webpage may contain private details. Keep it private and remove the temporary files when finished.
@@ -146,7 +160,7 @@ All settings below are optional. Keep private credentials out of the repository,
 | --- | --- |
 | Local exploration and samples | No developer key is required. Artwork, samples and lyrics depend on availability. Link a local recording in Audio for full offline playback. |
 | Spotify Connect | Set SONEXO_SPOTIFY_CLIENT_ID and register the exact redirect URI `http://127.0.0.1:43871/callback`. In Audio, choose the appropriate login. Use a compatible Premium account with an active device. The app requests user-read-playback-state and user-modify-playback-state. Export additionally needs playlist-modify-private. A user-supplied short-lived SONEXO_SPOTIFY_TOKEN is an alternative. |
-| Google profile | Build with the public `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` or select a local desktop OAuth JSON at sign-in. A runtime `SONEXO_YOUTUBE_CLIENT_ID` overrides the bundled ID and can use its matching `SONEXO_YOUTUBE_CLIENT_SECRET`. The app uses the authorization code flow with S256 PKCE and an ephemeral IPv4 loopback port. |
+| Google profile | Choose a complete local desktop OAuth JSON or supply both `SONEXO_YOUTUBE_CLIENT_ID` and its matching `SONEXO_YOUTUBE_CLIENT_SECRET` at runtime. Only a complete runtime configuration enables **Continue with Google** before file selection. The public build-time `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` alone cannot enable local sign-in. The app uses the authorization code flow with S256 PKCE and an ephemeral IPv4 loopback port. |
 | YouTube | SONEXO_YOUTUBE_API_KEY is optional for metadata reads. For private playlist creation, supply SONEXO_YOUTUBE_TOKEN or a desktop OAuth client using SONEXO_YOUTUBE_CLIENT_ID and SONEXO_YOUTUBE_CLIENT_SECRET if required. The requested permission is youtube.force-ssl. |
 | Apple Music playlists | Supply SONEXO_APPLE_TOKEN and SONEXO_APPLE_USER_TOKEN for the destination subscriber. The transfer checks the storefront before matching. No Apple private signing key belongs in the app. |
 | MP4 | Install FFmpeg with libx264 on PATH. Audio encoding requires AAC support. Only provide material for which you hold the necessary rights. |

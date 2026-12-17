@@ -17,6 +17,8 @@ impl Sonexo {
             Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
             Settings => self.tr("Ajustes", "Settings"),
             WebProfile => self.tr("Mi perfil", "My profile"),
+            GoogleSetup => self.tr("Google en este equipo", "Google on this device"),
+            OrbitLink => self.tr("Órbita de sonexo.app", "Sonexo.app orbit"),
             Updates => self.tr("Actualizaciones", "Updates"),
             Queue => self.tr("A continuación", "Up next"),
             Lyrics => self.tr("Letra", "Lyrics"),
@@ -44,7 +46,9 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
-            WebProfile => 420.,
+            WebProfile => 295.,
+            GoogleSetup => 310.,
+            OrbitLink => 420.,
             Edit | Updates | BringOrbit | Import => 500.,
             _ => 700.,
         };
@@ -122,6 +126,8 @@ impl Sonexo {
                             Affinity => self.affinity_panel(ui),
                             Settings => self.settings(ui),
                             WebProfile => self.web_profile(ui),
+                            GoogleSetup => self.google_panel(ui, true),
+                            OrbitLink => self.orbit_link_panel(ui),
                             Updates => self.update_panel(ui),
                             Queue => self.next_panel(ui),
                             Lyrics => self.lyrics_panel(ui),
@@ -249,7 +255,7 @@ impl Sonexo {
     fn settings(&mut self, ui: &mut Ui) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
-        section(ui, tr("Cuenta de Sonexo", "Sonexo account"));
+        section(ui, tr("Cuentas e importación", "Accounts and import"));
         ui.horizontal_wrapped(|ui| {
             if action(
                 ui,
@@ -257,22 +263,22 @@ impl Sonexo {
                 tr("Cuenta de Google", "Google account"),
                 false,
             ) {
-                self.open(WebProfile);
+                self.open(GoogleSetup);
             }
             if action(
                 ui,
                 ic::PLANET,
-                tr("Traer mi órbita de Sonexo", "Import my Sonexo orbit"),
+                tr("Órbita de sonexo.app", "Sonexo.app orbit"),
                 false,
             ) {
-                self.open(BringOrbit);
+                self.open(OrbitLink);
             }
         });
         muted(
             ui,
             tr(
-                "Vincula tu cuenta si sonexo.app lo permite o importa tus canciones manualmente.",
-                "Link your account if supported by sonexo.app or import your songs manually.",
+                "El perfil de Google se guarda en este equipo. Puedes importar tus canciones desde sonexo.app.",
+                "Google profile details stay on this device. You can import songs from sonexo.app.",
             ),
         );
         ui.horizontal_wrapped(|ui| {
@@ -1138,59 +1144,60 @@ mod dialog_tests {
     }
 
     #[test]
-    fn profile_shows_browser_access_and_import_without_file_picker() {
-        let size = vec2(1280. / 1.5, 720. / 1.5);
-        for (en, google, site) in [
-            (false, "Iniciar sesión con Google", "Copiar enlace"),
-            (true, "Sign in with Google", "Copy link"),
-        ] {
-            // Each language starts with a fresh window. Wheel inertia from the
-            // previous case would otherwise keep scrolling the new panel.
-            let ctx = egui::Context::default();
-            let mut app = Sonexo::new(&ctx);
-            app.en = en;
-            app.open(WebProfile);
-            for _ in 0..3 {
-                frame(&ctx, &mut app, size, vec![]);
+    fn profile_is_separate_from_import_and_client_configuration() {
+        for size in [vec2(853., 480.), vec2(1364., 768.)] {
+            for (en, library, import, copy, choose) in [
+                (
+                    false,
+                    "Mis guardados en este dispositivo",
+                    "Traer mi órbita",
+                    "Copiar enlace",
+                    "Usar cliente de escritorio local",
+                ),
+                (
+                    true,
+                    "Saved on this device",
+                    "Import my orbit",
+                    "Copy link",
+                    "Use local desktop client",
+                ),
+            ] {
+                let ctx = egui::Context::default();
+                let mut app = Sonexo::new(&ctx);
+                app.en = en;
+                app.db.p.offline = false;
+                let inspect = |app: &mut Sonexo, panel| {
+                    app.open(panel);
+                    for _ in 0..4 {
+                        frame(&ctx, app, size, vec![]);
+                    }
+                    let labels = frame(&ctx, app, size, vec![]);
+                    app.close();
+                    labels
+                };
+                let labels = inspect(&mut app, WebProfile);
+                assert!(labels.iter().any(|s| s.ends_with(library)), "{labels:?}");
+                for technical in [
+                    import,
+                    copy,
+                    choose,
+                    "Google Cloud",
+                    "JSON",
+                    "Elegir reproductor",
+                    "Choose player",
+                    "Conectar órbita de sonexo.app",
+                    "Connect sonexo.app orbit",
+                ] {
+                    assert!(!labels.iter().any(|s| s.contains(technical)), "{labels:?}");
+                }
+                let labels = inspect(&mut app, GoogleSetup);
+                assert!(labels.iter().any(|s| s.ends_with(choose)), "{labels:?}");
+                assert!(!labels.iter().any(|s| s.ends_with(import)));
+                let labels = inspect(&mut app, OrbitLink);
+                assert!(labels.iter().any(|s| s.ends_with(import)), "{labels:?}");
+                assert!(labels.iter().any(|s| s.ends_with(copy)), "{labels:?}");
+                assert!(!labels.iter().any(|s| s.ends_with(choose)));
             }
-            let mut labels = frame(&ctx, &mut app, size, vec![]);
-            assert!(labels.iter().any(|s| s.ends_with(google)), "{labels:?}");
-            // The manual transfer row follows Google and Sonexo on small screens.
-            frame(
-                &ctx,
-                &mut app,
-                size,
-                vec![Event::PointerMoved((size * 0.5).to_pos2())],
-            );
-            for _ in 0..8 {
-                labels.extend(frame(
-                    &ctx,
-                    &mut app,
-                    size,
-                    vec![Event::MouseWheel {
-                        unit: egui::MouseWheelUnit::Point,
-                        delta: vec2(0., -160.),
-                        modifiers: egui::Modifiers::NONE,
-                    }],
-                ));
-            }
-            assert!(
-                labels.iter().any(|s| s.contains(if en {
-                    "Import my orbit"
-                } else {
-                    "Traer mi órbita"
-                })),
-                "{labels:?}"
-            );
-            assert!(labels
-                .iter()
-                .all(|s| !s.contains("HTML") && !s.contains("Ctrl+S")));
-            assert!(labels.iter().any(|s| s.ends_with(site)), "{labels:?}");
-            assert!(
-                labels.iter().any(|s| s.contains("sonexo.app")),
-                "{labels:?}"
-            );
-            app.close();
         }
     }
 

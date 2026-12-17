@@ -61,8 +61,27 @@ fn all_panels_and_navigation_both_languages() {
         }
         app.go(Song(i));
         for panel in [
-            Options, Search, Shelf, Compare, Affinity, Settings, WebProfile, Updates, Queue,
-            Lyrics, Import, BringOrbit, Details, Collection, Media, Cast, Chart, Edit, Share,
+            Options,
+            Search,
+            Shelf,
+            Compare,
+            Affinity,
+            Settings,
+            WebProfile,
+            GoogleSetup,
+            OrbitLink,
+            Updates,
+            Queue,
+            Lyrics,
+            Import,
+            BringOrbit,
+            Details,
+            Collection,
+            Media,
+            Cast,
+            Chart,
+            Edit,
+            Share,
         ] {
             app.open(panel);
             for _ in 0..2 {

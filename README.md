@@ -6,7 +6,7 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **Listening with YouTube** · [Play inside Sonexo](desktop/README.md#listening-with-youtube) on Windows with WebView2, Linux with WebKitGTK and X11 or XWayland, and macOS with WKWebView. Choose YouTube or YouTube Music under **Play in Sonexo**. Both use the official YouTube video player. To use a browser session, explicitly choose **Open in another app**.
 
-**Google account** · Sign in through the system browser to add your name and verified email to your local profile. Browser Premium sessions and private sonexo.app data remain separate.
+**Profile** · Open **More → My profile** for saved music on this device and access to sonexo.app in the browser. The desktop [Google account setup](desktop/README.md#link-your-google-identity) and orbit import are in Settings. An ID alone cannot complete sign-in for this release's Google client. Neither YouTube Premium nor private Sonexo data transfers with a local Google identity.
 
 **Shared orbits** · [Paste a shared orbit link](desktop/README.md#open-a-shared-orbit) to launch from your map and travel to the host’s Sun. Choose a planet to orbit it, then click **Best match** to fly to another song in the same invitation.
 

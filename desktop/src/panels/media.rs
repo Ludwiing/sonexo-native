@@ -70,14 +70,6 @@ impl Sonexo {
                         self.listen_video(i, source);
                     }
                 }
-                if ui::action(
-                    ui,
-                    ic::GOOGLE_LOGO,
-                    self.tr("Cuenta de Google", "Google account"),
-                    false,
-                ) {
-                    self.open(WebProfile);
-                }
             });
         });
         if self.panel != Some(Media) {
