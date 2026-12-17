@@ -61,8 +61,8 @@ fn all_panels_and_navigation_both_languages() {
         }
         app.go(Song(i));
         for panel in [
-            Search, Shelf, Compare, Affinity, Settings, Updates, Queue, Lyrics, Import, BringOrbit,
-            Details, Collection, Media, Cast, Chart, Edit, Share,
+            Options, Search, Shelf, Compare, Affinity, Settings, Updates, Queue, Lyrics, Import,
+            BringOrbit, Details, Collection, Media, Cast, Chart, Edit, Share,
         ] {
             app.open(panel);
             for _ in 0..2 {
@@ -227,20 +227,22 @@ fn desktop_controls_route_pointer_events_without_drilling_through_to_map() {
     assert_eq!(app.view, original);
     assert!(app.prev.is_empty());
     click(&mut app, 1321., 29.);
-    assert!(app.more);
-    click(&mut app, 1190., 130.);
+    assert_eq!(app.panel, Some(Options));
+    app.close();
+    step(&mut app, vec![]);
+    click(&mut app, 1118., 29.);
     assert_eq!(app.view, Orbit);
-    assert!(!app.more);
-    click(&mut app, 714., 29.);
+    assert!(app.panel.is_none());
+    click(&mut app, 36., 88.);
     assert!(app.galaxy.orbit_paused);
     for speed in [1.5, 2., 0.5, 1.] {
-        click(&mut app, 756., 29.);
+        click(&mut app, 78., 88.);
         assert_eq!(app.galaxy.orbit_speed, speed);
         assert!(app.galaxy.orbit_paused);
     }
-    click(&mut app, 714., 29.);
+    click(&mut app, 36., 88.);
     assert!(!app.galaxy.orbit_paused);
-    click(&mut app, 875., 29.);
+    click(&mut app, 870., 29.);
     assert_eq!(app.view, original);
 }
 

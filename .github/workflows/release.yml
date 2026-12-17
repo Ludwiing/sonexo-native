@@ -1,5 +1,11 @@
 name: Sonexo Native release
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New stable tag matching desktop/Cargo.toml, for example v0.4.2
+        required: true
+        type: string
   push:
     tags:
       - 'v*'
@@ -12,6 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
   SONEXO_REPOSITORY: ${{ github.repository }}
   SONEXO_PUBLIC_KEY: ${{ vars.SONEXO_PUBLIC_KEY }}
 
@@ -23,8 +30,8 @@ defaults:
 
 jobs:
   build:
-    # The initial 0.4.1 archives are attached manually. Never publish an unsigned manifest.
-    if: github.event.repository.private == false && (github.ref_name != 'v0.4.1' || vars.SONEXO_PUBLIC_KEY != '')
+    # A portable release can be attached manually before this publisher has a signing key.
+    if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || vars.SONEXO_PUBLIC_KEY != '')
     strategy:
       matrix:
         include:
@@ -43,10 +50,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SONEXO_PUBLIC_KEY" || { echo "Set the SONEXO_PUBLIC_KEY repository variable"; exit 1; }
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]]
+          fi
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           rustup update stable --no-self-update
           version=$(cargo +stable metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version' | tr -d '\r')
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -98,7 +108,7 @@ jobs:
       - name: Prepare public channel and portable packages
         run: |
           set -euo pipefail
-          version=${GITHUB_REF_NAME#v}
+          version=${RELEASE_TAG#v}
           chmod +x dist/sonexo-release dist/sonexo-native
           jq -n --arg repo "$SONEXO_REPOSITORY" --arg key "$SONEXO_PUBLIC_KEY" \
             '{repository:$repo,public_key:$key}' > dist/Sonexo-channel.json
@@ -117,6 +127,8 @@ jobs:
               (cd "$base" && sha256sum sonexo-native > SHA256SUMS.txt)
               tar czf "dist/$base.tar.gz" "$base"
               tar tzf "dist/$base.tar.gz" >/dev/null
+              zip -qr "dist/$base.zip" "$base"
+              unzip -tq "dist/$base.zip"
             fi
           done
       - name: Sign and verify manifest
@@ -133,8 +145,18 @@ jobs:
             notes=(--notes-file RELEASE_NOTES.txt)
           fi
           (cd dist && sha256sum Sonexo-Native-*.zip Sonexo-Native-*.tar.gz > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --latest --title "Sonexo Native $GITHUB_REF_NAME" "${notes[@]}" \
+          tag_args=(--verify-tag)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            # Refuse to attach this build to a tag pointing at another commit.
+            gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > tags.txt
+            if grep -Fxq "$RELEASE_TAG" tags.txt; then
+              echo "That tag already exists. Choose a new version."
+              exit 1
+            fi
+            tag_args=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${tag_args[@]}" \
+            --latest --title "Sonexo Native $RELEASE_TAG" "${notes[@]}" \
             dist/SHA256SUMS.txt dist/sonexo-update.json dist/Sonexo-channel.json dist/Sonexo.exe dist/sonexo-native \
             dist/Sonexo-Native-*.zip dist/Sonexo-Native-*.tar.gz
 
@@ -145,4 +167,4 @@ jobs:
       packages: write
     uses: ./.github/workflows/packages.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ inputs.tag || github.ref_name }}

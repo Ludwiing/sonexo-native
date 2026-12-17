@@ -13,6 +13,7 @@ mod migration;
 mod model;
 mod network;
 mod panels;
+mod personal;
 mod profiles;
 mod services;
 mod share;
@@ -38,6 +39,7 @@ use std::{
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Panel {
+    Options,
     Search,
     Shelf,
     Compare,
@@ -94,7 +96,7 @@ struct Sonexo {
     picked: usize,
     inspect: bool,
     player_closed: bool,
-    more: bool,
+    orbit_mode: usize,
     orbit_import: migration::Preview,
     override_rows: Vec<usize>,
     seen: Vec<usize>,
@@ -225,7 +227,7 @@ impl Sonexo {
             picked: 0,
             inspect: false,
             player_closed: false,
-            more: false,
+            orbit_mode: 0,
             orbit_import: Default::default(),
             override_rows: vec![],
             seen: vec![],
@@ -329,6 +331,18 @@ impl Sonexo {
             .unwrap_or_else(|| self.center())
     }
     fn rebuild(&mut self) {
+        if self.view == Orbit && self.orbit_mode != 0 {
+            let groups = self.db.personal_groups(self.orbit_mode);
+            self.group_count = groups.len();
+            self.page = self.page.min(self.group_count.saturating_sub(1) / 24);
+            self.graph = vec![Vertex::new(&self.db, Orbit)];
+            self.graph
+                .extend(groups.into_iter().skip(self.page * 24).take(24));
+            self.galaxy.bonds.clear();
+            self.second.bonds.clear();
+            self.picked = 0;
+            return;
+        }
         self.group_count = if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
             self.db.group(self.view).len()
         } else {
@@ -364,7 +378,6 @@ impl Sonexo {
     }
     fn change(&mut self, v: View) {
         self.inspect = false;
-        self.more = false;
         self.close();
         self.view = v;
         self.lyric_due = Some(Instant::now() + Duration::from_millis(1200));
@@ -387,6 +400,9 @@ impl Sonexo {
         }
     }
     fn go(&mut self, v: View) {
+        if v == Orbit && self.view != Orbit {
+            self.orbit_mode = 0;
+        }
         if v != self.view {
             self.prev.push(self.view);
             if self.prev.len() > 100 {
@@ -444,7 +460,6 @@ impl Sonexo {
         }
         self.dirty = true;
         if self.view == Orbit {
-            self.page = self.page.min(self.db.orbit().len().saturating_sub(1) / 24);
             self.rebuild()
         }
     }

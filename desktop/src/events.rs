@@ -390,6 +390,8 @@ impl Sonexo {
                     self.dirty = true;
                     if follow && self.panel.is_none() {
                         self.go(Song(i))
+                    } else if self.view == Orbit && self.orbit_mode != 0 {
+                        self.rebuild();
                     } else if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
                         // Resolve page changes by recording after the play affects ranking.
                         // Preserve the old layout for a moon still below the 21-play threshold.

@@ -1,9 +1,9 @@
-SONEXO NATIVE 0.4.1
+SONEXO NATIVE 0.4.2
 Guía de inicio · Windows y Linux de 64 bits · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
 En Windows, extrae el ZIP en una carpeta y abre Sonexo.exe.
-En Linux, extrae el paquete tar.gz y abre sonexo-native. Desde la terminal
+En Linux, extrae el paquete tar.gz o ZIP y abre sonexo-native. Desde la terminal
 puedes ejecutar ./sonexo-native dentro de la carpeta extraída.
 El programa es portátil. No hace falta instalar Rust, Node, un servidor
 ni una extensión del navegador. Las compilaciones no llevan firma comercial.
@@ -14,7 +14,11 @@ de escritorio. Si tu distribución es anterior, puedes compilar el código
 fuente en ella. La codificación de MP4 requiere FFmpeg con libx264 en PATH.
 
 ACTUALIZAR CON UN CLIC
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.1.
+La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
+el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
+automática también se ejecuta al abrir la aplicación con conexión.
+Solo las versiones con manifiesto firmado activan el botón Actualizar.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.2.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -48,7 +52,11 @@ Reintentar. Si tienes una copia de la canción, puedes vincularla desde
 Audio y servicios. Cada proveedor decide qué muestras tiene disponibles.
 
 MI ÓRBITA ANIMADA
-Para probarla de inmediato, abre ⋯ → Traer mi órbita → Ver órbita de
+Pulsa el icono dorado de la esquina superior derecha o ⋯ → Mi Órbita.
+Explora las pestañas Álbumes, Canciones, Géneros y Artistas. Pulsa la X
+de la cabecera para regresar al mapa anterior. Si la órbita está vacía,
+puedes iniciar la importación, buscar música o ver un ejemplo.
+Para probarla de inmediato, abre ⋯ → Traer mi órbita de Sonexo → Ver órbita de
 ejemplo. Sus ocho canciones pertenecen al catálogo de prueba. Abrir el
 ejemplo deja intactos tus favoritos y contadores. Las portadas se cargan
 por Internet cuando están disponibles.

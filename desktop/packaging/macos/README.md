@@ -1,6 +1,6 @@
 # Sonexo Native for macOS
 
-Use a Mac with the macOS SDK, Xcode command line tools and [rustup](https://rustup.rs/). A GitHub Actions `macos-15` runner provides the build environment. From the Rust project directory, run
+Use a Mac with the macOS SDK, Xcode command line tools and [rustup](https://rustup.rs/). A GitHub Actions `macos-15-intel` runner provides the build environment. From the Rust project directory, run
 
 ```sh
 bash packaging/macos/build.sh

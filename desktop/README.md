@@ -1,12 +1,14 @@
-# Sonexo Native 0.4.1
+# Sonexo Native 0.4.2
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic, service clients and tests are Rust. Eframe and egui render the desktop UI through OpenGL. There is no embedded browser, web frontend, JavaScript runtime, Node process or local application server. OAuth consent and provider links use the system browser. OAuth can briefly listen for a loopback callback. Video encoding is delegated to an optional FFmpeg executable.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no service credentials or commercial audio files.
 
-## What's new in 0.4.1
+## What's new in 0.4.2
 
-- The updater now checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
+- The three-dot menu opens a full-height side panel. Profile, Google and Updates stay near the top. Scroll to reach playback and display options.
+- Use the gold icon or **More → My Orbit** to open the same personal map, even on a new profile. Switch between Albums, Songs, Genres and Artists without changing the queue. An empty map offers sign-in and import, search and a separate demo.
+- The updater checks Ludwiing/sonexo-native without asking users for a channel file. Only the publisher configures a signing key.
 - Sign in with Google opens Google's account selector in the default browser. Open Sonexo continues to the official site, where the user confirms access to the existing Sonexo profile.
 - Preview metadata lookups are shared across the player and catalog. A 429 response pauses requests to the affected service, keeps the queue in place and shows a retry timer. The player uses Retry-After when supplied and normally waits a minute if it is absent. The update also improves track matching across variations in featured artist credits.
 
@@ -26,7 +28,7 @@ The macOS 12+ development package combines Apple silicon and Intel code. The bui
 
 ### Updating on Windows and Linux
 
-Close Sonexo, extract the 0.4.1 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.2 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.
@@ -38,7 +40,7 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 ## Exploring My Orbit
 
-Use **⋯ → Import my orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
+Use **⋯ → Import my Sonexo orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
 
 The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and Sonexo's own solar layout. Projection, hit testing and paths use the same evolving angles in Rust. An integrated clock eases the angular speed. The model includes inclined satellite planes, perspective scaling, depth ordering, directional edge lighting, a procedural solar texture, plasma and a reduced motion option. No external animation player or script is required.
 
@@ -133,7 +135,7 @@ Online mode can send queries, titles, artist names and identifiers to iTunes, Mu
 
 ## Verification and limits
 
-See the packaged `tests/results.txt` where included, or run the commands above. The suite covers headless interface states, song list import, map projection, playback transitions and signed update verification. The initial Windows package is cross-compiled. A physical Windows desktop, live Google account, real TV pairing and a public release through the owner's GitHub account remain unverified. Test the first published update on each target before wider distribution.
+See the packaged `tests/results.txt` where included, or run the commands above. The suite covers headless interface states, song list import, map projection, playback transitions and signed update verification. The initial Windows package is cross-compiled. A physical Windows desktop, live Google account, real TV pairing and a live signed update on a user's machine remain unverified. Test the first published update on each target before wider distribution.
 
 The [reference fixtures](tests/fixtures/README.md) cover ranked neighbors, album pairs and directional artist comparisons. The published example for The Scientist and Trouble gives 86.41% using five criteria and a weight sum of 273. These checks establish local scoring compatibility for the specified inputs. Full parity with every website feature remains unverified.
 

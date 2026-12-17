@@ -204,7 +204,6 @@ impl Sonexo {
     }
     pub(crate) fn update_banner(&mut self, ctx: &egui::Context) {
         if self.panel.is_some()
-            || self.more
             || self.inspect
             || self.db.p.offline
             || self.updater.busy.is_some()

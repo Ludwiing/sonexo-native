@@ -122,7 +122,7 @@ fn logo(ui: &Ui, r: Rect, name: &'static str, png: &'static [u8]) {
 }
 
 impl Sonexo {
-    fn accent(&self) -> C {
+    pub(super) fn accent(&self) -> C {
         if self.db.p.neon {
             NEON
         } else {
@@ -342,7 +342,9 @@ impl Sonexo {
                 },
             );
         }
-        if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
+        if self.view == Orbit {
+            self.personal_header(ctx, x, y, bar);
+        } else if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
             self.orbit_header(ctx, x, y, bar);
         } else {
             floating(ctx, "modes", centered(x, y, bar, 42.), |ui, r| {
@@ -443,20 +445,13 @@ impl Sonexo {
                     },
                     STROKE,
                 );
-                if tool(
-                    ui,
-                    orbit,
-                    ic::PLANET,
-                    self.tr("Mi órbita", "My Orbit"),
-                    GOLD,
-                ) {
-                    if self.view == Orbit && !self.prev.is_empty() {
-                        self.travel(false)
-                    } else if self.db.orbit().is_empty() {
-                        self.open(BringOrbit)
-                    } else {
-                        self.go(Orbit)
-                    }
+                let personal = target(ui, orbit, self.tr("Mi Órbita", "My Orbit"));
+                if personal.hovered() || personal.has_focus() {
+                    capsule(ui, orbit, C::from_white_alpha(22), C::TRANSPARENT);
+                }
+                super::options::orbit_symbol(ui, orbit.center(), GOLD);
+                if personal.clicked() {
+                    self.toggle_personal_orbit();
                 }
                 let group = centered(r.left() + 56. + tools * 0.5, y, tools, 46.);
                 capsule(ui, group, GLASS, STROKE);
@@ -508,13 +503,10 @@ impl Sonexo {
                     self.tr("Más opciones", "More options"),
                     ICON,
                 ) {
-                    self.more = !self.more;
+                    self.open(Options);
                 }
             },
         );
-        if self.more {
-            self.menu(ctx, edge);
-        }
     }
 
     fn best_pair(&self) -> Option<(usize, usize)> {
@@ -525,138 +517,6 @@ impl Sonexo {
             .find(|v| v.gold)
             .or_else(|| self.graph.iter().skip(1).find(|v| v.score.is_some()))?;
         Some((self.graph.get(link.parent)?.track?, link.track?))
-    }
-
-    fn menu(&mut self, ctx: &egui::Context, edge: f32) {
-        let r = egui::Area::new("options".into())
-            .movable(false)
-            .anchor(Align2::RIGHT_TOP, vec2(-edge, 61.))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                Frame::new()
-                    .fill(SHEET)
-                    .stroke(Stroke::new(1., LINE))
-                    .corner_radius(18)
-                    .inner_margin(10)
-                    .show(ui, |ui| {
-                        ui.set_width(258.);
-                        egui::ScrollArea::vertical()
-                            .id_salt("main-menu")
-                            .max_height((ctx.screen_rect().height() - 98.).max(155.))
-                            .auto_shrink([false, true])
-                            .show(ui, |ui| {
-                                ui.set_width(244.);
-                                ui.spacing_mut().item_spacing.y = 2.;
-                                let mut item = |g: &str, label: &str| {
-                                    ui.add_sized(
-                                        [237., 36.],
-                                        egui::Button::new(
-                                            R::new(format!("{g}   {label}")).size(14.),
-                                        )
-                                        .frame(false),
-                                    )
-                                    .clicked()
-                                };
-                                let mut done = true;
-                                if item(
-                                    ic::BOOKMARKS_SIMPLE,
-                                    self.tr("Mi biblioteca", "My library"),
-                                ) {
-                                    self.open(Shelf)
-                                } else if item(ic::PLANET, self.tr("Mi órbita", "My Orbit")) {
-                                    if self.db.orbit().is_empty() {
-                                        self.open(BringOrbit)
-                                    } else {
-                                        self.go(Orbit)
-                                    }
-                                } else if item(
-                                    ic::GOOGLE_LOGO,
-                                    self.tr("Entrar con Google", "Sign in with Google"),
-                                ) {
-                                    self.google_web()
-                                } else if item(
-                                    ic::ARROWS_CLOCKWISE,
-                                    self.tr("Actualizaciones", "Updates"),
-                                ) {
-                                    self.open(Updates)
-                                } else if item(
-                                    ic::CLOUD_ARROW_DOWN,
-                                    self.tr("Traer mi órbita", "Import my orbit"),
-                                ) {
-                                    self.open(BringOrbit)
-                                } else if item(
-                                    ic::HEADPHONES,
-                                    self.tr("Audio y servicios", "Audio and services"),
-                                ) {
-                                    self.open_media(self.selected())
-                                } else if item(ic::QUEUE, self.tr("A continuación", "Up next")) {
-                                    self.open(Queue)
-                                } else if item(
-                                    ic::ARROWS_LEFT_RIGHT,
-                                    self.tr("Comparar", "Compare"),
-                                ) {
-                                    let j = if self.picked > 0 {
-                                        self.selected()
-                                    } else {
-                                        self.graph
-                                            .get(1)
-                                            .and_then(|v| v.track)
-                                            .unwrap_or(self.center())
-                                    };
-                                    self.compare(self.center(), j);
-                                } else if item(
-                                    ic::SIDEBAR_SIMPLE,
-                                    self.tr("Ficha musical", "Recording details"),
-                                ) {
-                                    self.inspect = !self.inspect
-                                } else if item(ic::CHART_LINE_UP, "Spotify · Top 50") {
-                                    self.open(Chart)
-                                } else if item(ic::DOWNLOAD_SIMPLE, self.tr("Importar", "Import")) {
-                                    self.open(Import)
-                                } else if item(
-                                    ic::SHARE,
-                                    self.tr("Guardar y compartir", "Save and share"),
-                                ) {
-                                    self.open(Share)
-                                } else if item(
-                                    ic::BROADCAST,
-                                    self.tr("Segunda pantalla", "Second screen"),
-                                ) {
-                                    self.open(Cast)
-                                } else if item(ic::GEAR_SIX, self.tr("Ajustes", "Settings")) {
-                                    self.open(Settings)
-                                } else if matches!(self.view, Song(_))
-                                    && item(
-                                        ic::SHUFFLE,
-                                        self.tr("Barajar afinidad", "Shuffle affinity"),
-                                    )
-                                {
-                                    self.shuffle()
-                                } else if !self.override_rows.is_empty()
-                                    && item(
-                                        ic::ARROW_COUNTER_CLOCKWISE,
-                                        self.tr("Restaurar afinidad", "Restore affinity"),
-                                    )
-                                {
-                                    self.override_rows.clear();
-                                    self.rebuild()
-                                } else {
-                                    done = false;
-                                }
-                                if done {
-                                    self.more = false;
-                                }
-                            });
-                    });
-            });
-        if ctx.input(|i| {
-            i.pointer.any_pressed()
-                && i.pointer
-                    .interact_pos()
-                    .is_some_and(|p| p.y > 58. && !r.response.rect.contains(p))
-        }) {
-            self.more = false;
-        }
     }
 
     pub(super) fn toolbar(&mut self, ctx: &egui::Context) {
@@ -797,6 +657,9 @@ impl Sonexo {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full))
         }
         if self.is_orbit() || matches!(self.view, Tracks(_) | Top(_)) {
+            if self.view == Orbit && self.group_count <= 24 {
+                return;
+            }
             let pages = self.group_count.div_ceil(24).max(1);
             let width = if pages > 1 { 126. } else { 42. };
             floating(

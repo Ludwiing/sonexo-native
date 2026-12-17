@@ -11,6 +11,7 @@ impl Sonexo {
         let Some(p) = self.panel else { return };
         let title = match p {
             Search => return self.search_dialog(ctx),
+            Options => self.tr("Más opciones", "More options"),
             Shelf => self.tr("Mi biblioteca", "My library"),
             Compare => self.tr("Comparar", "Compare"),
             Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
@@ -33,28 +34,55 @@ impl Sonexo {
         // scroll viewport from the window every frame, including after resize.
         let screen = ctx.screen_rect().size();
         let padding = if screen.y < 560. { 16 } else { 22 };
-        let width = (screen.x * 0.70)
-            .clamp(540., 700.)
-            .min((screen.x - 2. * padding as f32 - 36.).max(160.));
+        let drawer = p == Options;
+        let width = if drawer {
+            screen.x.min(440.) - 2. * padding as f32 - 2.
+        } else {
+            (screen.x * 0.70)
+                .clamp(540., 700.)
+                .min((screen.x - 2. * padding as f32 - 36.).max(160.))
+        };
         let limit = match p {
             Edit | Updates | BringOrbit | Import => 500.,
             _ => 700.,
         };
-        let body = (screen.y - 2. * padding as f32 - 96.).clamp(80., limit);
+        let body = if drawer {
+            (screen.y - 2. * padding as f32 - 62.).max(80.)
+        } else {
+            (screen.y - 2. * padding as f32 - 96.).clamp(80., limit)
+        };
         let id = egui::Id::new(("pane", p as u8));
         let area = egui::Modal::default_area(id).default_size(egui::vec2(
             width + 2. * padding as f32,
             body + 2. * padding as f32 + 55.,
         ));
+        let area = if drawer {
+            egui::Modal::default_area(id)
+                .anchor(egui::Align2::RIGHT_TOP, egui::Vec2::ZERO)
+                .default_size(egui::vec2(screen.x.min(440.), screen.y))
+        } else {
+            area
+        };
         let entering = !ctx.memory(|m| m.areas().visible_last_frame(&area.layer()));
         let frame = egui::Frame::window(&ctx.style()).inner_margin(padding);
+        let frame = if drawer {
+            frame
+                .corner_radius(0)
+                .fill(egui::Color32::from_rgb(26, 25, 27))
+        } else {
+            frame
+        };
         let response = egui::Modal::new(id)
             .area(area)
             .frame(frame)
             .backdrop_color(egui::Color32::from_black_alpha(174))
             .show(ctx, |ui| {
                 ui.set_width(width);
-                ui.set_max_height(body + 56.);
+                if drawer {
+                    ui.set_height(screen.y - 2. * padding as f32 - 2.);
+                } else {
+                    ui.set_max_height(body + 56.);
+                }
                 ui.horizontal(|ui| {
                     if !self.back_panel.is_empty()
                         && glyph(ui, ic::CARET_LEFT, self.tr("Volver", "Back"), false)
@@ -86,6 +114,7 @@ impl Sonexo {
                         }
                         match p {
                             Search => unreachable!(),
+                            Options => self.options_panel(ui),
                             Shelf => self.shelf(ui),
                             Compare => self.compare_panel(ui),
                             Affinity => self.affinity_panel(ui),
@@ -768,6 +797,39 @@ impl Sonexo {
     }
     fn collection_panel(&mut self, ui: &mut Ui) {
         let v = self.collection;
+        if v == Orbit && self.view == Orbit && self.orbit_mode != 0 {
+            let groups = self.db.personal_groups(self.orbit_mode);
+            let hint = self.tr("Filtrar la lista…", "Filter list…");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.filter)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(hint),
+            );
+            let f = fold(&self.filter);
+            for node in groups {
+                let (label, detail) = node.text(&self.db, self.en);
+                if !f.is_empty() && !fold(&format!("{label} {detail}")).contains(&f) {
+                    continue;
+                }
+                let clicked = ui
+                    .horizontal(|ui| {
+                        if let Some(i) = node.track {
+                            self.draw_track(ui, i, 38.);
+                        }
+                        ui.add_sized(
+                            [ui.available_width(), 42.],
+                            egui::Button::new(label).frame(false),
+                        )
+                        .clicked()
+                    })
+                    .inner;
+                if clicked {
+                    self.go(node.view);
+                    break;
+                }
+            }
+            return;
+        }
         let rows = self.db.group(v);
         let (name, sub) = Vertex::new(&self.db, v).text(&self.db, self.en);
         if let Playlist(k) = v {

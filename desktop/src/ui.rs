@@ -5,6 +5,8 @@ use egui::{
 use egui_phosphor::regular as ic;
 
 mod controls;
+mod options;
+mod personal;
 mod transport;
 
 pub const AQUA: C = C::from_rgb(255, 43, 78);
@@ -589,10 +591,14 @@ impl Sonexo {
     }
     fn scene(&mut self, ctx: &egui::Context) {
         let orbit = self.is_orbit() || matches!(self.view, Tracks(_) | Top(_));
+        let empty_orbit = self.view == Orbit && self.group_count == 0;
         let mut nodes = Vec::new();
         for k in 0..self.graph.len() {
             let v = &self.graph[k];
             let (title, mut subtitle) = v.text(&self.db, self.en);
+            if k == 0 && empty_orbit {
+                subtitle.clear();
+            }
             if k == 0 {
                 if let Song(i) = v.view {
                     let bpm = self.db.t[i].bpm;
@@ -678,6 +684,11 @@ impl Sonexo {
         } else {
             dock_size(ctx).y
         };
+        if empty_orbit {
+            // Leave room for the invitation above the player. The sky still fills
+            // the viewport and the Sun remains centred in its available region.
+            self.galaxy.player_height += personal::INVITE_SPACE;
+        }
         let hit = egui::CentralPanel::default()
             .frame(Frame::NONE)
             .show(ctx, |ui| {
@@ -725,7 +736,7 @@ impl Sonexo {
                 event
             })
             .inner;
-        if let Some(center) = hit.action_center {
+        if let Some(center) = hit.action_center.filter(|_| self.panel.is_none()) {
             self.central_actions(ctx, center, hit.badge_center);
         }
         if self.mirror {
@@ -812,9 +823,7 @@ impl Sonexo {
             self.db.p.language == 2
         };
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            if self.more {
-                self.more = false
-            } else if self.panel.is_some() {
+            if self.panel.is_some() {
                 self.back()
             } else if self.inspect {
                 self.inspect = false;

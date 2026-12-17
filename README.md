@@ -1,8 +1,8 @@
 # Sonexo Native · Rust desktop app
 
-[**Linux x64 · 0.4.1**](https://github.com/Ludwiing/sonexo-native/releases/download/v0.4.1/Sonexo-Native-0.4.1-Linux-x64.tar.gz) · [**Windows x64 · 0.4.1**](https://github.com/Ludwiing/sonexo-native/releases/download/v0.4.1/Sonexo-Native-0.4.1-Windows-x64.zip) · [**Open the desktop project**](desktop/) · [Quick start in Spanish](desktop/LEEME.txt) · [Releases](https://github.com/Ludwiing/sonexo-native/releases) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
+[**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 
-This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS Universal preview](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a stable release. Source commits and development builds are separate from releases.
+This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS Universal preview](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a signed stable release. Source commits and development builds are separate from releases.
 
 ## Original Sonexo web project
 
