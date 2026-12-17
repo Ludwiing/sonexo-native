@@ -95,7 +95,7 @@ test('El buscador vacío ofrece el Top global en orden aunque se hayan abierto v
  const {$,find,enter,api,searches,requests}=setup(undefined,undefined,store);
  $('results').hidden=true;
  $('query').onclick();
- assert.match($('matches').innerHTML,/Top 20 global de Spotify · .*20\d\d/);
+ assert.match($('matches').innerHTML,/Top 50 global de Spotify · .*20\d\d/);
  assert.deepEqual([...$('matches').innerHTML.matchAll(/class="searchRank">(\d+)/g)].map(m=>+m[1]),
   Array.from({length:20},(_,i)=>i+1));
  assert.equal(api.options.length,20);

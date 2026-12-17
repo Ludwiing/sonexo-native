@@ -12,10 +12,10 @@ function validChart(data) {
   if(data?.source!==rankingUrl || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
      data.date<chartSnapshot.date || !Number.isFinite(Date.parse(data.date)) ||
      new Date(data.date).toISOString().slice(0,10)!==data.date ||
-     !Array.isArray(data.tracks) || data.tracks.length!==20)return false;
+     !Array.isArray(data.tracks) || data.tracks.length!==50)return false;
   const valid=(s,n)=>typeof s==='string'&&s.length<=n&&s.trim();
   return data.tracks.every((row,i)=>row?.rank===i+1&&valid(row.title,250)&&valid(row.artist,180))&&
-    new Set(data.tracks.map(chartKey)).size===20;
+    new Set(data.tracks.map(chartKey)).size===50;
 }
 function chartDate(day) {
   return new Date(day + 'T12:00:00Z').toLocaleDateString(tr('es-DO','en-US'), {
@@ -39,6 +39,8 @@ function chartTrack(entry) {
   const row=chartSongs.get(key);
   if(!row)return null;
   const album=fromStore(row);
+  const profile=chartProfiles.get(row.collectionId);
+  if(album&&profile)trackTags.set(idFor(album,row.trackName),profile);
   return album?item(album,row.trackName):null;
 }
 // El ranking puede llegar antes que las portadas. Mantener los puestos sin
@@ -98,13 +100,34 @@ function readyChartSong() {
     if(song){showChartSong(edition,entry,song);return}
   }
 }
+function personalHomeSong() {
+  if(typeof profileSession==='undefined'||!profileSession.name)return;
+  const library=orbitRanking(profileSession.orbit.filter(row=>row.liked),saved);
+  if(!library.length)return;
+  const pick=rows=>rows[Math.floor(Math.random()*rows.length)];
+  const seed=pick(library).v;
+  if(Math.random()<.5)return seed;
+  const known=new Set(library.map(row=>keyOf(row.v)));
+  const matches=related(seed,8).filter(({v,linked,score})=>
+    v?.t&&linked&&score>0&&!known.has(keyOf(v))&&(!affinityOtherArtist||otherArtist(seed,v)));
+  return matches.length?pick(matches).v:seed;
+}
+function showHomeSong() {
+  const song=personalHomeSong();
+  if(!song){readyChartSong();return false}
+  topSong=topChart=undefined;
+  go(song,true,null,false,null,true);
+  trail[at].suggested=true;
+  return true;
+}
 function openChartHome() {
-  readyChartSong();
-  followServiceSelection(topSong);
+  const personal=showHomeSong();
+  followServiceSelection(cur);
+  if(personal)return;
   prepareChartSong();
 }
 // Una sola búsqueda en segundo plano para ampliar la rotación cuando
-// entra música nueva. No bloquear el inicio automático ni consultar 20 fichas.
+// entra música nueva. No bloquear el inicio automático ni consultar 50 fichas.
 function prepareChartSong() {
   const missing=homeChart.tracks.filter(row=>!chartReadyLocally(row)&&!chartLookups.has(chartKey(row)));
   const next=pickChartEntry(missing);
@@ -142,7 +165,7 @@ function startChart(restorePlayback) {
     }
   }
   const restored=restorePlayback?.();
-  if(!restored)readyChartSong();
+  const personal=!restored&&showHomeSong();
   const initial=renderId,camera=explorer3d.revision,request=sampleRequest;
   const endpoint=location.hostname.endsWith('.chatgpt.site')?
     'https://sonexo-music.vercel.app/api/chart':'./api/chart';
@@ -156,7 +179,7 @@ function startChart(restorePlayback) {
       }
       // Un cambio de puesto solo actualiza la insignia. No volver a sortear
       // ni reiniciar el reproductor al recibir la lista del día.
-      if(restored)return;
+      if(restored||personal||!topChart)return;
       const active=homeChart.tracks.find(row=>chartKey(row)===chartKey(topChart));
       if(active&&(active.rank!==topChart.rank||topChart.date!==homeChart.date)){
         topChart={...active,date:homeChart.date};
@@ -169,7 +192,7 @@ function startChart(restorePlayback) {
       if(typeof myOrbit!=='undefined'&&myOrbit.active)return;
       if(/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname)||initial!==renderId||request!==sampleRequest||!overlay.hidden||!results.hidden||currentSample||level||tx||ty||
           camera!==explorer3d.revision||query.value||query===document.activeElement)return;
-      // La selección anterior salió del Top 20 antes de iniciar el audio.
+      // La selección anterior salió del Top 50 antes de iniciar el audio.
       const song=chartTrack(next);
       if(!song&&!homeChart.tracks.some(chartReadyLocally))return;
       trail=[];at=-1;views.length=0;savedGraphs.clear();

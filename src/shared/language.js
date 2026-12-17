@@ -29,7 +29,7 @@ const interfaceText={
  'Guardar canción':'Save song','Guardar canción o galaxia':'Save song or galaxy',
  'Compartir o guardar galaxia':'Share or save galaxy',
  'Buscar':'Search','Más':'More',
- 'Sonexo, otra canción del Top 20 mundial':'Sonexo, another song from the global Top 20',
+ 'Sonexo, otra canción de inicio':'Sonexo, another home song',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',
  'Borrar búsqueda':'Clear search','Cerrar búsqueda':'Close search','Resultados musicales':'Music results',
  'Buscar música':'Search music','Comparar':'Compare','Comparar canciones o álbumes':'Compare songs or albums',

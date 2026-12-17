@@ -30,7 +30,7 @@ export function parseChart(html) {
     const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
     if (!cells.length) continue;
     const position = plainText(cells[0][1]);
-    if (!/^(?:[1-9]|1\d|20)$/.test(position)) continue;
+    if (!/^(?:[1-9]|[1-4]\d|50)$/.test(position)) continue;
     const rank = Number(position);
 
     // Los enlaces identifican el título y el artista principal aunque cambien
@@ -42,10 +42,10 @@ export function parseChart(html) {
     if (!title || !artist || tracks.has(rank)) throw Error('Puesto global no válido');
     const spotifyTrack=links.find(link=>link[1].toLowerCase()==='track')?.[0].match(/\/track\/([a-zA-Z0-9]{22})(?:\.html|["'])/)?.[1];
     tracks.set(rank,{rank,title,artist,...(spotifyTrack?{spotifyTrack}:{})});
-    if (tracks.size===20) break;
+    if (tracks.size===50) break;
   }
-  if (tracks.size!==20 || new Set([...tracks.values()].map(t=>t.artist+'|'+t.title)).size!==20)
-    throw Error('Top 20 global incompleto');
+  if (tracks.size!==50 || new Set([...tracks.values()].map(t=>t.artist+'|'+t.title)).size!==50)
+    throw Error('Top 50 global incompleto');
   // El CDN comparte una sola lista. Cada dispositivo hace su propio sorteo.
   // Mantener título y artista del primer puesto para clientes anteriores.
   const {title,artist}=tracks.get(1);

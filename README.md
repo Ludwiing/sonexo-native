@@ -102,8 +102,8 @@ The header and browser tab use the same orbital wave. Neon shifts the background
 
 ## Explore the map
 
-1. Open Sonexo or click the logo for a random song from Spotify's global Top 20. Select the badge to inspect the dated chart.
-2. Search by song, album or artist. The empty box shows up to ten recent selections, newest first. Clearing recent searches restores the Top 20. Published stream counts and chart rank break equivalent text matches when available. Otherwise provider order applies.
+1. Open Sonexo or select the logo to draw a song. Signed-in listeners with saved songs have a 50% chance of starting with a random My Orbit favorite or bookmark and a 50% chance of discovering a related track. Guests and accounts without saved songs draw from Spotify's global Top 50. Select the badge to inspect the dated chart.
+2. Search by song, album or artist. The empty box shows up to ten recent selections, newest first. Clearing recent searches restores the Top 50. Published stream counts and chart rank break equivalent text matches when available. Otherwise provider order applies.
 3. Click a cover to center it. On touchscreens, tap once for the card and again to center it. Press ▶ to listen. You can explore another branch while the current recording continues.
 4. Drag to move and zoom out for more branches. Direct links are stronger near the center. Inspect an indirect card to compare its score against the center and its parent. Gold marks the strongest eligible direct match.
 5. In **Compare**, choose two songs or two albums. Check how many criteria contributed, then adjust their weights. Double-click or double-tap a centered album to see its tracks. Use **View album → Play album** to start at track one.
@@ -200,7 +200,9 @@ With compatible previews and data saver off, Sonexo prepares the next track six 
 
 A new search result may have artwork and a playable preview but lack tempo, chords or lyric themes. Online catalogs change during a session. Editorial profiles ship with the app.
 
-### Global Top 20
+### Personalized home and global Top 50
+
+If no eligible discovery is available, Sonexo plays the selected saved song. A restored player or shared link takes priority.
 
 The [chart client](src/features/charts/global.js) draws once per song in each device's round, even if ranks shift. The next round avoids opening with the previous last track. Returning from a hidden tab keeps the session. A chart update changes a retained track's badge without interrupting listening. New track details load individually from iTunes.
 
@@ -578,7 +580,7 @@ Node listens on `127.0.0.1` and serves compiled resources and the same handlers 
 | [Search](api/search.js) | GET with one of `term`, `artist`, `id`, `artistId` or `genre` | Catalog or genre results with partial-response support |
 | [Lyrics](api/lyrics.js) | GET/HEAD with artist, title and optional album | Text, instrumental flag and source. A miss returns 404. |
 | [Streams](api/streams.js) | GET/HEAD with optional artist | Cumulative plays, source and date for supported reports |
-| [Chart](api/chart.js) | GET/HEAD | Dated Top 20 with rank, title and artist plus legacy first-place fields |
+| [Chart](api/chart.js) | GET/HEAD | Dated Top 50 with rank, title and artist plus legacy first-place fields |
 | [Artists](api/artists.js) | GET/HEAD, optional `portrait` and `appleId` | Ranked top three with snapshot marker or portrait source, URL and nullable image |
 | [Story audio](api/story-audio.js) | GET/HEAD with artist, title and album | Authorized audio, 204 for no match or 502 on upstream failure. [Incompetech](https://incompetech.com/music/royalty-free/licenses/) works include video attribution under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
 | [Preview](api/preview.js) | GET/HEAD with artist and title, optional album, appleId, country and play=1 | Metadata or 307 to Apple. Invalid request 400, missing sample 404, upstream error 502. |

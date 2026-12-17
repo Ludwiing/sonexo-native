@@ -7,6 +7,7 @@ import {catalogVideos,videoIdentity} from '../src/data/youtube.js';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const snapshot=Function(read('data/chart-global.js')+'\nreturn chartSnapshot')();
 const script=[...engineFiles.map(read),read('shared/ui.js'),read('services/itunes.js'),read('data/seasonal.js'),
+  read('features/library/galaxies.js'),read('core/orbit.js').replace('export function','function'),
   read('data/chart-global.js'),read('features/charts/global.js'),
   `const explorer3d={enabled:true,revision:0},visits=[],plays=[];
    const go=song=>{visits.push(song.title);cur=song;trail[++at]={v:song};renderId++};
@@ -14,25 +15,25 @@ const script=[...engineFiles.map(read),read('shared/ui.js'),read('services/itune
    const ic=()=>'',rememberSample=()=>{},badge={},document={querySelector:()=>badge},overlay={hidden:true},results=overlay,query={value:''};
    const level=0,tx=0,ty=0,views=[],savedGraphs=new Set();
    let currentSample=null,cur,trail=[],at=-1,renderId=0,sampleRequest=0;
-   const ready=startChart();
-   return {get topSong(){return topSong},get topChart(){return topChart},
+   const ready=startChart(restoreHome);
+   return {get cur(){return cur},get topSong(){return topSong},get topChart(){return topChart},
     get first(){return related(topSong)[0]},chartBadge,chartSearchSongs,ready,explorer3d,visits,plays,openChartHome,
     query,overlay,badge,play(){currentSample=cur},stop(){sampleRequest++},move(){renderId++}};`].join('\n');
 
-function openHome({history=[],entry,store=new Map(),random=()=>0,language='es',apple=async()=>[]}={}) {
- const app=localizedModule({language},'SEED','matchMedia','localStorage','fetch','location','Math','apple',script);
+function openHome({profile,restore,history=[],entry,store=new Map(),random=()=>0,language='es',apple=async()=>[]}={}) {
+ const app=localizedModule({language},'SEED','matchMedia','localStorage','fetch','location','Math','apple','profileSession','restoreHome',script);
  const storage={
   getItem:key=>key.endsWith('.recent')?JSON.stringify(history):store.get(key)??null,
   setItem:(key,value)=>store.set(key,value)
  };
  const fetch=async()=>entry?{ok:true,json:()=>structuredClone(entry)}:{ok:false};
  return app(JSON.parse(read('data/catalog.json')),()=>({matches:false}),storage,fetch,
-    {hostname:'127.0.0.1'},Object.assign(Object.create(Math),{random}),apple);
+    {hostname:'127.0.0.1'},Object.assign(Object.create(Math),{random}),apple,profile,restore);
 }
 
 function updated(){
  const tracks=snapshot.tracks.map(({title,artist,rank})=>({title,artist,rank}));
- return {source:snapshot.source,date:'2026-12-13',tracks};
+ return {source:snapshot.source,date:'2026-12-16',tracks};
 }
 const save=(store,key,value)=>store.set('sonexo.v1.'+key,JSON.stringify(value));
 
@@ -44,7 +45,7 @@ test('El buscador usa el orden nuevo incluso sin portada y no altera la rotació
  await app.ready;
  const before=store.get('sonexo.v1.chartRotation'),count=lookups.length;
  const rows=app.chartSearchSongs();
- assert.equal(rows.length,20);
+ assert.equal(rows.length,50);
  const titles=new Map(snapshot.tracks.map(row=>[row.title,row.song?.trackName||row.title]));
  assert.deepEqual(rows.map(v=>v.t.toLowerCase()),entry.tracks.map(row=>(titles.get(row.title)||row.title).toLowerCase()));
  assert.equal(rows[1].artist,'Grupo nuevo');
@@ -54,10 +55,10 @@ test('El buscador usa el orden nuevo incluso sin portada y no altera la rotació
  assert.equal(app.visits.length,1);
 });
 
-test('Los 20 puestos se pueden elegir desde la primera visita sin red, con carátula, video, afinidad y posición real',async()=>{
+test('Los 50 puestos se pueden elegir desde la primera visita sin red, con carátula, video, afinidad y posición real',async()=>{
  const titles=new Set(),lookups=[];
- for(let i=0;i<20;i++){
-  const app=openHome({random:()=>(i+.5)/20,apple:async(...args)=>lookups.push(args),language:i%2?'es':'en'});
+ for(let i=0;i<50;i++){
+  const app=openHome({random:()=>(i+.5)/50,apple:async(...args)=>lookups.push(args),language:i%2?'es':'en'});
   await app.ready;
   const v=app.topSong,entry=snapshot.tracks[i];
   assert.equal(app.topChart.rank,i+1);
@@ -71,15 +72,15 @@ test('Los 20 puestos se pueden elegir desde la primera visita sin red, con cará
   assert.equal(app.visits.length,1);
   titles.add(v.title);
  }
- assert.equal(titles.size,20);
+ assert.equal(titles.size,50);
  assert.equal(lookups.length,0);
 });
 
-test('20 aperturas y el logo agotan la rotación antes de repetir, también al cambiar los puestos',async()=>{
+test('50 aperturas y el logo agotan la rotación antes de repetir, también al cambiar los puestos',async()=>{
  const store=new Map(),songs=[];
  const entry=updated();
  entry.tracks.reverse().forEach((row,i)=>{row.rank=i+1});
- for(let i=0;i<10;i++){
+ for(let i=0;i<25;i++){
   const app=openHome({store,entry,random:()=>.99});
   await app.ready;
   songs.push(app.topSong.title);
@@ -88,7 +89,7 @@ test('20 aperturas y el logo agotan la rotación antes de repetir, también al c
   assert.equal(app.visits.length,2);
   assert.deepEqual(app.plays,[app.topSong.title]);
  }
- assert.equal(new Set(songs).size,20);
+ assert.equal(new Set(songs).size,50);
  const next=openHome({store,random:()=>0});
  await next.ready;
  assert.notEqual(next.topSong.title,songs.at(-1));
@@ -102,14 +103,14 @@ test('Si cambia la posición, solo se actualiza la insignia. La canción y el au
  app.play();
  await app.ready;
  assert.deepEqual(app.visits,['Last Christmas']);
- assert.equal(app.topChart.rank,20);
- assert.match(app.badge.outerHTML,/#20 Global/);
+ assert.equal(app.topChart.rank,50);
+ assert.match(app.badge.outerHTML,/#50 Global/);
  assert.deepEqual(app.plays,[]);
 });
 
 test('Una nueva entrada tiene la misma oportunidad en la siguiente visita sin bloquear el audio al preparar su ficha',async()=>{
  const store=new Map(),entry=updated(),requests=[];
- entry.tracks[19]={rank:20,artist:'New Artist',title:'Song'};
+ entry.tracks[49]={rank:50,artist:'New Artist',title:'Song'};
  let finish;
  const apple=(type,params)=>new Promise(resolve=>{requests.push(params.term);finish=resolve});
  const first=openHome({store,entry,apple});
@@ -121,11 +122,11 @@ test('Una nueva entrada tiene la misma oportunidad en la siguiente visita sin bl
  const second=openHome({store,entry,apple,random:()=>.9999});
  await second.ready;
  assert.equal(second.topSong.title,'Song');
- assert.equal(second.topChart.rank,20);
+ assert.equal(second.topChart.rank,50);
  assert.deepEqual(requests,['Song New Artist']);
 });
 
-test('Una canción que salió del Top 20 se sustituye al inicio solo si el oyente aún no ha interactuado',async()=>{
+test('Una canción que salió del Top 50 se sustituye al inicio solo si el oyente aún no ha interactuado',async()=>{
  const entry=updated();
  entry.tracks[0]={artist:'Example',title:'New',rank:1};
  const apple=async()=>[{artistName:'Example',trackName:'New',kind:'song',artistId:310,trackId:225,collectionId:301,
@@ -147,14 +148,14 @@ test('Una canción que salió del Top 20 se sustituye al inicio solo si el oyent
 
 test('Una respuesta incompleta, antigua o inválida no sustituye la rotación ni falsea la fecha',async()=>{
  const entry=updated();
- for(const data of [{...entry,tracks:entry.tracks.slice(0,19)}, {...entry,tracks:entry.tracks.reverse()},
+ for(const data of [{...entry,tracks:entry.tracks.slice(0,49)}, {...entry,tracks:entry.tracks.reverse()},
      {...snapshot,date:'2026-12-10'},{...snapshot,date:'2026-13-40'},{...snapshot,source:'other'}]){
   const store=new Map();
-  save(store,'chart',{date:'2026-12-13',source:snapshot.source,title:'Old',artist:'API'});
+  save(store,'chart',{date:'2026-12-16',source:snapshot.source,title:'Old',artist:'API'});
   const app=openHome({entry:data,store,random:()=>.999});
   await app.ready;
   assert.equal(app.topChart.date,snapshot.date);
-  assert.equal(app.topChart.rank,20);
+  assert.equal(app.topChart.rank,50);
   assert.equal(app.visits.length,1);
  }
 });
@@ -250,4 +251,45 @@ test('Una integración de métricas ya cargada no impide activar la otra',()=>{
   assert.equal(scripts.length,1);
   assert.equal(scripts[0].src,name==='va'?'/_vercel/speed-insights/script.js':'/_vercel/insights/script.js');
  }
+});
+
+test('A signed-in home draws from likes and bookmarks, ignoring albums and frequent plays',async()=>{
+ const [a,b]=JSON.parse(read('data/catalog.json'));
+ const id=a.url.split('/').pop(),other=b.url.split('/').pop();
+ const profile={name:'listener',orbit:[
+  {key:'like',liked:true,track:[id,a.tracks[1]]},
+  {key:'heard',plays:50,track:[other,b.tracks[2]]}
+ ],sync:()=>true,value:key=>key==='saved'?[{a:other,t:b.tracks[1]},{a:id,t:''}]:undefined,set(){}};
+ const app=openHome({profile,entry:updated()});
+ await app.ready;
+ assert.deepEqual(app.visits,[a.tracks[1]]);
+ assert.equal(app.topSong,undefined);
+ const draws=[.99,.1];
+ const next=openHome({profile,random:()=>draws.shift()??0});
+ await next.ready;
+ assert.equal(next.cur.t,b.tracks[1]);
+ app.openChartHome();
+ assert.deepEqual(app.plays,[a.tracks[1]]);
+ const restored=openHome({profile,restore:()=>true});
+ await restored.ready;
+ assert.deepEqual(restored.visits,[]);
+});
+
+test('Discovery chooses a linked neighbor and falls back to the seed when filters rule out every match',async()=>{
+ const a=JSON.parse(read('data/catalog.json'))[0],id=a.url.split('/').pop();
+ const profile={name:'listener',orbit:[{key:'seed',liked:true,track:[id,a.tracks[1]]}],
+  sync:()=>true,value:()=>undefined,set(){}};
+ const app=openHome({profile,random:()=>.8,entry:updated()});
+ await app.ready;
+ assert.ok(app.cur.t);
+ assert.notEqual(app.cur.t,a.tracks[1]);
+ assert.equal(app.topChart,undefined);
+ profile.value=k=>k==='weights'?{style:0,genre:0,tempo:0,lyrics:0,era:0,chords:0,progression:0,structure:0}:undefined;
+ const fallback=openHome({profile,random:()=>.8});
+ await fallback.ready;
+ assert.equal(fallback.cur.t,a.tracks[1]);
+ profile.orbit[0].liked=false;
+ const empty=openHome({profile});
+ await empty.ready;
+ assert.equal(empty.topChart.rank,1);
 });

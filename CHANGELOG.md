@@ -9,6 +9,8 @@
 - **Minor** Keep one set of artwork and playback controls for embedded Spotify tracks.
 - **Minor** Advance Affinity Loop after a Spotify end reset and skip unresolved tracks on Spotify.
 - **Minor** Resolve more Spotify tracks from public chart links, including Free Smoke and Is It Really You?
+- **Minor** Expand the global home rotation and search chart to 50 songs.
+- **Minor** Start signed-in listeners on a saved My Orbit song or a related discovery.
 
 ## 1.1.1 · 2026-12-16
 

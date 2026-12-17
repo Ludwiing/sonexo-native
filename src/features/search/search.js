@@ -25,7 +25,7 @@ function showSearchStart(){
  const hint=tr('Pega un enlace de playlist de YouTube','Paste a YouTube playlist link');
  const songs=searchedSongs();
  if(!songs.length){
-  display(chartSearchSongs(),tr('Top 20 global de Spotify','Spotify Global Top 20')+' · '+chartDate(homeChart.date),hint,'','chart');
+  display(chartSearchSongs(),tr('Top 50 global de Spotify','Spotify Global Top 50')+' · '+chartDate(homeChart.date),hint,'','chart');
   return;
  }
  display(songs,tr('Búsquedas recientes','Recent searches'),hint,tr('Borrar búsquedas recientes','Clear recent searches'));

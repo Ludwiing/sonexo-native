@@ -4,9 +4,9 @@ import handler, {parseChart} from '../api/chart.js';
 
 const source = 'https://kworb.net/spotify/country/global_daily.html';
 const song = {title:'Last Christmas', artist:'Wham!', date:'2026-12-11', source};
-const extraTracks=Array.from({length:19},(_,i)=>({rank:i+2,artist:'Artist '+i,title:'Song '+i}));
+const extraTracks=Array.from({length:49},(_,i)=>({rank:i+2,artist:'Artist '+i,title:'Song '+i}));
 const expected=({title,artist,...rest})=>({title,artist,...rest,tracks:[{rank:1,title,artist,...(artist===song.artist&&title===song.title?{spotifyTrack:'2FRnf9qhLbvw8fu4IBXx78'}:{})},...extraTracks]});
-const otherRows=[...extraTracks,{rank:21,title:'Not in chart',artist:'Other'}].reverse().map(({rank,title,artist})=>
+const otherRows=[...extraTracks,{rank:51,title:'Not in chart',artist:'Other'}].reverse().map(({rank,title,artist})=>
   '<tr><td>'+rank+'</td><td><a href="../artist/artist.html">'+artist+'</a> - <a href="../track/id.html">'+title+'</a></td></tr>').join('');
 const daily = (links, position = 1) => '<span class="pagetitle">Spotify Daily Chart - Global - 2026/12/11 | <a href="global_daily_totals.html">Totals</a></span>' +
   '<table class="sortable" id="spotifydaily"><thead><tr><th>Pos</th><th>P+</th><th>Artist and Title</th></tr></thead><tbody>' +
@@ -14,7 +14,7 @@ const daily = (links, position = 1) => '<span class="pagetitle">Spotify Daily Ch
   otherRows+'</tbody></table>';
 const links = '<a href="../artist/5lpH0xAS4fVfLkACg9DAuM.html">Wham!</a> - <a href="../track/2FRnf9qhLbvw8fu4IBXx78.html">Last Christmas</a>';
 
-test('devuelve exactamente los puestos 1 a 20 en orden con fecha, fuente y el número uno para clientes anteriores', () => {
+test('devuelve exactamente los puestos 1 a 50 en orden con fecha, fuente y el número uno para clientes anteriores', () => {
   assert.deepEqual(parseChart(daily(links)),expected(song));
 });
 
@@ -30,7 +30,7 @@ test('rechaza otros países, fechas imposibles, posiciones incorrectas y datos i
   for (const html of [
     daily(links).replace('Global', 'Spain'),
     daily(links).replace('2026/12/11', '2026/02/30'),
-    daily(links).replace(otherRows,''),daily(links).replace('<td>20</td>','<td>21</td>'),
+    daily(links).replace(otherRows,''),daily(links).replace('<td>50</td>','<td>51</td>'),
     daily(links).replace('<td>10</td>','<td>9</td>'),daily(links).replace('Song 8',''),
     daily(links, 11), daily(links.replace('/track/', '/artist/')), '<html></html>',
   ]) assert.throws(() => parseChart(html));
