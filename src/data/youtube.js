@@ -798,9 +798,12 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     if(!channel&&!credited&&title===track)return {row,group:5};
     const identity=videoIdentity('',row.title);
     if(song.guest&&identity.guest&&song.guest!==identity.guest)return {row,group:4};
-    if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|cover|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial)\b/.test(tags))return {row,group:4};
+    if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|covers?|play through|playthrough|play along|playalong|guitar tabs?|drum cam|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial|lesson|how to play)\b/.test(tags))return {row,group:4};
     const length=row.title.trim().length;
-    if(title===track&&owned)return {row,group:0,length,owned};
+    // Labels often publish the original on a different channel.
+    const official=/^(?:official (?:music video|video|audio|visuali[sz]er)|(?:video musical|video|audio|videoclip) oficial)$/;
+    if((owned&&!tags)||((owned||credited)&&official.test(tags)))
+      return {row,group:0,length,owned};
     // Un canal de letras puede acreditar al artista en el propio título.
     const lyrics=/\b(?:lyrics?|letras?)\b/;
     if(lyrics.test(tags)&&(owned||credited||/^(?:official )?(?:lyrics?|letras?)(?: video)?$/.test(tags)))
@@ -809,19 +812,22 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     const name=' '+identity.title+' ';
     const rest=name.replace(track,' ').replace(credit,' ').trim();
     if((owned||credited)&&(!rest||rest==='remastered'))
-      return {row,group:2,length,owned};
+      return {row,group:owned?0:2,length,owned};
     return {row,group:3,owned};
   }
-  // Keep search and catalog order independent, then promote only the
-  // first matching artist channel. Alternate versions remain fallbacks.
+  // Keep the two source lists stable except for the automatic first pick.
+  // Artist ownership breaks ties within a tier, never across versions.
   function ordered(items){
     const scored=items.map(rank);
     if(!scored.some(item=>item.group<3))return scored;
     return scored.sort((a,b)=>a.group-b.group||
-      (a.group<3?a.length-b.length||Number(b.owned)-Number(a.owned):0));
+      (a.group<3?Number(b.owned)-Number(a.owned)||a.length-b.length:0));
   }
   const ranked=ordered(rows.slice(0,searchCount)).concat(ordered(rows.slice(searchCount)));
-  const best=ranked.findIndex(item=>item.owned);
+  const best=ranked.reduce((pick,item,i)=>{
+    const diff=item.group-ranked[pick].group;
+    return (diff<0||(diff===0&&item.owned&&!ranked[pick].owned))?i:pick;
+  },0);
   if(best>0)ranked.unshift(...ranked.splice(best,1));
   return ranked.map(item=>item.row);
 }
