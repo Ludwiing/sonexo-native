@@ -1,0 +1,81 @@
+name: Sonexo Native packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag (e.g. v0.4.1)
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  packages:
+    if: github.repository == 'Ludwiing/sonexo-native' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: package-${{ inputs.tag || github.event.release.tag_name }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      IMAGE: ghcr.io/ludwiing/sonexo-native
+    steps:
+      - name: Download and verify the two portable archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          base="Sonexo-Native-${TAG#v}"
+          linux="$base-Linux-x64.tar.gz"
+          windows="$base-Windows-x64.zip"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,isDraft,isPrerelease,assets > release.json
+          jq -e --arg tag "$TAG" \
+            '.tagName == $tag and .isDraft == false and .isPrerelease == false' release.json
+          mkdir payload
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$linux" --pattern "$windows" --dir payload
+          if jq -e 'any(.assets[]; .name == "SHA256SUMS.txt")' release.json >/dev/null; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt
+          fi
+          for file in "$linux" "$windows"; do
+            test -s "payload/$file"
+            hash=$(sha256sum "payload/$file" | cut -d ' ' -f1)
+            digest=$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .digest // ""' release.json)
+            [[ -z "$digest" || "$digest" == "sha256:$hash" ]]
+            if [[ -f SHA256SUMS.txt ]]; then
+              expected=$(awk -v f="$file" '$2 == f || $2 == "*" f {print tolower($1)}' SHA256SUMS.txt)
+              [[ "$hash" == "$expected" ]]
+            fi
+          done
+      - name: Publish both files as a versioned OCI package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker buildx build --provenance=false --sbom=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --label "org.opencontainers.image.url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --label "org.opencontainers.image.description=Sonexo Native portable archives for Linux and Windows x64" \
+            --output "type=image,name=$IMAGE:$TAG,push=true,oci-mediatypes=true" \
+            -f - payload <<'DOCKERFILE'
+          FROM scratch
+          COPY *.tar.gz *.zip /packages/
+          DOCKERFILE
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+          echo "Published \`$IMAGE:$TAG\`" >> "$GITHUB_STEP_SUMMARY"

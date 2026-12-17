@@ -23,7 +23,8 @@ defaults:
 
 jobs:
   build:
-    if: github.event.repository.private == false
+    # The initial 0.4.1 archives are attached manually. Never publish an unsigned manifest.
+    if: github.event.repository.private == false && (github.ref_name != 'v0.4.1' || vars.SONEXO_PUBLIC_KEY != '')
     strategy:
       matrix:
         include:
@@ -131,7 +132,17 @@ jobs:
           if [[ -s RELEASE_NOTES.txt ]]; then
             notes=(--notes-file RELEASE_NOTES.txt)
           fi
+          (cd dist && sha256sum Sonexo-Native-*.zip Sonexo-Native-*.tar.gz > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --latest --title "Sonexo Native $GITHUB_REF_NAME" "${notes[@]}" \
-            dist/sonexo-update.json dist/Sonexo-channel.json dist/Sonexo.exe dist/sonexo-native \
+            dist/SHA256SUMS.txt dist/sonexo-update.json dist/Sonexo-channel.json dist/Sonexo.exe dist/sonexo-native \
             dist/Sonexo-Native-*.zip dist/Sonexo-Native-*.tar.gz
+
+  packages:
+    needs: publish
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ github.ref_name }}
