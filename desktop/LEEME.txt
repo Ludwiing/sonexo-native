@@ -1,8 +1,11 @@
-SONEXO NATIVE 0.4.5
+SONEXO NATIVE 0.4.6
 Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
 
 CÓMO EMPEZAR
 En Windows, extrae el ZIP en una carpeta y abre Sonexo.exe.
+El reproductor integrado requiere Microsoft Edge WebView2 Runtime.
+Si falta, en Audio y servicios → Ayuda con el reproductor tienes el enlace
+de Microsoft para instalar la versión Evergreen.
 En Linux, extrae el paquete tar.gz o ZIP y abre sonexo-native. Desde la terminal
 puedes ejecutar ./sonexo-native dentro de la carpeta extraída.
 En macOS 12 o posterior, extrae el ZIP y mueve Sonexo.app a Aplicaciones.
@@ -16,11 +19,16 @@ con OpenGL. Para los diálogos de archivos en Wayland se usa el portal
 de escritorio. Si tu distribución es anterior, puedes compilar el código
 fuente en ella. La codificación de MP4 requiere FFmpeg con libx264 en PATH.
 
-Para ver YouTube dentro de Sonexo en Linux necesitas WebKitGTK 4.1
+Para ver YouTube dentro de Sonexo en Linux se recomienda WebKitGTK 4.1
 (versión 2.40 o posterior), GStreamer con los códecs adecuados y X11
 o XWayland. Si hay una pantalla X disponible, la app la usa por defecto.
 En un escritorio Wayland, SONEXO_NATIVE_WAYLAND=1 permite iniciar la app
 en Wayland nativo sin el panel de video. En Mac se usa WKWebView.
+En Audio y servicios, abre Comprobar el reproductor en Linux. Puedes
+hacer la misma prueba local con ./sonexo-native --sonexo-player-check.
+En Arch y CachyOS se recomiendan webkit2gtk-4.1, gst-plugins-good,
+gst-plugins-bad y gst-libav. En Niri 25.08 o posterior, si no tienes
+pantalla X11, instala xwayland-satellite y vuelve a iniciar tu sesión.
 
 ACTUALIZAR EN MAC
 En ⋯ → Actualizaciones, pulsa Buscar actualizaciones. Si aparece una
@@ -33,7 +41,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.5.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.6.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 
@@ -117,7 +125,8 @@ Movimiento reducido desactiva la fusión y el seguimiento de la cámara.
 ESCUCHAR CON YOUTUBE
 1. Selecciona una canción. Pulsa la fuente de la barra inferior, por
    ejemplo Muestra de Apple, o abre ⋯ → Mi perfil → Elegir reproductor.
-2. En Linux o macOS, elige Reproducir en Sonexo → YouTube. Se guardará
+2. Elige YouTube o YouTube Music en Reproducir en Sonexo. Los dos
+   utilizan el reproductor oficial de video de YouTube. Se guardará
    la fuente para las próximas canciones. Si el video queda en pausa,
    pulsa ▶ en el propio video. Puedes usar la barra de Sonexo para pausar,
    cambiar el volumen, avanzar por la canción o pasar a la siguiente.
@@ -128,7 +137,7 @@ ESCUCHAR CON YOUTUBE
    tienen restricciones de país o de reproducción dentro de otras apps.
 4. Para usar la sesión de tu navegador, ve a Abrir en otra aplicación
    y elige YouTube o YouTube Music. Cuenta del navegador permite cambiar
-   de cuenta allí. En Windows, ambas fuentes se abren en el navegador.
+   de cuenta allí. Esta opción abre una ventana externa de forma explícita.
 5. Para volver al audio local o a la muestra, pulsa la fuente en la barra,
    elige Archivo local o Muestra de Apple y pulsa Reproducir ahora.
 
@@ -145,8 +154,9 @@ del identificador de Google en este perfil. Desvincular borra la asociación
 local. La sesión Premium de Firefox permanece en el navegador.
 
 Si tu versión carece de cliente configurado, te pedirá el JSON de un
-cliente OAuth de escritorio de Google Cloud. Si Google rechaza el acceso
-durante el intercambio, puedes elegir Usar cliente de escritorio local.
+cliente OAuth de escritorio de Google Cloud. Si Google exige datos
+adicionales para el intercambio de código, puedes elegir Usar cliente
+de escritorio local antes de iniciar sesión y seleccionar el JSON original.
 Ese archivo se lee en tu equipo. Consérvalo en privado. La app no guarda
 el archivo, tu contraseña ni las claves de acceso de la sesión.
 
@@ -295,7 +305,7 @@ conexión y dependen del proveedor. Si una portada tarda en cargar o falta,
 se usa un fondo de color con los créditos disponibles.
 
 Spotify Connect necesita una cuenta compatible, un dispositivo activo
-y autorización. YouTube Music y Apple Music se abren en otra aplicación.
+y autorización. Apple Music se abre en otra aplicación.
 El reproductor de YouTube integrado requiere conexión.
 La opción de TV por código envía el mapa de canciones o álbumes y el
 progreso, sin audio. También puedes abrir una segunda ventana nativa.

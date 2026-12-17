@@ -287,11 +287,7 @@ impl Sonexo {
     }
 
     fn browser_video(&self) -> bool {
-        if self.audio.current.is_some() {
-            self.audio.youtube.is_some() && !self.audio.embedded()
-        } else {
-            !cfg!(any(target_os = "linux", target_os = "macos")) && self.video_service().is_some()
-        }
+        self.audio.current.is_some() && self.audio.youtube.is_some() && !self.audio.embedded()
     }
 
     fn provider_row(&mut self, ui: &Ui, i: usize, col: Rect, y: f32, compact: bool) {
@@ -309,10 +305,7 @@ impl Sonexo {
         } else {
             self.video_service()
         };
-        let in_app = video.is_some() && !self.browser_video();
-        let source = if in_app {
-            "YouTube"
-        } else if let Some(service) = video {
+        let source = if let Some(service) = video {
             service.label()
         } else if spotify {
             "Spotify Connect"
@@ -324,7 +317,7 @@ impl Sonexo {
             self.tr("Muestra de Apple", "Apple preview")
         };
         let h = if compact { 23. } else { 31. };
-        let source_width = if in_app {
+        let source_width = if video == Some(youtube::Source::YouTube) {
             120.
         } else if compact {
             154.
@@ -715,7 +708,10 @@ impl Sonexo {
             bold(if compact { 13. } else { 15. }),
             FG,
         );
-        let (subtitle, color) = if blocked {
+        let issue = self.video_issue.as_ref().filter(|(track, _)| *track == i);
+        let (subtitle, color) = if issue.is_some() {
+            (self.tr("Ver error en Audio", "See error in Audio"), GOLD)
+        } else if blocked {
             (
                 self.tr("Pulsa Play en el video", "Click Play in the video"),
                 GOLD,
@@ -734,7 +730,11 @@ impl Sonexo {
             color,
         );
         let link = Rect::from_min_size(pos2(left, y - delta - 8.), vec2(width, delta + 15.));
-        if clickable(ui, "record", link, &format!("{} · {}", t.title, t.artist)).clicked() {
+        if let Some((_, message)) = issue {
+            if clickable(ui, "video_error", link, message).clicked() {
+                self.open_media(i)
+            }
+        } else if clickable(ui, "record", link, &format!("{} · {}", t.title, t.artist)).clicked() {
             self.go(Song(i))
         }
         let seek =
@@ -804,6 +804,7 @@ impl Sonexo {
             self.audio.stop();
             self.candidate = None;
             self.now = None;
+            self.video_issue = None;
             self.auto = false;
             self.successor = None;
             self.queue.clear();
@@ -834,13 +835,12 @@ impl Sonexo {
         .enumerate()
         {
             let center = pos2(row.left() + 2. + (k as f32 + 0.5) * step, y);
-            let name =
-                if cfg!(any(target_os = "linux", target_os = "macos")) && provider == "youtube" {
-                    self.tr("Reproducir YouTube en Sonexo", "Play YouTube in Sonexo")
-                        .to_owned()
-                } else {
-                    format!("{} {service} ↗", self.tr("Abrir en", "Open in"))
-                };
+            let name = if provider == "youtube" {
+                self.tr("Reproducir YouTube en Sonexo", "Play YouTube in Sonexo")
+                    .to_owned()
+            } else {
+                format!("{} {service} ↗", self.tr("Abrir en", "Open in"))
+            };
             let hit = clickable(
                 ui,
                 provider,

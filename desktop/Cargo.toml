@@ -1,7 +1,7 @@
 [package]
 name = "sonexo-native"
 edition = "2021"
-version = "0.4.5"
+version = "0.4.6"
 default-run = "sonexo-native"
 rust-version = "1.89"
 license = "MIT"
@@ -36,6 +36,11 @@ objc2 = "0.6.5"
 objc2-foundation = {version="0.3.2",default-features=false,features=["std","NSString","NSURL","NSGeometry","objc2-core-foundation","NSObject"]}
 block2 = "0.6.2"
 raw-window-handle = "0.6.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+raw-window-handle = "0.6.2"
+webview2-com = "0.34"
+windows = { version="0.58", features=["Win32_Foundation","Win32_System_Com","Win32_System_WinRT","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 sonexo-desktop-link = { path = "desktop-link" }

@@ -1,6 +1,11 @@
 //! Session-local channel to an official, visible player. Neither a URL opening
 //! nor a successful network request counts as a listen.
+#[cfg(target_os = "macos")]
+use super::macos::pump;
+#[cfg(target_os = "windows")]
+use super::windows::pump;
 use super::{Command, Event, Output};
+
 use crate::{model::Track, services};
 use eframe::{egui::Rect, Frame};
 use serde_json::{json, Value};
@@ -12,6 +17,8 @@ use std::{
     },
     time::{Duration, Instant},
 };
+#[cfg(target_os = "macos")]
+pub(super) use WidgetRequest as MacRequest;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Slot {
@@ -19,8 +26,8 @@ struct Slot {
     rect: Rect,
 }
 
-#[cfg(target_os = "macos")]
-pub(super) enum MacRequest {
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(super) enum WidgetRequest {
     Open {
         video: String,
         volume: u8,
@@ -39,13 +46,13 @@ struct Shared {
     slot: Mutex<Option<Slot>>,
     blocked: AtomicBool,
     duration_ms: AtomicU32,
-    #[cfg(target_os = "macos")]
-    requests: Mutex<std::collections::VecDeque<MacRequest>>,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    requests: Mutex<std::collections::VecDeque<WidgetRequest>>,
 }
 
 #[derive(Default, Clone)]
 pub(crate) struct Surface {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     first_commit_done: bool,
     next: Option<Rect>,
     shared: Arc<Shared>,
@@ -75,7 +82,7 @@ impl Surface {
                 _ => 0,
             }
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         let parent = 1;
         let slot = self
             .next
@@ -83,7 +90,7 @@ impl Surface {
             .filter(|_| visible)
             .map(|rect| Slot { parent, rect });
         *self.shared.slot.lock().unwrap() = slot;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             if !self.first_commit_done {
                 close(frame);
@@ -91,9 +98,9 @@ impl Surface {
             }
             let mut requests = std::mem::take(&mut *self.shared.requests.lock().unwrap());
             while let Some(request) = requests.pop_front() {
-                super::macos::pump(frame, Some(request));
+                pump(frame, Some(request));
             }
-            super::macos::pump(frame, None);
+            pump(frame, None);
         }
     }
     fn slot(&self) -> Option<Slot> {
@@ -138,6 +145,8 @@ impl Backend {
         let mut process = Command::new(std::env::current_exe().map_err(|_| ())?)
             .arg("--sonexo-youtube")
             .env("GDK_BACKEND", "x11")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("WAYLAND_SOCKET")
             .env("GDK_SCALE", "1")
             .env("GDK_DPI_SCALE", "1")
             .env_remove("SONEXO_YOUTUBE_CLIENT_SECRET")
@@ -182,9 +191,9 @@ impl Backend {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 struct Backend(Arc<Shared>);
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 impl Backend {
     fn open(
         surface: &Surface,
@@ -194,7 +203,7 @@ impl Backend {
         events: mpsc::SyncSender<String>,
     ) -> Result<Self, ()> {
         let mut backend = Self(surface.shared.clone());
-        backend.post(MacRequest::Open {
+        backend.post(WidgetRequest::Open {
             video: video.to_owned(),
             volume,
             events,
@@ -202,7 +211,7 @@ impl Backend {
         backend.show(slot.rect)?;
         Ok(backend)
     }
-    fn post(&self, req: MacRequest) -> Result<(), ()> {
+    fn post(&self, req: WidgetRequest) -> Result<(), ()> {
         let mut queue = self.0.requests.lock().map_err(|_| ())?;
         if queue.len() >= 128 {
             return Err(());
@@ -211,13 +220,13 @@ impl Backend {
         Ok(())
     }
     fn show(&mut self, rect: Rect) -> Result<(), ()> {
-        self.post(MacRequest::Show { rect })
+        self.post(WidgetRequest::Show { rect })
     }
     fn hide(&mut self) -> Result<(), ()> {
-        self.post(MacRequest::Hide)
+        self.post(WidgetRequest::Hide)
     }
     fn send(&mut self, cmd: Value) -> Result<(), ()> {
-        self.post(MacRequest::Command(cmd.to_string()))
+        self.post(WidgetRequest::Command(cmd.to_string()))
     }
 }
 
@@ -227,6 +236,38 @@ fn percent(vol: f32) -> u8 {
 
 fn error(code: i64, en: bool) -> &'static str {
     let (es, eng) = match code {
+        -41 => (
+            "Falta WebKitGTK. Abre Audio para ver cómo instalarlo.",
+            "WebKitGTK is missing. See Audio for installation help.",
+        ),
+        -42 => (
+            "No hay una pantalla X11 disponible. Activa XWayland y vuelve a abrir Sonexo.",
+            "No X11 display is available. Enable XWayland and restart Sonexo.",
+        ),
+        -43 => (
+            "La versión de GTK o WebKitGTK es incompatible. Revisa las dependencias en Audio.",
+            "GTK or WebKitGTK is incompatible. Check the dependencies in Audio.",
+        ),
+        -44 => (
+            "El video no cabe en la ventana. Amplía Sonexo y vuelve a intentarlo.",
+            "The video does not fit in this window. Enlarge Sonexo and try again.",
+        ),
+        -45 => (
+            "WebKitGTK se detuvo al mostrar el video. Revisa los controladores gráficos.",
+            "WebKitGTK stopped while rendering the video. Check your graphics drivers.",
+        ),
+        -46 => (
+            "No se pudo insertar el video en la ventana X11 de Sonexo.",
+            "Could not attach the video to Sonexo’s X11 window.",
+        ),
+        -47 => (
+            "El video requiere X11. Activa XWayland y abre Sonexo sin SONEXO_NATIVE_WAYLAND.",
+            "Video needs X11. Enable XWayland and start Sonexo without SONEXO_NATIVE_WAYLAND.",
+        ),
+        -1 => (
+            "Instala Microsoft Edge WebView2 Runtime y vuelve a abrir Sonexo.",
+            "Install Microsoft Edge WebView2 Runtime and restart Sonexo.",
+        ),
         101 | 150 => (
             "YouTube no permite insertar este video. Elige otro en Audio.",
             "YouTube disabled embedding for this video. Choose another in Audio.",
@@ -253,6 +294,24 @@ fn error(code: i64, en: bool) -> &'static str {
     } else {
         es
     }
+}
+
+// A helper can report its problem, exit, and close stdin just before
+// the next UI command. Let the stdout reader deliver that last event.
+// This runs only on the playback worker, never the application thread.
+fn final_error(rx: &mpsc::Receiver<String>, en: bool) -> Option<&'static str> {
+    let until = Instant::now() + Duration::from_millis(180);
+    while Instant::now() < until {
+        let line = rx
+            .recv_timeout(until.saturating_duration_since(Instant::now()))
+            .ok()?;
+        if let Ok(msg) = serde_json::from_str::<Value>(&line) {
+            if msg["event"] == "error" {
+                return Some(error(msg["code"].as_i64().unwrap_or_default(), en));
+            }
+        }
+    }
+    None
 }
 
 #[derive(Default)]
@@ -343,8 +402,13 @@ pub(crate) fn play(
     let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
     let unavailable = if cfg!(target_os = "linux") {
         tr(
-            "YouTube necesita WebKitGTK 4.1 y X11 o XWayland.",
-            "YouTube needs WebKitGTK 4.1 and X11 or XWayland.",
+            "No se pudo iniciar el reproductor. Revisa WebKitGTK y X11 en Audio.",
+            "Could not start the player. Check WebKitGTK and X11 in Audio.",
+        )
+    } else if cfg!(target_os = "windows") {
+        tr(
+            "No se pudo iniciar WebView2 en Sonexo. Revisa Microsoft Edge WebView2 Runtime.",
+            "Could not start WebView2 in Sonexo. Check Microsoft Edge WebView2 Runtime.",
         )
     } else {
         tr(
@@ -376,21 +440,22 @@ pub(crate) fn play(
             break slot;
         }
         if waiting.elapsed() > Duration::from_secs(30) {
-            return Err(unavailable);
+            return Err(error(-44, en));
         }
     };
     if initial.parent == 0 {
-        return Err(unavailable);
+        return Err(error(-47, en));
     }
-    let mut backend = Backend::open(&surface, initial, &id, volume, tx).map_err(|_| unavailable)?;
+    let broken = |()| final_error(&rx, en).unwrap_or(unavailable);
+    let mut backend = Backend::open(&surface, initial, &id, volume, tx).map_err(broken)?;
     let mut last = Some(initial);
     let mut since = Instant::now();
     loop {
         let slot = surface.slot();
-        let send = |backend: &mut Backend, msg| backend.send(msg).map_err(|_| unavailable);
+        let send = |backend: &mut Backend, msg| backend.send(msg).map_err(broken);
         if slot != last {
             if let Some(s) = slot {
-                backend.show(s.rect).map_err(|_| unavailable)?;
+                backend.show(s.rect).map_err(broken)?;
                 if last.is_none() {
                     since = Instant::now();
                     if !playback.paused {
@@ -399,7 +464,7 @@ pub(crate) fn play(
                 }
             } else {
                 send(&mut backend, json!({"cmd":"pause"}))?;
-                backend.hide().map_err(|_| unavailable)?;
+                backend.hide().map_err(broken)?;
                 let _ = out.state.send((true, None));
             }
             last = slot;
@@ -457,14 +522,57 @@ pub(crate) fn play(
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn close(frame: &Frame) {
-    super::macos::pump(frame, Some(MacRequest::Close));
+    pump(frame, Some(WidgetRequest::Close));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn child_diagnostic_survives_broken_pipe_and_omits_untrusted_text() {
+        for (code, hint) in [
+            (-1, "WebView2"),
+            (-41, "WebKitGTK"),
+            (-42, "XWayland"),
+            (-43, "GTK"),
+            (-44, "Sonexo"),
+            (-45, "WebKitGTK"),
+            (-46, "X11"),
+            (-47, "SONEXO_NATIVE_WAYLAND"),
+        ] {
+            for en in [false, true] {
+                let (tx, rx) = mpsc::sync_channel(3);
+                tx.send("unparsed data".into()).unwrap();
+                tx.send(json!({"event":"ready"}).to_string()).unwrap();
+                tx.send(json!({"event":"error", "code":code, "message":"ignored"}).to_string())
+                    .unwrap();
+                drop(tx);
+                let message = final_error(&rx, en).unwrap();
+                assert!(message.contains(hint), "{message}");
+                assert!(!message.contains("ignored"));
+                assert!(final_error(&rx, en).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn only_valid_physical_video_bounds_are_committed() {
+        use eframe::egui::{pos2, vec2};
+        let mut surface = Surface::default();
+        let area = Rect::from_min_size(pos2(12., 32.), vec2(356., 200.));
+        for scale in [f32::NAN, f32::INFINITY, -1., 0., 0.75] {
+            surface.show(scale, area);
+            assert!(surface.next.is_none());
+        }
+        surface.show(1.5, area);
+        assert_eq!(
+            surface.next,
+            Some(Rect::from_min_size(pos2(18., 48.), vec2(534., 300.)))
+        );
+    }
 
     #[test]
     fn only_confirmed_playback_starts_and_advances_a_song() {

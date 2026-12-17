@@ -224,17 +224,12 @@ impl Sonexo {
             return;
         }
         self.clear_preview_hold();
+        self.video_issue = None;
         self.candidate = Some(i);
         if self.spotify && !self.db.p.offline {
             self.audio.play_spotify(i, &self.db.t[i])
         } else if let Some(source) = self.video_service() {
             self.audio.play_youtube(i, &self.db.t[i], source, self.en);
-            if !self.audio.embedded() {
-                self.note(self.tr(
-                    "YouTube · Pulsa ▶ en el navegador si hace falta.",
-                    "YouTube · Press Play in your browser if needed.",
-                ));
-            }
         } else if let Some(s) = self.source(i) {
             self.audio.play(i, s)
         } else {
@@ -475,6 +470,14 @@ impl Sonexo {
                     } else if self.successor.is_none() {
                         self.auto = false
                     }
+                }
+                audio::Event::VideoError(i, e) => {
+                    // Keep the failed recording selected. Never skip it, mark
+                    // it played, launch a browser or advance the queue here.
+                    self.auto = false;
+                    self.candidate = None;
+                    self.note(e.clone());
+                    self.video_issue = Some((i, e));
                 }
                 audio::Event::External(e) => {
                     self.auto = false;
@@ -842,6 +845,70 @@ impl Sonexo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn youtube_and_music_use_the_embedded_player_for_selection_and_play() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        let i = app.center();
+        app.db.p.offline = false;
+        app.db.t[i].youtube = "https://music.youtube.com/watch?v=Abc-123_456".into();
+        for source in [youtube::Source::YouTube, youtube::Source::Music] {
+            app.open_media(i);
+            app.listen_video(i, source);
+            assert_eq!(app.panel, None);
+            assert_eq!(app.video_service(), Some(source));
+            assert_eq!(app.audio.youtube, Some(source));
+            assert!(app.audio.embedded());
+            // Without a visible slot, the worker cannot open the widget.
+            // Dropping each session also cancels its pending request.
+            app.audio.stop();
+            app.manual(i);
+            assert_eq!(app.audio.youtube, Some(source));
+            assert!(app.audio.embedded());
+            app.audio.stop();
+        }
+        assert!(app.db.p.history.is_empty());
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn unavailable_video_keeps_the_target_and_queue_until_manual_retry() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        let previous = app.center();
+        let track = app.graph[1].track.unwrap();
+        let later = app.graph[2].track.unwrap();
+        app.db.p.offline = false;
+        app.en = true;
+        app.now = Some(previous);
+        app.queue = VecDeque::from([track, later]);
+        app.auto = true;
+        // Invalid metadata fails locally and cannot initiate a search.
+        app.db.t[track].youtube.clear();
+        app.db.t[track].artist.clear();
+        app.plan();
+        app.listen_video(track, youtube::Source::Music);
+        let until = Instant::now() + Duration::from_secs(3);
+        while app.audio.current.is_some() && Instant::now() < until {
+            app.tick_audio();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        for _ in 0..3 {
+            app.tick_audio();
+        }
+        assert!(app.audio.current.is_none() && app.candidate.is_none());
+        assert!(!app.auto);
+        assert_eq!(app.queue, [track, later]);
+        assert_eq!(app.current(), track);
+        assert_eq!(app.now, Some(previous));
+        assert!(app.db.p.history.is_empty());
+        assert!(app.video_issue.as_ref().unwrap().1.contains("Audio"));
+        app.db.t[track].youtube = "Abc-123_456".into();
+        app.manual(app.current());
+        assert_eq!(app.audio.current, Some(track));
+        assert!(app.audio.embedded() && app.video_issue.is_none());
+        app.audio.stop();
+    }
 
     fn limited_preview(app: &mut Sonexo, ctx: &egui::Context, track: usize) {
         app.fetching.insert(track);

@@ -4,7 +4,7 @@
 
 This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS Universal preview](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a signed stable release. Source commits and development builds are separate from releases.
 
-**Listening with YouTube** · [Play inside Sonexo](desktop/README.md#listening-with-youtube) on Linux with X11 or XWayland, WebKitGTK 4.1 and GStreamer, or on macOS with WKWebView. The visible YouTube panel uses the official IFrame Player API. YouTube Music and the Windows player open in the browser.
+**Listening with YouTube** · [Play inside Sonexo](desktop/README.md#listening-with-youtube) on Windows with WebView2, Linux with WebKitGTK and X11 or XWayland, and macOS with WKWebView. Choose YouTube or YouTube Music under **Play in Sonexo**. Both use the official YouTube video player. To use a browser session, explicitly choose **Open in another app**.
 
 **Google account** · Sign in through the system browser to add your name and verified email to your local profile. Browser Premium sessions and private sonexo.app data remain separate.
 

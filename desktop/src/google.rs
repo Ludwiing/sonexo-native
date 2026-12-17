@@ -4,8 +4,7 @@ use crate::{
     browser,
     connect::oauth::{challenge, random},
     ui::{self, action, muted},
-    web_link::{self, Error},
-    Sonexo,
+    web_link, Sonexo,
 };
 use eframe::egui;
 use egui_phosphor::regular as ic;
@@ -31,6 +30,34 @@ const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const USER: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 const CLIENTS: &str = "https://console.cloud.google.com/auth/clients";
 const LIMIT: u64 = 65536;
+
+// Only closed categories leave the worker. Provider descriptions, callback
+// parameters and request bodies can contain credentials or personal data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Exchange,
+    Profile,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Error {
+    Unsupported,
+    Local,
+    Browser,
+    Timeout,
+    Cancelled,
+    Consent,
+    Organization,
+    WrongRedirect,
+    InvalidClient,
+    MissingDesktopData,
+    InvalidGrant,
+    Rejected(Step),
+    Network(Step),
+    Limited,
+    Invalid(Step),
+    Unverified,
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Account {
@@ -126,10 +153,16 @@ fn callback(line: &str, state: &str) -> Option<Result<String, Error>> {
                 answer = Some(Ok(value.into_owned()))
             }
             "error" if answer.is_none() => {
-                answer = Some(Err(if value == "access_denied" {
-                    Error::Cancelled
-                } else {
-                    Error::Rejected
+                answer = Some(Err(match value.as_ref() {
+                    "access_denied" => Error::Cancelled,
+                    "admin_policy_enforced" | "org_internal" | "client_user_mismatch" => {
+                        Error::Organization
+                    }
+                    "redirect_uri_mismatch" => Error::WrongRedirect,
+                    "invalid_client" | "deleted_client" | "unauthorized_client" => {
+                        Error::InvalidClient
+                    }
+                    _ => Error::Consent,
                 }))
             }
             "state" | "code" | "error" => return None,
@@ -140,23 +173,65 @@ fn callback(line: &str, state: &str) -> Option<Result<String, Error>> {
     answer.filter(|_| seen)
 }
 
-fn response<T: serde::de::DeserializeOwned>(request: RequestBuilder) -> Result<T, Error> {
-    let reply = request.send().map_err(|_| Error::Network)?;
-    match reply.status().as_u16() {
-        200 => {}
-        429 => return Err(Error::Limited),
-        400 | 401 | 403 => return Err(Error::Rejected),
-        _ => return Err(Error::Network),
+fn classify(step: Step, status: u16, bytes: &[u8]) -> Error {
+    match status {
+        429 => return Error::Limited,
+        400..=499 if step == Step::Profile => return Error::Rejected(step),
+        400..=499 => {}
+        _ => return Error::Network(step),
     }
+    #[derive(Deserialize)]
+    struct Problem {
+        error: String,
+        #[serde(default)]
+        error_description: String,
+    }
+    let Ok(problem) = serde_json::from_slice::<Problem>(bytes) else {
+        return Error::Rejected(step);
+    };
+    let description = problem.error_description.trim().trim_end_matches('.');
+    match problem.error.as_str() {
+        "invalid_request" | "invalid_client"
+            if ["client_secret is missing", "client_secret is required"]
+                .iter()
+                .any(|msg| description.eq_ignore_ascii_case(msg)) =>
+        {
+            Error::MissingDesktopData
+        }
+        "invalid_client" | "unauthorized_client" | "deleted_client" => Error::InvalidClient,
+        "invalid_grant" => Error::InvalidGrant,
+        "redirect_uri_mismatch" => Error::WrongRedirect,
+        "org_internal" | "admin_policy_enforced" | "client_user_mismatch" => Error::Organization,
+        _ => Error::Rejected(step),
+    }
+}
+
+fn decode<T: serde::de::DeserializeOwned>(
+    step: Step,
+    status: u16,
+    bytes: &[u8],
+) -> Result<T, Error> {
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::Invalid(step));
+    }
+    if status != 200 {
+        return Err(classify(step, status, bytes));
+    }
+    serde_json::from_slice(bytes).map_err(|_| Error::Invalid(step))
+}
+
+fn response<T: serde::de::DeserializeOwned>(
+    step: Step,
+    request: RequestBuilder,
+) -> Result<T, Error> {
+    let reply = request.send().map_err(|_| Error::Network(step))?;
+    let status = reply.status().as_u16();
     let mut bytes = Vec::new();
     reply
         .take(LIMIT + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| Error::Network)?;
-    if bytes.len() as u64 > LIMIT {
-        return Err(Error::Invalid);
-    }
-    serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)
+        .map_err(|_| Error::Network(step))?;
+    decode(step, status, &bytes)
 }
 
 #[derive(Deserialize)]
@@ -164,7 +239,9 @@ struct Identity {
     sub: String,
     #[serde(default)]
     name: String,
+    #[serde(default)]
     email: String,
+    #[serde(default)]
     email_verified: bool,
 }
 
@@ -181,7 +258,7 @@ impl Identity {
                 .chars()
                 .any(|c| c.is_control() || c.is_whitespace())
         {
-            return Err(Error::Invalid);
+            return Err(Error::Unverified);
         }
         Ok(Account {
             subject_hash: challenge(&self.sub),
@@ -213,7 +290,7 @@ fn authorize(
     );
     let state = random().map_err(|_| Error::Local)?;
     let verifier = random().map_err(|_| Error::Local)?;
-    let mut url = Url::parse(AUTH).map_err(|_| Error::Invalid)?;
+    let mut url = Url::parse(AUTH).map_err(|_| Error::Local)?;
     url.query_pairs_mut().extend_pairs(&[
         ("client_id", client_id),
         ("redirect_uri", &redirect),
@@ -226,8 +303,42 @@ fn authorize(
         ("code_challenge_method", "S256"),
     ]);
     open(url.as_str()).map_err(|_| Error::Browser)?;
-    let code = web_link::receive(listener, stop, |line| callback(line, &state))?;
+    // Keep Google diagnostics separate from the orbit listener's errors.
+    // receive returns Rejected only after it has checked the HTTP Host.
+    let refusal = std::cell::Cell::new(Error::Consent);
+    let code = web_link::receive(listener, stop, |line| {
+        Some(callback(line, &state)?.map_err(|e| {
+            refusal.set(e);
+            web_link::Error::Rejected
+        }))
+    })
+    .map_err(|e| match e {
+        web_link::Error::Rejected => refusal.get(),
+        web_link::Error::Timeout => Error::Timeout,
+        web_link::Error::Cancelled => Error::Cancelled,
+        _ => Error::Local,
+    })?;
     Ok((code, verifier, redirect))
+}
+
+fn exchange_request(
+    client: &Client,
+    desktop: &Desktop,
+    code: &str,
+    verifier: &str,
+    redirect: &str,
+) -> RequestBuilder {
+    let mut params = vec![
+        ("client_id", desktop.client_id.as_str()),
+        ("code", code),
+        ("code_verifier", verifier),
+        ("redirect_uri", redirect),
+        ("grant_type", "authorization_code"),
+    ];
+    if let Some(s) = desktop.client_secret.as_deref() {
+        params.push(("client_secret", s));
+    }
+    client.post(TOKEN).form(&params)
 }
 
 fn login(desktop: Desktop, stop: &AtomicBool) -> Result<Account, Error> {
@@ -245,27 +356,22 @@ fn login(desktop: Desktop, stop: &AtomicBool) -> Result<Account, Error> {
         .redirect(Policy::none())
         .timeout(Duration::from_secs(15))
         .build()
-        .map_err(|_| Error::Network)?;
-    let mut params = vec![
-        ("client_id", desktop.client_id.as_str()),
-        ("code", &code),
-        ("code_verifier", &verifier),
-        ("redirect_uri", &redirect),
-        ("grant_type", "authorization_code"),
-    ];
-    if let Some(s) = desktop.client_secret.as_deref() {
-        params.push(("client_secret", s));
-    }
-    let grant: Token = response(client.post(TOKEN).form(&params))?;
+        .map_err(|_| Error::Network(Step::Exchange))?;
+    let request = exchange_request(&client, &desktop, &code, &verifier, &redirect);
+    let grant: Token = response(Step::Exchange, request)?;
     if !grant.token_type.eq_ignore_ascii_case("Bearer") || grant.access_token.is_empty() {
-        return Err(Error::Invalid);
+        return Err(Error::Invalid(Step::Exchange));
     }
     if stop.load(Ordering::Acquire) {
         return Err(Error::Cancelled);
     }
     // Trust only UserInfo over authenticated HTTPS, never fields copied
     // from a callback, client file or unverified ID token.
-    response::<Identity>(client.get(USER).bearer_auth(&grant.access_token))?.account()
+    response::<Identity>(
+        Step::Profile,
+        client.get(USER).bearer_auth(&grant.access_token),
+    )?
+    .account()
 }
 
 struct Job {
@@ -290,7 +396,9 @@ impl Link {
     }
 
     fn start(&mut self, desktop: Option<Desktop>, en: bool) {
-        self.cancel();
+        if self.job.is_some() {
+            return;
+        }
         let desktop = if let Some(config) = desktop {
             config.valid()
         } else {
@@ -313,6 +421,7 @@ impl Link {
             self.error = Some(Error::Unsupported);
             return;
         };
+        self.error = None;
         let (tx, result) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         self.job = Some(Job {
@@ -348,9 +457,37 @@ fn reason(error: Error, en: bool) -> &'static str {
             "Select the JSON for a Google Cloud desktop OAuth client.",
         ),
         Error::Cancelled => ("Se canceló el acceso.", "Sign-in was cancelled."),
-        Error::Rejected => (
-            "Google rechazó el acceso. Revisa el cliente y la cuenta autorizada.",
-            "Google declined sign-in. Check the client and allowed account.",
+        Error::Consent => (
+            "Google no autorizó el acceso en el navegador. Revisa el aviso que aparece allí.",
+            "Google did not authorize access in the browser. Check the message there.",
+        ),
+        Error::Organization => (
+            "Esta cuenta tiene restricciones de acceso a la aplicación. Usa una cuenta permitida o consulta al administrador.",
+            "This account is restricted from using the app. Choose an allowed account or contact your administrator.",
+        ),
+        Error::WrongRedirect => (
+            "Google rechazó el retorno a Sonexo. La configuración OAuth debe ser de tipo Aplicación de escritorio.",
+            "Google rejected the return to Sonexo. The OAuth client must be a Desktop app.",
+        ),
+        Error::MissingDesktopData => (
+            "Google pide la configuración completa del cliente de escritorio para terminar el acceso. Si tienes un cliente propio, selecciona su JSON original en este equipo.",
+            "Google requires the full desktop client configuration to finish sign-in. If you have your own client, select its original JSON on this device.",
+        ),
+        Error::InvalidClient => (
+            "Google no reconoce la configuración de la aplicación. El autor debe revisar el cliente OAuth. También puedes usar un cliente de escritorio propio.",
+            "Google did not accept the app configuration. The publisher should check the OAuth client. You can also use your own desktop client.",
+        ),
+        Error::InvalidGrant => (
+            "Google no pudo validar la autorización recibida. Inicia sesión de nuevo desde Sonexo y usa la última pestaña abierta.",
+            "Google could not validate the authorization. Sign in again from Sonexo and use the newest tab.",
+        ),
+        Error::Rejected(Step::Exchange) => (
+            "Google respondió al navegador, pero no completó el intercambio de autorización con Sonexo. Revisa el cliente de escritorio.",
+            "The browser returned to Sonexo, but Google declined the authorization exchange. Check the desktop client.",
+        ),
+        Error::Rejected(Step::Profile) => (
+            "Google completó la autorización, pero rechazó la consulta del perfil. Revisa el acceso al nombre y al correo.",
+            "Google authorized sign-in but declined the profile request. Check access to your name and email.",
         ),
         Error::Browser => (
             "No se pudo abrir el navegador.",
@@ -364,11 +501,19 @@ fn reason(error: Error, en: bool) -> &'static str {
             "No se pudo iniciar la conexión local.",
             "Could not start the local connection.",
         ),
-        Error::Network | Error::Limited => (
-            "No se pudo conectar con Google. Inténtalo más tarde.",
-            "Could not reach Google. Please try again later.",
+        Error::Network(Step::Exchange) | Error::Invalid(Step::Exchange) => (
+            "No se pudo completar la autorización con Google. Comprueba la conexión y vuelve a iniciar sesión.",
+            "Could not complete authorization with Google. Check your connection and sign in again.",
         ),
-        _ => (
+        Error::Network(Step::Profile) | Error::Invalid(Step::Profile) => (
+            "Google autorizó el acceso, pero no se pudo leer el perfil. Inténtalo más tarde.",
+            "Google authorized sign-in but the profile could not be read. Try again later.",
+        ),
+        Error::Limited => (
+            "Google ha limitado las solicitudes. Espera antes de volver a intentarlo.",
+            "Google has limited requests. Wait before trying again.",
+        ),
+        Error::Unverified => (
             "Google no devolvió un perfil con correo verificado.",
             "Google did not return a profile with a verified email.",
         ),
@@ -421,8 +566,17 @@ impl Sonexo {
             if let Some(e) = self.google.error {
                 ui.colored_label(ui::GOLD, reason(e, en));
             }
-            if config.is_none() && allowed {
-                muted(ui, tr("Selecciona el archivo JSON de tu cliente OAuth de escritorio. Se lee solo en este equipo.", "Select your desktop OAuth client JSON file. It is read locally only."));
+            let needs_config = matches!(
+                self.google.error,
+                Some(
+                    Error::MissingDesktopData
+                        | Error::Unsupported
+                        | Error::WrongRedirect
+                        | Error::InvalidClient
+                )
+            );
+            if allowed && (config.is_none() || needs_config) {
+                muted(ui, tr("Usa únicamente el JSON de tu propio cliente de escritorio de Google Cloud. Se lee en este equipo. No lo compartas.", "Only use your own Google Cloud desktop client JSON. It is read on this device. Keep it private."));
             }
             ui.add_enabled_ui(allowed, |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -430,9 +584,9 @@ impl Sonexo {
                         ui,
                         ic::GOOGLE_LOGO,
                         tr("Iniciar sesión con Google", "Sign in with Google"),
-                        true,
+                        !needs_config || config.is_none(),
                     );
-                    if config.is_none() {
+                    if config.is_none() || needs_config {
                         ui.hyperlink_to(
                             tr(
                                 "Crear cliente en Google Cloud",
@@ -442,7 +596,6 @@ impl Sonexo {
                         );
                     }
                     if config.is_some()
-                        && self.google.error == Some(Error::Rejected)
                         && action(
                             ui,
                             ic::FOLDER_OPEN,
@@ -450,7 +603,7 @@ impl Sonexo {
                                 "Usar cliente de escritorio local",
                                 "Use local desktop client",
                             ),
-                            false,
+                            needs_config,
                         )
                         && !cfg!(test)
                     {
@@ -498,6 +651,74 @@ mod tests {
     }
 
     #[test]
+    fn local_client_is_used_only_for_a_fresh_google_exchange() {
+        let json = br#"{"installed":{"client_id":"123-a.apps.googleusercontent.com","client_secret":"fixture","token_uri":"https://example.org/","auth_uri":"https://example.org/"}}"#;
+        let selected = Desktop::from_json(json.as_slice()).unwrap();
+        let client = Client::builder().https_only(true).build().unwrap();
+        for (app, full) in [
+            (Desktop::bundled(Some(ID)).unwrap(), false),
+            (selected, true),
+        ] {
+            let req = exchange_request(
+                &client,
+                &app,
+                "example-code",
+                "proof",
+                "http://127.0.0.1:43210/",
+            )
+            .build()
+            .unwrap();
+            assert_eq!(req.url().as_str(), TOKEN);
+            assert_eq!(req.method(), reqwest::Method::POST);
+            let bytes = req.body().unwrap().as_bytes().unwrap();
+            let fields: std::collections::HashMap<_, _> =
+                url::form_urlencoded::parse(bytes).collect();
+            assert_eq!(fields["client_id"], ID);
+            assert_eq!(fields["code_verifier"], "proof");
+            assert_eq!(fields["grant_type"], "authorization_code");
+            assert_eq!(fields.contains_key("client_secret"), full);
+            assert!(!fields.contains_key("refresh_token"));
+        }
+    }
+
+    #[test]
+    fn response_errors_identify_the_failed_step_without_echoing_server_text() {
+        use Step::{Exchange, Profile};
+        let missing =
+            br#"{"error":"invalid_request","error_description":"client_secret is missing."}"#;
+        for (step,status,body,expected) in [
+            (Exchange,400,missing.as_slice(), Error::MissingDesktopData),
+            (Profile,400,missing, Error::Rejected(Profile)),
+            (Exchange,400,br#"{"error":"invalid_request","error_description":"sample-private client_secret is missing."}"#,Error::Rejected(Exchange)),
+            (Exchange,400,br#"{"error":"invalid_grant"}"#,Error::InvalidGrant),
+            (Exchange,401,br#"{"error":"invalid_client"}"#,Error::InvalidClient),
+            (Exchange,400,br#"{"error":"redirect_uri_mismatch"}"#,Error::WrongRedirect),
+            (Exchange,403,br#"{"error":"org_internal"}"#,Error::Organization),
+            (Exchange,403,b"sample-private",Error::Rejected(Exchange)),
+            (Profile,401,b"sample-private",Error::Rejected(Profile)),
+            (Profile,403,b"sample-private",Error::Rejected(Profile)),
+            (Profile,429,b"",Error::Limited),
+            (Exchange,503,b"",Error::Network(Exchange)),
+            (Profile,302,b"",Error::Network(Profile)),
+            (Exchange,200,b"sample-private",Error::Invalid(Exchange)),
+            (Profile,200,b"",Error::Invalid(Profile)),
+        ] {
+            let err = decode::<serde_json::Value>(step, status, body).unwrap_err();
+            assert_eq!(err, expected);
+            for en in [false,true] {
+                let msg = reason(err,en);
+                assert!(!msg.contains("sample-private") && !msg.contains("client_secret"));
+            }
+        }
+        assert!(matches!(
+            decode::<Identity>(Profile, 200, &vec![b' '; LIMIT as usize + 1]),
+            Err(Error::Invalid(Profile))
+        ));
+        let partial = decode::<Identity>(Profile, 200, br#"{"sub":"sample-private"}"#).unwrap();
+        assert!(matches!(partial.account(), Err(Error::Unverified)));
+    }
+
+    #[test]
     fn callback_checks_root_state_and_ambiguity() {
         let parse = |s: &str| callback(&format!("GET {s} HTTP/1.1\r\n"), "ok");
         assert_eq!(
@@ -508,6 +729,18 @@ mod tests {
             parse("/?state=ok&error=access_denied"),
             Some(Err(Error::Cancelled))
         );
+        for (why, expected) in [
+            ("admin_policy_enforced", Error::Organization),
+            ("client_user_mismatch", Error::Organization),
+            ("deleted_client", Error::InvalidClient),
+            ("redirect_uri_mismatch", Error::WrongRedirect),
+            ("untrusted_message", Error::Consent),
+        ] {
+            assert_eq!(
+                parse(&format!("/?state=ok&error={why}")),
+                Some(Err(expected))
+            );
+        }
         for req in [
             "/sonexo?state=ok&code=1",
             "/?state=other&code=1",

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: New stable tag matching desktop/Cargo.toml, for example v0.4.5
+        description: New stable tag matching desktop/Cargo.toml, for example v0.4.6
         required: true
         type: string
   push:
@@ -87,6 +87,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev
+      - name: Prepare WebView2 for the Windows player tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $runtime = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application\*\msedgewebview2.exe'
+          if (-not (Test-Path $runtime)) {
+            $file = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $file
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+              throw 'Untrusted WebView2 bootstrapper'
+            }
+            $setup = Start-Process -FilePath $file -ArgumentList '/silent','/install' -Wait -PassThru
+            if ($setup.ExitCode -ne 0 -and -not (Test-Path $runtime)) { throw 'Could not install WebView2' }
+          }
       - name: Compile native desktop and run checks
         shell: bash
         run: |
@@ -94,6 +109,7 @@ jobs:
           cargo +stable build --release --locked --bin sonexo-native
           mkdir bundle
           if [[ "$RUNNER_OS" == "Windows" ]]; then
+            cargo +stable test --locked --release --bin sonexo-native youtube::windows::tests -- --include-ignored --nocapture --test-threads=1
             ./target/release/sonexo-native.exe --self-test
             cp target/release/sonexo-native.exe bundle/Sonexo.exe
           else

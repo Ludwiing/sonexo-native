@@ -770,8 +770,11 @@ impl Sonexo {
         let linked = self.db.p.files.contains_key(&self.db.t[i].id);
         let accent = self.accent();
         let h = 37. * k;
-        let source = if self.video_service().is_some() {
-            "YouTube"
+        let source = if let Some(video) = self.video_service() {
+            match video {
+                youtube::Source::Music => "YT Music",
+                youtube::Source::YouTube => "YouTube",
+            }
         } else if self.spotify {
             "Spotify"
         } else if linked {

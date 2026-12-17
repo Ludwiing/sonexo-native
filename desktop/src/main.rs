@@ -24,6 +24,7 @@ mod tv;
 mod ui;
 mod update;
 mod vault;
+mod video_help;
 mod web_link;
 mod web_orbit;
 mod youtube;
@@ -161,6 +162,7 @@ struct Sonexo {
     lyric_targets: VecDeque<usize>,
     audio: audio::Audio,
     candidate: Option<usize>,
+    video_issue: Option<(usize, String)>,
     preview_hold: Option<usize>,
     preview_retry: Option<Instant>,
     preview_error: String,
@@ -292,6 +294,7 @@ impl Sonexo {
             lyric_targets: VecDeque::new(),
             audio,
             candidate: None,
+            video_issue: None,
             preview_hold: None,
             preview_retry: None,
             preview_error: String::new(),
@@ -341,6 +344,7 @@ impl Sonexo {
         self.candidate
             .or(self.audio.current)
             .or(self.preview_hold)
+            .or_else(|| self.video_issue.as_ref().map(|(track, _)| *track))
             .or(self.now)
             .unwrap_or_else(|| self.center())
     }
@@ -673,7 +677,7 @@ impl Sonexo {
 impl eframe::App for Sonexo {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.render(ctx);
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.audio
             .place_video(_frame, self.panel.is_none() && !self.player_closed);
     }
@@ -683,6 +687,12 @@ impl eframe::App for Sonexo {
     }
 }
 fn main() -> eframe::Result {
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--sonexo-player-check"))
+    {
+        video_help::probe();
+        return Ok(());
+    }
     #[cfg(target_os = "linux")]
     if std::env::args_os()
         .nth(1)

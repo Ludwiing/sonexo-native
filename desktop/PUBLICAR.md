@@ -51,11 +51,11 @@ Para que las instalaciones compartan el botón de acceso, crea un cliente OAuth 
 
 En **Settings → Secrets and variables → Actions → Variables → New repository variable**, añade `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` con el **ID público** del cliente. Los flujos de publicación lo incorporan al compilar. Para compilar localmente, define la misma variable antes de ejecutar Cargo o el script de macOS. No subas el JSON ni un secreto de cliente al repositorio ni los incluyas en los paquetes.
 
-Antes de anunciar el acceso, prueba **⋯ → Cuenta de Google → Iniciar sesión con Google** hasta que aparezca el correo verificado. La [autorización de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) usa PKCE y el navegador del sistema. Comprueba que Google acepte el intercambio de código con el ID público de ese cliente. Si falta la variable, se puede seleccionar un JSON de escritorio local. Si Google rechaza el intercambio, aparece **Usar cliente de escritorio local**. La vinculación del perfil solicita únicamente `openid email profile`. La suscripción de YouTube y la órbita web requieren sus propias sesiones.
+Antes de anunciar el acceso, prueba **⋯ → Cuenta de Google → Iniciar sesión con Google** hasta que aparezca el correo verificado. La [autorización de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) usa PKCE y el navegador del sistema. Comprueba que Google acepte el intercambio de código con el ID público de ese cliente. Si falta la variable, se puede seleccionar un JSON de escritorio local. Si Google exige más datos del cliente, el usuario puede seleccionar el archivo original con **Usar cliente de escritorio local** antes de iniciar sesión. La vinculación del perfil solicita únicamente `openid email profile`. La suscripción de YouTube y la órbita web requieren sus propias sesiones.
 
 ## 3. Publicar una versión firmada
 
-En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.5`.
+En el fork `Ludwiing/sonexo-native` ya existe la etiqueta de la edición portátil 0.4.1. Comprueba que la versión de `desktop/Cargo.toml` coincide con la que quieres publicar y que todos los cambios se encuentran en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta de la nueva versión, por ejemplo `v0.4.6`.
 
 El flujo comprueba la versión, compila para Linux, Windows y macOS, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
@@ -65,9 +65,9 @@ En **Actions**, comprueba que termina **Sonexo Native release**. En **Releases**
 
 ## 4. Publicar los próximos cambios
 
-Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.5 a 0.4.6, usa `0.4.6` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
+Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.4.6 a 0.4.7, usa `0.4.7` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
 
-Repite el paso 3 sustituyendo `0.4.5` por `0.4.6` en todos los comandos. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
+Repite el paso 3 sustituyendo `0.4.6` por `0.4.7` en todos los comandos. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
 
 ## 5. Probar el botón Actualizar
 
@@ -75,7 +75,7 @@ Si tienes la 0.4.0 sin canal, cierra la app y sustituye el ejecutable por el de 
 
 El paquete inicial de la 0.4.1 consulta exclusivamente el repositorio público `Ludwiing/sonexo-native` al iniciar la configuración. Comprueba el nombre y el identificador de la cuenta del propietario por HTTPS, descarga `Sonexo-channel.json` y verifica la firma de `sonexo-update.json` antes de fijar la clave. Esa primera comprobación depende del control de la cuenta y del repositorio en GitHub. Las versiones generadas por el flujo llevan la clave incorporada. Para otro repositorio, distribuye desde el principio una compilación con el canal incorporado.
 
-Para probar el salto a la 0.4.5 cuando esté firmada y publicada, abre la 0.4.4 en una carpeta con permiso de escritura y desactiva **Sin conexión**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia.
+Para probar el salto a la 0.4.6 cuando esté firmada y publicada, abre la 0.4.5 en una carpeta con permiso de escritura y desactiva **Sin conexión**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia.
 
 Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. La actualización no sincroniza las órbitas de tu cuenta de Google.
 

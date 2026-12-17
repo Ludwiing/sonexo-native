@@ -12,59 +12,65 @@ use std::{
 type Ptr = *mut c_void;
 type Str = *const c_char;
 
-// WebKitGTK 4.1 (GTK 3) ABI. All calls, including signals, run on GTK's
-// main thread. Never unload these libraries: GLib keeps process-wide types
-// and WebKit registers exit callbacks that refer to the loaded code.
+// Distinct errors are sent over the existing JSON pipe; stderr may include
+// loader diagnostics but is never interpreted as a playback command.
+#[derive(Debug)]
+struct Failure(i32, String);
+fn incompatible(e: impl ToString) -> Failure {
+    Failure(-43, e.to_string())
+}
+fn bounds(e: impl ToString) -> Failure {
+    Failure(-44, e.to_string())
+}
+fn parent_error() -> Failure {
+    Failure(-46, "Cannot attach the video to the Sonexo window".into())
+}
+fn report_error(code: i32) {
+    let _ = writeln!(
+        io::stdout().lock(),
+        "{}",
+        serde_json::json!({"event":"error","code":code})
+    );
+}
+
+// All calls and callbacks run on GTK's main thread in the isolated helper.
+// GTK3 and GTK4 use different ABIs even for functions with the same name.
 macro_rules! bindings {
-    ($($name:ident($($param:ty),*) $(-> $out:ty)?;)+) => {
-        #[allow(non_snake_case)] // Preserve the exact exported Xlib symbol name.
-        struct Api { $($name: unsafe extern "C" fn($($param),*) $(-> $out)?,)+ }
-        impl Api {
-            unsafe fn load() -> Result<Self, String> {
-                // dlsym searches dependencies, including GTK, GLib and Xlib.
-                let lib = libloading::Library::new("libwebkit2gtk-4.1.so.0")
-                    .map_err(|e| e.to_string())?;
-                let lib = Box::leak(Box::new(lib));
-                Ok(Self { $($name: *lib.get(stringify!($name).as_bytes())
-                    .map_err(|e| e.to_string())?,)+ })
+    ($api:ident, $($name:ident($($param:ty),*) $(-> $out:ty)?;)+) => {
+        #[allow(non_snake_case)] // Xlib symbols
+        struct $api { $($name: unsafe extern "C" fn($($param),*) $(-> $out)?,)+ }
+        impl $api {
+            unsafe fn load(lib: &libloading::Library) -> Result<Self, Failure> {
+                Ok(Self { $($name: *lib.get(stringify!($name).as_bytes()).map_err(incompatible)?,)+ })
             }
         }
     }
 }
-bindings! {
+bindings! { Api,
     gdk_set_allowed_backends(Str);
-    gtk_init_check(Ptr,Ptr) -> i32;
-    gtk_window_new(i32) -> Ptr;
     gtk_window_set_default_size(Ptr,i32,i32);
-    gtk_window_move(Ptr,i32,i32);
-    gtk_window_resize(Ptr,i32,i32);
-    gtk_container_add(Ptr,Ptr);
     gtk_widget_realize(Ptr);
-    gtk_widget_get_window(Ptr) -> Ptr;
     gtk_widget_get_display(Ptr) -> Ptr;
-    gtk_widget_show_all(Ptr);
-    gtk_widget_hide(Ptr);
-    gtk_widget_destroy(Ptr);
-    gtk_main();
-    gtk_main_quit();
-    gdk_x11_window_get_xid(Ptr) -> c_ulong;
+    gtk_widget_set_visible(Ptr,i32);
     gdk_x11_display_get_xdisplay(Ptr) -> Ptr;
+    gdk_x11_display_error_trap_push(Ptr);
+    gdk_x11_display_error_trap_pop(Ptr) -> i32;
     XReparentWindow(Ptr,c_ulong,c_ulong,i32,i32) -> i32;
+    XMoveResizeWindow(Ptr,c_ulong,i32,i32,u32,u32) -> i32;
+    g_main_loop_new(Ptr,i32) -> Ptr;
+    g_main_loop_run(Ptr);
+    g_main_loop_quit(Ptr);
     g_signal_connect_data(Ptr,Str,*const (),Ptr,Ptr,i32) -> c_ulong;
     g_timeout_add(u32,unsafe extern "C" fn(Ptr) -> i32,Ptr) -> u32;
     g_object_unref(Ptr);
     g_free(Ptr);
-    webkit_web_context_new_ephemeral() -> Ptr;
-    webkit_web_view_new_with_context(Ptr) -> Ptr;
     webkit_web_view_get_settings(Ptr) -> Ptr;
     webkit_settings_set_media_playback_allows_inline(Ptr,i32);
     webkit_settings_set_media_playback_requires_user_gesture(Ptr,i32);
     webkit_settings_set_enable_fullscreen(Ptr,i32);
     webkit_web_view_get_user_content_manager(Ptr) -> Ptr;
-    webkit_user_content_manager_register_script_message_handler(Ptr,Str) -> i32;
     webkit_web_view_load_html(Ptr,Str,Str);
     webkit_web_view_evaluate_javascript(Ptr,Str,isize,Str,Str,Ptr,Ptr,Ptr);
-    webkit_javascript_result_get_js_value(Ptr) -> Ptr;
     jsc_value_is_string(Ptr) -> i32;
     jsc_value_to_string(Ptr) -> *mut c_char;
     webkit_navigation_policy_decision_get_navigation_action(Ptr) -> Ptr;
@@ -72,12 +78,185 @@ bindings! {
     webkit_uri_request_get_uri(Ptr) -> Str;
     webkit_policy_decision_ignore(Ptr);
 }
+bindings! { Gtk3,
+    gtk_init_check(Ptr,Ptr) -> i32;
+    gtk_window_new(i32) -> Ptr;
+    gtk_window_move(Ptr,i32,i32);
+    gtk_window_resize(Ptr,i32,i32);
+    gtk_container_add(Ptr,Ptr);
+    gtk_widget_get_window(Ptr) -> Ptr;
+    gtk_widget_destroy(Ptr);
+    gdk_x11_window_get_xid(Ptr) -> c_ulong;
+    webkit_web_context_new_ephemeral() -> Ptr;
+    webkit_web_view_new_with_context(Ptr) -> Ptr;
+    webkit_user_content_manager_register_script_message_handler(Ptr,Str) -> i32;
+    webkit_javascript_result_get_js_value(Ptr) -> Ptr;
+}
+bindings! { Gtk4,
+    gtk_init_check() -> i32;
+    gtk_window_new() -> Ptr;
+    gtk_window_set_decorated(Ptr,i32);
+    gtk_window_set_child(Ptr,Ptr);
+    gtk_native_get_surface(Ptr) -> Ptr;
+    gtk_window_destroy(Ptr);
+    gdk_x11_surface_get_xid(Ptr) -> c_ulong;
+    webkit_network_session_new_ephemeral() -> Ptr;
+    webkit_web_view_get_type() -> usize;
+    webkit_user_content_manager_register_script_message_handler(Ptr,Str,Str) -> i32;
+}
+
+type NewObject = unsafe extern "C" fn(usize, Str, ...) -> Ptr;
+enum Toolkit {
+    Three(Gtk3),
+    Four(Gtk4, NewObject),
+}
+
+impl Toolkit {
+    // Once loaded, never unload or mix GTK versions. GLib registers types
+    // globally and WebKit's exit callbacks rely on the original libraries.
+    unsafe fn connect() -> Result<(Api, Self), Failure> {
+        let mut unavailable = Failure(-41, "WebKitGTK is not installed".into());
+        for (name, gtk4) in [
+            ("libwebkit2gtk-4.1.so.0", false),
+            ("libwebkitgtk-6.0.so.4", true),
+            ("libwebkit2gtk-4.0.so.37", false),
+        ] {
+            let lib = match libloading::Library::new(name) {
+                Ok(library) => Box::leak(Box::new(library)),
+                Err(err) => {
+                    let reason = err.to_string();
+                    if !reason.starts_with(name) {
+                        unavailable = incompatible(reason);
+                    }
+                    continue;
+                }
+            };
+            let api = Api::load(lib)?;
+            let toolkit = if gtk4 {
+                Self::Four(
+                    Gtk4::load(lib)?,
+                    *lib.get(b"g_object_new").map_err(incompatible)?,
+                )
+            } else {
+                Self::Three(Gtk3::load(lib)?)
+            };
+            (api.gdk_set_allowed_backends)(c"x11".as_ptr());
+            let initialized = match &toolkit {
+                Self::Three(gtk) => (gtk.gtk_init_check)(null_mut(), null_mut()),
+                Self::Four(gtk, _) => (gtk.gtk_init_check)(),
+            };
+            if initialized == 0 {
+                return Err(Failure(-42, "GTK could not connect to X11".into()));
+            }
+            return Ok((api, toolkit));
+        }
+        Err(unavailable)
+    }
+
+    unsafe fn widgets(&self, api: &Api) -> (Ptr, Ptr) {
+        match self {
+            Self::Three(gtk) => {
+                let window = (gtk.gtk_window_new)(1); // GTK_WINDOW_POPUP
+                let context = (gtk.webkit_web_context_new_ephemeral)();
+                let view = (gtk.webkit_web_view_new_with_context)(context);
+                (api.g_object_unref)(context);
+                (gtk.gtk_container_add)(window, view);
+                (api.gtk_widget_set_visible)(view, 1);
+                (window, view)
+            }
+            Self::Four(gtk, new) => {
+                let window = (gtk.gtk_window_new)();
+                (gtk.gtk_window_set_decorated)(window, 0);
+                let session = (gtk.webkit_network_session_new_ephemeral)();
+                let view = new(
+                    (gtk.webkit_web_view_get_type)(),
+                    c"network-session".as_ptr(),
+                    session,
+                    null::<c_char>(),
+                );
+                (api.g_object_unref)(session);
+                (gtk.gtk_window_set_child)(window, view);
+                (window, view)
+            }
+        }
+    }
+
+    unsafe fn register(&self, manager: Ptr) -> i32 {
+        let name = c"sonexo".as_ptr();
+        match self {
+            Self::Three(gtk) => {
+                (gtk.webkit_user_content_manager_register_script_message_handler)(manager, name)
+            }
+            Self::Four(gtk, _) => {
+                (gtk.webkit_user_content_manager_register_script_message_handler)(
+                    manager,
+                    name,
+                    null(),
+                )
+            }
+        }
+    }
+}
+
+pub(crate) fn probe() -> i32 {
+    // SAFETY: invoked once on the main thread of a dedicated diagnostic
+    // process. No widgets, network sessions or web content are created.
+    unsafe { Toolkit::connect() }.map_or_else(|e| e.0, |_| 0)
+}
 
 struct Player {
     api: Api,
+    toolkit: Toolkit,
+    main_loop: Ptr,
     window: Ptr,
     view: Ptr,
     commands: Receiver<Value>,
+}
+
+impl Player {
+    unsafe fn quit(&self) {
+        (self.api.g_main_loop_quit)(self.main_loop);
+    }
+
+    unsafe fn show(
+        &self,
+        parent: Option<c_ulong>,
+        (x, y, w, h): (i32, i32, i32, i32),
+    ) -> Result<(), Failure> {
+        let window = self.window;
+        let api = &self.api;
+        (api.gtk_window_set_default_size)(window, w, h);
+        if let Toolkit::Three(gtk) = &self.toolkit {
+            (gtk.gtk_window_move)(window, x, y);
+            (gtk.gtk_window_resize)(window, w, h);
+        }
+        (api.gtk_widget_realize)(window);
+        let gdk = (api.gtk_widget_get_display)(window);
+        let display = (api.gdk_x11_display_get_xdisplay)(gdk);
+        let xid = match &self.toolkit {
+            Toolkit::Three(gtk) => {
+                (gtk.gdk_x11_window_get_xid)((gtk.gtk_widget_get_window)(window))
+            }
+            Toolkit::Four(gtk, _) => {
+                (gtk.gdk_x11_surface_get_xid)((gtk.gtk_native_get_surface)(window))
+            }
+        };
+        if xid == 0 || display.is_null() {
+            return Err(parent_error());
+        }
+        // Attach on GDK's connection before the very first map. Verify the
+        // parent is valid before making anything visible, including on Niri.
+        (api.gdk_x11_display_error_trap_push)(gdk);
+        if let Some(parent) = parent {
+            (api.XReparentWindow)(display, xid, parent, x, y);
+        }
+        (api.XMoveResizeWindow)(display, xid, x, y, w as u32, h as u32);
+        if (api.gdk_x11_display_error_trap_pop)(gdk) != 0 {
+            return Err(parent_error());
+        }
+        (api.gtk_widget_set_visible)(window, 1);
+        Ok(())
+    }
 }
 
 fn rect(v: &Value) -> Option<(i32, i32, i32, i32)> {
@@ -121,13 +300,16 @@ unsafe extern "C" fn policy(_: Ptr, decision: Ptr, kind: i32, data: Ptr) -> i32 
 // Signal EOF to the parent on a renderer crash instead of leaving stale
 // playback controls awaiting events from a dead process.
 unsafe extern "C" fn terminated(_: Ptr, _: i32, data: Ptr) {
-    let api = &(*(data as *const Player)).api;
-    (api.gtk_main_quit)();
+    report_error(-45);
+    (*(data as *const Player)).quit();
 }
 
 unsafe extern "C" fn message(_: Ptr, result: Ptr, data: Ptr) {
     let api = &(*(data as *const Player)).api;
-    let js = (api.webkit_javascript_result_get_js_value)(result);
+    let js = match &(*(data as *const Player)).toolkit {
+        Toolkit::Three(gtk) => (gtk.webkit_javascript_result_get_js_value)(result),
+        Toolkit::Four(_, _) => result, // WebKitGTK 6.0 passes JSCValue directly.
+    };
     if js.is_null() || (api.jsc_value_is_string)(js) == 0 {
         return;
     }
@@ -153,21 +335,23 @@ unsafe extern "C" fn tick(data: Ptr) -> i32 {
             Ok(v) => v,
             Err(TryRecvError::Empty) => return 1,
             Err(TryRecvError::Disconnected) => {
-                (api.gtk_main_quit)();
+                player.quit();
                 return 0;
             }
         };
         match command["cmd"].as_str() {
             Some("quit") => {
-                (api.gtk_main_quit)();
+                player.quit();
                 return 0;
             }
-            Some("hide") => (api.gtk_widget_hide)(window),
+            Some("hide") => (api.gtk_widget_set_visible)(window, 0),
             Some("rect") => {
-                if let Some((x, y, w, h)) = rect(&command) {
-                    (api.gtk_window_move)(window, x, y);
-                    (api.gtk_window_resize)(window, w, h);
-                    (api.gtk_widget_show_all)(window);
+                if let Some(rect) = rect(&command) {
+                    if let Err(e) = player.show(None, rect) {
+                        report_error(e.0);
+                        player.quit();
+                        return 0;
+                    }
                 }
             }
             Some(_) => {
@@ -194,6 +378,13 @@ unsafe extern "C" fn tick(data: Ptr) -> i32 {
 }
 
 pub(super) fn run() -> Result<(), String> {
+    start().map_err(|e| {
+        report_error(e.0);
+        e.1
+    })
+}
+
+fn start() -> Result<(), Failure> {
     let (tx, rx) = mpsc::sync_channel(32);
     std::thread::spawn(move || {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
@@ -205,30 +396,26 @@ pub(super) fn run() -> Result<(), String> {
             }
         }
     });
-    let init = rx.recv().map_err(|_| "Missing player request")?;
-    let (x, y, w, h) = rect(&init).ok_or("Invalid video bounds")?;
+    let init = rx.recv().map_err(|_| bounds("Missing player request"))?;
+    let (x, y, w, h) = rect(&init).ok_or_else(|| bounds("Invalid video bounds"))?;
     let parent = init["parent"]
         .as_u64()
         .filter(|n| (1..=u32::MAX as u64).contains(n))
-        .ok_or("Invalid XID")?;
-    let video = init["video"].as_str().ok_or("Missing video")?;
+        .ok_or_else(parent_error)?;
+    let video = init["video"]
+        .as_str()
+        .ok_or_else(|| bounds("Missing video"))?;
     let volume = init["volume"].as_u64().unwrap_or(70).min(100) as u8;
-    let html = CString::new(page::html(video, volume)).map_err(|e| e.to_string())?;
-    let base = CString::new(page::BASE).map_err(|e| e.to_string())?;
+    let html = CString::new(page::html(video, volume)).map_err(bounds)?;
+    let base = CString::new(page::BASE).map_err(bounds)?;
 
     // SAFETY: this helper owns the process main thread and only initializes
     // GTK once. Signal user_data stays valid until process exit. All GTK
     // objects belong to the window, destroyed after leaving the main loop.
     unsafe {
-        let api = Api::load()?;
-        (api.gdk_set_allowed_backends)(c"x11".as_ptr());
-        if (api.gtk_init_check)(null_mut(), null_mut()) == 0 {
-            return Err("GTK could not connect to X11".into());
-        }
-        let window = (api.gtk_window_new)(1); // GTK_WINDOW_POPUP, unmanaged
-        let context = (api.webkit_web_context_new_ephemeral)();
-        let view = (api.webkit_web_view_new_with_context)(context);
-        (api.g_object_unref)(context);
+        let (api, toolkit) = Toolkit::connect()?;
+        let (window, view) = toolkit.widgets(&api);
+        let main_loop = (api.g_main_loop_new)(null_mut(), 0);
         let settings = (api.webkit_web_view_get_settings)(view);
         (api.webkit_settings_set_media_playback_allows_inline)(settings, 1);
         (api.webkit_settings_set_media_playback_requires_user_gesture)(settings, 0);
@@ -236,6 +423,8 @@ pub(super) fn run() -> Result<(), String> {
         let manager = (api.webkit_web_view_get_user_content_manager)(view);
         let player = Box::into_raw(Box::new(Player {
             api,
+            toolkit,
+            main_loop,
             window,
             view,
             commands: rx,
@@ -265,28 +454,17 @@ pub(super) fn run() -> Result<(), String> {
             null_mut(),
             0,
         );
-        if (api.webkit_user_content_manager_register_script_message_handler)(
-            manager,
-            c"sonexo".as_ptr(),
-        ) == 0
-        {
-            return Err("Cannot register player channel".into());
+        if (*player).toolkit.register(manager) == 0 {
+            return Err(incompatible("Cannot register player channel"));
         }
-
-        (api.gtk_container_add)(window, view);
-        (api.gtk_window_set_default_size)(window, w, h);
-        (api.gtk_window_move)(window, x, y);
-        (api.gtk_widget_realize)(window);
-        let display = (api.gdk_x11_display_get_xdisplay)((api.gtk_widget_get_display)(window));
-        let xid = (api.gdk_x11_window_get_xid)((api.gtk_widget_get_window)(window));
-        // Same connection and before the first map: the video never appears
-        // as a separate top-level window, even with a tiling compositor.
-        (api.XReparentWindow)(display, xid, parent as c_ulong, x, y);
-        (api.gtk_widget_show_all)(window);
+        (*player).show(Some(parent as c_ulong), (x, y, w, h))?;
         (api.webkit_web_view_load_html)(view, html.as_ptr(), base.as_ptr());
         (api.g_timeout_add)(30, tick, player.cast());
-        (api.gtk_main)();
-        (api.gtk_widget_destroy)(window);
+        (api.g_main_loop_run)(main_loop);
+        match &(*player).toolkit {
+            Toolkit::Three(gtk) => (gtk.gtk_widget_destroy)(window),
+            Toolkit::Four(gtk, _) => (gtk.gtk_window_destroy)(window),
+        }
     }
     Ok(())
 }

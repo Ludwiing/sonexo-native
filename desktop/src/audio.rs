@@ -22,6 +22,7 @@ pub enum Event {
     Ended(usize),
     Error(usize, String),
     External(String),
+    VideoError(usize, String),
 }
 
 type Plan = Option<(usize, String)>;
@@ -49,7 +50,7 @@ pub struct Audio {
     pub duration: f32,
     pub volume: f32,
     pub youtube: Option<crate::youtube::Source>,
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     surface: Option<crate::youtube::embedded::Surface>,
     next: Plan,
     session: Option<Session>,
@@ -65,7 +66,7 @@ impl Default for Audio {
             duration: 0.0,
             volume: 0.75,
             youtube: None,
-            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             surface: None,
             next: None,
             session: None,
@@ -96,7 +97,7 @@ impl Audio {
         source: crate::youtube::Source,
         en: bool,
     ) {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             use crate::youtube::embedded;
             let surface = embedded::Surface::default();
@@ -112,46 +113,58 @@ impl Audio {
                     state,
                 };
                 if let Err(message) = embedded::play(id, &track, en, volume, remote, &out) {
-                    let _ = notices.send((Event::External(message.to_owned()), 0.));
+                    let _ = notices.send((Event::VideoError(id, message.to_owned()), 0.));
                 }
                 Ok(())
             });
             self.surface = Some(surface);
             self.youtube = Some(source);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-        self.play_browser(id, track, source, en);
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        {
+            let _ = track;
+            self.launch(id, None, move |_, notices, _| {
+                let message = if en {
+                    "In-app video is unavailable on this platform."
+                } else {
+                    "El video integrado no está disponible en esta plataforma."
+                };
+                let _ = notices.send((Event::VideoError(id, message.into()), 0.));
+                Ok(())
+            });
+            self.youtube = Some(source);
+        }
     }
 
     pub fn embedded(&self) -> bool {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         return self.surface.is_some();
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
         false
     }
 
     pub fn video_blocked(&self) -> bool {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         return self.surface.as_ref().is_some_and(|s| s.blocked());
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
         false
     }
 
     pub fn show_video(&mut self, _ctx: &eframe::egui::Context, _rect: eframe::egui::Rect) {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(surface) = &mut self.surface {
             surface.show(_ctx.pixels_per_point(), _rect);
         }
     }
 
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     pub fn place_video(&mut self, frame: &eframe::Frame, visible: bool) {
         if let Some(surface) = &mut self.surface {
             surface.commit(frame, visible);
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             return;
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         crate::youtube::embedded::close(frame);
     }
 
@@ -264,7 +277,7 @@ impl Audio {
         let Some(session) = &self.session else {
             return events;
         };
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(duration) = self.surface.as_ref().and_then(|v| v.duration()) {
             self.duration = duration;
         }
@@ -283,7 +296,14 @@ impl Audio {
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     if let Some(id) = self.current {
-                        events.push(Event::Error(id, "Audio thread stopped".into()));
+                        events.push(if self.embedded() {
+                            Event::VideoError(
+                                id,
+                                "YouTube · Reproductor detenido / Player stopped".into(),
+                            )
+                        } else {
+                            Event::Error(id, "Audio thread stopped".into())
+                        });
                     }
                     self.stop();
                     break;
