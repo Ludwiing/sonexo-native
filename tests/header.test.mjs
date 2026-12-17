@@ -97,18 +97,18 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','saved','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','tune','in','out','displayMode','musicAccount','help']);
+ assert.deepEqual(actions(),['tune','bookmarks','saved','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','displayMode','musicAccount','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','mix','importPlaylist','history','compare','shuffleAffinity','lucky','tune','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['tune','bookmarks','mix','importPlaylist','history','compare','shuffleAffinity','lucky','displayMode','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','importPlaylist','history','in','out','displayMode','help']);
+ assert.deepEqual(actions(),['bookmarks','importPlaylist','history','displayMode','help']);
  view.buttons[actions().indexOf('importPlaylist')].onclick();
  assert.deepEqual(calls,['close','prev','importPlaylist']);
 });
@@ -127,13 +127,14 @@ test('Más siempre ofrece Transmitir pantalla en Vista y abre el panel sin cerra
  }
 });
 
-test('Reproducción aparece una vez en Ajustes y el zoom admite varios toques',()=>{
+test('Reproducción aparece una vez en Ajustes y Más omite los botones de zoom',()=>{
  const {$,view,actions,calls}=menu();
  $('mobileMore').onclick();
  assert.equal(actions().filter(id=>id==='musicAccount').length,1);
  assert.match(view.content,/Settings<.h3><button data-action="musicAccount">.music.<span>Playback/);
- for(const id of ['in','out','musicAccount'])view.buttons[actions().indexOf(id)].onclick();
- assert.deepEqual(calls,['in','out','musicAccount']);
+ for(const id of ['in','out'])assert.ok(!actions().includes(id));
+ view.buttons[actions().indexOf('musicAccount')].onclick();
+ assert.deepEqual(calls,['musicAccount']);
 });
 
 test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbita',()=>{
@@ -144,7 +145,11 @@ test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbi
   assert.equal(actions().filter(id=>id==='bookmarks').length,1);
   assert.ok(!actions().includes('saved'));
   const group=phone?'Tu música':'Your music',label=phone?'Guardados':'Saved';
-  assert.ok(view.content.includes('<h3 class="menuSection">'+group+'</h3><button data-action="bookmarks">[bookmark]<span>'+label+'</span>'));
+  assert.ok(view.content.includes('<h3 class="menuSection">'+group+'</h3><button data-action="tune">'));
+  assert.deepEqual(actions().slice(0,2),['tune','bookmarks']);
+  view.buttons[0].onclick();
+  assert.equal(calls.pop(),'tune');
+  assert.ok(view.content.includes('<button data-action="bookmarks">[bookmark]<span>'+label+'</span>'));
   view.buttons[actions().indexOf('bookmarks')].onclick();
   assert.deepEqual(calls,['collection:saved']);
  }
@@ -178,8 +183,8 @@ test('Mi Órbita conserva los controles comunes de cámara en Más en el teléfo
  const {$,actions}=menu(undefined,true,true);
  $('explore3d').setAttribute('aria-pressed','true');
  $('mobileMore').onclick();
- for(const id of ['in','out','fit','explore3d','rotateMap','tune'])assert.equal(actions().filter(a=>a===id).length,1);
- for(const id of ['shuffleAffinity','restoreAffinity','compare','mix','lucky'])assert.ok(!actions().includes(id));
+ for(const id of ['fit','explore3d','rotateMap','tune'])assert.equal(actions().filter(a=>a===id).length,1);
+ for(const id of ['in','out','shuffleAffinity','restoreAffinity','compare','mix','lucky'])assert.ok(!actions().includes(id));
 });
 test('Más ofrece los controles del mapa en móvil y reserva el giro para la vista 3D',()=>{
  const {$,view,actions,calls}=menu(undefined,true);

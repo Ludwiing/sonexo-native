@@ -197,7 +197,7 @@
   #bestMatch { padding: 0 12px }
   .mobileMenu { padding-inline: 0 }
   .mobileMenu button { font-size: 15px }
-  .mobileMenu button:is([data-action="tune"],[data-action="saved"]) {
+  .mobileMenu button[data-action="saved"] {
     border-radius: 0;
     border-top: 1px solid #ffffff14;
   }

@@ -12,14 +12,6 @@
 .mobileMenu button span { flex: 1; text-align: left; color: var(--ink); overflow-wrap: anywhere }
 .mobileMenu button .ic:last-child { width: 16px; color: var(--muted) }
 .mobileMenu button:active { background: #ffffff0a }
-.mobileMenu button:is([data-action="in"],[data-action="out"]) {
-  display: inline-flex;
-  vertical-align: middle;
-  width: calc(50% - 4px);
-  background: #ffffff08;
-  gap: 8px;
-}
-.mobileMenu button[data-action="in"] { margin-right: 8px }
 .mobileMenu button[data-action]:hover { background: #ffffff10 }
 
 #shuffleAffinity { white-space: nowrap }

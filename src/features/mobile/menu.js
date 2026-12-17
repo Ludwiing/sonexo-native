@@ -153,7 +153,6 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   const state=button?.getAttribute('aria-pressed'),active=state==='true';
   const name=label||button.getAttribute('aria-label')||button.textContent;
   const pressed=state!=null?' aria-pressed="'+active+'"':'';
-  if(id==='in'||id==='out')return heading+'<button data-action="'+id+'">'+ic(glyph)+'<span>'+esc(name)+'</span></button>';
   return heading+'<button data-action="'+id+'"'+pressed+'>'+ic(glyph)+'<span>'+esc(name)+'</span>'+ic(active?'ok':'next')+'</button>';
  });
  const language=$('language');
@@ -176,7 +175,7 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   b.onclick=()=>{
    // Los submenús sustituyen el contenido del diálogo. Las acciones del mapa lo cierran.
    const id=b.dataset.action;
-   if(!['in','out','bookmarks','mix','importPlaylist','history','compare','tune','displayMode','musicAccount','help'].includes(id))dismiss();
+   if(!['bookmarks','mix','importPlaylist','history','compare','tune','displayMode','musicAccount','help'].includes(id))dismiss();
    run();
   };
  }
@@ -196,6 +195,7 @@ function showMoreMenu(){
  ]:[['explore3d','cube']];
  const music=tr('Tu música','Your music');
  const items=[
+  ...group(music,[['tune','tune']]),
   ['bookmarks','bookmark',tr('Guardados','Saved'),music,()=>collection('saved')],
   ...group(music,[
    ...(!phone?[['saved','myOrbit']]:[]),...(!orbit?[['mix','mix',tr('Playlist similar','Similar playlist')]]:[])
@@ -206,7 +206,7 @@ function showMoreMenu(){
    ...(!orbit?[['compare','compare'],['shuffleAffinity','shuffle'],['restoreAffinity','restore'],['lucky','sparkles']]:[])
   ]),
   ...group(tr('Vista','View'),[
-   ...camera,['tune','tune'],['in','plus'],['out','minus'],
+   ...camera,
    ...(document.fullscreenEnabled?[['full',document.fullscreenElement?'shrink':'full']]:[])
   ]),
   ['displayMode','cast',tr('Transmitir pantalla','Cast screen'),tr('Vista','View'),()=>displayMode.open()],

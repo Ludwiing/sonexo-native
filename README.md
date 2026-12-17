@@ -179,7 +179,7 @@ Zoom out or choose **Discover** for outer branches. The renderer prioritizes up 
 
 ### Different artist
 
-Open **Adjust affinity** on the map or in My Orbit. On mobile, look under **More options**. Turn on **Different artist** and select **Apply**. If Tame Impala is playing and the two strongest choices are Tame Impala and MGMT, Loop selects MGMT. On the next step MGMT is excluded and Tame Impala is eligible again.
+Open **Adjust affinity** on the map or in My Orbit. On mobile, open **More options → Your music → Adjust affinity**. Pinch with two fingers to zoom on the map. Turn on **Different artist** and select **Apply**. If Tame Impala is playing and the two strongest choices are Tame Impala and MGMT, Loop selects MGMT. On the next step MGMT is excluded and Tame Impala is eligible again.
 
 This option defaults to off. Both views share the switch, eight weights, presets and language filter. Changes update **Next** without restarting playback. Manual choices take priority. If no eligible match remains, the route ends.
 

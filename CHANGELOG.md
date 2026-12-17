@@ -11,6 +11,7 @@
 - **Minor** Reduce search and playlist allocations, share portrait observers and skip redundant media resets during streaming.
 - **Minor** Pan the map and My Orbit with Ctrl-drag or Command-drag while keeping rotation enabled.
 - **Minor** Fall back to recent album covers when artist portraits are missing or fail to load.
+- **Minor** Move Adjust affinity above Saved in Your music and remove zoom buttons from More options.
 
 ## 1.1.2 · 2026-12-16
 
