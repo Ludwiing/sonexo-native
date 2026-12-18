@@ -93,6 +93,11 @@ pub(super) struct State {
     avatar_job: Option<mpsc::Receiver<Option<Vec<u8>>>>,
     avatar_tried: bool,
     pending: Option<(Vec<u8>, Vec<u8>)>,
+    /// The secret gist is sealed with a key this computer lacks.
+    locked: bool,
+    /// A typed link code is being tried.
+    linking: bool,
+    wrong_code: bool,
     /// The search for the repository holding the library finished.
     searched: bool,
     search_after: Option<Instant>,
@@ -108,6 +113,42 @@ fn now_secs() -> u64 {
 impl Link {
     pub(crate) fn avatar(&self) -> Option<&eframe::egui::TextureHandle> {
         self.sync.avatar.as_ref()
+    }
+
+    /// This computer needs the link code to open the sealed library.
+    pub(crate) fn locked(&self) -> bool {
+        self.sync.locked
+    }
+
+    pub(crate) fn wrong_code(&self) -> bool {
+        self.sync.wrong_code
+    }
+
+    /// The code to type on another computer, once the gist is in use.
+    pub(crate) fn link_code(&self) -> Option<String> {
+        if !self.selected.as_ref().is_some_and(|r| r.is_gist()) {
+            return None;
+        }
+        self.session.as_ref()?.key.as_ref().map(|k| k.code())
+    }
+
+    /// Try a link code typed by the user. A wrong but well-formed code is
+    /// caught by the next read, which cannot open the library with it.
+    pub(crate) fn link(&mut self, code: &str) -> bool {
+        let Some(key) = sealed::Key::parse(code) else {
+            self.sync.wrong_code = true;
+            return false;
+        };
+        let Some(session) = self.session.as_mut() else {
+            return false;
+        };
+        self.sync.keychain = keychain::save_key(session.id, &key).err();
+        session.key = Some(key);
+        self.sync.locked = false;
+        self.sync.wrong_code = false;
+        self.sync.linking = true;
+        self.sync_now();
+        true
     }
 
     /// Ask GitHub again for the repositories Sonexo may use, for example
@@ -254,12 +295,9 @@ impl Link {
                 Ok(None) => return Err(Notice::SignedOut),
                 Err(problem) => return Err(Notice::Keychain(problem)),
             };
-            Ok(Event::Resumed(client::resume(
-                &id,
-                credentials,
-                slot,
-                stop,
-            )?))
+            let mut session = client::resume(&id, credentials, slot, stop)?;
+            session.key = keychain::load_key(session.id).ok().flatten();
+            Ok(Event::Resumed(session))
         });
     }
 
@@ -282,13 +320,19 @@ impl Link {
                     Err(e @ (Error::Network | Error::Limited | Error::Auth | Error::Expired)) => {
                         return Err(e.into())
                     }
+                    // A sealed gist holds a library even before it is linked.
+                    Err(Error::Locked) => found.push(repo.clone()),
                     // An unreadable repository is simply not the library.
                     Err(_) => {}
                 }
             }
             // No library anywhere yet: start one in the secret gist.
             let gist = session.repos.iter().find(|r| r.is_gist()).cloned();
-            Ok(Event::Found(if found.is_empty() { gist } else { only(found) }))
+            Ok(Event::Found(if found.is_empty() {
+                gist
+            } else {
+                only(found)
+            }))
         });
     }
 
@@ -350,6 +394,19 @@ impl Link {
         };
         if account.repo.as_ref() != Some(&pulled.repo) {
             return false;
+        }
+        self.sync.linking = false;
+        self.sync.wrong_code = false;
+        if pulled.repo.is_gist() {
+            // Nothing sealed is there yet: this computer creates the key.
+            if let Some(session) = self.session.as_mut().filter(|s| s.key.is_none()) {
+                let Some(key) = sealed::Key::generate() else {
+                    self.sync.stopped = true;
+                    return false;
+                };
+                self.sync.keychain = keychain::save_key(session.id, &key).err();
+                session.key = Some(key);
+            }
         }
         let owner = account.id;
         let remote = pulled.library.as_ref().map(|r| r.bytes.as_slice());
@@ -467,6 +524,9 @@ impl Link {
                 }
             }
             Event::Deleted => {
+                if let Some(account) = &db.p.github {
+                    let _ = keychain::forget_key(account.id);
+                }
                 self.sign_out(db);
                 self.notice = Some(Notice::Deleted);
                 true
@@ -478,6 +538,14 @@ impl Link {
 
     fn failed(&mut self, db: &mut Library, task: Task, notice: Notice) -> bool {
         self.sync.pending = None;
+        if matches!(notice, Notice::Api(Error::Locked)) {
+            // Wait for the link code; never upload over the sealed library.
+            self.sync.wrong_code = self.sync.linking;
+            self.sync.linking = false;
+            self.sync.locked = true;
+            self.sync.stopped = true;
+            return false;
+        }
         match (&notice, task) {
             // Another device wrote first. Download again and reconcile.
             (Notice::Api(Error::Conflict), Task::Push) if self.sync.retries < 2 => {
@@ -633,7 +701,9 @@ impl Link {
             )
         } else if self.session.is_none() {
             tr("Conectando con GitHub…", "Connecting to GitHub…")
-        } else if account.repo.is_none() && self.session.as_ref().is_some_and(|s| s.repos.is_empty()) {
+        } else if account.repo.is_none()
+            && self.session.as_ref().is_some_and(|s| s.repos.is_empty())
+        {
             tr(
                 "Sin sincronizar: falta un repositorio privado para tu biblioteca.",
                 "Not synced: your library needs a private repository.",
@@ -647,6 +717,11 @@ impl Link {
             tr(
                 "Elige el repositorio privado de tu biblioteca.",
                 "Choose the private repository for your library.",
+            )
+        } else if self.sync.locked {
+            tr(
+                "Escribe el código de vinculación de tu otro equipo.",
+                "Type the link code from your other computer.",
             )
         } else if self.sync.stopped {
             tr(
@@ -777,8 +852,11 @@ mod tests {
             id: 0,
             gist: Some("aa5a315d61ae9438b18d".into()),
         };
-        assert_eq!(automatic(&[gist.clone()]), Some(gist.clone()));
-        assert_eq!(automatic(&[gist.clone(), repo("me/music")]), Some(repo("me/music")));
+        assert_eq!(automatic(std::slice::from_ref(&gist)), Some(gist.clone()));
+        assert_eq!(
+            automatic(&[gist.clone(), repo("me/music")]),
+            Some(repo("me/music"))
+        );
         // Several repositories: look for the library before choosing.
         assert_eq!(automatic(&[gist, repo("me/a"), repo("me/b")]), None);
         assert_eq!(automatic(&[]), None);

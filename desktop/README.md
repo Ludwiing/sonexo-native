@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.5
+
+- **Sync with nothing to set up, encrypted end to end.** Continue with GitHub is all it takes: Sonexo finds or creates a secret gist called *Sonexo Native library* and keeps your library there, with no repository or installation. Everything is sealed with AES-128-GCM before it leaves the computer, so not even someone with the gist's link can read it. The key stays in the system keychain. On each new computer, type the **link code** shown in **My profile → Link code** on a linked computer once. Accounts that already use a private repository keep it.
+
 ## What's new in 0.5.4
 
 - **The black-hole flight for My Orbit.** Entering and leaving My Orbit now uses the same flight as a song picked in search: the planets you leave spiral into the black hole and the new map appears around the music. The title reads **Entering My Orbit** or **Leaving My Orbit**. **Skip ›** ends it; reduced motion turns it off.
@@ -119,6 +123,7 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 After the one-time setup below, sign in once on each computer with **⋯ → My profile → Continue with GitHub**. My profile then shows your account, **Sync**, **My Orbit**, **Music services**, **My Orbit activity → Clear counts** and **Sign out**, like the web profile.
 
+- Without any repository, Sonexo keeps the library in a secret gist that it finds or creates on sign-in, sealed with AES-128-GCM. The key never leaves your computers: the first one creates it and shows it in **My profile → Link code**, and each new computer asks for that code once. Keep the code safe: without it and without your computers the gist cannot be opened.
 - With a single eligible repository Sonexo selects it. With several, Sonexo looks for the one that already holds a Sonexo library, for example from another computer, and selects it. If none or more than one does, choose the repository right in **My profile** (or in **GitHub library**). Use the same repository on every computer. If the app has access to no repository, nothing has been synced from any computer yet: My profile then shows the one-time setup with **Create repository**, **Install on GitHub** and **Done, look again**.
 - Sonexo checks for changes every 20 seconds and for other computers' changes every 5 minutes, and syncs right away after **Sync** or **Clear counts**. Syncing compares this computer, GitHub and the last synced copy, so removals and cleared counts are kept instead of coming back. Play counts from several computers add up.
 - `sonexo-settings-v1.json` stores the playback source, Affinity Loop, the Different artist filter, volume and affinity weights. Renderer choice, linked files, offline mode and the Google identity stay on each computer. On the first sync on a computer, the account's preferences win.

@@ -2,12 +2,15 @@
 //! only the Gists permission granted when the user signs in. Revisions are
 //! content digests, so stale writes are refused as for repository files.
 use super::*;
+use crate::github::sealed;
 use std::collections::BTreeMap;
 
 /// Description of the secret gist that holds the library.
 pub(crate) const GIST: &str = "Sonexo Native library";
 const README: &str = "sonexo.md";
 const LIMIT: usize = 4_000_000;
+/// Largest library that still fits in one gist file once sealed.
+const PLAIN_LIMIT: usize = 700_000;
 
 #[derive(Deserialize)]
 pub(super) struct GistFile {
@@ -39,7 +42,10 @@ pub(super) fn valid(id: &str) -> bool {
 /// Revision of a gist file in the 40-hex form used for repository blobs.
 pub(super) fn digest(bytes: &[u8]) -> String {
     let d = ring::digest::digest(&ring::digest::SHA256, bytes);
-    d.as_ref()[..20].iter().map(|b| format!("{b:02x}")).collect()
+    d.as_ref()[..20]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 impl Repo {
@@ -144,7 +150,8 @@ impl Session {
         Ok(Some(gist))
     }
 
-    fn gist_file(gist: &Gist, name: &str) -> Result<Option<Remote>, Error> {
+    /// The stored text of a gist file and its revision.
+    fn stored(gist: &Gist, name: &str) -> Result<Option<(String, String)>, Error> {
         let Some(file) = gist.files.get(name) else {
             return Ok(None);
         };
@@ -156,18 +163,38 @@ impl Session {
             .clone()
             .filter(|c| !c.is_empty())
             .ok_or(Error::Invalid)?;
-        Ok(Some(Remote {
-            sha: digest(content.as_bytes()),
-            bytes: content.into_bytes(),
-        }))
+        Ok(Some((digest(content.as_bytes()), content)))
+    }
+
+    /// A gist file opened with this computer's key. The revision is that of
+    /// the sealed text, so writes compare against what GitHub holds.
+    fn gist_file(&self, gist: &Gist, name: &str) -> Result<Option<Remote>, Error> {
+        let Some((sha, content)) = Self::stored(gist, name)? else {
+            return Ok(None);
+        };
+        let bytes = if sealed::is_sealed(content.as_bytes()) {
+            let key = self.key.as_ref().ok_or(Error::Locked)?;
+            match key.open(name, content.as_bytes()) {
+                Ok(plain) => plain,
+                Err(sealed::Open::OtherKey) => return Err(Error::Locked),
+                Err(_) => return Err(Error::Invalid),
+            }
+        } else {
+            // Plain text from a build before sealing; sealed on next write.
+            content.into_bytes()
+        };
+        Ok(Some(Remote { bytes, sha }))
     }
 
     fn patch_gist(&self, repo: &Repo, files: serde_json::Value) -> Result<(), Error> {
         let id = repo.gist.as_deref().ok_or(Error::Invalid)?;
         let body = serde_json::json!({ "files": files });
-        let response = self
-            .api
-            .request(self.api.client.patch(format!("{API}/gists/{id}")).json(&body))?;
+        let response = self.api.request(
+            self.api
+                .client
+                .patch(format!("{API}/gists/{id}"))
+                .json(&body),
+        )?;
         match response.status().as_u16() {
             200 => Ok(()),
             404 => Err(Error::Repository),
@@ -180,7 +207,7 @@ impl Session {
             return Err(Error::Invalid);
         }
         match self.fetch_gist(repo)? {
-            Some(gist) => Self::gist_file(&gist, name),
+            Some(gist) => self.gist_file(&gist, name),
             None => Ok(None),
         }
     }
@@ -197,19 +224,22 @@ impl Session {
         if !matches!(name, FILE | SETTINGS) || bytes.is_empty() {
             return Err(Error::Invalid);
         }
-        if bytes.len() > MAX_BYTES {
+        // Sealing adds a third in Base64; GitHub truncates files over 1 MB.
+        if bytes.len() > PLAIN_LIMIT {
             return Err(Error::TooLarge);
         }
-        let text = std::str::from_utf8(bytes).map_err(|_| Error::Invalid)?;
+        // Never upload the library in the clear.
+        let key = self.key.as_ref().ok_or(Error::Locked)?;
+        let text = key.seal(name, bytes).ok_or(Error::Invalid)?;
         let gist = self.fetch_gist(repo)?.ok_or(Error::Repository)?;
         // Compare and write, as with a repository file's SHA.
-        let current = Self::gist_file(&gist, name)?.map(|r| r.sha);
+        let current = Self::stored(&gist, name)?.map(|(sha, _)| sha);
         if current.as_deref() != expected {
             return Err(Error::Conflict);
         }
         active(stop)?;
         self.patch_gist(repo, serde_json::json!({ name: { "content": text } }))?;
-        Ok(digest(bytes))
+        Ok(digest(text.as_bytes()))
     }
 
     pub(super) fn delete_gist(
@@ -220,7 +250,7 @@ impl Session {
         stop: &AtomicBool,
     ) -> Result<(), Error> {
         let gist = self.fetch_gist(repo)?.ok_or(Error::Conflict)?;
-        if Self::gist_file(&gist, name)?.map(|r| r.sha).as_deref() != Some(sha) {
+        if Self::stored(&gist, name)?.map(|(s, _)| s).as_deref() != Some(sha) {
             return Err(Error::Conflict);
         }
         active(stop)?;

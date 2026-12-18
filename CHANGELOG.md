@@ -14,6 +14,7 @@
 - **Minor** Sonexo Native: find the repository that already holds the library on a new computer and choose the repository in My profile.
 - **Minor** Sonexo Native: fly through the black hole when entering and leaving My Orbit.
 - **Minor** Sonexo Native: explain in My profile when no repository is shared with the app and look again after installing it.
+- **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
 
 ## 1.1.4 · 2026-12-17
 

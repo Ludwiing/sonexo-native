@@ -673,6 +673,7 @@ impl Sonexo {
             }
             ui.add_space(5.);
         }
+        self.link_code_section(ui);
         ui.horizontal_wrapped(|ui| {
             if self.github.signed_in() && !choosing {
                 if action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
@@ -704,6 +705,63 @@ impl Sonexo {
         // Same blocks as the web profile: Music services, My Orbit,
         // saved songs and galaxies.
         self.profile_cards(ui)
+    }
+
+    /// The secret gist is sealed end to end. A new computer asks for the link
+    /// code once; a linked one can show its code for the next computer.
+    fn link_code_section(&mut self, ui: &mut egui::Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        if self.github.locked() {
+            ui.colored_label(
+                crate::ui::GOLD,
+                tr(
+                    "Tu biblioteca en GitHub está cifrada. En tu otro equipo abre Mi perfil → Código de vinculación y escríbelo aquí una sola vez.",
+                    "Your library on GitHub is encrypted. On your other computer open My profile → Link code and type it here once.",
+                ),
+            );
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.github.typed_code)
+                        .hint_text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width(300.),
+                );
+                if action(ui, ic::LINK, tr("Vincular", "Link"), true) {
+                    let code = std::mem::take(&mut self.github.typed_code);
+                    self.github.link(&code);
+                }
+            });
+            if self.github.wrong_code() {
+                ui.colored_label(
+                    egui::Color32::from_rgb(255, 120, 120),
+                    tr(
+                        "Ese código no abre tu biblioteca. Revísalo en tu otro equipo.",
+                        "That code doesn't open your library. Check it on your other computer.",
+                    ),
+                );
+            }
+            ui.add_space(5.);
+        } else if let Some(code) = self.github.link_code() {
+            egui::CollapsingHeader::new(tr("Código de vinculación", "Link code"))
+                .id_salt("github-link-code")
+                .show(ui, |ui| {
+                    muted(
+                        ui,
+                        tr(
+                            "Tu biblioteca se guarda cifrada en un gist secreto. Escribe este código una vez en cada equipo nuevo. Guárdalo: sin él y sin tus equipos no se puede abrir la copia.",
+                            "Your library is stored encrypted in a secret gist. Type this code once on each new computer. Keep it safe: without it and your computers the copy cannot be opened.",
+                        ),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(egui::RichText::new(&code).monospace().strong());
+                        if action(ui, ic::COPY, tr("Copiar", "Copy"), false) {
+                            ui.ctx().copy_text(code.clone());
+                        }
+                    });
+                });
+            ui.add_space(4.);
+        }
     }
 
     pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui) {

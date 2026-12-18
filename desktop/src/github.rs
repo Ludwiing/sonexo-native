@@ -5,6 +5,7 @@ mod client;
 mod keychain;
 mod library;
 mod panel;
+mod sealed;
 mod settings;
 
 pub(crate) use account::Remembered;
@@ -215,6 +216,8 @@ pub(crate) struct Link {
     review: Option<Box<Review>>,
     notice: Option<Notice>,
     sync: account::State,
+    /// The link code being typed in My profile.
+    pub(crate) typed_code: String,
 }
 
 impl Link {
@@ -285,7 +288,8 @@ impl Link {
                 expires,
             }))
             .map_err(|_| Error::Cancelled)?;
-            let session = device.finish(stop)?;
+            let mut session = device.finish(stop)?;
+            session.key = keychain::load_key(session.id).ok().flatten();
             let stored = match session.remember(&slot) {
                 Some(credentials) => keychain::save(&slot, &credentials),
                 None => Err(keychain::Problem::Damaged),

@@ -130,15 +130,47 @@ fn platform() -> Option<Arc<CredentialStore>> {
 }
 
 fn entry(slot: &str) -> Result<Entry, Problem> {
-    static STORE: OnceLock<Option<Arc<CredentialStore>>> = OnceLock::new();
     if !valid_slot(slot) {
         return Err(Problem::Damaged);
     }
+    named(&format!("github-{slot}"))
+}
+
+fn named(name: &str) -> Result<Entry, Problem> {
+    static STORE: OnceLock<Option<Arc<CredentialStore>>> = OnceLock::new();
     let store = STORE
         .get_or_init(platform)
         .as_ref()
         .ok_or(Problem::Unavailable)?;
-    Entry::new_in_store(store, SERVICE, &format!("github-{slot}")).map_err(problem)
+    Entry::new_in_store(store, SERVICE, name).map_err(problem)
+}
+
+/// The library key of one GitHub account, as its link code.
+fn key_entry(account: u64) -> Result<Entry, Problem> {
+    named(&format!("library-key-{account}"))
+}
+
+pub(crate) fn save_key(account: u64, key: &super::sealed::Key) -> Result<(), Problem> {
+    key_entry(account)?
+        .set_password(&key.code())
+        .map_err(problem)
+}
+
+pub(crate) fn load_key(account: u64) -> Result<Option<super::sealed::Key>, Problem> {
+    match key_entry(account)?.get_password() {
+        Ok(code) => super::sealed::Key::parse(&code)
+            .map(Some)
+            .ok_or(Problem::Damaged),
+        Err(StoreError::NoEntry) => Ok(None),
+        Err(e) => Err(problem(e)),
+    }
+}
+
+pub(crate) fn forget_key(account: u64) -> Result<(), Problem> {
+    match key_entry(account)?.delete_credential() {
+        Ok(()) | Err(StoreError::NoEntry) => Ok(()),
+        Err(e) => Err(problem(e)),
+    }
 }
 
 pub(crate) fn save(slot: &str, credentials: &Credentials) -> Result<(), Problem> {

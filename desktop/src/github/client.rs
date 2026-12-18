@@ -48,6 +48,8 @@ pub(crate) enum Error {
     Network,
     Invalid,
     TooMany,
+    /// The secret gist is sealed with a key this computer does not have.
+    Locked,
 }
 impl Error {
     pub(crate) fn message(self, en: bool) -> &'static str {
@@ -64,6 +66,7 @@ impl Error {
             Self::Network => ("No se pudo confirmar la operación con GitHub. Comprueba la conexión y vuelve a consultar la copia.", "Could not confirm the operation with GitHub. Check your connection and read the backup again."),
             Self::Invalid => ("No se pudo verificar la respuesta de GitHub.", "Could not verify the GitHub response."),
             Self::TooMany => ("Demasiados resultados. Limita la instalación al repositorio de la copia.", "Too many results. Limit the installation to your backup repository."),
+            Self::Locked => ("Escribe el código de vinculación de tu otro equipo para abrir tu biblioteca.", "Type the link code from your other computer to open your library."),
         };
         if en {
             eng
@@ -514,6 +517,8 @@ pub(crate) struct Session {
     pub(crate) name: Option<String>,
     pub(crate) avatar: Option<String>,
     pub(crate) repos: Vec<Repo>,
+    /// Seals the secret gist. Loaded from the keychain or a link code.
+    pub(crate) key: Option<super::sealed::Key>,
     api: Api,
 }
 
@@ -599,6 +604,7 @@ impl Session {
             name: display_name(user.name),
             avatar: avatar_url(user.avatar_url),
             repos: Vec::new(),
+            key: None,
             api,
         };
         // Only the authenticated user's personal installation. GitHub also
