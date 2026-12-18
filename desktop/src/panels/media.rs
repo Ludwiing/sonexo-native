@@ -60,13 +60,7 @@ impl Sonexo {
         ui::section(ui, self.tr("Reproducir en Sonexo", "Play in Sonexo"));
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
-                for (source, label) in [
-                    (youtube::Source::YouTube, "YouTube · Video"),
-                    (
-                        youtube::Source::Music,
-                        self.tr("YouTube Music · Carátula", "YouTube Music · Cover art"),
-                    ),
-                ] {
+                for (source, label) in [(youtube::Source::YouTube, "YouTube · Video")] {
                     if ui::action(
                         ui,
                         ic::YOUTUBE_LOGO,

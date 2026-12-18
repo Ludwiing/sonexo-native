@@ -453,6 +453,7 @@ impl Jump {
         &self,
         ui: &egui::Ui,
         stage: Rect,
+        canvas: Rect,
         target: Option<Rect>,
         points: &[Rect],
         en: bool,
@@ -461,11 +462,13 @@ impl Jump {
         let Some(seconds) = self.seconds else {
             return false;
         };
-        let p = ui.painter_at(stage);
+        // The backdrop and streaks cover the whole window, behind the player
+        // too. The hole stays centered on the map above it.
+        let p = ui.painter_at(canvas);
         let t = (seconds / DURATION).min(1.);
         let (w, h) = (stage.width(), stage.height());
         let size = w.min(h);
-        let reach = w.hypot(h);
+        let reach = canvas.width().hypot(canvas.height());
         let local = |x: f32, y: f32| stage.min + vec2(x, y);
         let origin = self.origin.unwrap_or(Rect::from_center_size(
             stage.center(),
@@ -487,7 +490,7 @@ impl Jump {
             let dy = sun * 0.42 * (1. - align);
             let x = mix(ox.clamp(0.25 * w, 0.75 * w), w / 2., ease(t, 0.18, 0.53)) - dx;
             let y = mix(oy.clamp(0.25 * h, 0.75 * h), h / 2., ease(t, 0.18, 0.53)) - dy;
-            p.rect_filled(stage, 0., over(hex(0x03030c), ease(t, 0.31, 0.52)));
+            p.rect_filled(canvas, 0., over(hex(0x03030c), ease(t, 0.31, 0.52)));
             let hole = local(x, y);
             for (i, (node, rect)) in self.outgoing.iter().enumerate() {
                 let f = span(
@@ -516,8 +519,8 @@ impl Jump {
                 &pen,
                 size,
                 reach,
-                w,
-                h,
+                canvas.right(),
+                canvas.bottom(),
                 -0.6 * pull,
                 0.56 * pull,
                 2.75 * pull,
@@ -540,7 +543,7 @@ impl Jump {
                 )),
             );
         } else {
-            p.rect_filled(stage, 0., over(hex(0x050612), veil));
+            p.rect_filled(canvas, 0., over(hex(0x050612), veil));
         }
         let target_center = target.map(|r| r.center());
         if t > 0.425 && t < 0.84 {

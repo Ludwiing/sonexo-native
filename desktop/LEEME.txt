@@ -1,6 +1,13 @@
 SONEXO NATIVE 0.5.6
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+PRÓXIMAMENTE EN LA 0.5.7
+Todas las canciones usan el video de YouTube. Se quitó YouTube Music y la
+carátula en el lugar del video. Si no hay video de estudio, Sonexo usa el
+video en vivo del artista. Si la búsqueda falla por la conexión, se reintenta.
+La canción siguiente se funde con el centro mientras baja el volumen, y el
+vuelo del agujero negro ocupa toda la ventana.
+
 NOVEDADES DE LA 0.5.6
 Instala Sonexo en un Mac con Apple silicon desde la Terminal, sin el aviso
 de «Apple no pudo verificar»:

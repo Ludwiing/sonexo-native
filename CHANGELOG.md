@@ -7,6 +7,12 @@
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
 - **Important** Sonexo Native: glide planets in My Orbit, spiral songs in and out and fly through the web's black hole to searched songs and back to My Orbit.
+- **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
+- **Important** Sonexo Native for Mac installs from the Terminal without the Gatekeeper warning and, from 0.5.6, updates itself from a separately signed macOS manifest
+- **Minor** Sonexo Native draws the black-hole flight over the whole window, behind the player too
+
+## 1.1.5 · 2026-12-18
+
 - **Minor** Sonexo Native: always give a shareable sonexo.app link and use the web's button shapes and the Neon theme in every panel.
 - **Minor** Sonexo Native: remove the two-player YouTube crossfade so YouTube songs change one at a time with the full merge animation.
 - **Minor** Sonexo Native: keep the whole black hole in view during the flight instead of filling the screen.
@@ -14,9 +20,9 @@
 - **Minor** Sonexo Native: find the repository that already holds the library on a new computer and choose the repository in My profile.
 - **Minor** Sonexo Native: fly through the black hole when entering and leaving My Orbit.
 - **Minor** Sonexo Native: explain in My profile when no repository is shared with the app and look again after installing it.
-- **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
 - **Minor** Sonexo Native finds the video for songs whose YouTube titles split the song, guest credit and labels with separators, while still skipping live, cover and remix uploads
-- **Important** Sonexo Native for Mac installs from the Terminal without the Gatekeeper warning and, from 0.5.6, updates itself from a separately signed macOS manifest
+- **Minor** Sonexo Native plays the YouTube video for every song: YouTube Music and the cover-art mode are removed, live and loosely titled artist videos are accepted, and failed searches retry and report a connection problem
+- **Minor** Sonexo Native merges the next album into the center over the whole YouTube fade-out and finishes the merge at the end of the song
 
 ## 1.1.4 · 2026-12-17
 

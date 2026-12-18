@@ -4,6 +4,12 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.7
+
+- **Every song plays its YouTube video.** The embedded player always plays the YouTube video; YouTube Music and its cover-art mode are gone from **Play in Sonexo**, and a saved YouTube Music choice now plays the video. When no studio video matches, Sonexo accepts the artist's own live video, then, like the web, a video whose title names the song and whose title or channel names the artist. Covers, remixes, karaoke and reactions are still skipped. A failed search is retried once and reported as a connection problem instead of *Video not found*.
+- **The planet is swallowed while the song fades.** When a YouTube song ends, the next album merges into the center over the same four seconds as the fade-out, and the merge finishes at the end instead of freezing while the next video loads.
+- **The black-hole flight fills the window.** Its backdrop and streaks now cover the whole window, behind the player too; the hole stays centered on the map.
+
 ## What's new in 0.5.6
 
 - **Macs stop asking whether Sonexo is safe.** Install it from the Terminal with `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash`. The script checks the ZIP against `SHA256SUMS.txt` and the app's code signature, then puts Sonexo.app in Applications. Files downloaded this way carry no quarantine mark, so macOS opens Sonexo without the *Apple could not verify* warning.
@@ -64,7 +70,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## Playback changes in 0.4.10
 
-- **YouTube Music · Cover art** looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **YT Music · Video**. Choose **YouTube · Video** to go straight to the video.
+- **YouTube Music · Cover art** (up to 0.5.6; from 0.5.7 the embedded player always plays the YouTube video) looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **YT Music · Video**. Choose **YouTube · Video** to go straight to the video.
 - **Affinity Loop (∞)** starts by default when you play a single song from either YouTube source with an empty queue. Click ∞ to turn it off. Sonexo remembers your choice. Playlists keep their order and stop at the end.
 - Sonexo looks up the next track in advance and reuses the embedded player when the source stays the same. On the song map, a neighboring cover spirals toward the center as the current track ends. YouTube can still take time to load each track, so you may hear a pause.
 
@@ -87,7 +93,7 @@ Playback and [private orbit sync](#my-profile-and-private-orbit-sync) have separ
 ## Listening with YouTube
 
 1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → Playback**.
-2. Under **Play in Sonexo**, select **YouTube · Video** or **YouTube Music · Cover art**. Sonexo remembers the source. Both use the visible official YouTube player on Windows, Linux and macOS. If autoplay is blocked, press Play on the cover or video. Opening a dialog that covers the player pauses playback. Use Sonexo's controls to pause, seek, adjust volume and move through the queue.
+2. Under **Play in Sonexo**, select **YouTube · Video**. From 0.5.7 this is the only embedded source; a saved YouTube Music choice plays the video. It uses the visible official YouTube player on Windows, Linux and macOS. If autoplay is blocked, press Play on the cover or video. Opening a dialog that covers the player pauses playback. Use Sonexo's controls to pause, seek, adjust volume and move through the queue.
 3. For a different recording, paste its YouTube or YouTube Music URL under **YouTube video → Use video**, then choose **YouTube · Video**. Availability depends on regional and embedding restrictions.
 4. For your browser session, use **Open in another app → YouTube** or **YouTube Music**. **Browser account** lets you choose the account there. Select **Apple preview** or **Local file** and click **Play now** to switch back.
 

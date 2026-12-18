@@ -64,13 +64,64 @@ fn resolve(
     })
 }
 
+/// Why no video could be chosen. A network failure (a timeout or a blocked
+/// request) is not a missing video, so it is retried once and reported as
+/// a connection problem instead of asking for a link.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Failure {
+    Missing,
+    Network,
+}
+impl Failure {
+    pub fn message(self, en: bool) -> &'static str {
+        match self {
+            Self::Missing => missing(en),
+            Self::Network if en => {
+                "Could not search for the YouTube video. Check your connection and try again."
+            }
+            Self::Network => {
+                "No se pudo buscar el video de YouTube. Revisa tu conexión y vuelve a intentarlo."
+            }
+        }
+    }
+}
+
+fn lookup(
+    track: &Track,
+    source: Source,
+    mut video: impl FnMut(&Track) -> Result<String, String>,
+    mut wait: impl FnMut(std::time::Duration),
+) -> Result<Recording, Failure> {
+    for attempt in 0..2 {
+        let mut error = None;
+        let found = resolve(track, source, services::youtube_music, |t| {
+            video(t).inspect_err(|e| error = Some(e.clone()))
+        });
+        if let Some(recording) = found {
+            return Ok(recording);
+        }
+        let network = error.as_deref().is_some_and(|e| {
+            !(e.starts_with("No se encontró")
+                || e.starts_with("Artista o título")
+                || services::is_limited(e))
+        });
+        if !network {
+            return Err(Failure::Missing);
+        }
+        if attempt == 0 {
+            wait(std::time::Duration::from_secs(2));
+        }
+    }
+    Err(Failure::Network)
+}
+
 // Keep the index AND metadata. Editing a video link, changing providers or
 // replacing the entry in a profile must invalidate a speculative result.
 pub(crate) struct Request {
     pub index: usize,
     source: Source,
     track: Track,
-    result: Receiver<Option<Recording>>,
+    result: Receiver<Result<Recording, Failure>>,
     unavailable: Arc<AtomicBool>,
 }
 
@@ -81,8 +132,8 @@ impl Request {
         let unavailable = Arc::new(AtomicBool::new(false));
         let failed = unavailable.clone();
         std::thread::spawn(move || {
-            let result = resolve(&copy, source, services::youtube_music, services::youtube);
-            failed.store(result.is_none(), Ordering::Relaxed);
+            let result = lookup(&copy, source, services::youtube, |d| std::thread::sleep(d));
+            failed.store(result.is_err(), Ordering::Relaxed);
             let _ = tx.send(result);
         });
         Self {
@@ -106,13 +157,17 @@ impl Request {
     }
     pub fn poll(&self, en: bool) -> Result<Option<Recording>, &'static str> {
         match self.result.try_recv() {
-            Ok(Some(rec)) => Ok(Some(rec)),
+            Ok(Ok(rec)) => Ok(Some(rec)),
             Err(mpsc::TryRecvError::Empty) => Ok(None),
-            _ => Err(missing(en)),
+            Ok(Err(failure)) => Err(failure.message(en)),
+            Err(mpsc::TryRecvError::Disconnected) => Err(missing(en)),
         }
     }
     pub fn resolve(&self, en: bool) -> Result<Recording, &'static str> {
-        self.result.recv().ok().flatten().ok_or_else(|| missing(en))
+        match self.result.recv() {
+            Ok(result) => result.map_err(|failure| failure.message(en)),
+            Err(_) => Err(missing(en)),
+        }
     }
 }
 fn missing(en: bool) -> &'static str {
@@ -169,6 +224,56 @@ mod tests {
         .is_none());
     }
 
+    #[test]
+    fn a_failed_search_is_retried_once_and_not_reported_as_a_missing_video() {
+        let song = Track {
+            artist: "Elevation Worship".into(),
+            title: "Another One (feat. Chris Brown)".into(),
+            ..Default::default()
+        };
+        let mut calls = 0;
+        let mut waits = 0;
+        let result = lookup(
+            &song,
+            Source::YouTube,
+            |_| {
+                calls += 1;
+                Err("Se agotó el tiempo de conexión.".into())
+            },
+            |_| waits += 1,
+        );
+        assert_eq!((result, calls, waits), (Err(Failure::Network), 2, 1));
+        let mut calls = 0;
+        let result = lookup(
+            &song,
+            Source::YouTube,
+            |_| {
+                calls += 1;
+                if calls == 1 {
+                    Err("timeout".into())
+                } else {
+                    Ok("Abc-123_456".into())
+                }
+            },
+            |_| {},
+        );
+        assert_eq!(result.unwrap().video, "Abc-123_456");
+        let mut calls = 0;
+        let result = lookup(
+            &song,
+            Source::YouTube,
+            |_| {
+                calls += 1;
+                Err("No se encontró un video".into())
+            },
+            |_| panic!("no retry"),
+        );
+        assert_eq!((result, calls), (Err(Failure::Missing), 1));
+        assert_ne!(
+            Failure::Network.message(false),
+            Failure::Missing.message(false)
+        );
+    }
     #[test]
     fn catalog_remasters_and_following_song_use_verified_art_tracks_without_network() {
         let catalog = crate::catalog::load();

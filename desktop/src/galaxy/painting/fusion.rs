@@ -32,7 +32,11 @@ impl Pose {
             .find(|(_, n)| n.queued && n.parent == 0)?
             .0;
         let fraction = (scene.playing_elapsed / duration).clamp(0., 1.);
-        let outgoing = ease((1. - fraction) * duration / 3_f32.min(duration * 0.2));
+        // Previews merge over the last three seconds, like the web. A YouTube
+        // song merges over its whole fade-out, so the planet is swallowed
+        // while the sound fades instead of after it has gone quiet.
+        let window = scene.swallow.clamp(0.5, 8.).min(duration * 0.2);
+        let outgoing = ease((1. - fraction) * duration / window);
         Some(Self {
             index,
             outgoing,
@@ -244,6 +248,18 @@ mod tests {
             scene.playing = Some(1);
             assert!(Pose::new(&scene, &nodes).is_none());
         }
+    }
+
+    #[test]
+    fn a_youtube_song_is_swallowed_over_its_whole_fade_out() {
+        let (mut scene, nodes) = fixture(0., 200.);
+        scene.swallow = 4.;
+        scene.playing_elapsed = 196.5;
+        assert!(Pose::new(&scene, &nodes).unwrap().outgoing < 1.);
+        scene.playing_elapsed = 198.;
+        assert!((Pose::new(&scene, &nodes).unwrap().outgoing - 0.5).abs() < 0.0001);
+        scene.swallow = 3.;
+        assert!(Pose::new(&scene, &nodes).unwrap().outgoing > 0.5);
     }
 
     #[test]

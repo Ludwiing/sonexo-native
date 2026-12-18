@@ -57,6 +57,9 @@ pub struct Galaxy {
     pub playing_id: Option<usize>,
     pub playing_elapsed: f32,
     pub playing_duration: f32,
+    /// Seconds before the end when the next album starts merging into the
+    /// center. Matches the YouTube fade-out so both begin together.
+    pub swallow: f32,
     pub three_d: bool,
     pub rotate: bool,
     pub reduced: bool,
@@ -109,6 +112,7 @@ impl Default for Galaxy {
             playing_id: None,
             playing_elapsed: 0.,
             playing_duration: 0.,
+            swallow: 3.,
             three_d: true,
             rotate: true,
             reduced: false,
@@ -207,6 +211,7 @@ impl Galaxy {
         &mut self,
         ui: &egui::Ui,
         stage: Rect,
+        canvas: Rect,
         nodes: &[Node],
         bodies: &[Body],
         visible: &[usize],
@@ -231,6 +236,7 @@ impl Galaxy {
         if self.jump.draw(
             ui,
             stage,
+            canvas,
             bodies.first().map(|b| b.rect),
             &points,
             self.en,
@@ -692,7 +698,7 @@ impl Galaxy {
                 }
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
-            self.fly(ui, stage, nodes, &bodies, &visible);
+            self.fly(ui, stage, rect, nodes, &bodies, &visible);
             return event;
         }
         // Leave a five-point bridge to the adjacent sample button.
@@ -745,7 +751,7 @@ impl Galaxy {
             }
         }
         self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
-        self.fly(ui, stage, nodes, &bodies, &visible);
+        self.fly(ui, stage, rect, nodes, &bodies, &visible);
         event
     }
 }

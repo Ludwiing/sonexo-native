@@ -198,6 +198,43 @@ fn lead(artist: &str) -> String {
 /// Whether a YouTube title and channel credit this track. Stricter checks
 /// run first: this one only widens which decorations are understood.
 pub(super) fn credited(track: &Track, title: &str, channel: &str) -> bool {
+    matches(track, title, channel, false)
+}
+
+/// The same check, also accepting a live take. Many artists, worship bands
+/// above all, only publish live recordings, while the catalog title does
+/// not say so. Callers try this only when no studio video matched.
+pub(super) fn credited_live(track: &Track, title: &str, channel: &str) -> bool {
+    matches(track, title, channel, true)
+}
+
+/// The loosest check, close to the web's search: the song's name appears in
+/// the title and the lead artist in the title or the channel. Covers,
+/// remixes, karaoke and reactions stay out; a live take is allowed.
+pub(super) fn loose(track: &Track, title: &str, channel: &str) -> bool {
+    if title.len() > 1024 || channel.len() > 1024 {
+        return false;
+    }
+    let first = lead(&track.artist);
+    let (wanted, _) = song(&track.title);
+    if first.is_empty() || wanted.is_empty() {
+        return false;
+    }
+    let known = format!(
+        "{} {} {} live en vivo en directo",
+        clean(&track.title),
+        clean(&track.artist),
+        clean(&track.album)
+    );
+    let whole = clean(&discovery::unescape(title));
+    if OTHER.iter().any(|w| has(&whole, w) && !has(&known, w)) {
+        return false;
+    }
+    let owner = clean(&discovery::unescape(channel)).replace(' ', "");
+    has(&whole, &wanted) && (has(&whole, &first) || owner.contains(&first.replace(' ', "")))
+}
+
+fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
     if title.len() > 1024 || channel.len() > 1024 {
         return false;
     }
@@ -208,7 +245,10 @@ pub(super) fn credited(track: &Track, title: &str, channel: &str) -> bool {
         return false;
     }
     let title = discovery::unescape(title);
-    let known = format!("{} {} {}", clean(&track.title), artist, clean(&track.album));
+    let mut known = format!("{} {} {}", clean(&track.title), artist, clean(&track.album));
+    if live {
+        known.push_str(" live en vivo en directo");
+    }
     let whole = clean(&title);
     if OTHER.iter().any(|w| has(&whole, w) && !has(&known, w)) {
         return false;
@@ -280,7 +320,10 @@ pub(super) fn credited(track: &Track, title: &str, channel: &str) -> bool {
     // A different guest is usually a different version of the song.
     let guests_match = wanted_guests.is_empty()
         || guests.is_empty()
-        || guests.iter().all(|g| g.split(' ').all(|w| has(&people, w)));
+        || guests.iter().all(|g| {
+            g.split(' ')
+                .all(|w| has(&people, w) || allowed.contains(&w))
+        });
     found && credited && guests_match
 }
 
@@ -369,5 +412,45 @@ mod tests {
             "Trust In God | Live | Elevation Worship",
             "Label"
         ));
+        let been = track("Elevation Worship", "Been So Good (feat. Tiffany Hudson)");
+        for title in [
+            "Been So Good (feat. Tiffany Hudson) | Live | Elevation Worship",
+            "Elevation Worship - Been So Good ft. Tiffany Hudson (Live)",
+            "Been So Good | Elevation Worship (En Vivo)",
+        ] {
+            assert!(!credited(&been, title, "Elevation Worship"), "{title}");
+            assert!(credited_live(&been, title, "Elevation Worship"), "{title}");
+        }
+        // A live take still needs the artist and no cover or remix.
+        assert!(!credited_live(
+            &been,
+            "Been So Good (Live)",
+            "Random Covers"
+        ));
+        assert!(!credited_live(
+            &been,
+            "Been So Good (Live Cover) | Elevation Worship",
+            "Someone"
+        ));
+        let another = track("Elevation Worship", "Another One (feat. Chris Brown)");
+        for (title, channel) in [
+            (
+                "Another One | Night Before Easter | Elevation Worship",
+                "Elevation Worship",
+            ),
+            (
+                "Another One - Elevation Worship & Chris Brown (Easter 2025)",
+                "Label",
+            ),
+        ] {
+            assert!(loose(&another, title, channel), "{title}");
+        }
+        for (title, channel) in [
+            ("Another One (Cover)", "Elevation Worship"),
+            ("Another One", "Someone Else"),
+            ("Another Love | Elevation Worship", "Elevation Worship"),
+        ] {
+            assert!(!loose(&another, title, channel), "{title}");
+        }
     }
 }

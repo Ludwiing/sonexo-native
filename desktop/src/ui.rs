@@ -710,7 +710,15 @@ impl Sonexo {
             (visual_time, self.audio.duration)
         };
         let visit = self.visiting_map();
+        // youtube/page.rs fades a song out over its last four seconds when
+        // it lasts more than twelve. Swallow the planet over the same span.
+        let swallow = if self.audio.embedded() && duration > 12. {
+            4.
+        } else {
+            3.
+        };
         for scene in [&mut self.galaxy, &mut self.second] {
+            scene.swallow = swallow;
             scene.visit(visit);
             scene.playing_id = playing;
             scene.playing = index;

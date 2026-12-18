@@ -218,11 +218,15 @@ impl Sonexo {
     }
     // A hold on a lookup must not block Spotify, a newly linked file or
     // an Apple URL supplied by a different lookup while we were waiting.
+    /// The embedded player always plays the YouTube video. A saved YouTube
+    /// Music choice from 0.5.6 or earlier now plays the video too, so the
+    /// player never swaps the video for a cover.
     pub(crate) fn video_service(&self) -> Option<youtube::Source> {
         self.db
             .p
             .youtube_player
             .filter(|_| !self.db.p.offline && !self.spotify)
+            .map(|_| youtube::Source::YouTube)
     }
 
     pub(crate) fn choose_video(&mut self, source: youtube::Source) {
@@ -627,6 +631,14 @@ impl Sonexo {
                     self.plan()
                 }
                 audio::Event::Ended(_) => {
+                    // The player reports its clock in steps. Finish the merge
+                    // at the end, so it never freezes halfway while the next
+                    // song loads.
+                    for scene in [&mut self.galaxy, &mut self.second] {
+                        if scene.playing_duration > 0. {
+                            scene.playing_elapsed = scene.playing_duration;
+                        }
+                    }
                     if self.candidate.is_none() && self.successor.is_some() {
                         self.advance(false)
                     } else {
@@ -1062,15 +1074,16 @@ mod tests {
             app.open_media(i);
             app.listen_video(i, source);
             assert_eq!(app.panel, None);
-            assert_eq!(app.video_service(), Some(source));
+            // A saved YouTube Music choice plays the video too.
+            assert_eq!(app.video_service(), Some(youtube::Source::YouTube));
             assert!(app.auto);
-            assert_eq!(app.audio.youtube, Some(source));
+            assert_eq!(app.audio.youtube, Some(youtube::Source::YouTube));
             assert!(app.audio.embedded());
             // Without a visible slot, the worker cannot open the widget.
             // Dropping each session also cancels its pending request.
             app.audio.stop();
             app.manual(i);
-            assert_eq!(app.audio.youtube, Some(source));
+            assert_eq!(app.audio.youtube, Some(youtube::Source::YouTube));
             assert!(app.audio.embedded());
             app.audio.stop();
         }

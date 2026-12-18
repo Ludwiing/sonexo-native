@@ -415,20 +415,32 @@ fn exact_video(track: &Track, name: &Value, channel: &Value) -> bool {
 // Preserve Sonexo's order. Only use metadata for declared IDs, never suggestions.
 fn search_result(track: &Track, data: &Value) -> Option<String> {
     let primary = result_id(&data["id"])?;
-    std::iter::once(primary)
+    let ids: Vec<&str> = std::iter::once(primary)
         .chain(
             rows(&data["alternatives"])
                 .iter()
                 .take(9)
                 .filter_map(result_id),
         )
-        .find(|id| {
-            rows(&data["candidates"]).iter().take(10).any(|row| {
-                result_id(&row["id"]) == Some(*id)
-                    && exact_video(track, &row["title"], &row["channel"])
+        .collect();
+    let pick = |accept: &dyn Fn(&str, &str) -> bool| {
+        ids.iter()
+            .find(|&&id| {
+                rows(&data["candidates"]).iter().take(10).any(|row| {
+                    result_id(&row["id"]) == Some(id)
+                        && accept(
+                            row["title"].as_str().unwrap_or_default(),
+                            row["channel"].as_str().unwrap_or_default(),
+                        )
+                })
             })
-        })
-        .map(str::to_owned)
+            .map(|id| (*id).to_owned())
+    };
+    // A studio video first. Without one, the artist's own live take is
+    // still the song: many artists only publish live recordings.
+    pick(&|title, channel| exact_video(track, &title.into(), &channel.into()))
+        .or_else(|| pick(&|title, channel| credited::credited_live(track, title, channel)))
+        .or_else(|| pick(&|title, channel| credited::loose(track, title, channel)))
 }
 
 fn public_video_request(track: &Track) -> Response<RequestBuilder> {
@@ -1346,7 +1358,7 @@ mod tests {
         let mut data = serde_json::json!({
             "id":"aaaaaaaaaaa","alternatives":["bbbbbbbbbbb"],"candidates":[
                 {"id":"aaaaaaaaaaa","title":"Corazón","channel":"Luna - Topic"},
-                {"id":"bbbbbbbbbbb","title":"Sol - Corazón (Live)","channel":"SolVEVO"},
+                {"id":"bbbbbbbbbbb","title":"Sol - Corazón (Cover)","channel":"SolVEVO"},
                 {"id":"ccccccccccc","title":"Sol - Corazón","channel":"Sol"}
             ]
         });
@@ -1355,6 +1367,11 @@ mod tests {
         assert_eq!(search_result(&track, &data).as_deref(), Some("bbbbbbbbbbb"));
         data["candidates"][0]["channel"] = "Sol - Topic".into();
         assert_eq!(search_result(&track, &data).as_deref(), Some("aaaaaaaaaaa"));
+        // Without a studio video, the artist's live take plays.
+        let mut live = data.clone();
+        live["candidates"][0]["channel"] = "Luna - Topic".into();
+        live["candidates"][1]["title"] = "Sol - Corazón (Live)".into();
+        assert_eq!(search_result(&track, &live).as_deref(), Some("bbbbbbbbbbb"));
         data["id"] = "https://youtu.be/aaaaaaaaaaa".into();
         assert_eq!(search_result(&track, &data), None);
         assert_eq!(
