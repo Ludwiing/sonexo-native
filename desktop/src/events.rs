@@ -685,11 +685,6 @@ impl Sonexo {
                 if self.audio.video_unavailable() && self.audio.duration - self.audio.elapsed > 3. {
                     self.replace_missing_suggestion(next);
                 }
-                // Hand the prepared successor over for a crossfade, as Apple
-                // Music does. The player starts it during the last seconds.
-                if self.audio.duration - self.audio.elapsed <= 11. {
-                    self.audio.offer_blend(next);
-                }
             }
         }
         if !self.db.p.saver

@@ -858,6 +858,10 @@ impl Sonexo {
         center: Pos2,
         badge: Option<Pos2>,
     ) {
+        // The black-hole flight covers the map until it reveals the new song.
+        if self.galaxy.flight_hides() {
+            return;
+        }
         let screen = ctx.screen_rect();
         let k = if screen.width() < 1200. || screen.height() < 715. {
             0.82

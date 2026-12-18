@@ -719,6 +719,7 @@ impl Sonexo {
         }
         self.galaxy.three_d = self.db.p.depth;
         self.galaxy.neon = self.db.p.neon;
+        self.galaxy.en = self.en;
         self.galaxy.round = self.db.p.round_covers;
         self.galaxy.rotate = self.db.p.rotate;
         self.galaxy.reduced = self.db.p.reduced;

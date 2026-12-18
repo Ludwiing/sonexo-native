@@ -49,13 +49,6 @@ struct Shared {
     buffering: AtomicBool,
     resolved: AtomicBool,
     next_song: Mutex<Option<Request>>,
-    /// Crossfade. The UI offers the prepared successor, the worker asks for
-    /// a layout with room for two visible players and the UI confirms it.
-    blend: Mutex<Option<Request>>,
-    blend_ok: AtomicBool,
-    blending: AtomicBool,
-    blend_shown: AtomicBool,
-    blend_index: Mutex<Option<usize>>,
     duration_ms: AtomicU32,
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     requests: Mutex<std::collections::VecDeque<WidgetRequest>>,
@@ -68,12 +61,8 @@ pub(crate) struct Surface {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     first_commit_done: bool,
     next: Option<Rect>,
-    next_blend: bool,
     shared: Arc<Shared>,
 }
-
-/// Seconds the incoming song needs to fade in.
-pub(crate) const BLEND_SECONDS: f32 = 5.;
 
 #[cfg(target_os = "linux")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -177,48 +166,7 @@ impl Surface {
         let physical = Rect::from_min_max((rect.min * scale).round(), (rect.max * scale).round());
         if physical.is_finite() && physical.width() >= 200. && physical.height() >= 200. {
             self.next = Some(physical);
-            self.next_blend = false;
         }
-    }
-    /// Show the crossfade layout. Each half of `rect` must stay at least
-    /// 200 × 200 physical pixels, the minimum YouTube allows.
-    pub fn show_blend(&mut self, scale: f32, rect: Rect) {
-        let physical = Rect::from_min_max((rect.min * scale).round(), (rect.max * scale).round());
-        if physical.is_finite() && (physical.width() - 8.) / 2. >= 200. && physical.height() >= 200.
-        {
-            self.next = Some(physical);
-            self.next_blend = true;
-        }
-    }
-    /// The UI can lay out two players side by side right now.
-    pub fn allow_blend(&self, ok: bool) {
-        self.shared.blend_ok.store(ok, Relaxed);
-    }
-    pub fn blending(&self) -> bool {
-        self.shared.blending.load(Relaxed)
-    }
-    /// Hand the prepared successor to the worker for a crossfade.
-    pub fn offer_blend(&self, request: Request) -> Option<Request> {
-        let mut slot = self.shared.blend.lock().unwrap();
-        if slot.is_some() {
-            return Some(request);
-        }
-        *slot = Some(request);
-        None
-    }
-    /// Take back an offer the worker has not used, for an ordinary load.
-    pub fn reclaim_blend(&self) -> Option<Request> {
-        self.shared.blend.lock().unwrap().take()
-    }
-    /// The successor `index` is already fading in. The UI adopts it without
-    /// loading it again.
-    pub fn adopt_blend(&self, index: usize) -> bool {
-        let mut slot = self.shared.blend_index.lock().unwrap();
-        if *slot == Some(index) {
-            *slot = None;
-            return true;
-        }
-        false
     }
     pub fn commit(&mut self, frame: &Frame, visible: bool) {
         #[cfg(target_os = "linux")]
@@ -237,9 +185,6 @@ impl Surface {
             .take()
             .filter(|_| visible)
             .map(|rect| Slot { parent, rect });
-        self.shared
-            .blend_shown
-            .store(slot.is_some() && self.next_blend, Relaxed);
         *self.shared.slot.lock().unwrap() = slot;
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
@@ -491,13 +436,6 @@ impl Playback {
         position.store(0, Relaxed);
         json!({"cmd":"load","value":video,"serial":self.serial})
     }
-    /// Like load, but the page fades the new song in next to the old one.
-    fn blend(&mut self, video: &str, surface: &Surface, position: &AtomicU32) -> Value {
-        let mut msg = self.load(video, surface, position);
-        msg["cmd"] = "blend".into();
-        msg["seconds"] = BLEND_SECONDS.into();
-        msg
-    }
     fn event(
         &mut self,
         msg: &Value,
@@ -575,118 +513,6 @@ impl Playback {
     }
 }
 
-#[derive(Default)]
-enum Phase {
-    #[default]
-    Idle,
-    /// Asked the UI for the two-player layout at this instant.
-    Layout(Instant),
-    /// Both players are on screen and the volumes are crossing.
-    Running,
-}
-
-/// One crossfade per song: take the offered successor, resolve it, wait for
-/// room for two visible players, then hand the queue over.
-#[derive(Default)]
-struct Blend {
-    phase: Phase,
-    next: Option<(Request, Option<super::queue::Recording>)>,
-    /// Skip further attempts for this song after one failed.
-    tried: bool,
-}
-
-impl Blend {
-    fn running(&self) -> bool {
-        matches!(self.phase, Phase::Running)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn step(
-        &mut self,
-        surface: &Surface,
-        request: &mut Request,
-        recording: &mut super::queue::Recording,
-        playback: &mut Playback,
-        left: Option<f32>,
-        visible: bool,
-        position: &AtomicU32,
-        en: bool,
-    ) -> Option<(usize, Value)> {
-        let shared = &surface.shared;
-        match self.phase {
-            Phase::Idle => {
-                let left = left.filter(|l| *l > 0. && *l <= BLEND_SECONDS + 3.)?;
-                if self.tried || !visible || !playback.started || playback.ended || playback.paused
-                {
-                    return None;
-                }
-                if self.next.is_none() {
-                    self.next = shared.blend.lock().unwrap().take().map(|r| (r, None));
-                }
-                let (next, resolved) = self.next.as_mut()?;
-                if resolved.is_none() {
-                    match next.poll(en) {
-                        Ok(r) => *resolved = r,
-                        Err(_) => {
-                            self.next = None;
-                            self.tried = true;
-                            return None;
-                        }
-                    }
-                }
-                if left <= BLEND_SECONDS && resolved.is_some() && shared.blend_ok.load(Relaxed) {
-                    shared.blending.store(true, Relaxed);
-                    self.phase = Phase::Layout(Instant::now());
-                }
-                None
-            }
-            Phase::Layout(at) => {
-                if shared.blend_shown.load(Relaxed) && visible && !playback.paused {
-                    let (next, resolved) = self.next.take()?;
-                    let old = request.index;
-                    *request = next;
-                    *recording = resolved?;
-                    *shared.blend_index.lock().unwrap() = Some(request.index);
-                    self.phase = Phase::Running;
-                    return Some((old, playback.blend(&recording.video, surface, position)));
-                }
-                if at.elapsed() > Duration::from_millis(1500) || playback.paused || playback.ended {
-                    // No room for two players: keep the ordinary handoff.
-                    shared.blending.store(false, Relaxed);
-                    self.release(surface);
-                    self.tried = true;
-                    self.phase = Phase::Idle;
-                }
-                None
-            }
-            Phase::Running => None,
-        }
-    }
-
-    /// Give an unused successor back so the UI can load it normally.
-    fn release(&mut self, surface: &Surface) {
-        if let Some((next, _)) = self.next.take() {
-            let mut slot = surface.shared.blend.lock().unwrap();
-            if slot.is_none() {
-                *slot = Some(next);
-            }
-        }
-    }
-
-    fn finish(&mut self, surface: &Surface, recording: &super::queue::Recording) {
-        surface.shared.blending.store(false, Relaxed);
-        surface.presentation(recording.art);
-        *self = Self::default();
-    }
-
-    fn cancel(&mut self, surface: &Surface) {
-        surface.shared.blending.store(false, Relaxed);
-        surface.shared.blend_index.lock().unwrap().take();
-        self.release(surface);
-        *self = Self::default();
-    }
-}
-
 pub(crate) fn play(
     request: &mut Request,
     en: bool,
@@ -741,16 +567,6 @@ pub(crate) fn play(
     let mut resolving = false;
     let mut change = false;
     let mut since = Instant::now();
-    // Never leave the UI in the two-player layout after this worker stops.
-    struct Layout(Arc<Shared>);
-    impl Drop for Layout {
-        fn drop(&mut self) {
-            self.0.blending.store(false, Relaxed);
-            self.0.blend_shown.store(false, Relaxed);
-        }
-    }
-    let _layout = Layout(surface.shared.clone());
-    let mut blend = Blend::default();
     loop {
         let slot = surface.slot();
         let send = |backend: &mut Backend, msg| backend.send(msg).map_err(broken);
@@ -791,34 +607,10 @@ pub(crate) fn play(
                 _ => {}
             }
         }
-        // Crossfade into the prepared successor during the last seconds.
-        let left = surface
-            .duration()
-            .map(|d| d - out.position.load(Relaxed) as f32 / 1000.);
-        if let Some((old, msg)) = blend.step(
-            &surface,
-            request,
-            &mut recording,
-            &mut playback,
-            left,
-            slot.is_some(),
-            out.position,
-            en,
-        ) {
-            send(&mut backend, msg)?;
-            since = Instant::now();
-            // The Rust queue moves on now; the new song reports Started
-            // once its player actually plays.
-            let _ = out.notices.send((Event::Ended(old), 0.));
-        }
-        if playback.ended {
-            blend.release(&surface);
-        }
         // Ended is a request to the Rust queue, not permission to start
         // a speculative result. Keep one WebView alive until the UI picks
-        // the actual successor, changes sources or drops the channel. The UI
-        // also queues a different song during a crossfade.
-        if (playback.ended || blend.running()) && !resolving && !change {
+        // the actual successor, changes sources or drops the channel.
+        if playback.ended && !resolving && !change {
             if let Some(next) = surface.shared.next_song.lock().unwrap().take() {
                 *request = next;
                 resolving = true;
@@ -833,8 +625,6 @@ pub(crate) fn play(
             }
         }
         if change && slot.is_some() {
-            // A load ends any crossfade at once.
-            blend.cancel(&surface);
             let msg = playback.load(&recording.video, &surface, out.position);
             send(&mut backend, msg)?;
             change = false;
@@ -847,13 +637,6 @@ pub(crate) fn play(
                 };
                 if !playback.accepts(&msg) {
                     continue;
-                }
-                if msg["event"] == "blended" {
-                    blend.finish(&surface, &recording);
-                    continue;
-                }
-                if msg["event"] == "error" {
-                    blend.cancel(&surface);
                 }
                 if msg["event"] == "error"
                     && !playback.started
@@ -899,28 +682,6 @@ pub(crate) fn close(frame: &Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn blend_layout_needs_two_minimum_frames_and_is_adopted_once() {
-        let mut surface = Surface::default();
-        let r =
-            |w: f32| Rect::from_min_size(eframe::egui::pos2(10., 10.), eframe::egui::vec2(w, 232.));
-        // Two halves of 200 px plus the 8 px gap.
-        surface.show_blend(1., r(407.));
-        assert!(surface.next.is_none());
-        surface.show_blend(1., r(408.));
-        assert!(surface.next.is_some() && surface.next_blend);
-        surface.show(1., r(232.));
-        assert!(!surface.next_blend);
-        surface.allow_blend(true);
-        assert!(surface.shared.blend_ok.load(Relaxed));
-        assert!(!surface.blending());
-        *surface.shared.blend_index.lock().unwrap() = Some(7);
-        assert!(!surface.adopt_blend(6));
-        assert!(surface.adopt_blend(7));
-        assert!(!surface.adopt_blend(7));
-        assert!(surface.reclaim_blend().is_none());
-    }
 
     #[test]
     fn child_diagnostic_survives_broken_pipe_and_omits_untrusted_text() {

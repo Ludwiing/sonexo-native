@@ -4,6 +4,11 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Changes since 0.5.1
+
+- **No more double YouTube player.** The YouTube crossfade from 0.5.1 is gone. It showed two players side by side and could leave both paused. YouTube songs change one at a time again, and the Affinity Loop merge animation, where the next cover is swallowed by the current one, plays in full during the last three seconds. Real crossfades remain for Apple previews and linked local files.
+- **The black-hole flight from sonexo.app.** Searching for another song or album, and returning to My Orbit from a shared orbit, now use the web’s return flight: the planets of the map you leave spiral into a black hole, the ship crosses it and the new map appears around the new song. The title reads **Traveling to another song** or **Returning to My Orbit**, **Skip ›** ends it and the music keeps playing. Reduced motion skips it.
+
 ## What's new in 0.5.1
 
 - **Crossfade with YouTube, like Apple Music.** In the last five seconds a second official YouTube player opens beside the first and the volumes cross. Both stay fully visible at 200 px or more: a wide video is split in place, square frames double while blending. Choosing another song or an error cancels the crossfade.

@@ -16,9 +16,9 @@ impl Sonexo {
         }
         self.go(Orbit);
         if !self.db.p.reduced && !self.galaxy.orbit_paused {
-            self.galaxy.fly_home();
+            self.galaxy.jump(true);
             if self.mirror {
-                self.second.fly_home();
+                self.second.jump(true);
             }
         }
     }
@@ -165,9 +165,8 @@ mod tests {
         app.galaxy.reduced = false;
         app.open_map(0);
         app.return_to_my_orbit();
-        assert!(app.galaxy.in_flight());
-        app.go(Song(ids[0]));
-        assert!(!app.galaxy.in_flight());
+        // The way home is the black-hole flight, not the rocket.
+        assert!(app.galaxy.flying() && !app.galaxy.in_flight());
     }
 
     #[test]

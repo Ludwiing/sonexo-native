@@ -1,6 +1,13 @@
 SONEXO NATIVE 0.5.1
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+CAMBIOS DESDE LA 0.5.1
+Ya no hay dos reproductores de YouTube a la vez: las canciones de YouTube
+cambian de una en una y vuelve completa la animación en la que la canción
+actual se come a la siguiente. Al buscar otra canción y al regresar a Mi
+Órbita desde una órbita compartida, la nave cruza el mismo agujero negro
+que en sonexo.app. Omitir › lo termina y la música sigue sonando.
+
 NOVEDADES DE LA 0.5.1
 Las canciones de YouTube se mezclan al final, como en Apple Music, con los
 dos reproductores oficiales visibles. Sin pista con portada, YouTube Music

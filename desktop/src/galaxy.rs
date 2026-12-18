@@ -64,6 +64,7 @@ pub struct Galaxy {
     pub embedded_visible: bool,
     pub neon: bool,
     pub round: bool,
+    pub en: bool,
     pub zoom: f32,
     pub bpm: f32,
     pub duration: f32,
@@ -74,6 +75,9 @@ pub struct Galaxy {
     visitor: visitor::Flight,
     smooth: orbits::Smooth,
     jump: jump::Jump,
+    /// Covers seen in the last frame, which a flight carries into the hole.
+    seen: Vec<(Node, Rect)>,
+    seen_center: Option<Rect>,
     motion: follow::Motion,
     clock: orbits::Clock,
     pressed_orbit: Option<usize>,
@@ -110,6 +114,7 @@ impl Default for Galaxy {
             frozen: false,
             embedded_visible: false,
             neon: false,
+            en: false,
             round: true,
             zoom: 1.,
             bpm: 0.,
@@ -123,6 +128,8 @@ impl Default for Galaxy {
             clock: Default::default(),
             smooth: Default::default(),
             jump: Default::default(),
+            seen: Vec::new(),
+            seen_center: None,
             pressed_orbit: None,
             flow: 0.,
             pan: Vec2::ZERO,
@@ -177,10 +184,70 @@ fn halo(mesh: &mut Mesh, at: Pos2, r: Vec2, col: C, opacity: f32) {
 }
 
 impl Galaxy {
-    /// Fly through a black hole to a song picked in search.
-    pub fn jump(&mut self) {
+    /// Fly through a black hole, like the web's return flight: to a song
+    /// picked in search, or back to My Orbit when `returning`.
+    pub fn jump(&mut self, returning: bool) {
         if !self.reduced {
-            self.jump.start();
+            self.jump
+                .start(self.seen.clone(), self.seen_center, returning);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn flying(&self) -> bool {
+        self.jump.active()
+    }
+
+    pub(crate) fn flight_hides(&self) -> bool {
+        self.jump.hide_planets()
+    }
+
+    /// Paint the flight over the new map, or remember this map's covers.
+    fn fly(
+        &mut self,
+        ui: &egui::Ui,
+        stage: Rect,
+        nodes: &[Node],
+        bodies: &[Body],
+        visible: &[usize],
+    ) {
+        if !self.jump.active() {
+            self.remember_covers(nodes, bodies, visible);
+            return;
+        }
+        let points: Vec<Rect> = visible
+            .iter()
+            .filter(|&&i| i > 0)
+            .map(|&i| bodies[i].rect)
+            .collect();
+        let round = self.round;
+        let paint = move |p: &Painter, r: Rect, n: &Node| {
+            if round {
+                art::round_cover(p, r, n)
+            } else {
+                art::cover(p, r, n)
+            }
+        };
+        if self.jump.draw(
+            ui,
+            stage,
+            bodies.first().map(|b| b.rect),
+            &points,
+            self.en,
+            &paint,
+        ) {
+            self.jump.finish();
+        }
+    }
+
+    /// Covers of this frame for a flight that may start before the next one.
+    fn remember_covers(&mut self, nodes: &[Node], bodies: &[Body], visible: &[usize]) {
+        self.seen_center = bodies.first().map(|b| b.rect);
+        self.seen.clear();
+        for &i in visible.iter().rev().take(48) {
+            if i > 0 {
+                self.seen.push((nodes[i].clone(), bodies[i].rect));
+            }
         }
     }
 
@@ -491,7 +558,6 @@ impl Galaxy {
         }
         // A jump to a searched song runs on wall time, also while paused.
         self.jump.step(dt);
-        self.jump.approach(&mut cam);
         if self.jump.active() {
             ui.ctx().request_repaint();
         }
@@ -626,8 +692,7 @@ impl Galaxy {
                 }
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
-            self.jump
-                .draw(&p, stage, bodies.first().map(|b| b.rect), self.neon);
+            self.fly(ui, stage, nodes, &bodies, &visible);
             return event;
         }
         // Leave a five-point bridge to the adjacent sample button.
@@ -680,8 +745,7 @@ impl Galaxy {
             }
         }
         self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
-        self.jump
-            .draw(&p, stage, bodies.first().map(|b| b.rect), self.neon);
+        self.fly(ui, stage, nodes, &bodies, &visible);
         event
     }
 }

@@ -61,16 +61,6 @@ impl Galaxy {
         self.visitor.entering() && !self.reduced
     }
 
-    pub(crate) fn fly_home(&mut self) {
-        if !self.orbit_paused && !self.reduced {
-            self.visitor = Flight {
-                returning: true,
-                home: std::mem::take(&mut self.visitor.home),
-                ..Default::default()
-            };
-        }
-    }
-
     pub(crate) fn stop_return(&mut self) {
         if self.visitor.returning {
             self.visitor = Flight {
@@ -548,18 +538,7 @@ mod tests {
         g.visitor.step(cam, &nodes, &bodies, 0.02, false);
         assert_eq!(g.visitor.anchor, Some(3));
         g.visit(None);
-        g.fly_home();
-        assert!(g.in_flight());
-        for _ in 0..260 {
-            g.visit(None);
-            g.visitor.step(cam, &nodes, &bodies, 0.02, false);
-        }
-        assert!(!g.in_flight() && g.visitor.pose.is_none());
         assert_eq!(g.visitor_target(), None);
-        g.fly_home();
-        g.skip_flight();
-        assert!(!g.visitor.returning);
-        assert!(!g.visitor.step(cam, &nodes, &bodies, 0.02, false));
     }
 
     #[test]

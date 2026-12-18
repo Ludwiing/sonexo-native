@@ -643,7 +643,7 @@ impl Sonexo {
         }
         // Travel to another map through a black hole while the music plays.
         if v != self.view && matches!(v, Song(_) | Album(_)) {
-            self.galaxy.jump();
+            self.galaxy.jump(false);
         }
         self.go(v)
     }

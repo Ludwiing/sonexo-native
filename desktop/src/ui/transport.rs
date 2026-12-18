@@ -184,148 +184,40 @@ fn catalog_tile(col: Rect, y: f32) -> Option<Rect> {
     ))
 }
 
-/// What the embedded media area shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Media {
-    /// A YouTube video in a 16:9 frame.
-    Video,
-    /// A YouTube Music Art Track: the player itself shows the cover.
-    Art,
-    /// YouTube Music without an Art Track: the catalog cover is large and
-    /// the video uses the smallest frame YouTube allows beside it.
-    Small,
-}
-
-/// The smallest logical side that is still 200 physical pixels for both the
-/// native child (OS scaling) and egui.
-fn min_side(pixels_per_point: f32, native_pixels_per_point: f32) -> f32 {
-    let min_pixels = (200. * native_pixels_per_point.max(1.)).ceil();
-    (min_pixels / pixels_per_point).ceil().max(200.)
-}
-
-/// Rects relative to the media area's top-left corner. During a crossfade
-/// the player frame holds two players side by side, each at least the size
-/// of the single frame, so both stay fully visible.
-#[derive(Debug, PartialEq)]
-struct MediaLayout {
-    width: f32,
-    cover: Option<Rect>,
-    video: Rect,
-}
-
-fn media_layout(height: f32, media: Media, small: f32, blend: bool) -> MediaLayout {
-    let gap = 8.;
-    let (cover, single) = match media {
-        Media::Video => (None, vec2(media_width(height, false), height)),
-        Media::Art => (None, vec2(height, height)),
-        Media::Small => {
-            let side = small.min(height);
-            (
-                Some(Rect::from_min_size(pos2(0., 0.), vec2(height, height))),
-                vec2(side, side),
-            )
-        }
-    };
-    let left = cover.map_or(0., |c| c.width() + 10.);
-    let top = (height - single.y) / 2.;
-    // A wide video can be split in place; otherwise the frame doubles.
-    let split = (single.x - gap) / 2. >= small;
-    let frame = if blend && !split {
-        vec2(single.x * 2. + gap, single.y)
-    } else {
-        single
-    };
-    let video = Rect::from_min_size(pos2(left, top), frame);
-    MediaLayout {
-        width: left + frame.x,
-        cover,
-        video,
-    }
-}
-
-fn dock_height(screen: egui::Vec2, min_height: f32, square: bool) -> f32 {
-    let available = screen.x - 442.;
-    (screen.y * 0.25)
-        .min(if square {
-            available
-        } else {
-            available * 9. / 16.
-        })
-        .min(if square { 232. } else { 270. })
-        .round()
-        .max(min_height)
-}
-
-fn media_dock_size(
-    screen: egui::Vec2,
-    pixels_per_point: f32,
-    native_pixels_per_point: f32,
-    media: Media,
-    blend: bool,
-) -> egui::Vec2 {
-    // The native child uses OS scaling, which may differ from egui zoom.
-    // Keep both CSS and physical dimensions at least 200 px.
-    let small = min_side(pixels_per_point, native_pixels_per_point);
-    let height = dock_height(screen, small, media != Media::Video);
-    let video = media_layout(height, media, small, blend).width;
-    let controls = (screen.x - video - 456.).clamp(418., 500.);
-    vec2((video + controls).min(screen.x - 24.), height + 18.)
-}
-
-/// Whether two players fit side by side without squeezing the controls.
-fn blend_fits(screen: egui::Vec2, pixels: f32, native: f32, media: Media) -> bool {
-    let small = min_side(pixels, native);
-    let height = dock_height(screen, small, media != Media::Video);
-    media_layout(height, media, small, true).width + 418. <= screen.x - 24.
-}
-
-#[cfg(test)]
 fn video_dock_size(
     screen: egui::Vec2,
     pixels_per_point: f32,
     native_pixels_per_point: f32,
     album_art: bool,
 ) -> egui::Vec2 {
-    media_dock_size(
-        screen,
-        pixels_per_point,
-        native_pixels_per_point,
-        if album_art { Media::Art } else { Media::Video },
-        false,
-    )
+    // The native child uses OS scaling, which may differ from egui zoom.
+    // Keep both CSS and physical dimensions at least 200 px.
+    let min_pixels = (200. * native_pixels_per_point.max(1.)).ceil();
+    let min_height = (min_pixels / pixels_per_point).ceil().max(200.);
+    let available = screen.x - 442.;
+    let height = (screen.y * 0.25)
+        .min(if album_art {
+            available
+        } else {
+            available * 9. / 16.
+        })
+        .min(if album_art { 232. } else { 270. })
+        .round()
+        .max(min_height);
+    let video = media_width(height, album_art);
+    let controls = (screen.x - video - 456.).clamp(418., 500.);
+    vec2((video + controls).min(screen.x - 24.), height + 18.)
 }
 
 impl Sonexo {
-    fn media(&self) -> Media {
-        if self.audio.album_art() {
-            Media::Art
-        } else if self.audio.video_fallback() {
-            Media::Small
-        } else {
-            Media::Video
-        }
-    }
-
-    /// Crossfade layout only while it fits beside the controls.
-    fn blend_layout(&self, ctx: &egui::Context) -> bool {
-        self.audio.blending()
-            && blend_fits(
-                ctx.screen_rect().size(),
-                ctx.pixels_per_point(),
-                ctx.native_pixels_per_point().unwrap_or(1.),
-                self.media(),
-            )
-    }
-
     pub(super) fn dock_size(&self, ctx: &egui::Context) -> egui::Vec2 {
         let r = ctx.screen_rect();
         if self.audio.embedded() {
-            return media_dock_size(
+            return video_dock_size(
                 r.size(),
                 ctx.pixels_per_point(),
                 ctx.native_pixels_per_point().unwrap_or(1.),
-                self.media(),
-                self.blend_layout(ctx),
+                self.audio.album_art(),
             );
         }
         let height = if r.width() >= 1280. && r.height() >= 800. {
@@ -375,51 +267,24 @@ impl Sonexo {
                 );
                 let i = self.current();
                 let embedded = self.audio.embedded();
+                let square = !embedded || self.audio.album_art();
                 let h = outer.height() - 18.;
-                let origin = outer.min + vec2(9., 9.);
-                let media = self.media();
-                let (pixels, native) = (
-                    ctx.pixels_per_point(),
-                    ctx.native_pixels_per_point().unwrap_or(1.),
-                );
-                if embedded {
-                    self.audio
-                        .allow_blend(blend_fits(screen.size(), pixels, native, media));
-                }
-                let layout = media_layout(
-                    h,
-                    if embedded { media } else { Media::Art },
-                    min_side(pixels, native),
-                    embedded && self.blend_layout(ctx),
-                );
-                let shift = origin.to_vec2();
-                let art = Rect::from_min_size(origin, vec2(layout.width, h));
-                let video = layout.video.translate(shift);
-                let cover = layout.cover.map(|c| c.translate(shift));
-                let n = Node {
-                    texture: self.art(i),
-                    title: self.db.t[i].title.clone(),
-                    release: self.db.t[i].album.clone(),
-                    subtitle: self.db.t[i].artist.clone(),
-                    ..Default::default()
-                };
+                let art =
+                    Rect::from_min_size(outer.min + vec2(9., 9.), vec2(media_width(h, square), h));
                 // Placeholders stay behind the native child. An embedded cover
                 // belongs to YouTube even while the child is still loading.
-                // Without an Art Track the catalog cover takes the large slot
-                // and the official player keeps its own visible frame.
-                if let Some(cover) = cover {
-                    galaxy::cover(&p, cover, &n);
-                }
-                if embedded && media != Media::Art {
-                    p.rect_filled(video, 8, C::BLACK);
-                    brand(
-                        &p,
-                        video.center(),
-                        "youtube",
-                        if media == Media::Small { 1. } else { 1.6 },
-                    );
+                if !square {
+                    p.rect_filled(art, 8, C::BLACK);
+                    brand(&p, art.center(), "youtube", 1.6);
                 } else {
-                    galaxy::cover(&p, video, &n);
+                    let n = Node {
+                        texture: self.art(i),
+                        title: self.db.t[i].title.clone(),
+                        release: self.db.t[i].album.clone(),
+                        subtitle: self.db.t[i].artist.clone(),
+                        ..Default::default()
+                    };
+                    galaxy::cover(&p, art, &n);
                     if !embedded
                         && clickable(
                             ui,
@@ -448,9 +313,9 @@ impl Sonexo {
                 self.play_row(ui, i, col, y(if compact { 0.586 } else { 0.577 }), compact);
                 self.dock_actions(ui, i, col, y(if compact { 0.856 } else { 0.866 }), compact);
                 (embedded
-                    && screen.contains_rect(video)
+                    && screen.contains_rect(art)
                     && !ctx.input(|i| i.viewport().minimized.unwrap_or(false)))
-                .then_some(video)
+                .then_some(art)
             })
             .inner
     }
@@ -1275,49 +1140,4 @@ fn held_preview_source_and_retry_target_the_queued_track_even_during_playback() 
         assert_eq!(app.view, map);
         assert_eq!(app.queue, [next]);
     }
-}
-
-#[test]
-fn without_an_art_track_the_cover_is_large_and_the_player_keeps_the_minimum_frame() {
-    let l = media_layout(232., Media::Small, 200., false);
-    let cover = l.cover.unwrap();
-    assert_eq!(cover.size(), vec2(232., 232.));
-    assert_eq!(l.video.size(), vec2(200., 200.));
-    assert!(l.video.left() >= cover.right() + 10.);
-    assert_eq!(l.width, l.video.right());
-    // Small screens never shrink the official player below its minimum.
-    for (screen, pixels, native) in [
-        (vec2(840., 460.), 1., 1.),
-        (vec2(1366., 768.), 1., 1.),
-        (vec2(1440., 900.), 1.5, 2.),
-    ] {
-        let dock = media_dock_size(screen, pixels, native, Media::Small, false);
-        let h = dock.y - 18.;
-        let l = media_layout(h, Media::Small, min_side(pixels, native), false);
-        assert!(l.video.width() * pixels >= 200. && l.video.height() * pixels >= 200.);
-        assert!(dock.x <= screen.x - 24.);
-    }
-}
-
-#[test]
-fn a_crossfade_shows_two_full_size_players_side_by_side() {
-    for media in [Media::Video, Media::Art, Media::Small] {
-        for h in [200., 232., 270.] {
-            let one = media_layout(h, media, 200., false);
-            let two = media_layout(h, media, 200., true);
-            let half = (two.video.width() - 8.) / 2.;
-            assert!(half >= 200. && two.video.height() >= 200., "{media:?} {h}");
-            assert!(half >= one.video.width().min(200.), "{media:?} {h}");
-            assert_eq!(two.video.left(), one.video.left());
-        }
-    }
-    // A wide 16:9 frame is split in place and the dock does not grow.
-    let wide = media_layout(270., Media::Video, 200., true);
-    assert_eq!(
-        wide.width,
-        media_layout(270., Media::Video, 200., false).width
-    );
-    // Square frames double, so blending needs room beside the controls.
-    assert!(blend_fits(vec2(1366., 768.), 1., 1., Media::Art));
-    assert!(!blend_fits(vec2(700., 768.), 1., 1., Media::Art));
 }
