@@ -1,6 +1,11 @@
 SONEXO NATIVE 0.5.9
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+PRÓXIMAMENTE EN LA 0.5.10
+Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al
+centro durante toda la canción; solo baja en los últimos ocho segundos, justo
+antes de que se la coman.
+
 NOVEDADES DE LA 0.5.9
 El planeta se come mientras carga la siguiente canción y termina justo cuando
 empieza a sonar, sin quedarse esperando. Los planetas ya no retroceden por un

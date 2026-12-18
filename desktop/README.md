@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.10
+
+- **Planets stay on their orbits.** The next song in the queue no longer drifts toward the center during the whole song, which took it off its orbit for minutes and back up whenever the queue changed. It stays on its orbit and only spirals in over the last eight seconds, right before it is swallowed.
+
 ## What's new in 0.5.9
 
 - **The planet is swallowed as the music changes.** A YouTube song no longer finishes the merge at its end and then waits, merged, for the next video. The merge spans the end of the song and the next video's start-up, which Sonexo measures on each change, so it completes as the next song starts.

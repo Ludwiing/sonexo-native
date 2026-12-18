@@ -13,6 +13,8 @@ pub(super) struct Pose {
     pub index: usize,
     pub outgoing: f32,
     pub fraction: f32,
+    /// How far the incoming album has left its orbit toward the center.
+    pub lead: f32,
 }
 impl Pose {
     pub fn new(scene: &Galaxy, nodes: &[Node]) -> Option<Self> {
@@ -36,11 +38,17 @@ impl Pose {
         // the planet is swallowed while it loads, not before.
         let total = duration + scene.handoff.clamp(0., 4.);
         let fraction = (scene.playing_elapsed / total).clamp(0., 1.);
-        let outgoing = ease((1. - fraction) * total / 3_f32.min(total * 0.2));
+        let remaining = (1. - fraction) * total;
+        let outgoing = ease(remaining / 3_f32.min(total * 0.2));
+        // The incoming album stays on its orbit for most of the song and only
+        // leaves it in the last eight seconds. Drifting in from the start took
+        // it off its orbit for minutes, and back up whenever the queue changed.
+        let lead = ease(1. - remaining / 8_f32.min(total * 0.35));
         Some(Self {
             index,
             outgoing,
             fraction,
+            lead,
         })
     }
     pub fn project(self, from: Rect, to: Rect) -> Rect {
@@ -58,7 +66,7 @@ impl Pose {
         // artwork. egui's positive Y points down, so rot90 follows the
         // decreasing azimuth of the song map. The audio clock drives both
         // components and the final angular speed falls to zero at handoff.
-        let lead = ease(self.fraction);
+        let lead = self.lead;
         let collapse = 1. - self.outgoing;
         let radial = from.center() - to.center();
         let sweep = 0.32 * approach * lead + 1.30 * collapse * (1. + 0.32 * self.outgoing);
@@ -70,7 +78,7 @@ impl Pose {
     }
     pub fn caption(self, i: usize) -> f32 {
         if i == self.index {
-            ((0.68 - self.fraction) / 0.2).clamp(0., 1.)
+            ((0.68 - self.lead) / 0.2).clamp(0., 1.)
         } else if i == 0 {
             self.rim()
         } else {
@@ -250,6 +258,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_incoming_album_stays_on_its_orbit_until_the_last_seconds() {
+        let from = Rect::from_center_size(pos2(300., 0.), Vec2::splat(60.));
+        let to = Rect::from_center_size(Pos2::ZERO, Vec2::splat(160.));
+        let (mut scene, nodes) = fixture(0., 200.);
+        for elapsed in [1., 60., 120., 191.9] {
+            scene.playing_elapsed = elapsed;
+            let pose = Pose::new(&scene, &nodes).unwrap();
+            assert_eq!(pose.project(from, to), from, "{elapsed}");
+            assert_eq!(pose.caption(1), 1., "{elapsed}");
+        }
+        scene.playing_elapsed = 196.;
+        let near = Pose::new(&scene, &nodes).unwrap().project(from, to);
+        assert!(near.center().distance(to.center()) < 290.);
+    }
     #[test]
     fn a_youtube_song_is_swallowed_while_the_next_video_starts() {
         let (mut scene, nodes) = fixture(0., 200.);

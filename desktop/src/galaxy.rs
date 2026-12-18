@@ -736,7 +736,7 @@ impl Galaxy {
             let merging = nodes[i].queued
                 && self.playing == Some(0)
                 && self.playing_duration > 0.
-                && self.playing_elapsed > self.playing_duration * 0.68;
+                && self.playing_duration - self.playing_elapsed < 8.;
             if nodes[i].quick_action && !merging {
                 let rect = action(i);
                 event.hover_action = Some((i, rect));

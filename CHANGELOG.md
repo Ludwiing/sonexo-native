@@ -14,6 +14,7 @@
 - **Minor** Sonexo Native's animation clock never steps back on a late YouTube report, a pause or buffering, so a merging planet does not move back along its path
 - **Minor** Sonexo Native swallows the planet across the end of a YouTube song and the next video's measured start-up, so the merge finishes as the music changes
 - **Minor** Sonexo Native learns the next video's start-up only from automatic changes to the queued song and lowers the estimate quickly, so the merge is neither cut short nor left waiting
+- **Minor** Sonexo Native keeps the queued planet on its orbit and only spirals it in over the last eight seconds of the song
 
 ## 1.1.5 · 2026-12-18
 
