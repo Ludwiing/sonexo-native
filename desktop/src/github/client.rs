@@ -19,6 +19,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod gist;
+
 pub(crate) const VERIFY_URL: &str = "https://github.com/login/device";
 pub(crate) const FILE: &str = "sonexo-library-v1.json";
 /// Playback and music-service preferences. A separate file keeps older
@@ -400,7 +402,7 @@ impl Api {
 
     fn check(&self, reply: Response) -> Result<Response, Error> {
         match reply.status().as_u16() {
-            200 | 201 | 404 => Ok(reply),
+            200 | 201 | 204 | 404 => Ok(reply),
             401 => Err(Error::Auth),
             403 => Err(Error::Repository),
             409 | 422 => Err(Error::Conflict),
@@ -421,6 +423,9 @@ impl Api {
 pub(crate) struct Repo {
     pub(crate) full_name: String,
     pub(crate) id: u64,
+    /// A secret gist instead of a repository, found or created on sign-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) gist: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -497,6 +502,7 @@ impl Metadata {
         Some(Repo {
             full_name: self.full_name,
             id: self.id,
+            gist: None,
         })
     }
 }
@@ -564,6 +570,16 @@ pub(crate) struct Remote {
 
 impl Session {
     fn discover(api: Api, stop: &AtomicBool) -> Result<Self, Error> {
+        let mut session = Self::discover_repos(api, stop)?;
+        // The secret gist needs no installation, only the Gists permission
+        // granted at sign-in. Without it, repositories still work.
+        match session.find_gist(stop) {
+            Err(e @ (Error::Cancelled | Error::Auth | Error::Expired)) => Err(e),
+            _ => Ok(session),
+        }
+    }
+
+    fn discover_repos(api: Api, stop: &AtomicBool) -> Result<Self, Error> {
         active(stop)?;
         let user: Account = api.get("/user")?;
         if user.kind != "User"
@@ -682,6 +698,9 @@ impl Session {
         repo: &Repo,
         name: &'static str,
     ) -> Result<Option<Remote>, Error> {
+        if repo.is_gist() {
+            return self.load_gist(repo, name);
+        }
         let url = self.file_location(repo, name)?;
         let response = self.api.request(self.api.client.get(url))?;
         if response.status().as_u16() == 404 {
@@ -703,6 +722,9 @@ impl Session {
         active(stop)?;
         if !valid_sha(sha) {
             return Err(Error::Invalid);
+        }
+        if repo.is_gist() {
+            return self.delete_gist(repo, name, sha, stop);
         }
         let url = self.file_location(repo, name)?;
         let body = serde_json::json!({"message":"Remove Sonexo Native data", "sha":sha});
@@ -733,6 +755,9 @@ impl Session {
         expected_sha: Option<&str>,
         stop: &AtomicBool,
     ) -> Result<String, Error> {
+        if repo.is_gist() {
+            return self.save_gist(repo, name, bytes, expected_sha, stop);
+        }
         active(stop)?;
         let data = write_body(bytes, expected_sha)?;
         let url = self.file_location(repo, name)?;

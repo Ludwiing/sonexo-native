@@ -66,6 +66,17 @@ fn only<T>(mut found: Vec<T>) -> Option<T> {
     (found.len() == 1).then(|| found.remove(0))
 }
 
+/// Choose without asking: the only repository, or the secret gist when
+/// there is no repository. With several, look for the library first.
+fn automatic(repos: &[Repo]) -> Option<Repo> {
+    let real: Vec<&Repo> = repos.iter().filter(|r| !r.is_gist()).collect();
+    match real.as_slice() {
+        [only] => Some((*only).clone()),
+        [] => repos.iter().find(|r| r.is_gist()).cloned(),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 pub(super) struct State {
     resumed: bool,
@@ -169,7 +180,7 @@ impl Link {
         account.repo = account
             .repo
             .filter(|r| session.repos.contains(r))
-            .or_else(|| (session.repos.len() == 1).then(|| session.repos[0].clone()));
+            .or_else(|| automatic(&session.repos));
         if account.repo.is_none() {
             account.base = None;
             account.settings = None;
@@ -275,7 +286,9 @@ impl Link {
                     Err(_) => {}
                 }
             }
-            Ok(Event::Found(only(found)))
+            // No library anywhere yet: start one in the secret gist.
+            let gist = session.repos.iter().find(|r| r.is_gist()).cloned();
+            Ok(Event::Found(if found.is_empty() { gist } else { only(found) }))
         });
     }
 
@@ -750,6 +763,25 @@ mod tests {
         // Nothing resumes after signing out.
         link.drive(&db);
         assert!(link.job.is_none());
+    }
+
+    #[test]
+    fn a_new_account_uses_the_secret_gist_unless_it_has_one_repository() {
+        let repo = |name: &str| Repo {
+            full_name: name.into(),
+            id: 7,
+            gist: None,
+        };
+        let gist = Repo {
+            full_name: "Gist".into(),
+            id: 0,
+            gist: Some("aa5a315d61ae9438b18d".into()),
+        };
+        assert_eq!(automatic(&[gist.clone()]), Some(gist.clone()));
+        assert_eq!(automatic(&[gist.clone(), repo("me/music")]), Some(repo("me/music")));
+        // Several repositories: look for the library before choosing.
+        assert_eq!(automatic(&[gist, repo("me/a"), repo("me/b")]), None);
+        assert_eq!(automatic(&[]), None);
     }
 
     #[test]
