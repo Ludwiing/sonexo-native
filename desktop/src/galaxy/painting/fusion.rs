@@ -31,12 +31,12 @@ impl Pose {
             .skip(1)
             .find(|(_, n)| n.queued && n.parent == 0)?
             .0;
-        let fraction = (scene.playing_elapsed / duration).clamp(0., 1.);
-        // Previews merge over the last three seconds, like the web. A YouTube
-        // song merges over its whole fade-out, so the planet is swallowed
-        // while the sound fades instead of after it has gone quiet.
-        let window = scene.swallow.clamp(0.5, 8.).min(duration * 0.2);
-        let outgoing = ease((1. - fraction) * duration / window);
+        // The last three seconds merge the next album, like the web. For a
+        // YouTube song that span ends when the next video usually starts, so
+        // the planet is swallowed while it loads, not before.
+        let total = duration + scene.handoff.clamp(0., 4.);
+        let fraction = (scene.playing_elapsed / total).clamp(0., 1.);
+        let outgoing = ease((1. - fraction) * total / 3_f32.min(total * 0.2));
         Some(Self {
             index,
             outgoing,
@@ -251,15 +251,19 @@ mod tests {
     }
 
     #[test]
-    fn a_youtube_song_is_swallowed_over_its_whole_fade_out() {
+    fn a_youtube_song_is_swallowed_while_the_next_video_starts() {
         let (mut scene, nodes) = fixture(0., 200.);
-        scene.swallow = 4.;
-        scene.playing_elapsed = 196.5;
-        assert!(Pose::new(&scene, &nodes).unwrap().outgoing < 1.);
-        scene.playing_elapsed = 198.;
+        // Without a handoff the merge ends with the song.
+        scene.playing_elapsed = 200.;
+        assert_eq!(Pose::new(&scene, &nodes).unwrap().outgoing, 0.);
+        // With one, the song ends half merged and the merge finishes as the
+        // next video starts.
+        scene.handoff = 1.5;
         assert!((Pose::new(&scene, &nodes).unwrap().outgoing - 0.5).abs() < 0.0001);
-        scene.swallow = 3.;
-        assert!(Pose::new(&scene, &nodes).unwrap().outgoing > 0.5);
+        scene.playing_elapsed = 201.5;
+        assert_eq!(Pose::new(&scene, &nodes).unwrap().outgoing, 0.);
+        scene.playing_elapsed = 198.;
+        assert!(Pose::new(&scene, &nodes).unwrap().outgoing > 0.9);
     }
 
     #[test]

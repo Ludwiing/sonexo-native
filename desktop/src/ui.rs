@@ -702,23 +702,36 @@ impl Sonexo {
             self.audio.current.filter(|_| !self.audio.loading)
         };
         let index = playing.and_then(|i| self.graph.iter().position(|v| v.track == Some(i)));
-        let (time, duration) = if waiting {
-            (self.galaxy.playing_duration, self.galaxy.playing_duration)
-        } else if hold {
-            (self.galaxy.playing_elapsed, self.galaxy.playing_duration)
+        // A YouTube song is swallowed across the end and the next video's
+        // usual start-up time, so the merge finishes as the music changes
+        // instead of waiting, merged, for the next video.
+        let handoff = if self.audio.embedded() {
+            self.handoff.clamp(0.3, 4.)
+        } else {
+            0.
+        };
+        let after_end = self
+            .song_ended
+            .filter(|_| waiting || hold)
+            .map(|t| t.elapsed().as_secs_f32());
+        let (time, duration) = if waiting || hold {
+            let base = self.galaxy.playing_duration;
+            match after_end {
+                Some(s) => {
+                    if s < handoff {
+                        ctx.request_repaint();
+                    }
+                    (base + s.min(handoff), base)
+                }
+                None if waiting => (base + handoff, base),
+                None => (self.galaxy.playing_elapsed, base),
+            }
         } else {
             (visual_time, self.audio.duration)
         };
         let visit = self.visiting_map();
-        // youtube/page.rs fades a song out over its last four seconds when
-        // it lasts more than twelve. Swallow the planet over the same span.
-        let swallow = if self.audio.embedded() && duration > 12. {
-            4.
-        } else {
-            3.
-        };
         for scene in [&mut self.galaxy, &mut self.second] {
-            scene.swallow = swallow;
+            scene.handoff = handoff;
             scene.visit(visit);
             scene.playing_id = playing;
             scene.playing = index;

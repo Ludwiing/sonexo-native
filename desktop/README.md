@@ -4,6 +4,11 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.9
+
+- **The planet is swallowed as the music changes.** A YouTube song no longer finishes the merge at its end and then waits, merged, for the next video. The merge spans the end of the song and the next video's start-up, which Sonexo measures on each change, so it completes as the next song starts.
+- **Planets never step back along their path.** A late YouTube position report, a pause or buffering no longer moves the merging planet back; only a seek back does.
+
 ## What's new in 0.5.8
 
 - **Videos are found again.** Sonexo now searches YouTube's results page directly, as the web's own server does, instead of asking www.sonexo.app first. That host can answer programs with a browser security check, which the app reported as *Video not found* for every song. The Sonexo search is still tried as a fallback. Titles such as *Another One (Chris Brown) | Elevation Worship*, with the guest in brackets, are now recognized. Checked against YouTube with Loathe, Elevation Worship, Spiritbox and Tame Impala songs.

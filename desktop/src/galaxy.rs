@@ -57,9 +57,9 @@ pub struct Galaxy {
     pub playing_id: Option<usize>,
     pub playing_elapsed: f32,
     pub playing_duration: f32,
-    /// Seconds before the end when the next album starts merging into the
-    /// center. Matches the YouTube fade-out so both begin together.
-    pub swallow: f32,
+    /// Seconds after the end of a YouTube song until the next one usually
+    /// starts. The merge into the center finishes then, not at the end.
+    pub handoff: f32,
     pub three_d: bool,
     pub rotate: bool,
     pub reduced: bool,
@@ -112,7 +112,7 @@ impl Default for Galaxy {
             playing_id: None,
             playing_elapsed: 0.,
             playing_duration: 0.,
-            swallow: 3.,
+            handoff: 0.,
             three_d: true,
             rotate: true,
             reduced: false,

@@ -583,6 +583,13 @@ impl Sonexo {
         for event in self.audio.tick() {
             match event {
                 audio::Event::Started(i) => {
+                    // Learn how long the next video takes to start after an end.
+                    if let Some(ended) = self.song_ended.take() {
+                        let gap = ended.elapsed().as_secs_f32();
+                        if gap < 5. {
+                            self.handoff = 0.7 * self.handoff + 0.3 * gap.max(0.3);
+                        }
+                    }
                     self.visit_started(i);
                     self.clear_preview_hold();
                     let follow = if self.audio.embedded() {
@@ -631,13 +638,8 @@ impl Sonexo {
                     self.plan()
                 }
                 audio::Event::Ended(_) => {
-                    // The player reports its clock in steps. Finish the merge
-                    // at the end, so it never freezes halfway while the next
-                    // song loads.
-                    for scene in [&mut self.galaxy, &mut self.second] {
-                        if scene.playing_duration > 0. {
-                            scene.playing_elapsed = scene.playing_duration;
-                        }
+                    if self.audio.embedded() {
+                        self.song_ended = Some(Instant::now());
                     }
                     if self.candidate.is_none() && self.successor.is_some() {
                         self.advance(false)

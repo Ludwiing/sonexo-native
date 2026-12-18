@@ -173,6 +173,10 @@ struct Sonexo {
     candidate: Option<usize>,
     video_issue: Option<(usize, String)>,
     video_follow: Option<(usize, View)>,
+    /// When the last YouTube song ended, and how long the next one usually
+    /// takes to start. The planet is swallowed across that gap.
+    song_ended: Option<std::time::Instant>,
+    handoff: f32,
     preview_hold: Option<usize>,
     preview_retry: Option<Instant>,
     preview_error: String,
@@ -308,6 +312,8 @@ impl Sonexo {
             candidate: None,
             video_issue: None,
             video_follow: None,
+            song_ended: None,
+            handoff: 1.6,
             preview_hold: None,
             preview_retry: None,
             preview_error: String::new(),
