@@ -71,6 +71,7 @@ pub struct Galaxy {
     pub orbit_paused: bool,
     pub bonds: Vec<(usize, usize, f32)>,
     visitor: visitor::Flight,
+    smooth: orbits::Smooth,
     motion: follow::Motion,
     clock: orbits::Clock,
     pressed_orbit: Option<usize>,
@@ -118,6 +119,7 @@ impl Default for Galaxy {
             visitor: Default::default(),
             motion: Default::default(),
             clock: Default::default(),
+            smooth: Default::default(),
             pressed_orbit: None,
             flow: 0.,
             pan: Vec2::ZERO,
@@ -393,6 +395,8 @@ impl Galaxy {
         if self.root != key && orbit {
             self.motion.observed = None;
             self.clock = Default::default();
+            // A different orbit map opens without replaying entries.
+            self.smooth.clear();
             self.flow = 0.;
             self.pressed_orbit = None;
         }
@@ -487,7 +491,10 @@ impl Galaxy {
             return Event::default();
         }
         let mut bodies = layout(cam, nodes, orbit);
-        if !orbit {
+        if orbit {
+            self.smooth
+                .apply(cam, nodes, &mut bodies, active_dt, self.reduced);
+        } else {
             self.animate_projection(&mut bodies, active_dt);
         }
         if let Some(t) = tracking {
@@ -590,6 +597,17 @@ impl Galaxy {
                 && flight_dt > 0.
             {
                 ui.ctx().request_repaint();
+            }
+            // Planets leaving the orbit drift outward behind the others.
+            if !self.visitor.hide_planets() {
+                for (node, rect, alpha) in self.smooth.ghosts(cam) {
+                    let mut ghost = p.clone();
+                    ghost.set_opacity(alpha);
+                    art::cover(&ghost, rect, &node);
+                }
+                if self.smooth.animating() {
+                    ui.ctx().request_repaint();
+                }
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
             return event;
