@@ -336,10 +336,10 @@ impl Galaxy {
         };
         let liquid =
             pose.map(|pose| fusion::Liquid::new(pose, bodies[pose.index].rect, bodies[0].rect));
-        let mut edges = p.clone();
-        if let Some(pose) = pose {
-            edges.multiply_opacity(pose.outgoing);
-        }
+        // The other planets, their links and names stay visible while the
+        // incoming album is swallowed. The map changes when the next song
+        // starts; it does not fade out first.
+        let edges = p.clone();
         guides(&edges, cam, bodies, orbit);
         if orbit {
             mutual_links(p, bodies, &self.bonds, hovered);

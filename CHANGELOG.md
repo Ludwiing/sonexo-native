@@ -16,6 +16,7 @@
 - **Minor** Sonexo Native learns the next video's start-up only from automatic changes to the queued song and lowers the estimate quickly, so the merge is neither cut short nor left waiting
 - **Minor** Sonexo Native keeps the queued planet on its orbit and only spirals it in over the last eight seconds of the song
 - **Minor** Sonexo Native draws each My Orbit ring from its laid-out orbit, so a planet gliding to another ring no longer leaves the rest of its lane off the drawn ring
+- **Minor** Sonexo Native keeps the other planets, links and names visible while a planet is swallowed instead of fading the map out
 
 ## 1.1.5 · 2026-12-18
 

@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.11
+
+- **The map no longer disappears when a planet is swallowed.** Since 0.4.1, the other planets, their links and their names faded out during the merge and the new map appeared afterwards, as on the web. Now they stay visible while the incoming album is swallowed, and the map changes to the next song's when it starts.
+
 ## What's new in 0.5.10
 
 - **Planets stay on their orbits.** The next song in the queue no longer drifts toward the center during the whole song, which took it off its orbit for minutes and back up whenever the queue changed. It stays on its orbit and only spirals in over the last eight seconds, reaching its closest point as the merge begins. Its quick action is hidden only while it moves.

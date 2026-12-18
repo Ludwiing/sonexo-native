@@ -1,6 +1,11 @@
 SONEXO NATIVE 0.5.10
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+PRÓXIMAMENTE EN LA 0.5.11
+Al comerse un planeta, los demás planetas, sus líneas y sus nombres ya no se
+desvanecen: siguen visibles y el mapa cambia cuando empieza la siguiente
+canción.
+
 NOVEDADES DE LA 0.5.10
 Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al
 centro durante toda la canción; solo baja en los últimos ocho segundos, justo

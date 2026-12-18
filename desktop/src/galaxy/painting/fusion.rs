@@ -84,7 +84,7 @@ impl Pose {
         } else if i == 0 {
             self.rim()
         } else {
-            self.outgoing
+            1.
         }
     }
     pub fn rim(self) -> f32 {
@@ -131,7 +131,8 @@ impl Liquid {
             // visible dark pulse just before handing off to the next track.
             1. - self.alpha * ease((self.pose.outgoing - 0.14) / 0.08)
         } else {
-            self.pose.outgoing
+            // The rest of the map stays as it is.
+            1.
         }
     }
     fn half_width(&self, u: f32) -> f32 {
@@ -274,6 +275,25 @@ mod tests {
         scene.playing_elapsed = 196.;
         let near = Pose::new(&scene, &nodes).unwrap().project(from, to);
         assert!(near.center().distance(to.center()) < 290.);
+    }
+
+    #[test]
+    fn the_rest_of_the_map_stays_visible_while_a_planet_is_swallowed() {
+        let (mut scene, nodes) = fixture(0., 30.);
+        let to = Rect::from_center_size(Pos2::ZERO, Vec2::splat(160.));
+        for elapsed in [27.5, 29., 29.9] {
+            scene.playing_elapsed = elapsed;
+            let pose = Pose::new(&scene, &nodes).unwrap();
+            let q = Liquid::new(
+                pose,
+                pose.project(Rect::from_center_size(pos2(300., 0.), Vec2::splat(60.)), to),
+                to,
+            );
+            for other in [2, 5] {
+                assert_eq!(q.base(other), 1., "{elapsed}");
+                assert_eq!(pose.caption(other), 1., "{elapsed}");
+            }
+        }
     }
     #[test]
     fn a_youtube_song_is_swallowed_while_the_next_video_starts() {
