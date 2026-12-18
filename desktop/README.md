@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.7
+# Sonexo Native 0.5.8
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.8
+## What's new in 0.5.8
 
 - **Videos are found again.** Sonexo now searches YouTube's results page directly, as the web's own server does, instead of asking www.sonexo.app first. That host can answer programs with a browser security check, which the app reported as *Video not found* for every song. The Sonexo search is still tried as a fallback. Titles such as *Another One (Chris Brown) | Elevation Worship*, with the guest in brackets, are now recognized. Checked against YouTube with Loathe, Elevation Worship, Spiritbox and Tame Impala songs.
 

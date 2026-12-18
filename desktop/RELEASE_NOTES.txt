@@ -1,8 +1,6 @@
-Sonexo Native 0.5.7
+Sonexo Native 0.5.8
 
-• Todas las canciones usan el video de YouTube. Se quitó YouTube Music y la carátula en el lugar del video.
-• Más canciones encuentran su video: si no hay video de estudio, Sonexo usa el video en vivo del artista. Si la búsqueda falla por la conexión, se reintenta y lo indica.
-• La canción siguiente se funde con el centro mientras baja el volumen de la anterior.
-• El vuelo del agujero negro ocupa toda la ventana.
+• Los videos vuelven a aparecer. Sonexo busca cada video directamente en YouTube, como el servidor de la web. Antes pasaba primero por www.sonexo.app, que podía responder a la app con una comprobación de seguridad, y por eso salía «No se encontró el video» en todas las canciones.
+• Se reconocen títulos con el invitado entre paréntesis, como «Another One (Chris Brown) | Elevation Worship».
 
-En Mac con la 0.5.6: ⋯ > Actualizaciones > Actualizar y reiniciar instala esta versión sola. Desde versiones anteriores, usa el instalador de la Terminal.
+En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.
