@@ -278,6 +278,10 @@ impl Galaxy {
             if let Some(t) = b.track.as_mut() {
                 t.origin += delta;
             }
+            // The drawn ring moves with the camera too.
+            if let Some(t) = b.ring.as_mut() {
+                t.origin += delta;
+            }
         }
     }
     pub(super) fn arrive(&mut self, bodies: &mut [Body], dt: f32, stage: Rect) {
@@ -353,6 +357,12 @@ mod tests {
                     let b = bodies[id];
                     let t = b.track.unwrap();
                     assert!(b.rect.center().distance(t.point(t.angle).at) < 0.001);
+                    // Every drawn ring follows the camera with its planets.
+                    for b in &bodies {
+                        if let (Some(r), Some(t)) = (b.ring, b.track) {
+                            assert!(r.origin.distance(t.origin) < 0.001);
+                        }
+                    }
                     if i > hz * 5 / 3 {
                         assert!(b.rect.center().distance(rect().center()) < 0.001);
                         assert!((view.zoom - scale).abs() < 0.001);

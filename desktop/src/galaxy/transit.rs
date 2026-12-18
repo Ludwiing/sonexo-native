@@ -92,7 +92,8 @@ impl Home {
         let scale = sun.width() / base.width().max(1.);
         let project = |pt| sun.center() + (pt - base.center()) * scale;
         for (_, b) in self.objects.iter().skip(1) {
-            if let Some(track) = b.track {
+            // Draw the laid-out ring, as the live map does, not a gliding copy.
+            if let Some(track) = b.ring.or(b.track) {
                 if track.leader {
                     let points = (0..=96)
                         .map(|i| project(track.point(i as f32 * TAU / 96.).at))
