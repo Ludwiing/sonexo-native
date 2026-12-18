@@ -92,7 +92,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 ## 3. Publicar una versión firmada
 
-Para actualizar de la 0.5.4 a la 0.5.5, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.5.5`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta nueva, `v0.5.5`.
+Para actualizar de la 0.5.5 a la 0.5.6, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.5.6`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta nueva, `v0.5.6`.
 
 El flujo comprueba la versión, compila para Linux, Windows y macOS, espera la aprobación del entorno `sonexo-release` si la configuraste, firma el manifiesto de Linux y Windows y el de macOS y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
@@ -102,9 +102,9 @@ En **Actions**, comprueba que termina **Sonexo Native release**. En **Releases**
 
 ## 4. Publicar los próximos cambios
 
-Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.5.5 a 0.5.6, usa `0.5.6` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
+Cambia la versión de `sonexo-native` en `desktop/Cargo.toml` y en la entrada del mismo nombre de `desktop/Cargo.lock`. Por ejemplo, para pasar de 0.5.6 a 0.5.7, usa `0.5.7` en ambos. Las novedades opcionales van en `desktop/RELEASE_NOTES.txt`, en UTF-8 y hasta 1500 bytes.
 
-Repite el paso 3 con la etiqueta nueva, por ejemplo `v0.5.5`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
+Repite el paso 3 con la etiqueta nueva, por ejemplo `v0.5.7`. Cada publicación requiere una etiqueta nueva. Sincronizar el fork con la web no publica una actualización de escritorio.
 
 ## 5. Probar el botón Actualizar
 
@@ -112,7 +112,7 @@ Si tienes la 0.4.0 sin canal, cierra la app y sustituye el ejecutable por el de 
 
 El paquete inicial de la 0.4.1 consulta exclusivamente el repositorio público `Ludwiing/sonexo-native` al iniciar la configuración. Comprueba el nombre y el identificador de la cuenta del propietario por HTTPS, descarga `Sonexo-channel.json` y verifica la firma de `sonexo-update.json` antes de fijar la clave. Esa primera comprobación depende del control de la cuenta y del repositorio en GitHub. Las versiones generadas por el flujo llevan la clave incorporada. Para otro repositorio, distribuye desde el principio una compilación con el canal incorporado.
 
-En Linux o Windows, cuando la 0.5.5 sea la última versión estable firmada de **Releases**, abre la 0.5.4 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.5.5 y que la biblioteca y los ajustes se conservan.
+En Linux o Windows, cuando la 0.5.6 sea la última versión estable firmada de **Releases**, abre la 0.5.5 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.5.6 y que la biblioteca y los ajustes se conservan.
 
 Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. Para sincronizar la órbita se requiere un servicio compatible y autorización desde **Mi perfil**.
 

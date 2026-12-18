@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.5
+# Sonexo Native 0.5.6
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.6
+## What's new in 0.5.6
 
 - **Macs stop asking whether Sonexo is safe.** Install it from the Terminal with `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash`. The script checks the ZIP against `SHA256SUMS.txt` and the app's code signature, then puts Sonexo.app in Applications. Files downloaded this way carry no quarantine mark, so macOS opens Sonexo without the *Apple could not verify* warning.
 - **Mac updates install themselves.** From 0.5.6, **⋯ → Updates → Update and restart** downloads the next version, checks it against a separate signed macOS manifest, verifies the bundle, replaces Sonexo.app and restarts. Because Sonexo downloads it, Gatekeeper does not block the new version. Releases before 0.5.6 still update through the browser once.

@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.5
+SONEXO NATIVE 0.5.6
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.6
+NOVEDADES DE LA 0.5.6
 Instala Sonexo en un Mac con Apple silicon desde la Terminal, sin el aviso
 de «Apple no pudo verificar»:
 curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
