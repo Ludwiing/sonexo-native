@@ -636,17 +636,34 @@ impl Sonexo {
         }
         self.github.header(ui, &self.db, en);
         ui.add_space(5.);
+        let mut login = false;
         ui.horizontal_wrapped(|ui| {
-            if self.github.signed_in()
-                && action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false)
+            if self.github.signed_in() {
+                if action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
+                    self.github.sync_now();
+                }
+            } else if self.github.expired()
+                && action(
+                    ui,
+                    ic::GITHUB_LOGO,
+                    tr("Continuar con GitHub", "Continue with GitHub"),
+                    true,
+                )
             {
-                self.github.sync_now();
+                login = true;
             }
             if action(ui, ic::SIGN_OUT, tr("Cerrar sesión", "Sign out"), false) {
                 self.github.sign_out(&mut self.db);
                 self.dirty = true;
             }
         });
+        if login {
+            self.open(crate::Panel::GitHub);
+            if !self.db.p.offline && !self.protect {
+                self.github.start_login();
+            }
+            return true;
+        }
         ui.add_space(8.);
         // Same blocks as the web profile: Music services, My Orbit,
         // saved songs and galaxies.

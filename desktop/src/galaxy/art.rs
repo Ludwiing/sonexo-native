@@ -211,6 +211,16 @@ pub fn cover(p: &Painter, rect: Rect, node: &Node) {
     draw_cover(p, rect, node, rounding(rect))
 }
 
+/// A circular cover, as in round-cover mode and the web profile cards.
+pub fn round_cover(p: &Painter, rect: Rect, node: &Node) {
+    draw_cover(
+        p,
+        rect,
+        node,
+        (rect.width().min(rect.height()) / 2.).min(255.) as u8,
+    )
+}
+
 pub(super) fn draw_cover(p: &Painter, rect: Rect, node: &Node, round: u8) {
     let texture = node
         .texture

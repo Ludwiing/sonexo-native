@@ -25,6 +25,15 @@ impl Sonexo {
         }
     }
 
+    /// Circles like the web profile, unless square covers are chosen.
+    fn profile_cover(&self, p: &egui::Painter, rect: Rect, node: &crate::galaxy::Node) {
+        if self.db.p.round_covers {
+            crate::galaxy::round_cover(p, rect, node)
+        } else {
+            crate::galaxy::cover(p, rect, node)
+        }
+    }
+
     /// Songs the listener liked or saved, newest orbit order first.
     fn saved_songs(&self) -> Vec<usize> {
         self.db
@@ -206,7 +215,7 @@ impl Sonexo {
             texture,
             ..Default::default()
         };
-        crate::galaxy::cover(ui.painter(), cover, &node);
+        self.profile_cover(ui.painter(), cover, &node);
         let text = ui
             .painter()
             .with_clip_rect(Rect::from_min_max(rect.min, rect.max - vec2(10., 0.)));
@@ -283,14 +292,14 @@ impl Sonexo {
                 ..Default::default()
             };
             for n in 1..tracks.len() {
-                crate::galaxy::cover(
+                self.profile_cover(
                     paint,
                     Rect::from_center_size(place(n - 1), vec2(36., 36.)),
                     &node(n),
                 );
             }
             if !tracks.is_empty() {
-                crate::galaxy::cover(
+                self.profile_cover(
                     paint,
                     Rect::from_center_size(center, vec2(76., 76.)),
                     &node(0),

@@ -7,10 +7,11 @@ use eframe::egui::{
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 mod art;
-pub use art::cover;
+pub use art::{cover, round_cover};
 
 mod follow;
 mod geometry;
+mod jump;
 mod orbits;
 mod painting;
 mod ship;
@@ -72,6 +73,7 @@ pub struct Galaxy {
     pub bonds: Vec<(usize, usize, f32)>,
     visitor: visitor::Flight,
     smooth: orbits::Smooth,
+    jump: jump::Jump,
     motion: follow::Motion,
     clock: orbits::Clock,
     pressed_orbit: Option<usize>,
@@ -120,6 +122,7 @@ impl Default for Galaxy {
             motion: Default::default(),
             clock: Default::default(),
             smooth: Default::default(),
+            jump: Default::default(),
             pressed_orbit: None,
             flow: 0.,
             pan: Vec2::ZERO,
@@ -174,6 +177,13 @@ fn halo(mesh: &mut Mesh, at: Pos2, r: Vec2, col: C, opacity: f32) {
 }
 
 impl Galaxy {
+    /// Fly through a black hole to a song picked in search.
+    pub fn jump(&mut self) {
+        if !self.reduced {
+            self.jump.start();
+        }
+    }
+
     pub fn recenter(&mut self) {
         self.interrupt_motion();
         self.pan = Vec2::ZERO;
@@ -479,6 +489,12 @@ impl Galaxy {
         if orbit {
             self.visitor.approach(&mut cam, flight_dt, self.reduced);
         }
+        // A jump to a searched song runs on wall time, also while paused.
+        self.jump.step(dt);
+        self.jump.approach(&mut cam);
+        if self.jump.active() {
+            ui.ctx().request_repaint();
+        }
         art::sky(
             &ui.painter_at(rect),
             rect,
@@ -520,7 +536,7 @@ impl Galaxy {
                 .then_with(|| bodies[a].depth.total_cmp(&bodies[b].depth))
         });
         let round_covers = self.round;
-        let hidden = orbit && self.visitor.hide_planets();
+        let hidden = (orbit && self.visitor.hide_planets()) || self.jump.hide_planets();
         let hit = |pt: Pos2| {
             if !stage.contains(pt) || hidden {
                 return None;
@@ -610,6 +626,8 @@ impl Galaxy {
                 }
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
+            self.jump
+                .draw(&p, stage, bodies.first().map(|b| b.rect), self.neon);
             return event;
         }
         // Leave a five-point bridge to the adjacent sample button.
@@ -662,6 +680,8 @@ impl Galaxy {
             }
         }
         self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
+        self.jump
+            .draw(&p, stage, bodies.first().map(|b| b.rect), self.neon);
         event
     }
 }

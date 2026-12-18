@@ -641,6 +641,10 @@ impl Sonexo {
                 return;
             }
         }
+        // Travel to another map through a black hole while the music plays.
+        if v != self.view && matches!(v, Song(_) | Album(_)) {
+            self.galaxy.jump();
+        }
         self.go(v)
     }
     fn compare(&mut self, i: usize, j: usize) {

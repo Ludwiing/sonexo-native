@@ -320,6 +320,9 @@ impl Galaxy {
         hovered: Option<usize>,
         orbit: bool,
     ) {
+        if self.jump.hide_planets() {
+            return;
+        }
         if orbit && self.visitor.hide_planets() {
             self.visitor.draw(p, cam, false);
             return;

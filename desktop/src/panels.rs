@@ -49,7 +49,7 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
-            WebProfile => 520.,
+            WebProfile => 700.,
             GitHub => 480.,
             GoogleSetup => 310.,
             OrbitLink => 420.,
@@ -122,6 +122,8 @@ impl Sonexo {
                         if self.panel != Some(p) {
                             return;
                         }
+                        // Every panel follows the Neon theme, like the web.
+                        ui::themed(ui, self.accent());
                         match p {
                             Search => unreachable!(),
                             Options => self.options_panel(ui),

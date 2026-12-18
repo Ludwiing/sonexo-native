@@ -167,7 +167,7 @@ impl Sonexo {
                     {
                         let dot = egui::Color32::from_rgb(color[0], color[1], color[2]);
                         let on = self.palette == i;
-                        let text = egui::RichText::new(format!("●  {name}"))
+                        let text = egui::RichText::new(format!("     {name}"))
                             .size(14.)
                             .color(if on { egui::Color32::WHITE } else { dot });
                         let button = egui::Button::new(if on { text.strong() } else { text })
@@ -175,7 +175,14 @@ impl Sonexo {
                             .min_size(egui::vec2(0., 32.))
                             .fill(if on { fill } else { egui::Color32::TRANSPARENT })
                             .stroke(egui::Stroke::NONE);
-                        if ui.add(button).clicked() {
+                        let response = ui.add(button);
+                        // Paint the color dot: the UI font has no filled circle.
+                        ui.painter().circle_filled(
+                            response.rect.left_center() + egui::vec2(17., 0.),
+                            4.5,
+                            if on { egui::Color32::WHITE } else { dot },
+                        );
+                        if response.clicked() {
                             self.palette = i;
                         }
                     }

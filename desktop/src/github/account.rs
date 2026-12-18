@@ -96,6 +96,11 @@ impl Link {
             .is_some_and(|j| matches!(j.task, Task::Pull | Task::Push | Task::Resume))
     }
 
+    /// A remembered account whose session must be renewed.
+    pub(crate) fn expired(&self) -> bool {
+        self.sync.expired
+    }
+
     pub(crate) fn signed_in(&self) -> bool {
         self.session.is_some()
     }
