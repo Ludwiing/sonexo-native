@@ -9,6 +9,7 @@
 - **Important** Sonexo Native: glide planets in My Orbit, spiral songs in and out and fly through the web's black hole to searched songs and back to My Orbit.
 - **Minor** Sonexo Native: always give a shareable sonexo.app link and use the web's button shapes and the Neon theme in every panel.
 - **Minor** Sonexo Native: remove the two-player YouTube crossfade so YouTube songs change one at a time with the full merge animation.
+- **Minor** Sonexo Native: keep the whole black hole in view during the flight instead of filling the screen.
 
 ## 1.1.4 · 2026-12-17
 

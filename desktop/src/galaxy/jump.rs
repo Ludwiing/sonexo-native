@@ -513,7 +513,9 @@ impl Jump {
                 0.56 * pull,
                 2.75 * pull,
             );
-            let radius = size * (0.14 * ease(t, 0.015, 0.26) + 0.046 * pull) + reach * cross * 0.57;
+            // The whole hole and its disk stay inside the stage: it swells a
+            // little while the ship crosses instead of filling the screen.
+            let radius = size * (0.105 * ease(t, 0.015, 0.26) + 0.035 * pull) * (1. + 0.22 * cross);
             self.black_hole(
                 &p,
                 hole.x,
