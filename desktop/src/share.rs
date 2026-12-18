@@ -439,10 +439,80 @@ pub fn fragment_link(map: &Map) -> Result<String> {
 /// that carries the map itself. Either one opens on the web for anyone.
 /// Returns the link and whether it is the short published one.
 pub fn share_link(map: &Map) -> Result<(String, bool)> {
-    match publish(map) {
-        Ok(link) => Ok((link, true)),
-        Err(_) => fragment_link(map).map(|link| (link, false)),
+    if let Ok(link) = publish(map) {
+        return Ok((link, true));
     }
+    // www.sonexo.app answers programs with a browser check, so the app
+    // cannot store the map there. Shorten the self-contained link with the
+    // public is.gd service instead; it opens the same map on sonexo.app.
+    let long = fragment_link(map)?;
+    Ok(match shorten(&long) {
+        Ok(short) => (short, true),
+        Err(_) => (long, false),
+    })
+}
+
+const SHORTENER: &str = "https://is.gd/create.php";
+const EXPANDER: &str = "https://is.gd/forward.php";
+// is.gd accepts addresses up to 5,000 characters.
+const SHORTENER_LIMIT: usize = 5_000;
+
+/// An is.gd code: letters, digits and underscores, as is.gd issues them.
+fn short_code(code: &str) -> bool {
+    (1..=30).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// Whether a link is an is.gd short link to a shared map.
+pub fn is_short_link(link: &str) -> bool {
+    short_link_code(link).is_some()
+}
+
+/// The is.gd code of a short link such as https://is.gd/Ab12Cd.
+fn short_link_code(link: &str) -> Option<String> {
+    let url = url::Url::parse(link.trim()).ok()?;
+    let code = url.path().trim_matches('/');
+    (public_url(link.trim())
+        && url.domain() == Some("is.gd")
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && short_code(code))
+    .then(|| code.to_owned())
+}
+
+fn shortener_answer(bytes: &[u8], key: &str) -> Result<String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
+    value[key]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| INVALID.into())
+}
+
+/// Call only on explicit user action: the map's public link goes to is.gd.
+fn shorten(long: &str) -> Result<String> {
+    if long.len() > SHORTENER_LIMIT {
+        return Err(INVALID.into());
+    }
+    let response = client()?
+        .get(SHORTENER)
+        .query(&[("format", "json"), ("url", long)])
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?;
+    let short = shortener_answer(&read_limited(response, 4096)?, "shorturl")?;
+    short_link_code(&short).ok_or(INVALID)?;
+    Ok(short)
+}
+
+/// The sonexo.app link behind an is.gd short link, through is.gd's own
+/// lookup. Only a sonexo.app address is ever followed.
+fn expand(code: &str) -> Result<String> {
+    let response = client()?
+        .get(EXPANDER)
+        .query(&[("format", "json"), ("shorturl", code)])
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?;
+    shortener_answer(&read_limited(response, 32 * 1024)?, "url")
 }
 
 // Public links now include ranked shared orbits as well as galaxies. The
@@ -671,6 +741,14 @@ pub fn fetch(link: &str, catalog: &[Track]) -> Result<Map> {
     if link.len() > 21_000 {
         return Err(INVALID.into());
     }
+    // A shared is.gd link stands for a sonexo.app link. Follow it once.
+    if let Some(code) = short_link_code(link) {
+        let long = expand(&code)?;
+        if short_link_code(&long).is_some() {
+            return Err(INVALID.into());
+        }
+        return fetch(&long, catalog);
+    }
     let (code, fragment) = if let Some(data) = link.strip_prefix("#g=") {
         (String::new(), Some(data.to_owned()))
     } else if valid_code(link) {
@@ -881,6 +959,34 @@ mod tests {
     }
 
     #[test]
+    fn is_gd_short_links_are_recognized_and_their_answers_parsed() {
+        assert_eq!(
+            short_link_code("https://is.gd/Ab12_Cd").as_deref(),
+            Some("Ab12_Cd")
+        );
+        assert!(is_short_link(" https://is.gd/xYz9 "));
+        for bad in [
+            "http://is.gd/Ab12",
+            "https://is.gd/",
+            "https://is.gd/Ab12?x=1",
+            "https://is.gd/Ab12#g=1",
+            "https://is.gd/a/b",
+            "https://is.gd.example.com/Ab12",
+            "https://user@is.gd/Ab12",
+            "https://www.sonexo.app/#g=W10",
+        ] {
+            assert!(short_link_code(bad).is_none(), "{bad}");
+        }
+        let answer = br#"{"shorturl":"https://is.gd/Ab12Cd"}"#;
+        assert_eq!(
+            shortener_answer(answer, "shorturl").unwrap(),
+            "https://is.gd/Ab12Cd"
+        );
+        let error = br#"{"errorcode":1,"errormessage":"Please specify a URL to shorten."}"#;
+        assert!(shortener_answer(error, "shorturl").is_err());
+        assert!(shorten(&"x".repeat(SHORTENER_LIMIT + 1)).is_err());
+    }
+    #[test]
     fn a_self_contained_link_opens_the_same_orbit_without_a_server() {
         let map = sample();
         let link = fragment_link(&map).unwrap();
@@ -895,6 +1001,21 @@ mod tests {
         let mut orbit = map;
         orbit.orbit = true;
         assert!(fragment_link(&orbit).is_err());
+    }
+
+    // Real network check: cargo test --release real_is_gd -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_is_gd_short_link_opens_the_same_map() {
+        let map = sample();
+        let long = fragment_link(&map).unwrap();
+        let short = shorten(&long).unwrap();
+        println!("{} chars -> {short}", long.len());
+        assert!(short.len() < 30);
+        assert_eq!(expand(&short_link_code(&short).unwrap()).unwrap(), long);
+        let loaded = fetch(&short, &[]).unwrap();
+        assert_eq!(loaded.tracks.len(), 9);
+        assert_eq!(loaded.tracks[0].title, map.tracks[0].title);
     }
 
     #[test]

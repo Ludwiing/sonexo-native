@@ -19,6 +19,7 @@
 - **Minor** Sonexo Native keeps the other planets, links and names visible while a planet is swallowed instead of fading the map out
 - **Minor** Sonexo Native's song map moves like sonexo.app again: the queued planet drifts in over the whole song and the map fades while it is swallowed
 - **Minor** Sonexo Native always opens with a random song from the day's global chart, as sonexo.app does, instead of a song from the listener's orbit
+- **Important** Sonexo Native shares maps with short is.gd links that open the same map on sonexo.app, and opens is.gd map links pasted in the app
 
 ## 1.1.5 · 2026-12-18
 

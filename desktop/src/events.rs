@@ -174,7 +174,7 @@ impl Sonexo {
         if self.db.p.offline && !link.starts_with("#g=") {
             return;
         }
-        if link.contains("sonexo.app/") || link.starts_with("#g=") {
+        if link.contains("sonexo.app/") || link.starts_with("#g=") || share::is_short_link(&link) {
             let t = self.db.t.clone();
             self.job(move || Reply::Map(share::fetch(&link, &t)))
         } else {

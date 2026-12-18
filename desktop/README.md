@@ -6,6 +6,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## Coming in 0.5.12
 
+- **Short share links.** **Publish and copy link** now gives a short link such as `https://is.gd/IbKktI` that opens the same map on sonexo.app. www.sonexo.app answers programs with a browser check, so the app cannot store the map there; it shortens the self-contained link with the public is.gd service instead, which accepts links up to 5,000 characters (a full map is about 4,000). Pasting an is.gd link in Sonexo opens the map too. Without a connection, or for a longer link, the long link is used.
 - **Opens with a random song of the season, as sonexo.app does.** Sonexo now always opens with a random song from the day's global chart, which in December carries its holiday songs, rotating without repeats. Before, a library with liked or saved songs made it open with one of them or a related song, often with very few planets around it.
 
 ## What's new in 0.5.11

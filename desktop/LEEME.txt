@@ -2,6 +2,9 @@ SONEXO NATIVE 0.5.11
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
 PRÓXIMAMENTE EN LA 0.5.12
+Enlaces cortos para compartir: Publicar y copiar enlace da un enlace como
+https://is.gd/IbKktI que abre el mismo mapa en sonexo.app. También puedes
+pegar un enlace de is.gd en Sonexo para abrir el mapa.
 Al abrir, Sonexo empieza siempre con una canción al azar de la lista global
 del día, que en diciembre trae las canciones de temporada, como la web.
 
