@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.2
+SONEXO NATIVE 0.5.3
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.3
+NOVEDADES DE LA 0.5.3
 Con YouTube sigue habiendo un solo reproductor, pero la canción baja el
 volumen en sus últimos cuatro segundos y la siguiente entra subiendo, sin
 cortes bruscos. El agujero negro del viaje se ve completo.

@@ -1,7 +1,7 @@
 [package]
 name = "sonexo-native"
 edition = "2021"
-version = "0.5.2"
+version = "0.5.3"
 default-run = "sonexo-native"
 rust-version = "1.89"
 license = "MIT"

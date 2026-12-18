@@ -1,7 +1,6 @@
-Sonexo Native 0.5.2
+Sonexo Native 0.5.3
 
-• Se acabaron los dos reproductores de YouTube a la vez: las canciones de YouTube cambian de una en una y vuelve completa la animación en la que la canción actual se come a la siguiente.
-• Al buscar otra canción y al regresar a Mi Órbita desde una órbita compartida, la nave cruza el mismo agujero negro que en sonexo.app mientras suena la música. Omitir › lo termina.
-• Sin pista con portada, YouTube Music muestra el video oficial, como pide YouTube.
+• Cambio suave entre canciones de YouTube: la canción baja el volumen en sus últimos cuatro segundos y la siguiente entra subiendo, con un solo reproductor y sin cortes bruscos. La barra de volumen conserva tu nivel.
+• El agujero negro del viaje a otra canción se ve completo y centrado, sin ocupar toda la ventana.
 
 En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.

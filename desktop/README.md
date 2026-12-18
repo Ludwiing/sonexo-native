@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.2
+# Sonexo Native 0.5.3
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.3
+## What's new in 0.5.3
 
 - **Smooth changes between YouTube songs.** There is still one official player and no overlap, but the song fades out over its last four seconds and, after a natural end, the next one fades in over 1.6 seconds, so the beat never stops on a hard cut. The next video is looked up ahead of time. The volume slider keeps your level, and a volume change in the YouTube controls is kept.
 - **The whole black hole stays in view.** During the flight the hole and its disk stay centered and complete instead of filling the window.
