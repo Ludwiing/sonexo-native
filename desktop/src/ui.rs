@@ -7,6 +7,7 @@ use egui_phosphor::regular as ic;
 mod controls;
 mod options;
 mod personal;
+mod profile;
 mod transport;
 
 pub const AQUA: C = C::from_rgb(255, 43, 78);
@@ -132,9 +133,24 @@ pub fn action(ui: &mut Ui, icon: &str, text: &str, primary: bool) -> bool {
         .corner_radius(9)
         .min_size(vec2(0., 34.));
     if primary {
-        btn = btn.fill(AQUA)
+        // Follows the theme set on this Ui, AQUA by default.
+        btn = btn.fill(ui.visuals().widgets.active.bg_fill)
     }
     ui.add(btn).clicked()
+}
+/// Tint links, emphasis, primary buttons and selections of one panel with
+/// the theme accent, so the Neon theme reaches My profile as well.
+pub fn themed(ui: &mut Ui, accent: C) {
+    if accent == AQUA {
+        return;
+    }
+    let v = ui.visuals_mut();
+    v.hyperlink_color = accent;
+    v.widgets.active.bg_fill = accent;
+    v.widgets.active.fg_stroke.color = accent;
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, accent);
+    v.selection.stroke.color = accent;
+    v.selection.bg_fill = accent.gamma_multiply(0.3);
 }
 pub fn glyph(ui: &mut Ui, g: &str, name: &str, active: bool) -> bool {
     glyph_color(ui, g, name, if active { AQUA } else { SOFT }, active)

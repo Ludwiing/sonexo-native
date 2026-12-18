@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.1
+
+- **My profile like the web.** Below your GitHub account, My profile shows cards for **Music services** (with the current playback source) and **My Orbit**, **My Orbit activity**, **Saved songs** with a count, cards and **View all**, and **My galaxies** with a preview of each map. With the **Neon** theme, links, buttons, card outlines and galaxy links use the Neon accent.
+
 ## What's new in 0.5.0
 
 - **Your GitHub account in My profile.** Like the web profile with Google, **⋯ → My profile** shows your GitHub avatar, name and `@username` instead of **Sign in**. Sonexo remembers the session in the system keychain (Windows Credential Manager, macOS Keychain or the Secret Service on Linux) and renews it without asking again. Without a keychain the session lasts until you quit. See [Sync your library with GitHub](#sync-your-library-with-github).

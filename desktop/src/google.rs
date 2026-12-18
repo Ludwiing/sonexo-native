@@ -547,6 +547,7 @@ impl Sonexo {
     /// The web profile lives on sonexo.app. A verified local identity must
     /// never be presented as a cloud session or an active subscription.
     pub(crate) fn web_profile(&mut self, ui: &mut egui::Ui) {
+        crate::ui::themed(ui, self.accent());
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         ui.add_space(6.);
@@ -635,7 +636,6 @@ impl Sonexo {
         }
         self.github.header(ui, &self.db, en);
         ui.add_space(5.);
-        let mut opened = false;
         ui.horizontal_wrapped(|ui| {
             if self.github.signed_in()
                 && action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false)
@@ -647,48 +647,10 @@ impl Sonexo {
                 self.dirty = true;
             }
         });
-        ui.add_space(4.);
-        if action(
-            ui,
-            ic::PLANET,
-            tr(
-                "Mi Órbita · Me gusta, guardados y frecuentes",
-                "My Orbit · Liked, saved and frequent",
-            ),
-            false,
-        ) {
-            self.close();
-            if !self.is_orbit() {
-                self.toggle_personal_orbit();
-            }
-            return true;
-        }
-        if action(
-            ui,
-            ic::HEADPHONES,
-            tr("Servicios de música", "Music services"),
-            false,
-        ) {
-            self.open_media(self.selected());
-            opened = true;
-        }
-        if opened {
-            return true;
-        }
-        ui.collapsing(tr("Actividad de Mi Órbita", "My Orbit activity"), |ui| {
-            muted(ui, tr(
-                "Las canciones que guardas o marcas con Me gusta entran de inmediato. Las demás aparecen al escucharlas 21 veces. Borrar los recuentos conserva tus Me gusta y guardados, también en tus otros equipos.",
-                "Songs you save or like appear right away. Other songs appear on their 21st play. Clearing counts keeps your likes and saved songs, on your other computers too.",
-            ));
-            if action(ui, ic::TRASH, tr("Borrar recuentos", "Clear counts"), false) {
-                self.db.p.clear_activity();
-                self.dirty = true;
-                self.rebuild();
-                self.github.sync_now();
-                self.note(tr("Recuentos borrados", "Counts cleared"));
-            }
-        });
-        false
+        ui.add_space(8.);
+        // Same blocks as the web profile: Music services, My Orbit,
+        // saved songs and galaxies.
+        self.profile_cards(ui)
     }
 
     pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui) {

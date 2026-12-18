@@ -71,7 +71,7 @@ fn section_title(ui: &mut Ui, name: &str) {
     );
 }
 
-fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) -> bool {
+pub(super) fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) -> bool {
     picture_row(ui, icon, None, label, accent, subtitle)
 }
 
@@ -352,6 +352,20 @@ mod tests {
             name: Some("Ana".into()),
             ..Default::default()
         });
+        // A saved song and a galaxy exercise the web-style cards.
+        app.db.stat_mut(0).liked = true;
+        app.db.p.maps.push(crate::share::Map {
+            name: "Galaxia de Ana".into(),
+            orbit: false,
+            tracks: vec![
+                app.db.t[0].clone(),
+                app.db.t[1].clone(),
+                app.db.t[2].clone(),
+            ],
+            scores: vec![100., 80., 70.],
+            weights: [10; 8],
+        });
+        app.db.p.neon = true;
         let size = vec2(1366., 768.);
         app.open(Options);
         for _ in 0..3 {
@@ -376,6 +390,8 @@ mod tests {
             "Cerrar sesión",
             "Servicios de música",
             "Actividad de Mi Órbita",
+            "Canciones guardadas",
+            "Mis galaxias",
         ] {
             assert!(
                 labels.iter().any(|s| s.ends_with(expected)),

@@ -143,7 +143,7 @@ fn logo(ui: &Ui, r: Rect, name: &'static str, png: &'static [u8]) {
 }
 
 impl Sonexo {
-    pub(super) fn accent(&self) -> C {
+    pub(crate) fn accent(&self) -> C {
         if self.db.p.neon {
             NEON
         } else {

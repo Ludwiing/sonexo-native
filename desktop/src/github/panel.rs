@@ -483,6 +483,7 @@ impl Link {
 
 impl Sonexo {
     pub(crate) fn github_panel(&mut self, ui: &mut Ui) {
+        crate::ui::themed(ui, self.accent());
         if self.db.p.offline || self.protect {
             if self
                 .github

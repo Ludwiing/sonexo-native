@@ -5,16 +5,20 @@
 ## Pending changes
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
+- **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
+
+## 1.1.4 · 2026-12-17
+
 - **Minor** Keep live takes, covers and unrelated uploads out of the automatic first YouTube pick.
 - **Minor** Sonexo Native: open links in more Linux browsers and fall back to xdg-open unless the default is a web app.
 - **Minor** Sonexo Native: keep read and execute permissions after a Linux self-update.
 - **Minor** Sonexo Native: accept Linux player events only from the host page.
 - **Minor** Sonexo Native: build the release signer inside the signing job and document environment protection.
-- **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
 - **Minor** Sonexo Native: find Art Tracks with remaster labels, featured artists or the lead artist's Topic channel.
 - **Minor** Sonexo Native: remove playlists and galaxies, name recent-play playlists, show Adjust affinity in More options, add the Sonexo guide and link the sonexo.app privacy notice.
 - **Minor** Sonexo Native: open pasted Spotify song links in search and let Affinity Loop skip songs Spotify cannot match.
 - **Minor** Sonexo Native: build macOS for Apple silicon only and publish English GitHub release notes.
+- **Minor** Sonexo Native: show Music services, My Orbit, saved songs and galaxy previews in My profile like the web, following the Neon theme.
 
 ## 1.1.3 · 2026-12-17
 
