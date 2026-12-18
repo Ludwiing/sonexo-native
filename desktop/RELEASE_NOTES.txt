@@ -1,7 +1,7 @@
-Sonexo Native 0.5.4
+Sonexo Native 0.5.5
 
-• Sincronización con GitHub en un equipo nuevo: si tienes varios repositorios privados, Sonexo busca el que ya tiene tu biblioteca de otro equipo y lo elige, para que aparezcan tus canciones, Me gusta, guardados y Mi Órbita.
-• Si no lo encuentra, Mi perfil muestra la lista de repositorios para que elijas el mismo que en tus otros equipos, en lugar de un botón Sincronizar que no hacía nada.
-• Al entrar y salir de Mi Órbita, la nave cruza el mismo agujero negro que al buscar otra canción.
+• Sincronización sin configurar nada: basta con Continuar con GitHub. Sonexo guarda tu biblioteca en un gist secreto, sin repositorios ni instalaciones, y la cifra antes de enviarla. Ni siquiera con el enlace del gist se puede leer.
+• En cada equipo nuevo escribe una vez el código de vinculación que aparece en Mi perfil de un equipo vinculado. Si ya usas un repositorio privado, se conserva.
+• Más canciones encuentran su video: Sonexo entiende títulos como «Canción (feat. X) | Official Music Video | Artista» cuando el video es del artista, sin tener que pegar el enlace.
 
 En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.

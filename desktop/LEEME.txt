@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.4
+SONEXO NATIVE 0.5.5
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.5
+NOVEDADES DE LA 0.5.5
 Basta con Continuar con GitHub: Sonexo guarda tu biblioteca cifrada en un
 gist secreto, sin crear repositorios. En cada equipo nuevo escribe una vez
 el código de vinculación que aparece en Mi perfil de un equipo vinculado.
