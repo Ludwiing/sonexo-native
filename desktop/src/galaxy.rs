@@ -733,7 +733,10 @@ impl Galaxy {
         });
         if let Some(i) = self.pointer_node.filter(|&i| bodies[i].rect.width() >= 36.) {
             event.hovered = Some(i);
-            let merging = nodes[i].queued && self.approaching();
+            let merging = nodes[i].queued
+                && self.playing == Some(0)
+                && self.playing_duration > 0.
+                && self.playing_elapsed > self.playing_duration * 0.68;
             if nodes[i].quick_action && !merging {
                 let rect = action(i);
                 event.hover_action = Some((i, rect));
@@ -750,23 +753,6 @@ impl Galaxy {
         self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
         self.fly(ui, stage, rect, nodes, &bodies, &visible);
         event
-    }
-}
-
-/// Seconds before the merge ends in which the queued album leaves its
-/// orbit for the center: eight, or a third of a short preview.
-pub(crate) fn approach_window(total: f32) -> f32 {
-    8_f32.min(total * 0.35)
-}
-
-impl Galaxy {
-    /// Whether the queued album has left its orbit for the center. Its quick
-    /// action is hidden only then, while it really moves.
-    fn approaching(&self) -> bool {
-        let total = self.playing_duration + self.handoff.clamp(0., 4.);
-        self.playing == Some(0)
-            && self.playing_duration > 0.
-            && total - self.playing_elapsed < approach_window(total)
     }
 }
 

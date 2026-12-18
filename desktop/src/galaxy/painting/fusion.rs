@@ -13,8 +13,6 @@ pub(super) struct Pose {
     pub index: usize,
     pub outgoing: f32,
     pub fraction: f32,
-    /// How far the incoming album has left its orbit toward the center.
-    pub lead: f32,
 }
 impl Pose {
     pub fn new(scene: &Galaxy, nodes: &[Node]) -> Option<Self> {
@@ -38,19 +36,11 @@ impl Pose {
         // the planet is swallowed while it loads, not before.
         let total = duration + scene.handoff.clamp(0., 4.);
         let fraction = (scene.playing_elapsed / total).clamp(0., 1.);
-        let remaining = (1. - fraction) * total;
-        let merge = 3_f32.min(total * 0.2);
-        let outgoing = ease(remaining / merge);
-        // The incoming album stays on its orbit for most of the song. It
-        // leaves it only in the approach window and reaches its closest point
-        // as the merge begins, as it did when it drifted in all song long.
-        let window = approach_window(total);
-        let lead = ease((window - remaining) / (window - merge).max(0.01));
+        let outgoing = ease((1. - fraction) * total / 3_f32.min(total * 0.2));
         Some(Self {
             index,
             outgoing,
             fraction,
-            lead,
         })
     }
     pub fn project(self, from: Rect, to: Rect) -> Rect {
@@ -68,7 +58,7 @@ impl Pose {
         // artwork. egui's positive Y points down, so rot90 follows the
         // decreasing azimuth of the song map. The audio clock drives both
         // components and the final angular speed falls to zero at handoff.
-        let lead = self.lead;
+        let lead = ease(self.fraction);
         let collapse = 1. - self.outgoing;
         let radial = from.center() - to.center();
         let sweep = 0.32 * approach * lead + 1.30 * collapse * (1. + 0.32 * self.outgoing);
@@ -80,11 +70,11 @@ impl Pose {
     }
     pub fn caption(self, i: usize) -> f32 {
         if i == self.index {
-            ((0.68 - self.lead) / 0.2).clamp(0., 1.)
+            ((0.68 - self.fraction) / 0.2).clamp(0., 1.)
         } else if i == 0 {
             self.rim()
         } else {
-            1.
+            self.outgoing
         }
     }
     pub fn rim(self) -> f32 {
@@ -131,8 +121,7 @@ impl Liquid {
             // visible dark pulse just before handing off to the next track.
             1. - self.alpha * ease((self.pose.outgoing - 0.14) / 0.08)
         } else {
-            // The rest of the map stays as it is.
-            1.
+            self.pose.outgoing
         }
     }
     fn half_width(&self, u: f32) -> f32 {
@@ -261,40 +250,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_incoming_album_stays_on_its_orbit_until_the_last_seconds() {
-        let from = Rect::from_center_size(pos2(300., 0.), Vec2::splat(60.));
-        let to = Rect::from_center_size(Pos2::ZERO, Vec2::splat(160.));
-        let (mut scene, nodes) = fixture(0., 200.);
-        for elapsed in [1., 60., 120., 191.9] {
-            scene.playing_elapsed = elapsed;
-            let pose = Pose::new(&scene, &nodes).unwrap();
-            assert_eq!(pose.project(from, to), from, "{elapsed}");
-            assert_eq!(pose.caption(1), 1., "{elapsed}");
-        }
-        scene.playing_elapsed = 196.;
-        let near = Pose::new(&scene, &nodes).unwrap().project(from, to);
-        assert!(near.center().distance(to.center()) < 290.);
-    }
-
-    #[test]
-    fn the_rest_of_the_map_stays_visible_while_a_planet_is_swallowed() {
-        let (mut scene, nodes) = fixture(0., 30.);
-        let to = Rect::from_center_size(Pos2::ZERO, Vec2::splat(160.));
-        for elapsed in [27.5, 29., 29.9] {
-            scene.playing_elapsed = elapsed;
-            let pose = Pose::new(&scene, &nodes).unwrap();
-            let q = Liquid::new(
-                pose,
-                pose.project(Rect::from_center_size(pos2(300., 0.), Vec2::splat(60.)), to),
-                to,
-            );
-            for other in [2, 5] {
-                assert_eq!(q.base(other), 1., "{elapsed}");
-                assert_eq!(pose.caption(other), 1., "{elapsed}");
-            }
-        }
-    }
     #[test]
     fn a_youtube_song_is_swallowed_while_the_next_video_starts() {
         let (mut scene, nodes) = fixture(0., 200.);

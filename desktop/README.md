@@ -1,12 +1,12 @@
-# Sonexo Native 0.5.10
+# Sonexo Native 0.5.11
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.11
+## What's new in 0.5.11
 
-- **The map no longer disappears when a planet is swallowed.** Since 0.4.1, the other planets, their links and their names faded out during the merge and the new map appeared afterwards, as on the web. Now they stay visible while the incoming album is swallowed, and the map changes to the next song's when it starts.
+- **The song map moves like sonexo.app again.** As on the web, the next song in the queue drifts toward the center over the whole song and, while it is swallowed, the other planets, links and names fade out before the next song's map appears. This undoes the song-map change from 0.5.10. The My Orbit ring fix from 0.5.10 stays.
 
 ## What's new in 0.5.10
 

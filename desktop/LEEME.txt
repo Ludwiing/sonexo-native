@@ -1,10 +1,11 @@
-SONEXO NATIVE 0.5.10
+SONEXO NATIVE 0.5.11
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.11
-Al comerse un planeta, los demás planetas, sus líneas y sus nombres ya no se
-desvanecen: siguen visibles y el mapa cambia cuando empieza la siguiente
-canción.
+NOVEDADES DE LA 0.5.11
+El mapa de la canción se mueve otra vez como en sonexo.app: la siguiente
+canción se acerca al centro durante toda la canción y, al comérsela, los
+demás planetas se desvanecen antes de que aparezca el mapa nuevo. Se mantiene
+el arreglo de los anillos de Mi Órbita.
 
 NOVEDADES DE LA 0.5.10
 Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al

@@ -1,6 +1,6 @@
-Sonexo Native 0.5.10
+Sonexo Native 0.5.11
 
-• Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al centro durante toda la canción: solo baja en los últimos ocho segundos, justo antes de que se la coman.
-• En Mi Órbita, cuando una canción cambia de anillo, los demás planetas ya no quedan fuera de su órbita, y los anillos siguen a los planetas cuando la vista acompaña a la canción que suena.
+• El mapa de la canción se mueve otra vez como en sonexo.app: la siguiente canción se acerca al centro durante toda la canción y, al comérsela, los demás planetas se desvanecen antes de que aparezca el mapa nuevo.
+• Se mantiene el arreglo de los anillos de Mi Órbita de la 0.5.10.
 
 En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.
