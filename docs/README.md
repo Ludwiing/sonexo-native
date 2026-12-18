@@ -1,4 +1,4 @@
-> **Desktop edition** · [Rust source and features](../desktop/) · [Changes since 0.5.1](../desktop/README.md#changes-since-051) · [Use one GitHub account across computers](../desktop/README.md#sync-your-library-with-github) · [Linux video display and album artwork](../desktop/README.md#whats-new-in-0412) · [Windows and Linux updates](../desktop/PUBLICAR.md) · [Mac packaging](../desktop/packaging/macos/). The manual below covers the upstream web app.
+> **Desktop edition** · [Rust source and features](../desktop/) · [What's new in 0.5.2](../desktop/README.md#whats-new-in-052) · [Use one GitHub account across computers](../desktop/README.md#sync-your-library-with-github) · [Linux video display and album artwork](../desktop/README.md#whats-new-in-0412) · [Windows and Linux updates](../desktop/PUBLICAR.md) · [Mac packaging](../desktop/packaging/macos/). The manual below covers the upstream web app.
 
 [Sonexo](../README.md) · **Documentation** · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
 

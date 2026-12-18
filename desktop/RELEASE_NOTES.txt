@@ -1,10 +1,7 @@
-Sonexo Native 0.5.1
+Sonexo Native 0.5.2
 
-• Mezcla entre canciones de YouTube como en Apple Music: en los últimos segundos aparece la siguiente junto a la actual y sube mientras la otra baja.
-• Sin pista con portada, YouTube Music muestra la portada grande y el video en su tamaño mínimo al lado.
-• Mi Órbita: los planetas se desplazan suavemente al cambiar de lugar y entran y salen de órbita en espiral, de la misma forma.
-• Al elegir otra canción en el buscador, la nave atraviesa un agujero negro, orbita el planeta nuevo y entra en él mientras suena la música.
-• Mi perfil muestra Servicios de música, Mi Órbita, canciones guardadas y tus galaxias como en la web. Botones como en la web y paneles con el tema Neón.
-• Publicar y copiar enlace siempre da un enlace de sonexo.app que cualquiera puede abrir.
+• Se acabaron los dos reproductores de YouTube a la vez: las canciones de YouTube cambian de una en una y vuelve completa la animación en la que la canción actual se come a la siguiente.
+• Al buscar otra canción y al regresar a Mi Órbita desde una órbita compartida, la nave cruza el mismo agujero negro que en sonexo.app mientras suena la música. Omitir › lo termina.
+• Sin pista con portada, YouTube Music muestra el video oficial, como pide YouTube.
 
 En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.

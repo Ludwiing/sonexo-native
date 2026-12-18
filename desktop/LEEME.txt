@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.1
+SONEXO NATIVE 0.5.2
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-CAMBIOS DESDE LA 0.5.1
+NOVEDADES DE LA 0.5.2
 Ya no hay dos reproductores de YouTube a la vez: las canciones de YouTube
 cambian de una en una y vuelve completa la animación en la que la canción
 actual se come a la siguiente. Al buscar otra canción y al regresar a Mi
