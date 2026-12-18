@@ -1,5 +1,7 @@
 //! Signed updates are separate from the music library and portable profiles.
 //! Only the user's explicit Update action can start a binary download.
+#[cfg(any(test, target_os = "macos"))]
+mod bundle;
 mod fetch;
 pub(crate) mod install;
 #[cfg(any(test, target_os = "macos"))]
@@ -344,6 +346,34 @@ impl Sonexo {
                 |n| report_progress(&progress, n),
             )?;
             verified(&release, bytes)
+        });
+    }
+    /// Download the Mac ZIP named by the signed Mac manifest. It is installed
+    /// after the window closes, like the Windows and Linux executable.
+    #[cfg(any(test, target_os = "macos"))]
+    fn request_mac_update(&mut self, cx: &egui::Context) {
+        if self.updater.busy.is_some() || self.db.p.offline {
+            return;
+        }
+        let Some(Ok(Some(mac::Zip {
+            version,
+            signed: Some(asset),
+            ..
+        }))) = &self.updater.mac.result
+        else {
+            return;
+        };
+        let (version, asset) = (version.clone(), asset.clone());
+        if self.exporting || self.protect {
+            self.updater.error=Some(self.tr("Termina la exportación y abre un perfil con permiso de escritura antes de actualizar.","Finish exporting and open a writable profile before updating.").into());
+            return;
+        }
+        let progress = Arc::new(AtomicUsize::new(0));
+        self.updater.progress = Some(progress.clone());
+        self.updater.begin(cx, move || {
+            let bytes = fetch::mac_zip(&version, asset.size, |n| report_progress(&progress, n))?;
+            asset.verify(&bytes)?;
+            Ok(Event::Ready(Package { version, bytes }))
         });
     }
     pub(super) fn update_tick(&mut self, cx: &egui::Context) -> bool {

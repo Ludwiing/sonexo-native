@@ -11,6 +11,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # The key that checks the signed Mac manifest before Sonexo replaces itself.
+  SONEXO_REPOSITORY: ${{ github.repository }}
+  SONEXO_PUBLIC_KEY: ${{ vars.SONEXO_PUBLIC_KEY }}
   SONEXO_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.SONEXO_GOOGLE_DESKTOP_CLIENT_ID }}
 
 jobs:

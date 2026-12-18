@@ -179,6 +179,8 @@ jobs:
           chmod +x dist/sonexo-native
           jq -n --arg repo "$SONEXO_REPOSITORY" --arg key "$SONEXO_PUBLIC_KEY" \
             '{repository:$repo,public_key:$key}' > dist/Sonexo-channel.json
+          # Terminal installer for Macs. It checks the ZIP against SHA256SUMS.txt.
+          install -m 0644 packaging/macos/install.sh dist/install-macos.sh
           for platform in Windows Linux; do
             base="Sonexo-Native-$version-$platform-x64"
             mkdir -p "$base/assets"

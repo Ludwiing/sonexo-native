@@ -35,7 +35,8 @@ check_tag
 [[ "$1" == check ]] && exit 0
 [[ "$1" == publish ]]
 cd dist
-files=(Sonexo-channel.json sonexo-update.json Sonexo.exe sonexo-native SHA256SUMS.txt
+files=(Sonexo-channel.json sonexo-update.json sonexo-update-macos.json install-macos.sh
+  Sonexo.exe sonexo-native SHA256SUMS.txt
   Sonexo-Native-"${tag#v}"-{Linux-x64.zip,Linux-x64.tar.gz,Windows-x64.zip,macOS-AppleSilicon.zip,macOS-Universal.zip})
 sha256sum --check SHA256SUMS.txt
 expected=$(sha256sum "${files[@]}" | jq -Rn '

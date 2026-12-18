@@ -1,5 +1,6 @@
 //! Install a verified release only after the UI has closed and saved.
 //! There is no elevated helper, shell, or command-line destination path.
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -47,16 +48,21 @@ pub(crate) fn remember() {
 }
 
 pub(crate) fn install(bytes: &[u8], version: &str) -> Result<()> {
-    let initial = INITIAL
-        .get()
-        .and_then(Option::as_ref)
-        .ok_or("No se pudo identificar el ejecutable de Sonexo. Instala el paquete manualmente.")?;
-    replace(
-        initial,
-        bytes,
-        |p| probe(p, version),
-        |p| command(p).spawn().map(drop),
-    )
+    // A Mac app is a whole bundle: replace Sonexo.app, not one executable.
+    #[cfg(target_os = "macos")]
+    return super::bundle::install(bytes, version);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let initial = INITIAL.get().and_then(Option::as_ref).ok_or(
+            "No se pudo identificar el ejecutable de Sonexo. Instala el paquete manualmente.",
+        )?;
+        replace(
+            initial,
+            bytes,
+            |p| probe(p, version),
+            |p| command(p).spawn().map(drop),
+        )
+    }
 }
 
 fn command(path: &Path) -> Command {
@@ -67,7 +73,7 @@ fn command(path: &Path) -> Command {
     cmd
 }
 
-fn probe(path: &Path, version: &str) -> Result<()> {
+pub(super) fn probe(path: &Path, version: &str) -> Result<()> {
     let mut child = command(path)
         .arg("--self-test")
         .arg(format!("--expect-version={version}"))

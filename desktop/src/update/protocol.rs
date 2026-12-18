@@ -89,7 +89,8 @@ impl Channel {
             _ => Err("Configuración del canal de actualizaciones incompleta.".into()),
         }
     }
-    pub fn check(&self, bytes: &[u8]) -> Result<Option<Release>, String> {
+    /// The signed payload of a manifest envelope.
+    fn open(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
         let invalid = || "El manifiesto de actualización no es válido.".to_owned();
         if bytes.len() > 16 * 1024 {
             return Err(invalid());
@@ -102,6 +103,31 @@ impl Channel {
             .map_err(|_| {
                 "Firma de actualización incorrecta. Se ha rechazado la descarga.".to_owned()
             })?;
+        Ok(data)
+    }
+    /// The signed Mac bundle of exactly `expected`, published next to the
+    /// Windows and Linux manifest from 0.5.6.
+    #[cfg(any(test, target_os = "macos"))]
+    pub fn check_mac(&self, bytes: &[u8], expected: &str) -> Result<MacRelease, String> {
+        let invalid = || "El manifiesto de actualización no es válido.".to_owned();
+        let data = self.open(bytes)?;
+        let release: MacRelease = serde_json::from_slice(&data).map_err(|_| invalid())?;
+        if release.app != "sonexo-native"
+            || release.format != 1
+            || release.platform != "macos-aarch64"
+            || release.repository != self.repository
+            || release.version != expected
+            || release.notes.len() > 1500
+            || !release.macos_aarch64.valid()
+        {
+            return Err(invalid());
+        }
+        version(&release.version)?;
+        Ok(release)
+    }
+    pub fn check(&self, bytes: &[u8]) -> Result<Option<Release>, String> {
+        let invalid = || "El manifiesto de actualización no es válido.".to_owned();
+        let data = self.open(bytes)?;
         let release: Release = serde_json::from_slice(&data).map_err(|_| invalid())?;
         if release.app != "sonexo-native"
             || release.format != 1
@@ -132,7 +158,7 @@ struct Envelope {
     payload: String,
     signature: String,
 }
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Asset {
     pub size: u64,
@@ -165,6 +191,18 @@ pub(super) struct Release {
     pub notes: String,
     windows_x64: Asset,
     linux_x64: Asset,
+}
+#[cfg(any(test, target_os = "macos"))]
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub(super) struct MacRelease {
+    app: String,
+    format: u8,
+    platform: String,
+    pub repository: String,
+    pub version: String,
+    pub notes: String,
+    pub macos_aarch64: Asset,
 }
 impl Release {
     pub fn asset(&self) -> &Asset {
@@ -247,5 +285,41 @@ pub(super) mod tests {
             let (a, sig) = signed(v, "example/sonexo", b"bin");
             assert!(a.check(&sig).unwrap().is_none());
         }
+    }
+    #[test]
+    fn the_mac_bundle_manifest_is_signed_and_names_one_version() {
+        let rng = ring::rand::SystemRandom::new();
+        let pk = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let key = Ed25519KeyPair::from_pkcs8(pk.as_ref()).unwrap();
+        let channel = Channel {
+            repository: "example/sonexo".into(),
+            public_key: B64.encode(key.public_key()),
+        };
+        let zip = b"PK\x03\x04 app";
+        let make = |doc: serde_json::Value| {
+            let doc = serde_json::to_vec(&doc).unwrap();
+            let sig = key.sign(&doc);
+            serde_json::to_vec(&json!({"payload":B64.encode(doc),"signature":B64.encode(sig)}))
+                .unwrap()
+        };
+        let doc = json!({"app":"sonexo-native","format":1,"platform":"macos-aarch64",
+            "version":"9.0.0","repository":"example/sonexo","notes":"n",
+            "macos_aarch64":{"size":zip.len(),"sha256":hash(zip)}});
+        let release = channel.check_mac(&make(doc.clone()), "9.0.0").unwrap();
+        assert!(release.macos_aarch64.verify(zip).is_ok());
+        assert!(release.macos_aarch64.verify(b"PK\x03\x04 bad").is_err());
+        assert!(channel.check_mac(&make(doc.clone()), "9.0.1").is_err());
+        for (field, bad) in [
+            ("platform", json!("macos-x86_64")),
+            ("repository", json!("example/other")),
+            ("app", json!("other")),
+        ] {
+            let mut d = doc.clone();
+            d[field] = bad;
+            assert!(channel.check_mac(&make(d), "9.0.0").is_err(), "{field}");
+        }
+        // The Windows and Linux manifest is not a Mac manifest.
+        let (other, signed) = signed("9.0.0", "example/sonexo", zip);
+        assert!(other.check_mac(&signed, "9.0.0").is_err());
     }
 }

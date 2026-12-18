@@ -209,6 +209,10 @@ impl Sonexo {
             return;
         }
         ui.separator();
+        if let Some(e) = &self.updater.error {
+            ui.colored_label(LILAC, e);
+        }
+        let mut install = false;
         let check = &mut self.updater.mac;
         if check.poll() {
             ui.horizontal(|ui| {
@@ -229,7 +233,42 @@ impl Sonexo {
                     .strong()
                     .size(19.),
                 );
-                if action(
+                if zip.signed.is_some() {
+                    muted(ui, tr(
+                        "Sonexo descarga la versión firmada, comprueba el paquete, reemplaza Sonexo.app y se reinicia. Al instalarla así, macOS no vuelve a bloquearla.",
+                        "Sonexo downloads the signed version, checks the package, replaces Sonexo.app and restarts. Installed this way, macOS does not block it again.",
+                    ));
+                    if let Some(p) = &self.updater.progress {
+                        let value = p.load(Ordering::Relaxed) as f32 / zip.size.max(1) as f32;
+                        ui.add(
+                            egui::ProgressBar::new(value)
+                                .show_percentage()
+                                .animate(true),
+                        );
+                        if action(
+                            ui,
+                            ic::X,
+                            tr("Cancelar actualización", "Cancel update"),
+                            false,
+                        ) {
+                            // Dropping the receiver stops the download.
+                            self.updater.busy = None;
+                            self.updater.progress = None;
+                        }
+                        ui.ctx().request_repaint_after(Duration::from_millis(90));
+                        return;
+                    }
+                    if self.updater.busy.is_none()
+                        && action(
+                            ui,
+                            ic::DOWNLOAD_SIMPLE,
+                            tr("Actualizar y reiniciar", "Update and restart"),
+                            true,
+                        )
+                    {
+                        install = true;
+                    }
+                } else if action(
                     ui,
                     ic::DOWNLOAD_SIMPLE,
                     tr("Descargar ZIP en el navegador", "Download ZIP in browser"),
@@ -293,6 +332,9 @@ impl Sonexo {
             !matches!(&check.result, Some(Ok(Some(_)))),
         ) {
             check.start(ui.ctx());
+        }
+        if install {
+            self.request_mac_update(ui.ctx());
         }
     }
     pub(crate) fn update_banner(&mut self, ctx: &egui::Context) {

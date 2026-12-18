@@ -14,6 +14,8 @@ pub(super) const DEFAULT_REPO: &str = "Ludwiing/sonexo-native";
 const OWNER_ID: u64 = 71_352_849;
 const CHANNEL: &str = "Sonexo-channel.json";
 const MANIFEST: &str = "sonexo-update.json";
+#[cfg(any(test, target_os = "macos"))]
+const MAC_MANIFEST: &str = "sonexo-update-macos.json";
 const CANCELLED: &str = "Descarga cancelada.";
 const MANIFEST_LIMIT: u64 = 16 * 1024;
 const BINARY_LIMIT: u64 = 128 * 1024 * 1024;
@@ -93,6 +95,33 @@ pub(super) fn binary(
         .ok_or_else(|| "GitHub no encontró el instalador de esta versión.".into())
 }
 
+/// The signed Mac manifest of one release. None for releases before 0.5.6.
+#[cfg(any(test, target_os = "macos"))]
+pub(super) fn mac_manifest(version: &str) -> Result<Option<Vec<u8>>, String> {
+    protocol::version(version)?;
+    download(DEFAULT_REPO, MAC_MANIFEST, Some(version), None, |_| true)
+}
+
+#[cfg(any(test, target_os = "macos"))]
+pub(super) fn mac_zip(
+    version: &str,
+    size: u64,
+    progress: impl FnMut(u64) -> bool,
+) -> Result<Vec<u8>, String> {
+    protocol::version(version)?;
+    if !(1..=BINARY_LIMIT).contains(&size) {
+        return Err("El tamaño de la actualización no es válido.".into());
+    }
+    let name = mac_zip_name(version);
+    download(DEFAULT_REPO, &name, Some(version), Some(size), progress)?
+        .ok_or_else(|| "GitHub no encontró el paquete de esta versión.".into())
+}
+
+#[cfg(any(test, target_os = "macos"))]
+pub(super) fn mac_zip_name(version: &str) -> String {
+    format!("Sonexo-Native-{version}-macOS-AppleSilicon.zip")
+}
+
 // One repository, one asset. The only variable redirect is the signed CDN
 // location emitted by GitHub. No onward redirect may originate at a CDN.
 fn redirect_allowed(
@@ -126,7 +155,7 @@ fn redirect_allowed(
             repo.eq_ignore_ascii_case(repository)
                 && file == asset
                 && match version {
-                    Some(expected) => tag == expected && file == PROGRAM,
+                    Some(expected) => tag == expected && file == asset,
                     None => protocol::version(tag).is_ok() && matches!(file, MANIFEST | CHANNEL),
                 }
         }
@@ -153,7 +182,7 @@ fn published(code: StatusCode) -> Result<bool, String> {
 
 fn download(
     repository: &str,
-    asset: &'static str,
+    asset: &str,
     version: Option<&str>,
     size: Option<u64>,
     mut progress: impl FnMut(u64) -> bool,
@@ -170,6 +199,7 @@ fn download(
     };
     let url = format!("https://github.com/{repository}/releases/{path}");
     let repository = repository.to_owned();
+    let asset = asset.to_owned();
     let version = version.map(str::to_owned);
     let timeout = Duration::from_secs(if size.is_some() { 180 } else { 15 });
     let client = Client::builder()
@@ -179,7 +209,7 @@ fn download(
             let hops = attempt.previous();
             if hops.len() <= 3
                 && hops.last().is_some_and(|from| {
-                    redirect_allowed(from, attempt.url(), &repository, asset, version.as_deref())
+                    redirect_allowed(from, attempt.url(), &repository, &asset, version.as_deref())
                 })
             {
                 attempt.follow()

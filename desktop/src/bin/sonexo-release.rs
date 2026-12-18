@@ -181,6 +181,45 @@ fn envelope(
     windows: Value,
     linux: Value,
 ) -> Result<Vec<u8>> {
+    envelope_checks(channel, key, notes)?;
+    seal(
+        channel,
+        key,
+        json!({
+            "format":1, "app":"sonexo-native", "repository":channel.repository,
+            "version":VERSION, "notes":notes, "windows_x64":windows, "linux_x64":linux,
+        }),
+    )
+}
+
+// A separate manifest for the macOS bundle. Windows and Linux 0.4/0.5
+// reject unknown fields in sonexo-update.json, so it cannot grow a Mac entry.
+fn is_zip(b: &[u8]) -> bool {
+    b.starts_with(b"PK\x03\x04") && b.len() as u64 <= MAX_SIZE
+}
+
+fn mac_envelope(
+    channel: &Channel,
+    key: &Ed25519KeyPair,
+    notes: &str,
+    zip: &[u8],
+) -> Result<Vec<u8>> {
+    if !is_zip(zip) {
+        return Err("Se esperaba el ZIP de Sonexo.app, de hasta 128 MiB.".into());
+    }
+    envelope_checks(channel, key, notes)?;
+    seal(
+        channel,
+        key,
+        json!({
+            "format":1, "app":"sonexo-native", "platform":"macos-aarch64",
+            "repository":channel.repository, "version":VERSION, "notes":notes,
+            "macos_aarch64":{"size": zip.len(), "sha256": sha256_hex(zip)},
+        }),
+    )
+}
+
+fn envelope_checks(channel: &Channel, key: &Ed25519KeyPair, notes: &str) -> Result<()> {
     if !valid_repo(&channel.repository)
         || channel.public_key != STANDARD.encode(key.public_key().as_ref())
     {
@@ -194,10 +233,11 @@ fn envelope(
     {
         return Err("Usa versión estable X.Y.Z y notas de hasta 1500 bytes UTF-8.".into());
     }
-    let data = serde_json::to_vec(&json!({
-        "format":1, "app":"sonexo-native", "repository":channel.repository,
-        "version":VERSION, "notes":notes, "windows_x64":windows, "linux_x64":linux,
-    }))?;
+    Ok(())
+}
+
+fn seal(channel: &Channel, key: &Ed25519KeyPair, payload: Value) -> Result<Vec<u8>> {
+    let data = serde_json::to_vec(&payload)?;
     let signature = key.sign(&data);
     UnparsedPublicKey::new(&ED25519, STANDARD.decode(&channel.public_key)?)
         .verify(&data, signature.as_ref())
@@ -236,7 +276,13 @@ fn sign(channel_path: &Path, dir: &Path, secret_path: Option<&Path>) -> Result<(
         &channel,
     )?;
     let manifest = envelope(&channel, &key, &notes, windows, linux)?;
+    let zip = read_file(
+        &dir.join(format!("Sonexo-Native-{VERSION}-macOS-AppleSilicon.zip")),
+        MAX_SIZE,
+    )?;
+    let mac = mac_envelope(&channel, &key, &notes, &zip)?;
     write_new(&dir.join("sonexo-update.json"), &manifest, false)?;
+    write_new(&dir.join("sonexo-update-macos.json"), &mac, false)?;
     println!(
         "Versión {VERSION} firmada y verificada para {}.",
         channel.repository
@@ -337,5 +383,26 @@ mod tests {
         public.verify(&payload, &sig).unwrap();
         payload[0] ^= 1;
         assert!(public.verify(&payload, &sig).is_err());
+    }
+
+    #[test]
+    fn the_mac_manifest_is_separate_and_bound_to_the_zip() {
+        let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let channel = Channel {
+            repository: "test/project".into(),
+            public_key: STANDARD.encode(pair.public_key().as_ref()),
+        };
+        let zip = b"PK\x03\x04 Sonexo.app".to_vec();
+        assert!(mac_envelope(&channel, &pair, "n", b"MZ not a zip").is_err());
+        let other = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
+        assert!(mac_envelope(&channel, &other, "n", &zip).is_err());
+        let v: Value =
+            serde_json::from_slice(&mac_envelope(&channel, &pair, "n", &zip).unwrap()).unwrap();
+        let payload = STANDARD.decode(v["payload"].as_str().unwrap()).unwrap();
+        let m: Value = serde_json::from_slice(&payload).unwrap();
+        assert_eq!(m["platform"], "macos-aarch64");
+        assert_eq!(m["macos_aarch64"]["sha256"], sha256_hex(&zip));
+        assert_eq!(m["macos_aarch64"]["size"], zip.len());
+        assert!(m.get("linux_x64").is_none());
     }
 }

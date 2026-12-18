@@ -1,6 +1,6 @@
-//! Manual macOS bundle checks. The Linux/Windows signed executable
-//! manifest cannot authorize replacement of the whole macOS app bundle.
-use super::{egui, fetch::DEFAULT_REPO, protocol};
+//! macOS bundle checks. The Windows and Linux manifest cannot authorize
+//! replacing the app bundle; from 0.5.6 a separate signed Mac manifest can.
+use super::{egui, fetch, fetch::DEFAULT_REPO, protocol};
 use reqwest::{blocking::Client, redirect::Policy, StatusCode};
 use serde::Deserialize;
 use std::{
@@ -30,6 +30,9 @@ pub(super) struct Zip {
     pub version: String,
     pub size: u64,
     pub url: String,
+    /// The signed size and SHA-256 of this ZIP, from 0.5.6. Without it the
+    /// panel only offers the browser download.
+    pub signed: Option<protocol::Asset>,
 }
 #[derive(Debug, PartialEq)]
 pub(super) enum Error {
@@ -75,6 +78,7 @@ fn inspect(bytes: &[u8], current: &str) -> Result {
         version: version.into(),
         size: asset.size,
         url,
+        signed: None,
     }))
 }
 
@@ -115,7 +119,39 @@ fn latest() -> Result {
     if bytes.len() as u64 > MAX_METADATA {
         return Err(Error::Invalid);
     }
-    inspect(&bytes, protocol::CURRENT)
+    let mut zip = inspect(&bytes, protocol::CURRENT)?;
+    if let Some(zip) = zip.as_mut() {
+        zip.signed = signed(&zip.version)?;
+    }
+    Ok(zip)
+}
+
+/// The signed ZIP of `version`, checked with the key built into this app.
+/// A release without a Mac manifest, or a build without a key, falls back to
+/// the browser download. A manifest that fails its signature stops here.
+fn signed(version: &str) -> std::result::Result<Option<protocol::Asset>, Error> {
+    let Ok(Some(channel)) = protocol::Channel::embedded() else {
+        return Ok(None);
+    };
+    if channel.repository != DEFAULT_REPO {
+        return Ok(None);
+    }
+    match fetch::mac_manifest(version) {
+        Ok(Some(bytes)) => signed_asset(&channel, &bytes, version).map(Some),
+        Ok(None) => Ok(None),
+        Err(_) => Err(Error::Network),
+    }
+}
+
+fn signed_asset(
+    channel: &protocol::Channel,
+    bytes: &[u8],
+    version: &str,
+) -> std::result::Result<protocol::Asset, Error> {
+    channel
+        .check_mac(bytes, version)
+        .map(|release| release.macos_aarch64)
+        .map_err(|_| Error::Invalid)
 }
 
 #[derive(Default)]
