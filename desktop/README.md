@@ -1,11 +1,12 @@
-# Sonexo Native 0.5.3
+# Sonexo Native 0.5.4
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.4
+## What's new in 0.5.4
 
+- **The black-hole flight for My Orbit.** Entering and leaving My Orbit now uses the same flight as a song picked in search: the planets you leave spiral into the black hole and the new map appears around the music. The title reads **Entering My Orbit** or **Leaving My Orbit**. **Skip ›** ends it; reduced motion turns it off.
 - **Sync finds your library on a new computer.** When GitHub offers several private repositories, Sonexo selects the one that already holds your library from another computer, so its songs, likes, saved songs and My Orbit counts appear. Until a repository is chosen, My profile shows the repository picker instead of a **Sync** button that had nothing to sync with.
 
 ## What's new in 0.5.3

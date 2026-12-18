@@ -12,6 +12,7 @@
 - **Minor** Sonexo Native: keep the whole black hole in view during the flight instead of filling the screen.
 - **Minor** Sonexo Native: fade YouTube songs out over the last four seconds and fade the next one in, with a single player.
 - **Minor** Sonexo Native: find the repository that already holds the library on a new computer and choose the repository in My profile.
+- **Minor** Sonexo Native: fly through the black hole when entering and leaving My Orbit.
 
 ## 1.1.4 · 2026-12-17
 

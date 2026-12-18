@@ -16,9 +16,9 @@ impl Sonexo {
         }
         self.go(Orbit);
         if !self.db.p.reduced && !self.galaxy.orbit_paused {
-            self.galaxy.jump(true);
+            self.galaxy.jump(galaxy::Trip::Home);
             if self.mirror {
-                self.second.jump(true);
+                self.second.jump(galaxy::Trip::Home);
             }
         }
     }

@@ -1,6 +1,7 @@
-Sonexo Native 0.5.3
+Sonexo Native 0.5.4
 
-• Cambio suave entre canciones de YouTube: la canción baja el volumen en sus últimos cuatro segundos y la siguiente entra subiendo, con un solo reproductor y sin cortes bruscos. La barra de volumen conserva tu nivel.
-• El agujero negro del viaje a otra canción se ve completo y centrado, sin ocupar toda la ventana.
+• Sincronización con GitHub en un equipo nuevo: si tienes varios repositorios privados, Sonexo busca el que ya tiene tu biblioteca de otro equipo y lo elige, para que aparezcan tus canciones, Me gusta, guardados y Mi Órbita.
+• Si no lo encuentra, Mi perfil muestra la lista de repositorios para que elijas el mismo que en tus otros equipos, en lugar de un botón Sincronizar que no hacía nada.
+• Al entrar y salir de Mi Órbita, la nave cruza el mismo agujero negro que al buscar otra canción.
 
 En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.

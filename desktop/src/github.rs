@@ -166,7 +166,10 @@ enum Task {
 
 impl Task {
     fn background(self) -> bool {
-        matches!(self, Self::Resume | Self::Pull | Self::Push | Self::Delete | Self::Find)
+        matches!(
+            self,
+            Self::Resume | Self::Pull | Self::Push | Self::Delete | Self::Find
+        )
     }
 }
 

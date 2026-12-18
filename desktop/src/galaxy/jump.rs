@@ -147,26 +147,35 @@ pub(super) struct Jump {
     /// Covers of the map being left: node, rect.
     outgoing: Vec<(Node, Rect)>,
     origin: Option<Rect>,
-    returning: bool,
+    trip: Trip,
     sky: Vec<Star>,
+}
+
+/// Where the flight goes. Only the title differs.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Trip {
+    /// To a song or album picked in search.
+    #[default]
+    Song,
+    /// Back to My Orbit from a shared orbit.
+    Home,
+    /// Into My Orbit.
+    Enter,
+    /// Out of My Orbit.
+    Leave,
 }
 
 // The painters keep the web helpers' parameter lists.
 #[allow(clippy::too_many_arguments)]
 impl Jump {
-    /// `returning` names the trip back to My Orbit; otherwise a new song.
-    pub(super) fn start(
-        &mut self,
-        outgoing: Vec<(Node, Rect)>,
-        origin: Option<Rect>,
-        returning: bool,
-    ) {
+    /// `trip` names where the ship is going.
+    pub(super) fn start(&mut self, outgoing: Vec<(Node, Rect)>, origin: Option<Rect>, trip: Trip) {
         if self.sky.is_empty() {
             self.sky = stars(420);
         }
         self.outgoing = outgoing;
         self.origin = origin;
-        self.returning = returning;
+        self.trip = trip;
         self.seconds = Some(0.);
     }
 
@@ -600,11 +609,15 @@ impl Jump {
                 egui::FontId::proportional(11.),
                 over(C::from_gray(200), title),
             );
-            let name = match (self.returning, en) {
-                (true, false) => "Regresando a Mi Órbita",
-                (true, true) => "Returning to My Orbit",
-                (false, false) => "Viajando a otra canción",
-                (false, true) => "Traveling to another song",
+            let name = match (self.trip, en) {
+                (Trip::Home, false) => "Regresando a Mi Órbita",
+                (Trip::Home, true) => "Returning to My Orbit",
+                (Trip::Enter, false) => "Entrando en Mi Órbita",
+                (Trip::Enter, true) => "Entering My Orbit",
+                (Trip::Leave, false) => "Saliendo de Mi Órbita",
+                (Trip::Leave, true) => "Leaving My Orbit",
+                (Trip::Song, false) => "Viajando a otra canción",
+                (Trip::Song, true) => "Traveling to another song",
             };
             p.text(
                 at + vec2(0., 6.),
@@ -646,7 +659,7 @@ mod tests {
     fn the_flight_hides_the_new_map_then_reveals_it_and_ends() {
         let mut jump = Jump::default();
         assert!(!jump.active());
-        jump.start(vec![], None, false);
+        jump.start(vec![], None, Trip::Song);
         assert!(jump.hide_planets());
         jump.step(DURATION * 0.76);
         assert!(!jump.hide_planets() && jump.active());

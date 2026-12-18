@@ -284,7 +284,11 @@ impl Link {
                 self.selected
                     .as_ref()
                     .map(|repo| repo.full_name.as_str())
-                    .unwrap_or(if en { "Choose a repository…" } else { "Elegir repositorio…" }),
+                    .unwrap_or(if en {
+                        "Choose a repository…"
+                    } else {
+                        "Elegir repositorio…"
+                    }),
             )
             .show_ui(ui, |ui| {
                 for repo in &session.repos {

@@ -101,7 +101,9 @@ impl Link {
 
     /// Looking for the repository that already holds the library.
     pub(crate) fn searching(&self) -> bool {
-        self.job.as_ref().is_some_and(|j| matches!(j.task, Task::Find))
+        self.job
+            .as_ref()
+            .is_some_and(|j| matches!(j.task, Task::Find))
     }
 
     pub(crate) fn syncing(&self) -> bool {

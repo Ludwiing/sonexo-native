@@ -12,6 +12,7 @@ pub use art::{cover, round_cover};
 mod follow;
 mod geometry;
 mod jump;
+pub use jump::Trip;
 mod orbits;
 mod painting;
 mod ship;
@@ -186,10 +187,9 @@ fn halo(mesh: &mut Mesh, at: Pos2, r: Vec2, col: C, opacity: f32) {
 impl Galaxy {
     /// Fly through a black hole, like the web's return flight: to a song
     /// picked in search, or back to My Orbit when `returning`.
-    pub fn jump(&mut self, returning: bool) {
+    pub fn jump(&mut self, trip: Trip) {
         if !self.reduced {
-            self.jump
-                .start(self.seen.clone(), self.seen_center, returning);
+            self.jump.start(self.seen.clone(), self.seen_center, trip);
         }
     }
 

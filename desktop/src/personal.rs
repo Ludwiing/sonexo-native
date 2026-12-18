@@ -54,6 +54,12 @@ impl Library {
 
 impl Sonexo {
     pub(crate) fn toggle_personal_orbit(&mut self) {
+        // The same black-hole flight as a song picked in search.
+        self.galaxy.jump(if self.view == Orbit {
+            galaxy::Trip::Leave
+        } else {
+            galaxy::Trip::Enter
+        });
         if self.view == Orbit {
             if self.prev.is_empty() {
                 self.change(Song(self.current()));
@@ -95,6 +101,21 @@ mod tests {
         assert_eq!(app.graph[0].track, None);
         app.toggle_personal_orbit();
         assert_eq!(app.view, origin);
+    }
+    #[test]
+    fn entering_and_leaving_my_orbit_fly_through_the_black_hole() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        app.galaxy.reduced = false;
+        app.toggle_personal_orbit();
+        assert!(app.galaxy.flying());
+        app.galaxy = Default::default();
+        app.toggle_personal_orbit();
+        assert!(app.galaxy.flying());
+        // Reduced motion turns the flight off.
+        app.galaxy = Default::default();
+        app.galaxy.reduced = true;
+        app.toggle_personal_orbit();
+        assert!(!app.galaxy.flying());
     }
     #[test]
     fn switching_groups_preserves_members_queue_and_album_bookmarks() {
