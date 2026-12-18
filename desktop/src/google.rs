@@ -637,8 +637,33 @@ impl Sonexo {
         self.github.header(ui, &self.db, en);
         ui.add_space(5.);
         let mut login = false;
+        // Without a repository there is nothing to sync: choose it here.
+        let choosing = self.github.signed_in() && !self.github.has_repository();
+        if choosing && !self.github.searching() {
+            if self.github.repositories() > 0 {
+                if self.github.repository_picker(ui, en, &mut self.db) {
+                    self.dirty = true;
+                }
+                muted(
+                    ui,
+                    tr(
+                        "Elige el mismo repositorio que en tus otros equipos para ver allí tu música.",
+                        "Choose the same repository as on your other computers to see your music there.",
+                    ),
+                );
+            } else {
+                muted(
+                    ui,
+                    tr(
+                        "GitHub no devolvió repositorios privados. Abre Biblioteca en GitHub para crear uno.",
+                        "GitHub returned no private repositories. Open GitHub library to create one.",
+                    ),
+                );
+            }
+            ui.add_space(5.);
+        }
         ui.horizontal_wrapped(|ui| {
-            if self.github.signed_in() {
+            if self.github.signed_in() && !choosing {
                 if action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
                     self.github.sync_now();
                 }

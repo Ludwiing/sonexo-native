@@ -160,11 +160,13 @@ enum Task {
     Pull,
     Push,
     Delete,
+    /// Look for the repository that already holds the library.
+    Find,
 }
 
 impl Task {
     fn background(self) -> bool {
-        matches!(self, Self::Resume | Self::Pull | Self::Push | Self::Delete)
+        matches!(self, Self::Resume | Self::Pull | Self::Push | Self::Delete | Self::Find)
     }
 }
 
@@ -184,6 +186,8 @@ enum Event {
         settings: Vec<u8>,
     },
     Deleted,
+    /// The only repository that already holds a library, if any.
+    Found(Option<client::Repo>),
     Failed(Notice),
 }
 

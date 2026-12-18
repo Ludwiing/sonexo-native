@@ -59,6 +59,12 @@ const PULL_EVERY: Duration = Duration::from_secs(5 * 60);
 /// How often to compare the local library with the last snapshot.
 const LOOK_EVERY: Duration = Duration::from_secs(20);
 const RETRY_AFTER: Duration = Duration::from_secs(90);
+/// Repositories checked for an existing library before asking the user.
+const MAX_SEARCH: usize = 30;
+
+fn only<T>(mut found: Vec<T>) -> Option<T> {
+    (found.len() == 1).then(|| found.remove(0))
+}
 
 #[derive(Default)]
 pub(super) struct State {
@@ -76,6 +82,9 @@ pub(super) struct State {
     avatar_job: Option<mpsc::Receiver<Option<Vec<u8>>>>,
     avatar_tried: bool,
     pending: Option<(Vec<u8>, Vec<u8>)>,
+    /// The search for the repository holding the library finished.
+    searched: bool,
+    search_after: Option<Instant>,
 }
 
 fn now_secs() -> u64 {
@@ -88,6 +97,11 @@ fn now_secs() -> u64 {
 impl Link {
     pub(crate) fn avatar(&self) -> Option<&eframe::egui::TextureHandle> {
         self.sync.avatar.as_ref()
+    }
+
+    /// Looking for the repository that already holds the library.
+    pub(crate) fn searching(&self) -> bool {
+        self.job.as_ref().is_some_and(|j| matches!(j.task, Task::Find))
     }
 
     pub(crate) fn syncing(&self) -> bool {
@@ -153,6 +167,8 @@ impl Link {
         self.sync.retries = 0;
         self.sync.due = Some(Instant::now());
         self.sync.avatar_tried = false;
+        self.sync.searched = false;
+        self.sync.search_after = None;
     }
 
     /// Choose the private repository that holds this account's library.
@@ -218,6 +234,33 @@ impl Link {
                 slot,
                 stop,
             )?))
+        });
+    }
+
+    /// With several eligible repositories, another computer may already have
+    /// chosen one. Pick the only repository that holds a Sonexo library.
+    fn find(&mut self) {
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        self.sync.search_after = Some(Instant::now() + RETRY_AFTER);
+        self.start(Task::Find, move |stop, _| {
+            let mut found = Vec::new();
+            for repo in session.repos.iter().take(MAX_SEARCH) {
+                if stop.load(Ordering::Acquire) {
+                    return Err(Error::Cancelled.into());
+                }
+                match session.load_file(repo, client::FILE) {
+                    Ok(Some(_)) => found.push(repo.clone()),
+                    Ok(None) => {}
+                    Err(e @ (Error::Network | Error::Limited | Error::Auth | Error::Expired)) => {
+                        return Err(e.into())
+                    }
+                    // An unreadable repository is simply not the library.
+                    Err(_) => {}
+                }
+            }
+            Ok(Event::Found(only(found)))
         });
     }
 
@@ -385,6 +428,16 @@ impl Link {
                 self.sync.retries = 0;
                 true
             }
+            Event::Found(repo) => {
+                self.sync.searched = true;
+                match repo {
+                    Some(repo) if db.p.github.as_ref().is_some_and(|a| a.repo.is_none()) => {
+                        self.choose(db, repo);
+                        true
+                    }
+                    _ => false,
+                }
+            }
             Event::Deleted => {
                 self.sign_out(db);
                 self.notice = Some(Notice::Deleted);
@@ -458,7 +511,17 @@ impl Link {
             }
             return;
         }
-        if !account.automatic || self.sync.stopped || account.repo.is_none() {
+        if account.repo.is_none() {
+            let many = self.session.as_ref().is_some_and(|s| s.repos.len() > 1);
+            if many
+                && !self.sync.searched
+                && self.sync.search_after.is_none_or(|t| Instant::now() >= t)
+            {
+                self.find();
+            }
+            return;
+        }
+        if !account.automatic || self.sync.stopped {
             return;
         }
         let now = Instant::now();
@@ -542,6 +605,11 @@ impl Link {
             )
         } else if self.session.is_none() {
             tr("Conectando con GitHub…", "Connecting to GitHub…")
+        } else if account.repo.is_none() && self.searching() {
+            tr(
+                "Buscando tu biblioteca en tus repositorios…",
+                "Looking for your library in your repositories…",
+            )
         } else if account.repo.is_none() {
             tr(
                 "Elige el repositorio privado de tu biblioteca.",
@@ -662,5 +730,13 @@ mod tests {
         // Nothing resumes after signing out.
         link.drive(&db);
         assert!(link.job.is_none());
+    }
+
+    #[test]
+    fn the_only_repository_holding_a_library_is_chosen_automatically() {
+        assert_eq!(only(vec!["owner/music"]), Some("owner/music"));
+        // None, or several libraries: the user chooses in My profile.
+        assert_eq!(only(Vec::<&str>::new()), None);
+        assert_eq!(only(vec!["a/one", "a/two"]), None);
     }
 }

@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.4
+
+- **Sync finds your library on a new computer.** When GitHub offers several private repositories, Sonexo selects the one that already holds your library from another computer, so its songs, likes, saved songs and My Orbit counts appear. Until a repository is chosen, My profile shows the repository picker instead of a **Sync** button that had nothing to sync with.
+
 ## What's new in 0.5.3
 
 - **Smooth changes between YouTube songs.** There is still one official player and no overlap, but the song fades out over its last four seconds and, after a natural end, the next one fades in over 1.6 seconds, so the beat never stops on a hard cut. The next video is looked up ahead of time. The volume slider keeps your level, and a volume change in the YouTube controls is kept.
@@ -114,7 +118,7 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 After the one-time setup below, sign in once on each computer with **⋯ → My profile → Continue with GitHub**. My profile then shows your account, **Sync**, **My Orbit**, **Music services**, **My Orbit activity → Clear counts** and **Sign out**, like the web profile.
 
-- With a single eligible repository Sonexo selects it. Otherwise choose it once in **GitHub library**.
+- With a single eligible repository Sonexo selects it. With several, Sonexo looks for the one that already holds a Sonexo library, for example from another computer, and selects it. If none or more than one does, choose the repository right in **My profile** (or in **GitHub library**). Use the same repository on every computer.
 - Sonexo checks for changes every 20 seconds and for other computers' changes every 5 minutes, and syncs right away after **Sync** or **Clear counts**. Syncing compares this computer, GitHub and the last synced copy, so removals and cleared counts are kept instead of coming back. Play counts from several computers add up.
 - `sonexo-settings-v1.json` stores the playback source, Affinity Loop, the Different artist filter, volume and affinity weights. Renderer choice, linked files, offline mode and the Google identity stay on each computer. On the first sync on a computer, the account's preferences win.
 - If the repository holds a file this version cannot read, automatic sync pauses and never overwrites it. **Sync now** retries.

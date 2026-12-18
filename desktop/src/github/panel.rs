@@ -181,6 +181,10 @@ impl Link {
                 Task::Save => tr("Guardando en GitHub…", "Saving to GitHub…"),
                 Task::Resume => tr("Conectando con GitHub…", "Connecting to GitHub…"),
                 Task::Pull | Task::Push => tr("Sincronizando…", "Syncing…"),
+                Task::Find => tr(
+                    "Buscando tu biblioteca en tus repositorios…",
+                    "Looking for your library in your repositories…",
+                ),
                 Task::Delete => tr(
                     "Borrando los datos de Sonexo en GitHub…",
                     "Deleting Sonexo's data on GitHub…",
@@ -262,6 +266,51 @@ impl Link {
         }
     }
 
+    /// Choose the private repository. Returns true when one was picked.
+    pub(crate) fn repository_picker(
+        &mut self,
+        ui: &mut Ui,
+        en: bool,
+        db: &mut crate::library::Library,
+    ) -> bool {
+        let Some(session) = self.session.clone() else {
+            return false;
+        };
+        let mut picked = None;
+        egui::ComboBox::from_id_salt("github_repository")
+            .width(ui.available_width().min(420.))
+            .height(160.)
+            .selected_text(
+                self.selected
+                    .as_ref()
+                    .map(|repo| repo.full_name.as_str())
+                    .unwrap_or(if en { "Choose a repository…" } else { "Elegir repositorio…" }),
+            )
+            .show_ui(ui, |ui| {
+                for repo in &session.repos {
+                    if ui
+                        .selectable_label(self.selected.as_ref() == Some(repo), &repo.full_name)
+                        .clicked()
+                    {
+                        picked = Some(repo.clone());
+                    }
+                }
+            });
+        let Some(repo) = picked else { return false };
+        self.choose(db, repo);
+        true
+    }
+
+    /// Eligible repositories, once signed in.
+    pub(crate) fn repositories(&self) -> usize {
+        self.session.as_ref().map_or(0, |s| s.repos.len())
+    }
+
+    /// The library has a repository to sync with.
+    pub(crate) fn has_repository(&self) -> bool {
+        self.selected.is_some()
+    }
+
     fn account(&mut self, ui: &mut Ui, en: bool, db: &mut crate::library::Library) -> bool {
         let tr = |es, eng| if en { eng } else { es };
         let Some(session) = self.session.clone() else {
@@ -280,30 +329,7 @@ impl Link {
             ));
         } else {
             section(ui, tr("Repositorio privado", "Private repository"));
-            let mut picked = None;
-            egui::ComboBox::from_id_salt("github_repository")
-                .width(ui.available_width())
-                .height(160.)
-                .selected_text(
-                    self.selected
-                        .as_ref()
-                        .map(|repo| repo.full_name.as_str())
-                        .unwrap_or_else(|| tr("Elegir repositorio…", "Choose a repository…")),
-                )
-                .show_ui(ui, |ui| {
-                    for repo in &session.repos {
-                        if ui
-                            .selectable_label(self.selected.as_ref() == Some(repo), &repo.full_name)
-                            .clicked()
-                        {
-                            picked = Some(repo.clone());
-                        }
-                    }
-                });
-            if let Some(repo) = picked {
-                self.choose(db, repo);
-                changed = true;
-            }
+            changed = self.repository_picker(ui, en, db);
         }
         if self.selected.is_some() {
             if let Some(account) = db.p.github.as_mut() {
