@@ -422,6 +422,29 @@ pub fn publish(map: &Map) -> Result<String> {
     Ok(format!("https://www.sonexo.app/{id}"))
 }
 
+/// A link that needs no server: the same public selection travels in the
+/// fragment, which sonexo.app decodes in the browser and never sends back.
+pub fn fragment_link(map: &Map) -> Result<String> {
+    let data = selection(map)?;
+    let bytes = serde_json::to_vec(&data).map_err(|e| e.to_string())?;
+    // The web accepts fragments up to 20,000 characters.
+    let encoded = URL_SAFE_NO_PAD.encode(bytes);
+    if encoded.len() > 20_000 {
+        return Err(INVALID.into());
+    }
+    Ok(format!("https://www.sonexo.app/#g={encoded}"))
+}
+
+/// The short published link when sonexo.app accepts it, otherwise a link
+/// that carries the map itself. Either one opens on the web for anyone.
+/// Returns the link and whether it is the short published one.
+pub fn share_link(map: &Map) -> Result<(String, bool)> {
+    match publish(map) {
+        Ok(link) => Ok((link, true)),
+        Err(_) => fragment_link(map).map(|link| (link, false)),
+    }
+}
+
 // Public links now include ranked shared orbits as well as galaxies. The
 // local map is a snapshot, not a profile import or a playback-history merge.
 #[derive(Deserialize)]
@@ -855,6 +878,23 @@ mod tests {
             let payload: Shared = serde_json::from_value(data).unwrap();
             assert!(payload.decode(&[]).is_err());
         }
+    }
+
+    #[test]
+    fn a_self_contained_link_opens_the_same_orbit_without_a_server() {
+        let map = sample();
+        let link = fragment_link(&map).unwrap();
+        assert!(link.starts_with("https://www.sonexo.app/#g="));
+        let loaded = fetch(&link, &[]).unwrap();
+        assert_eq!(loaded.tracks.len(), 9);
+        assert_eq!(loaded.tracks[0].title, map.tracks[0].title);
+        assert!(!link.contains("private"));
+        if let Ok(path) = std::env::var("SONEXO_FRAGMENT_OUT") {
+            fs::write(path, &link).unwrap();
+        }
+        let mut orbit = map;
+        orbit.orbit = true;
+        assert!(fragment_link(&orbit).is_err());
     }
 
     #[test]

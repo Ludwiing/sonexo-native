@@ -106,23 +106,38 @@ impl Sonexo {
             ui::muted(ui,self.tr("Se publicarán la canción y hasta ocho conexiones en Sonexo. Cualquiera con el enlace podrá abrirlas. El nombre privado queda fuera.","The song and up to eight connections will be published on Sonexo. Anyone with the link can open them. Your private title stays local."));
             if !self.link.is_empty() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(&self.link);
+                    // A self-contained link can be long. Show its start only.
+                    ui.label(ui::short(&self.link, 64))
+                        .on_hover_text(self.tr(
+                            "Cualquiera puede abrir este enlace en sonexo.app y escuchar la órbita.",
+                            "Anyone can open this link on sonexo.app and listen to the orbit.",
+                        ));
                     if ui::action(ui, ic::COPY, self.tr("Copiar", "Copy"), false) {
                         ui.ctx().copy_text(self.link.clone());
                         self.note(self.tr("Enlace copiado", "Link copied"));
                     }
                 });
             } else if self.db.p.offline {
-                ui::muted(ui, self.tr("Requiere conexión", "Requires a connection"));
+                // The map travels inside the link, so no connection is needed.
+                if ui::action(ui, ic::LINK, self.tr("Copiar enlace", "Copy link"), true) {
+                    match share::fragment_link(&map) {
+                        Ok(link) => {
+                            ui.ctx().copy_text(link.clone());
+                            self.link = link;
+                            self.note(self.tr("Enlace copiado", "Link copied"));
+                        }
+                        Err(e) => self.note(e),
+                    }
+                }
             } else if ui::action(
                 ui,
                 ic::LINK,
                 self.tr("Publicar y copiar enlace", "Publish and copy link"),
-                false,
+                true,
             ) {
                 self.exporting = true;
                 self.progress = Arc::new(AtomicUsize::new(usize::MAX - 1));
-                self.job(move || Reply::Link(share::publish(&map)));
+                self.job(move || Reply::Link(share::share_link(&map)));
                 return;
             }
         }

@@ -993,10 +993,17 @@ impl Sonexo {
                 Reply::Link(r) => {
                     self.exporting = false;
                     match r {
-                        Ok(link) => {
+                        Ok((link, short)) => {
                             self.link = link.clone();
                             ctx.copy_text(link);
-                            self.note(self.tr("Enlace copiado", "Link copied"))
+                            self.note(if short {
+                                self.tr("Enlace copiado", "Link copied")
+                            } else {
+                                self.tr(
+                                    "Enlace copiado. sonexo.app no aceptó la publicación, así que el enlace lleva la órbita dentro y funciona igual.",
+                                    "Link copied. sonexo.app didn't accept the publication, so the link carries the orbit itself and works the same.",
+                                )
+                            })
                         }
                         Err(e) => self.note(e),
                     }

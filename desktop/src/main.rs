@@ -86,7 +86,7 @@ enum Reply {
     Video(usize, Result<String, String>),
     Map(Result<share::Map, String>),
     Export(Result<String, String>),
-    Link(Result<String, String>),
+    Link(Result<(String, bool), String>),
 }
 
 struct Sonexo {
