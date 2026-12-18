@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.8
+
+- **Videos are found again.** Sonexo now searches YouTube's results page directly, as the web's own server does, instead of asking www.sonexo.app first. That host can answer programs with a browser security check, which the app reported as *Video not found* for every song. The Sonexo search is still tried as a fallback. Titles such as *Another One (Chris Brown) | Elevation Worship*, with the guest in brackets, are now recognized. Checked against YouTube with Loathe, Elevation Worship, Spiritbox and Tame Impala songs.
+
 ## What's new in 0.5.7
 
 - **Every song plays its YouTube video.** The embedded player always plays the YouTube video; YouTube Music and its cover-art mode are gone from **Play in Sonexo**, and a saved YouTube Music choice now plays the video. When no studio video matches, Sonexo accepts the artist's own live video, then, like the web, a video whose title names the song and whose title or channel names the artist. Covers, remixes, karaoke and reactions are still skipped. A failed search is retried once and reported as a connection problem instead of *Video not found*.

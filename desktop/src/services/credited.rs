@@ -294,7 +294,12 @@ fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
         if name != wanted && (name.is_empty() || label(&name) || allowed.contains(&name.as_str())) {
             continue;
         }
-        if name == wanted {
+        // "Song (Guest)": a credit in brackets without "feat.".
+        let credit_only = name
+            .strip_prefix(wanted.as_str())
+            .and_then(|rest| rest.strip_prefix(' '))
+            .is_some_and(|rest| is_people(rest) && !rest.split(' ').all(|w| has(&artist, w)));
+        if name == wanted || credit_only {
             found = true;
         } else if let Some(rest) = name
             .strip_prefix(&first)
@@ -433,6 +438,16 @@ mod tests {
             "Someone"
         ));
         let another = track("Elevation Worship", "Another One (feat. Chris Brown)");
+        assert!(credited(
+            &another,
+            "Another One (Chris Brown) | Elevation Worship",
+            "Elevation Worship"
+        ));
+        assert!(!credited(
+            &another,
+            "Another One (Chandler Moore) | Elevation Worship",
+            "Elevation Worship"
+        ));
         for (title, channel) in [
             (
                 "Another One | Night Before Easter | Elevation Worship",

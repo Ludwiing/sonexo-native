@@ -443,6 +443,58 @@ fn search_result(track: &Track, data: &Value) -> Option<String> {
         .or_else(|| pick(&|title, channel| credited::loose(track, title, channel)))
 }
 
+fn public_search_request(track: &Track) -> Response<RequestBuilder> {
+    let query = format!("{} {}", track.artist.trim(), track.title.trim());
+    Ok(client()?
+        .get("https://www.youtube.com/results")
+        .query(&[("search_query", query.as_str())])
+        // Decline the consent page in Europe. No account or history is sent.
+        .header("Cookie", "SOCS=CAI"))
+}
+
+/// Videos in the main column of a YouTube results page, in the shape of
+/// the Sonexo API answer: an ID, alternatives and their titles and channels.
+/// Ads, shelves, playlists, Shorts and upcoming premieres are skipped.
+fn search_page(page: &Value) -> Value {
+    let contents = &page["contents"];
+    let main = if contents["twoColumnSearchResultsRenderer"].is_object() {
+        &contents["twoColumnSearchResultsRenderer"]["primaryContents"]
+    } else {
+        contents
+    };
+    let sections = rows(&main["sectionListRenderer"]["contents"]);
+    let mut candidates: Vec<Value> = vec![];
+    for section in sections {
+        for item in rows(&section["itemSectionRenderer"]["contents"]) {
+            let v = &item["videoRenderer"];
+            let Some(id) = result_id(&v["videoId"]) else {
+                continue;
+            };
+            if v["upcomingEventData"].is_object()
+                || v["isPlayable"] == Value::Bool(false)
+                || candidates.iter().any(|c| c["id"] == id)
+            {
+                continue;
+            }
+            let title = field(&v["title"]);
+            let mut channel = field(&v["ownerText"]);
+            if channel.is_empty() {
+                channel = field(&v["shortBylineText"]);
+            }
+            candidates.push(serde_json::json!({"id": id, "title": title, "channel": channel}));
+            if candidates.len() == 10 {
+                break;
+            }
+        }
+    }
+    let ids: Vec<&Value> = candidates.iter().map(|c| &c["id"]).collect();
+    serde_json::json!({
+        "id": ids.first().cloned().cloned().unwrap_or(Value::Null),
+        "alternatives": ids.iter().skip(1).cloned().cloned().collect::<Vec<_>>(),
+        "candidates": candidates,
+    })
+}
+
 fn public_video_request(track: &Track) -> Response<RequestBuilder> {
     Ok(client()?
         .get("https://www.sonexo.app/api/youtube")
@@ -480,8 +532,23 @@ pub fn youtube(track: &Track) -> Response<String> {
             }
         }
     }
-    let data = json(public_video_request(track)?)?;
-    search_result(track, &data).ok_or_else(|| "No se encontró un video".into())
+    // Search YouTube directly first, like the web's own server does. The
+    // Sonexo API is only a fallback: its host can answer programs with a
+    // browser challenge instead of results.
+    let direct = initial_data(public_search_request(track)?).map(|page| search_page(&page));
+    if let Ok(data) = &direct {
+        if let Some(id) = search_result(track, data) {
+            return Ok(id);
+        }
+    }
+    match json(public_video_request(track)?) {
+        Ok(data) => search_result(track, &data).ok_or_else(|| "No se encontró un video".into()),
+        // A video page that was read without a match is a definite answer.
+        Err(_) if direct.is_ok() => Err("No se encontró un video".into()),
+        // Report the YouTube failure, not a Sonexo cooldown: the next try
+        // searches YouTube again.
+        Err(e) => Err(direct.err().unwrap_or(e)),
+    }
 }
 
 // Topic metadata is a strong hint, not a promise about the pixels in a video.
@@ -1380,6 +1447,65 @@ mod tests {
         );
     }
 
+    // Real network check: cargo test --release real_youtube -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_youtube_search_finds_videos() {
+        for (artist, title) in [
+            ("Loathe", "Theme"),
+            ("Elevation Worship", "Another One (feat. Chris Brown)"),
+            ("Elevation Worship", "Been So Good (feat. Tiffany Hudson)"),
+            ("Elevation Worship", "Trust In God (feat. Chris Brown)"),
+            (
+                "Elevation Worship",
+                "When Wind Meets Fire (feat. Chandler Moore)",
+            ),
+            ("Spiritbox", "Hurt You"),
+            ("Tame Impala", "Nangs"),
+        ] {
+            let track = Track {
+                artist: artist.into(),
+                title: title.into(),
+                ..Default::default()
+            };
+            std::thread::sleep(Duration::from_secs(5));
+            println!("{artist} - {title}: {:?}", youtube(&track));
+        }
+    }
+    #[test]
+    fn a_youtube_results_page_gives_the_main_column_videos() {
+        let video = |id: &str, title: &str, channel: &str| {
+            serde_json::json!({"videoRenderer":{"videoId":id,
+                "title":{"runs":[{"text":title}]},
+                "ownerText":{"runs":[{"text":channel}]}}})
+        };
+        let page = serde_json::json!({"contents":{"twoColumnSearchResultsRenderer":{
+        "primaryContents":{"sectionListRenderer":{"contents":[
+            {"itemSectionRenderer":{"contents":[
+                {"adSlotRenderer":{}},
+                video("aaaaaaaaaaa", "Loathe - Theme (Reaction)", "Someone"),
+                {"videoRenderer":{"videoId":"ddddddddddd","upcomingEventData":{},
+                    "title":{"runs":[{"text":"Loathe - Theme"}]}}},
+                video("bbbbbbbbbbb", "Loathe - Theme", "Loathe"),
+                video("bad id", "Loathe - Theme", "Loathe"),
+                video("ccccccccccc", "Theme", "Loathe - Topic")
+            ]}}
+        ]}}}}});
+        let data = search_page(&page);
+        assert_eq!(data["id"], "aaaaaaaaaaa");
+        assert_eq!(
+            data["alternatives"],
+            serde_json::json!(["bbbbbbbbbbb", "ccccccccccc"])
+        );
+        assert_eq!(data["candidates"][1]["channel"], "Loathe");
+        let track = Track {
+            artist: "Loathe".into(),
+            title: "Theme".into(),
+            ..Default::default()
+        };
+        assert_eq!(search_result(&track, &data).as_deref(), Some("bbbbbbbbbbb"));
+        assert_eq!(search_page(&serde_json::json!({}))["id"], Value::Null);
+    }
     #[test]
     fn public_video_lookup_is_anonymous_and_saved_ids_skip_the_network() {
         let track = Track {

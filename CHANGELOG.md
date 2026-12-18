@@ -10,6 +10,7 @@
 - **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
 - **Important** Sonexo Native for Mac installs from the Terminal without the Gatekeeper warning and, from 0.5.6, updates itself from a separately signed macOS manifest
 - **Minor** Sonexo Native draws the black-hole flight over the whole window, behind the player too
+- **Important** Sonexo Native searches YouTube directly for each song's video, so a browser security check on www.sonexo.app no longer makes every video appear missing
 
 ## 1.1.5 · 2026-12-18
 
