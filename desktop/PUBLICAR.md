@@ -1,6 +1,6 @@
 # Publicar Sonexo Native desde tu fork
 
-Configura el canal una vez. Cuando publiques una versión estable superior con manifiesto firmado, quienes usen Windows o Linux podrán pulsar **Actualizar**. En macOS se comprueba el ZIP para Apple silicon de GitHub y se sustituye la aplicación completa a mano.
+Configura el canal una vez. Cuando publiques una versión estable superior con manifiesto firmado, quienes usen Windows o Linux podrán pulsar **Actualizar**. En macOS, desde la 0.5.6, Sonexo comprueba un manifiesto firmado aparte (`sonexo-update-macos.json`), descarga el ZIP para Apple silicon y sustituye Sonexo.app completa por sí misma.
 
 ## 1. Preparar el fork
 
@@ -94,7 +94,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 Para actualizar de la 0.5.4 a la 0.5.5, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.5.5`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta nueva, `v0.5.5`.
 
-El flujo comprueba la versión, compila para Linux, Windows y macOS, espera la aprobación del entorno `sonexo-release` si la configuraste, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
+El flujo comprueba la versión, compila para Linux, Windows y macOS, espera la aprobación del entorno `sonexo-release` si la configuraste, firma el manifiesto de Linux y Windows y el de macOS y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
 Como alternativa puedes activar `SONEXO_SIGN_ON_TAG=true` en las variables del repositorio y subir una etiqueta nueva `vX.Y.Z` desde el commit de esa versión. Usa un solo método por versión. Antes de crear una etiqueta, comprueba que no exista en el servidor.
 
@@ -116,4 +116,4 @@ En Linux o Windows, cuando la 0.5.5 sea la última versión estable firmada de *
 
 Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. Para sincronizar la órbita se requiere un servicio compatible y autorización desde **Mi perfil**.
 
-En macOS, comprueba que **⋯ → Actualizaciones → Buscar actualizaciones** detecte el ZIP para Apple silicon de una versión estable superior. Desde la 0.5.0 no se compila para Mac con Intel. **Descargar ZIP en el navegador** abre el archivo de GitHub. Descomprime el ZIP, cierra Sonexo y sustituye Sonexo.app completa en Aplicaciones. La firma ad hoc de esta prueba carece de notarización de Apple y Gatekeeper podría impedir la apertura.
+En macOS, comprueba que **⋯ → Actualizaciones → Buscar actualizaciones** detecte el ZIP para Apple silicon de una versión estable superior. Desde la 0.5.0 no se compila para Mac con Intel. Si la versión publicada trae `sonexo-update-macos.json`, una app 0.5.6 o posterior muestra **Actualizar y reiniciar**: descarga el ZIP, comprueba la firma del manifiesto, el tamaño, el SHA-256, la firma de código, la versión y `--self-test`, reemplaza Sonexo.app y se reinicia. Como la descarga la hace Sonexo, macOS no la marca en cuarentena y Gatekeeper no la bloquea. Sonexo.app debe estar en una carpeta con permiso de escritura. Las versiones anteriores muestran **Descargar ZIP en el navegador**: descomprime el ZIP, cierra Sonexo y sustituye Sonexo.app completa en Aplicaciones. Para una instalación nueva sin el aviso de Gatekeeper, usa en la Terminal `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash`. El instalador comprueba el ZIP con `SHA256SUMS.txt` y la firma de código antes de reemplazar la app.

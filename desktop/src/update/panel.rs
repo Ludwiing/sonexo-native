@@ -197,12 +197,12 @@ impl Sonexo {
             ),
         );
         ui.label(tr(
-            "Descarga el ZIP y descomprímelo. Cierra Sonexo y reemplaza Sonexo.app completa en Aplicaciones. Tu biblioteca se guarda por separado.",
-            "Download and unzip the archive. Quit Sonexo and replace the entire Sonexo.app in Applications. Your library is stored separately.",
+            "Las versiones firmadas para Mac se instalan solas al pulsar Actualizar y reiniciar. Tu biblioteca se guarda por separado.",
+            "Signed Mac versions install themselves with Update and restart. Your library is stored separately.",
         ));
         muted(ui, tr(
-            "Esta versión de prueba para Mac con Apple silicon no está notarizada por Apple. macOS puede impedir que se abra. Los Mac con Intel no son compatibles.",
-            "This preview for Macs with Apple silicon is not notarized by Apple. macOS may prevent it from opening. Intel Macs are not supported.",
+            "Sonexo para Mac con Apple silicon no está notarizada por Apple. Un ZIP descargado en el navegador puede quedar bloqueado. Los Mac con Intel no son compatibles.",
+            "Sonexo for Macs with Apple silicon is not notarized by Apple. A ZIP downloaded in a browser may be blocked. Intel Macs are not supported.",
         ));
         if self.db.p.offline {
             muted(ui, tr("Sin conexión.", "Offline."));

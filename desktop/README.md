@@ -4,6 +4,11 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.6
+
+- **Macs stop asking whether Sonexo is safe.** Install it from the Terminal with `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash`. The script checks the ZIP against `SHA256SUMS.txt` and the app's code signature, then puts Sonexo.app in Applications. Files downloaded this way carry no quarantine mark, so macOS opens Sonexo without the *Apple could not verify* warning.
+- **Mac updates install themselves.** From 0.5.6, **⋯ → Updates → Update and restart** downloads the next version, checks it against a separate signed macOS manifest, verifies the bundle, replaces Sonexo.app and restarts. Because Sonexo downloads it, Gatekeeper does not block the new version. Releases before 0.5.6 still update through the browser once.
+
 ## What's new in 0.5.5
 
 - **Sync with nothing to set up, encrypted end to end.** Continue with GitHub is all it takes: Sonexo finds or creates a secret gist called *Sonexo Native library* and keeps your library there, with no repository or installation. Everything is sealed with AES-128-GCM before it leaves the computer, so not even someone with the gist's link can read it. The key stays in the system keychain. On each new computer, type the **link code** shown in **My profile → Link code** on a linked computer once. Accounts that already use a private repository keep it.
@@ -106,7 +111,15 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 [Build Sonexo.app](packaging/macos/README.md) · [GitHub Actions builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 
-The macOS 12+ development package runs on Macs with Apple silicon only. Intel Macs are not supported from 0.5.0. The build uses an ad hoc signature for development. Gatekeeper may block a downloaded copy. It has no Apple Developer ID or notarization. Open **⋯ → Updates → Check for updates**. If a newer Universal build appears, click **Download ZIP in browser**, unzip it, quit Sonexo and replace the entire app bundle in Applications. The executable updater below is specific to Windows and Linux.
+The macOS 12+ package runs on Macs with Apple silicon only. Intel Macs are not supported from 0.5.0. The build uses an ad hoc signature, without an Apple Developer ID or notarization, so Gatekeeper blocks a copy downloaded in a browser. Install it from the Terminal instead:
+
+```bash
+curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
+```
+
+The script works on Apple silicon only. It downloads the latest ZIP, checks it against the release's `SHA256SUMS.txt` and the bundle's code signature, quits a running Sonexo, replaces Sonexo.app in Applications (or `~/Applications` without write access) and opens it. Your library is stored separately and is kept. To open a copy downloaded in a browser instead, run `xattr -dr com.apple.quarantine /Applications/Sonexo.app` or use **System Settings → Privacy & Security → Open Anyway**.
+
+From 0.5.6, **⋯ → Updates → Check for updates** offers **Update and restart** when the release carries a signed `sonexo-update-macos.json`. Sonexo checks that manifest with its built-in key, downloads the ZIP itself, compares its size and SHA-256, unpacks it with `ditto --noqtn`, verifies the code signature, the bundle version and `--self-test`, swaps Sonexo.app next to the old one and restarts. Sonexo.app must sit in a folder you can write to. Older releases fall back to **Download ZIP in browser**.
 
 ### Updating on Windows and Linux
 

@@ -1,6 +1,13 @@
 SONEXO NATIVE 0.5.5
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+PRÓXIMAMENTE EN LA 0.5.6
+Instala Sonexo en un Mac con Apple silicon desde la Terminal, sin el aviso
+de «Apple no pudo verificar»:
+curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
+Desde la 0.5.6, en Mac, ⋯ > Actualizaciones > Actualizar y reiniciar
+descarga, comprueba e instala la nueva versión por sí sola.
+
 NOVEDADES DE LA 0.5.5
 Basta con Continuar con GitHub: Sonexo guarda tu biblioteca cifrada en un
 gist secreto, sin crear repositorios. En cada equipo nuevo escribe una vez
@@ -83,9 +90,13 @@ Si falta, en Audio y servicios → Ayuda con el reproductor tienes el enlace
 de Microsoft para instalar la versión Evergreen.
 En Linux, extrae el paquete tar.gz o ZIP y abre sonexo-native. Desde la terminal
 puedes ejecutar ./sonexo-native dentro de la carpeta extraída.
-En macOS 12 o posterior, extrae el ZIP y mueve Sonexo.app a Aplicaciones.
-La versión de prueba tiene firma ad hoc y carece de notarización de Apple.
-Gatekeeper puede impedir que se abra.
+En macOS 12 o posterior con Apple silicon, instala Sonexo desde la Terminal:
+curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
+El instalador comprueba el ZIP y su firma, y deja Sonexo.app en Aplicaciones
+sin el aviso de Gatekeeper. Si descargas el ZIP en el navegador, macOS dirá
+que no pudo verificar Sonexo, porque no tiene notarización de Apple. Ábrela
+con xattr -dr com.apple.quarantine /Applications/Sonexo.app o en Ajustes
+del Sistema > Privacidad y seguridad > Abrir de todos modos.
 El programa es portátil. No hace falta instalar Rust, Node, un servidor
 ni una extensión del navegador. Las compilaciones no llevan firma comercial.
 
@@ -106,10 +117,12 @@ gst-plugins-bad y gst-libav. En Niri 25.08 o posterior, si no tienes
 pantalla X11, instala xwayland-satellite y vuelve a iniciar tu sesión.
 
 ACTUALIZAR EN MAC
-En ⋯ → Actualizaciones, pulsa Buscar actualizaciones. Si aparece una
-versión más reciente para Apple silicon, elige Descargar ZIP en el navegador.
-Descomprime el archivo, cierra Sonexo y sustituye Sonexo.app completa
-en Aplicaciones. La biblioteca se guarda por separado.
+En ⋯ → Actualizaciones, pulsa Buscar actualizaciones. Desde la 0.5.6, si
+hay una versión más reciente, pulsa Actualizar y reiniciar: Sonexo la
+descarga, comprueba su firma, reemplaza Sonexo.app y se vuelve a abrir, sin
+aviso de Gatekeeper. Sonexo.app debe estar en una carpeta donde puedas
+escribir, como Aplicaciones. Las versiones anteriores ofrecen Descargar ZIP
+en el navegador. La biblioteca se guarda por separado.
 
 ACTUALIZAR CON UN CLIC EN WINDOWS Y LINUX
 La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
