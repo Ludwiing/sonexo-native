@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.9
+SONEXO NATIVE 0.5.10
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.10
+NOVEDADES DE LA 0.5.10
 Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al
 centro durante toda la canción; solo baja en los últimos ocho segundos, justo
 antes de que se la coman. En Mi Órbita, cuando una canción cambia de anillo,

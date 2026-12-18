@@ -1,6 +1,6 @@
-Sonexo Native 0.5.9
+Sonexo Native 0.5.10
 
-• El planeta se come mientras carga la siguiente canción de YouTube y termina justo cuando empieza a sonar, sin quedarse esperando. Sonexo mide cuánto tarda en arrancar cada video para acompasarlo.
-• Los planetas ya no retroceden en su camino por un retraso del reloj de YouTube, una pausa o una carga. Solo retroceden si atrasas la canción.
+• Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al centro durante toda la canción: solo baja en los últimos ocho segundos, justo antes de que se la coman.
+• En Mi Órbita, cuando una canción cambia de anillo, los demás planetas ya no quedan fuera de su órbita, y los anillos siguen a los planetas cuando la vista acompaña a la canción que suena.
 
 En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.

@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.9
+# Sonexo Native 0.5.10
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.10
+## What's new in 0.5.10
 
 - **Planets stay on their orbits.** The next song in the queue no longer drifts toward the center during the whole song, which took it off its orbit for minutes and back up whenever the queue changed. It stays on its orbit and only spirals in over the last eight seconds, reaching its closest point as the merge begins. Its quick action is hidden only while it moves.
 - **Rings stay where the planets are in My Orbit.** When a song moves to another ring, its gliding planet no longer resizes the drawn ring of its lane, which for about a second left the other planets of that lane off their orbit.
