@@ -965,6 +965,7 @@ impl Sonexo {
         {
             self.pending_artwork();
         }
+        self.github_tick(ctx);
         if self.last_save.elapsed() > Duration::from_secs(2) {
             self.save()
         }

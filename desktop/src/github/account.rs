@@ -1,0 +1,659 @@
+//! The GitHub account plays the role Google plays on sonexo.app: My profile
+//! shows who is signed in, the session is remembered in the system keychain
+//! and the library follows the account through a private repository.
+//! Synchronization is three-way against the last snapshot, so removals and
+//! Clear counts on any device are kept instead of being merged back.
+use super::*;
+use crate::library::Library;
+use serde::{Deserialize, Serialize};
+use std::time::SystemTime;
+
+/// Remembered account. Stored in the library profile, never a credential:
+/// the token lives in the system keychain under `slot`.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Remembered {
+    pub(crate) slot: String,
+    pub(crate) id: u64,
+    pub(crate) login: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) repo: Option<Repo>,
+    /// Library file last confirmed on GitHub, the common ancestor for the
+    /// next three-way synchronization.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) base: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) settings: Option<String>,
+    /// Unix seconds of the last completed synchronization.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) synced: Option<u64>,
+    pub(crate) automatic: bool,
+}
+
+impl Default for Remembered {
+    fn default() -> Self {
+        Self {
+            slot: String::new(),
+            id: 0,
+            login: String::new(),
+            name: None,
+            repo: None,
+            base: None,
+            settings: None,
+            synced: None,
+            automatic: true,
+        }
+    }
+}
+
+pub(super) struct Pulled {
+    repo: Repo,
+    library: Option<client::Remote>,
+    settings: Option<client::Remote>,
+}
+
+/// How often to look for changes made on other devices.
+const PULL_EVERY: Duration = Duration::from_secs(5 * 60);
+/// How often to compare the local library with the last snapshot.
+const LOOK_EVERY: Duration = Duration::from_secs(20);
+const RETRY_AFTER: Duration = Duration::from_secs(90);
+
+#[derive(Default)]
+pub(super) struct State {
+    resumed: bool,
+    due: Option<Instant>,
+    pulled: Option<Instant>,
+    looked: Option<Instant>,
+    retries: u8,
+    /// Stops automatic writes after an unreadable or foreign remote file.
+    stopped: bool,
+    pub(super) keychain: Option<keychain::Problem>,
+    /// Signed in on GitHub, but the remembered session expired or failed.
+    pub(super) expired: bool,
+    avatar: Option<eframe::egui::TextureHandle>,
+    avatar_job: Option<mpsc::Receiver<Option<Vec<u8>>>>,
+    avatar_tried: bool,
+    pending: Option<(Vec<u8>, Vec<u8>)>,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+impl Link {
+    pub(crate) fn avatar(&self) -> Option<&eframe::egui::TextureHandle> {
+        self.sync.avatar.as_ref()
+    }
+
+    pub(crate) fn syncing(&self) -> bool {
+        self.job
+            .as_ref()
+            .is_some_and(|j| matches!(j.task, Task::Pull | Task::Push | Task::Resume))
+    }
+
+    pub(crate) fn signed_in(&self) -> bool {
+        self.session.is_some()
+    }
+
+    /// Ask for an immediate synchronization, for example after Clear counts.
+    pub(crate) fn sync_now(&mut self) {
+        if self.sync.stopped {
+            self.notice = None;
+        }
+        self.sync.stopped = false;
+        self.sync.retries = 0;
+        self.sync.due = Some(Instant::now());
+    }
+
+    fn adopt(&mut self, db: &mut Library, session: Session, slot: Option<String>) {
+        let previous = db.p.github.take();
+        let same = previous.as_ref().is_some_and(|r| r.id == session.id);
+        let mut account = if same {
+            previous.unwrap_or_default()
+        } else {
+            // A different GitHub account starts without a shared ancestor.
+            if let Some(old) = previous.filter(|r| keychain::valid_slot(&r.slot)) {
+                if slot.as_deref() != Some(old.slot.as_str()) {
+                    let _ = keychain::forget(&old.slot);
+                }
+            }
+            Remembered::default()
+        };
+        if let Some(slot) = slot {
+            account.slot = slot;
+        }
+        account.id = session.id;
+        account.login = session.login.clone();
+        account.name = session.name.clone();
+        // Keep a remembered repository only while the session can still
+        // reach it. With a single eligible repository, choose it.
+        account.repo = account
+            .repo
+            .filter(|r| session.repos.contains(r))
+            .or_else(|| (session.repos.len() == 1).then(|| session.repos[0].clone()));
+        if account.repo.is_none() {
+            account.base = None;
+            account.settings = None;
+        }
+        self.selected = account.repo.clone();
+        db.p.github = Some(account);
+        self.session = Some(session);
+        self.sync.expired = false;
+        self.sync.stopped = false;
+        self.sync.retries = 0;
+        self.sync.due = Some(Instant::now());
+        self.sync.avatar_tried = false;
+    }
+
+    /// Choose the private repository that holds this account's library.
+    pub(super) fn choose(&mut self, db: &mut Library, repo: Repo) {
+        if let Some(account) = db.p.github.as_mut() {
+            if account.repo.as_ref() != Some(&repo) {
+                account.base = None;
+                account.settings = None;
+            }
+            account.repo = Some(repo.clone());
+        }
+        self.selected = Some(repo);
+        self.notice = None;
+        self.sync_now();
+    }
+
+    /// Forget the session on this device. The library stays here and on
+    /// GitHub. Revoking the app's access is done in GitHub's settings.
+    pub(crate) fn sign_out(&mut self, db: &mut Library) {
+        if let Some(account) = db.p.github.take() {
+            if keychain::valid_slot(&account.slot) {
+                let _ = keychain::forget(&account.slot);
+            }
+        }
+        *self = Self {
+            notice: Some(Notice::SignedOut),
+            sync: State {
+                resumed: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+    }
+
+    /// Delete Sonexo's files from the repository, then sign out. The
+    /// repository and its Git history stay under the user's control.
+    pub(super) fn delete(&mut self) {
+        let (Some(session), Some(repo)) = (self.session.clone(), self.selected.clone()) else {
+            return;
+        };
+        self.start(Task::Delete, move |stop, _| {
+            for name in [client::FILE, client::SETTINGS] {
+                if let Some(remote) = session.load_file(&repo, name)? {
+                    session.delete_file(&repo, name, &remote.sha, stop)?;
+                }
+            }
+            Ok(Event::Deleted)
+        });
+    }
+
+    fn resume(&mut self, account: &Remembered) {
+        let Some(id) = client_id() else { return };
+        let slot = account.slot.clone();
+        self.start(Task::Resume, move |stop, _| {
+            let credentials = match keychain::load(&slot) {
+                Ok(Some(c)) => c,
+                Ok(None) => return Err(Notice::SignedOut),
+                Err(problem) => return Err(Notice::Keychain(problem)),
+            };
+            Ok(Event::Resumed(client::resume(
+                &id,
+                credentials,
+                slot,
+                stop,
+            )?))
+        });
+    }
+
+    fn pull(&mut self) {
+        let (Some(session), Some(repo)) = (self.session.clone(), self.selected.clone()) else {
+            return;
+        };
+        self.sync.pulled = Some(Instant::now());
+        self.start(Task::Pull, move |stop, _| {
+            let library = session.load_file(&repo, client::FILE)?;
+            if stop.load(Ordering::Acquire) {
+                return Err(Error::Cancelled.into());
+            }
+            let settings = session.load_file(&repo, client::SETTINGS)?;
+            Ok(Event::Pulled(Pulled {
+                repo,
+                library,
+                settings,
+            }))
+        });
+    }
+
+    fn push(
+        &mut self,
+        repo: Repo,
+        library: (Vec<u8>, Option<String>, bool),
+        settings: (Vec<u8>, Option<String>, bool),
+    ) {
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        self.sync.pending = Some((library.0.clone(), settings.0.clone()));
+        self.start(Task::Push, move |stop, _| {
+            if library.2 {
+                session.save_file(&repo, client::FILE, &library.0, library.1.as_deref(), stop)?;
+            }
+            if settings.2 {
+                session.save_file(
+                    &repo,
+                    client::SETTINGS,
+                    &settings.0,
+                    settings.1.as_deref(),
+                    stop,
+                )?;
+            }
+            Ok(Event::Pushed {
+                library: library.0,
+                settings: settings.0,
+            })
+        });
+    }
+
+    /// Reconcile a download on the UI thread, where the library lives, and
+    /// upload the result when GitHub is behind. Returns true when the local
+    /// library changed.
+    fn pulled(&mut self, db: &mut Library, pulled: Pulled) -> bool {
+        let Some(account) = db.p.github.clone() else {
+            return false;
+        };
+        if account.repo.as_ref() != Some(&pulled.repo) {
+            return false;
+        }
+        let owner = account.id;
+        let remote = pulled.library.as_ref().map(|r| r.bytes.as_slice());
+        let synced = match library::reconcile(
+            db,
+            remote,
+            account.base.as_deref().map(str::as_bytes),
+            owner,
+        ) {
+            Ok(s) => s,
+            Err(message) => {
+                // Never overwrite a file this version cannot read, and
+                // never upload a partial library.
+                self.sync.stopped = true;
+                self.notice = Some(Notice::Invalid(message));
+                return false;
+            }
+        };
+        let local = settings::Settings::from_profile(&db.p, owner);
+        let base = account
+            .settings
+            .as_deref()
+            .and_then(|b| settings::Settings::decode(b.as_bytes(), owner).ok());
+        let remote_settings = pulled
+            .settings
+            .as_ref()
+            .and_then(|r| settings::Settings::decode(&r.bytes, owner).ok());
+        let merged = match &remote_settings {
+            Some(remote) => settings::Settings::reconcile(&local, remote, base.as_ref()),
+            None => local.clone(),
+        };
+        let settings_changed = merged != local;
+        if settings_changed {
+            merged.apply(&mut db.p);
+        }
+        let settings_bytes = merged.encode();
+        let library_up = pulled
+            .library
+            .as_ref()
+            .is_none_or(|r| r.bytes != synced.bytes);
+        let settings_up = pulled
+            .settings
+            .as_ref()
+            .is_none_or(|r| remote_settings.as_ref() != Some(&merged) || r.bytes.is_empty());
+        if library_up || settings_up {
+            self.push(
+                pulled.repo,
+                (synced.bytes, pulled.library.map(|r| r.sha), library_up),
+                (settings_bytes, pulled.settings.map(|r| r.sha), settings_up),
+            );
+        } else if let Some(account) = db.p.github.as_mut() {
+            account.base = String::from_utf8(synced.bytes).ok();
+            account.settings = String::from_utf8(settings_bytes).ok();
+            account.synced = Some(now_secs());
+            self.sync.retries = 0;
+        }
+        synced.changed || settings_changed
+    }
+
+    /// Handle finished work. Returns true when the library changed.
+    pub(crate) fn poll(&mut self, db: &mut Library) -> bool {
+        let Some(job) = &self.job else { return false };
+        let task = job.task;
+        let event = match job.rx.try_recv() {
+            Ok(Event::Code(code)) => {
+                self.code = Some(code);
+                return false;
+            }
+            Ok(event) => event,
+            Err(mpsc::TryRecvError::Empty) => return false,
+            Err(mpsc::TryRecvError::Disconnected) => Event::Failed(Notice::Interrupted),
+        };
+        self.job = None;
+        self.code = None;
+        if !task.background() {
+            self.notice = None;
+        }
+        let Some(event) = self.poll_manual(event) else {
+            return false;
+        };
+        match event {
+            Event::SignedIn {
+                session,
+                slot,
+                stored,
+            } => {
+                self.sync.keychain = stored.err();
+                self.adopt(db, session, Some(slot));
+                true
+            }
+            Event::Resumed(session) => {
+                self.sync.keychain = None;
+                self.adopt(db, session, None);
+                true
+            }
+            Event::Pulled(pulled) => self.pulled(db, pulled),
+            Event::Pushed { library, settings } => {
+                self.sync.pending = None;
+                if let Some(account) = db.p.github.as_mut() {
+                    account.base = String::from_utf8(library).ok();
+                    account.settings = String::from_utf8(settings).ok();
+                    account.synced = Some(now_secs());
+                }
+                self.sync.retries = 0;
+                true
+            }
+            Event::Deleted => {
+                self.sign_out(db);
+                self.notice = Some(Notice::Deleted);
+                true
+            }
+            Event::Failed(notice) => self.failed(db, task, notice),
+            _ => false,
+        }
+    }
+
+    fn failed(&mut self, db: &mut Library, task: Task, notice: Notice) -> bool {
+        self.sync.pending = None;
+        match (&notice, task) {
+            // Another device wrote first. Download again and reconcile.
+            (Notice::Api(Error::Conflict), Task::Push) if self.sync.retries < 2 => {
+                self.sync.retries += 1;
+                self.sync.due = Some(Instant::now());
+                return false;
+            }
+            (Notice::Api(Error::Auth | Error::Expired), _) | (Notice::SignedOut, _) => {
+                // The keychain no longer holds a usable session. Keep the
+                // account visible and ask to continue with GitHub again.
+                if let Some(account) = &db.p.github {
+                    let _ = keychain::forget(&account.slot);
+                }
+                self.session = None;
+                self.sync.expired = db.p.github.is_some();
+            }
+            (Notice::Keychain(problem), _) => {
+                self.sync.keychain = Some(*problem);
+                self.sync.expired = true;
+            }
+            (Notice::Api(Error::Network | Error::Limited | Error::Cancelled), _)
+                if task.background() =>
+            {
+                self.sync.due = Some(Instant::now() + RETRY_AFTER);
+                if task == Task::Resume {
+                    self.sync.resumed = false;
+                }
+                return false;
+            }
+            (Notice::Api(Error::Conflict | Error::Repository | Error::Invalid), _)
+                if task.background() =>
+            {
+                self.sync.stopped = true;
+            }
+            _ => {}
+        }
+        if matches!(notice, Notice::Api(Error::Auth | Error::Expired)) && !task.background() {
+            // A failed manual sign-in keeps any remembered account.
+            self.session = None;
+        }
+        self.notice = Some(notice);
+        false
+    }
+
+    /// Start background work when it is due. Call once per frame.
+    pub(crate) fn drive(&mut self, db: &Library) {
+        if self.job.is_some() || self.review.is_some() {
+            return;
+        }
+        let Some(account) = &db.p.github else { return };
+        if self.session.is_none() {
+            if !self.sync.resumed && !self.sync.expired {
+                self.sync.resumed = true;
+                if self.sync.due.is_none_or(|d| Instant::now() >= d) {
+                    self.resume(&account.clone());
+                } else {
+                    self.sync.resumed = false;
+                }
+            }
+            return;
+        }
+        if !account.automatic || self.sync.stopped || account.repo.is_none() {
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .sync
+            .pulled
+            .is_none_or(|p| now.duration_since(p) >= PULL_EVERY)
+        {
+            self.sync.due.get_or_insert(now);
+        }
+        if self.sync.due.is_none()
+            && self
+                .sync
+                .looked
+                .is_none_or(|l| now.duration_since(l) >= LOOK_EVERY)
+        {
+            self.sync.looked = Some(now);
+            let local = library::encode(db, account.id).ok();
+            let prefs = settings::Settings::from_profile(&db.p, account.id).encode();
+            if local.as_deref() != account.base.as_deref().map(str::as_bytes)
+                || Some(prefs.as_slice()) != account.settings.as_deref().map(str::as_bytes)
+            {
+                self.sync.due = Some(now);
+            }
+        }
+        if self.sync.due.is_some_and(|d| now >= d) {
+            self.sync.due = None;
+            self.pull();
+        }
+    }
+
+    /// Load the avatar once per session in the background.
+    pub(crate) fn avatar_tick(&mut self, ctx: &eframe::egui::Context) {
+        if let Some(rx) = &self.sync.avatar_job {
+            match rx.try_recv() {
+                Ok(bytes) => {
+                    self.sync.avatar_job = None;
+                    self.sync.avatar =
+                        bytes
+                            .and_then(|b| image::load_from_memory(&b).ok())
+                            .map(|img| {
+                                let img = img.thumbnail(96, 96).to_rgba8();
+                                let pixels = eframe::egui::ColorImage::from_rgba_unmultiplied(
+                                    [img.width() as usize, img.height() as usize],
+                                    img.as_raw(),
+                                );
+                                ctx.load_texture(
+                                    "github-avatar",
+                                    pixels,
+                                    eframe::egui::TextureOptions::LINEAR,
+                                )
+                            });
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => self.sync.avatar_job = None,
+            }
+            return;
+        }
+        if self.sync.avatar_tried {
+            return;
+        }
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        self.sync.avatar_tried = true;
+        let (tx, rx) = mpsc::channel();
+        self.sync.avatar_job = Some(rx);
+        thread::spawn(move || {
+            let _ = tx.send(session.avatar_bytes());
+        });
+    }
+
+    /// One line for My profile and the GitHub panel.
+    pub(crate) fn status(&self, db: &Library, en: bool) -> Option<String> {
+        let tr = |es: &str, eng: &str| if en { eng.to_owned() } else { es.to_owned() };
+        let account = db.p.github.as_ref()?;
+        Some(if self.sync.expired {
+            tr(
+                "Sesión caducada. Continúa con GitHub para volver a sincronizar.",
+                "Session expired. Continue with GitHub to sync again.",
+            )
+        } else if self.session.is_none() {
+            tr("Conectando con GitHub…", "Connecting to GitHub…")
+        } else if account.repo.is_none() {
+            tr(
+                "Elige el repositorio privado de tu biblioteca.",
+                "Choose the private repository for your library.",
+            )
+        } else if self.sync.stopped {
+            tr(
+                "Sincronización en pausa. Revisa el aviso en Biblioteca en GitHub.",
+                "Sync paused. Check the notice in GitHub library.",
+            )
+        } else if self.syncing() || self.sync.pending.is_some() {
+            tr("Sincronizando…", "Syncing…")
+        } else if !account.automatic {
+            tr(
+                "Sincronización automática desactivada",
+                "Automatic sync is off",
+            )
+        } else if let Some(at) = account.synced {
+            let minutes = now_secs().saturating_sub(at) / 60;
+            match (minutes, en) {
+                (0, false) => "Sincronizado hace un momento".into(),
+                (0, true) => "Synced just now".into(),
+                (m, false) if m < 60 => format!("Sincronizado hace {m} min"),
+                (m, true) if m < 60 => format!("Synced {m} min ago"),
+                (m, false) => format!("Sincronizado hace {} h", m / 60),
+                (m, true) => format!("Synced {} h ago", m / 60),
+            }
+        } else {
+            tr(
+                "Preparando la primera sincronización…",
+                "Preparing the first sync…",
+            )
+        })
+    }
+}
+
+impl crate::Sonexo {
+    /// Runs every frame: finish GitHub work, resume a remembered session and
+    /// keep the library in sync while online with a writable profile.
+    pub(crate) fn github_tick(&mut self, ctx: &eframe::egui::Context) {
+        if self.github.poll(&mut self.db) {
+            self.dirty = true;
+            self.rebuild();
+        }
+        if self.db.p.offline || self.protect {
+            return;
+        }
+        self.github.drive(&self.db);
+        self.github.avatar_tick(ctx);
+        if self.github.job.is_some() || self.github.sync.avatar_job.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remembered_accounts_never_contain_credentials() {
+        let account = Remembered {
+            slot: keychain::new_slot().unwrap(),
+            id: 7,
+            login: "ana".into(),
+            ..Default::default()
+        };
+        let text = serde_json::to_string(&account).unwrap();
+        assert!(!text.contains("ghu_") && !text.contains("ghr_"));
+        assert!(text.contains("\"automatic\":true"));
+        let old: Remembered = serde_json::from_str(r#"{"slot":"x","id":1,"login":"a"}"#).unwrap();
+        assert!(old.automatic && old.base.is_none());
+    }
+
+    #[test]
+    fn conflicts_retry_then_pause_and_offline_errors_wait() {
+        let mut db = Library::new(Default::default());
+        db.p.github = Some(Remembered {
+            slot: keychain::new_slot().unwrap(),
+            id: 7,
+            login: "ana".into(),
+            ..Default::default()
+        });
+        let mut link = Link::default();
+        for _ in 0..2 {
+            link.failed(&mut db, Task::Push, Notice::Api(Error::Conflict));
+            assert!(link.sync.due.is_some() && !link.sync.stopped);
+        }
+        link.failed(&mut db, Task::Push, Notice::Api(Error::Conflict));
+        assert!(link.sync.stopped);
+        link.sync_now();
+        assert!(!link.sync.stopped);
+        link.failed(&mut db, Task::Pull, Notice::Api(Error::Network));
+        assert!(link.sync.due.unwrap() > Instant::now() + Duration::from_secs(60));
+        assert!(link.notice.is_none());
+        link.failed(&mut db, Task::Pull, Notice::Api(Error::Auth));
+        assert!(link.sync.expired && db.p.github.is_some());
+    }
+
+    #[test]
+    fn signing_out_keeps_the_library_and_forgets_the_account() {
+        let mut db = Library::new(Default::default());
+        db.stat_mut(0).liked = true;
+        let slot = keychain::new_slot().unwrap();
+        keychain::save(&slot, &keychain::sample("z")).unwrap();
+        db.p.github = Some(Remembered {
+            slot: slot.clone(),
+            id: 7,
+            login: "ana".into(),
+            ..Default::default()
+        });
+        let mut link = Link::default();
+        link.sign_out(&mut db);
+        assert!(db.p.github.is_none() && db.stat(0).liked);
+        assert!(matches!(keychain::load(&slot), Ok(None)));
+        // Nothing resumes after signing out.
+        link.drive(&db);
+        assert!(link.job.is_none());
+    }
+}

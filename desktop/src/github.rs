@@ -1,8 +1,13 @@
 //! A GitHub session belongs to one running library. Only an explicit confirmation
 //! can write a reviewed snapshot or merge one into the active library.
+mod account;
 mod client;
+mod keychain;
 mod library;
 mod panel;
+mod settings;
+
+pub(crate) use account::Remembered;
 
 use client::{Error, Repo, Session};
 use std::{
@@ -101,6 +106,9 @@ enum Notice {
     Unsaved,
     Unchanged,
     Browser(String),
+    Keychain(keychain::Problem),
+    SignedOut,
+    Deleted,
 }
 
 impl From<Error> for Notice {
@@ -147,13 +155,35 @@ enum Task {
     Login,
     Check,
     Save,
+    /// Background work that survives closing the panel.
+    Resume,
+    Pull,
+    Push,
+    Delete,
+}
+
+impl Task {
+    fn background(self) -> bool {
+        matches!(self, Self::Resume | Self::Pull | Self::Push | Self::Delete)
+    }
 }
 
 enum Event {
     Code(Code),
-    Session(Session),
+    SignedIn {
+        session: Session,
+        slot: String,
+        stored: Result<(), keychain::Problem>,
+    },
+    Resumed(Session),
     Preview(Box<Review>),
     Saved,
+    Pulled(account::Pulled),
+    Pushed {
+        library: Vec<u8>,
+        settings: Vec<u8>,
+    },
+    Deleted,
     Failed(Notice),
 }
 
@@ -177,16 +207,19 @@ pub(crate) struct Link {
     code: Option<Code>,
     review: Option<Box<Review>>,
     notice: Option<Notice>,
+    sync: account::State,
 }
 
 impl Link {
-    pub(crate) fn username(&self) -> Option<&str> {
-        self.session.as_ref().map(|account| account.login.as_str())
-    }
-
+    /// Closing the panel stops sign-in and manual backups. Automatic
+    /// synchronization and a remembered session keep running.
     pub(crate) fn cancel(&mut self) {
         if matches!(self.notice, Some(Notice::Browser(_))) {
             self.notice = None;
+        }
+        if self.job.as_ref().is_some_and(|j| j.task.background()) {
+            self.review = None;
+            return;
         }
         if self.job.take().is_some_and(|j| j.task == Task::Save) {
             // Once a PUT has left this computer we cannot guarantee rollback.
@@ -220,7 +253,20 @@ impl Link {
         });
     }
 
+    /// Start device sign-in from My profile.
+    pub(crate) fn start_login(&mut self) {
+        if self.job.is_none() {
+            if let Some(id) = client_id() {
+                self.login(id);
+            }
+        }
+    }
+
     fn login(&mut self, id: String) {
+        let Some(slot) = keychain::new_slot() else {
+            self.notice = Some(Notice::Api(Error::Invalid));
+            return;
+        };
         self.start(Task::Login, move |stop, tx| {
             let started = Instant::now();
             let device = client::begin(&id)?;
@@ -232,7 +278,16 @@ impl Link {
                 expires,
             }))
             .map_err(|_| Error::Cancelled)?;
-            Ok(Event::Session(device.finish(stop)?))
+            let session = device.finish(stop)?;
+            let stored = match session.remember(&slot) {
+                Some(credentials) => keychain::save(&slot, &credentials),
+                None => Err(keychain::Problem::Damaged),
+            };
+            Ok(Event::SignedIn {
+                session,
+                slot,
+                stored,
+            })
         });
     }
 
@@ -289,35 +344,15 @@ impl Link {
         }
     }
 
-    fn poll(&mut self) {
-        let Some(job) = &self.job else { return };
-        let event = match job.rx.try_recv() {
-            Ok(Event::Code(code)) => {
-                self.code = Some(code);
-                return;
-            }
-            Ok(event) => event,
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => Event::Failed(Notice::Interrupted),
-        };
-        self.job = None;
-        self.code = None;
-        self.notice = None;
+    /// Manual events only. Account and synchronization events go through
+    /// account::Link::poll_account, which needs the library.
+    fn poll_manual(&mut self, event: Event) -> Option<Event> {
         match event {
-            Event::Session(session) => {
-                self.selected = None;
-                self.session = Some(session);
-            }
             Event::Preview(review) => self.review = Some(review),
             Event::Saved => self.notice = Some(Notice::Saved),
-            Event::Failed(notice) => {
-                if matches!(notice, Notice::Api(Error::Auth | Error::Expired)) {
-                    *self = Self::default();
-                }
-                self.notice = Some(notice);
-            }
-            Event::Code(_) => unreachable!(),
+            other => return Some(other),
         }
+        None
     }
 }
 
@@ -391,7 +426,8 @@ mod tests {
         };
         assert!(tx.send(Event::Saved).is_ok());
         link.cancel();
-        link.poll();
+        let mut db = crate::library::Library::new(Default::default());
+        link.poll(&mut db);
         assert!(stop.load(Ordering::Acquire));
         assert!(tx.send(Event::Saved).is_err());
         assert!(matches!(link.notice, Some(Notice::UnconfirmedWrite)));

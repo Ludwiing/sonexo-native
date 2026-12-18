@@ -10,6 +10,8 @@
 - **Minor** Sonexo Native: keep read and execute permissions after a Linux self-update.
 - **Minor** Sonexo Native: accept Linux player events only from the host page.
 - **Minor** Sonexo Native: build the release signer inside the signing job and document environment protection.
+- **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
+- **Minor** Sonexo Native: find Art Tracks with remaster labels, featured artists or the lead artist's Topic channel.
 
 ## 1.1.3 · 2026-12-17
 

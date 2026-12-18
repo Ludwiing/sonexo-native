@@ -72,6 +72,19 @@ fn section_title(ui: &mut Ui, name: &str) {
 }
 
 fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) -> bool {
+    picture_row(ui, icon, None, label, accent, subtitle)
+}
+
+/// A row that can show a picture, such as the GitHub avatar, in place of
+/// the icon.
+fn picture_row(
+    ui: &mut Ui,
+    icon: &str,
+    picture: Option<&egui::TextureHandle>,
+    label: &str,
+    accent: C,
+    subtitle: Option<&str>,
+) -> bool {
     let card = subtitle.is_some();
     let (r, response) = ui.allocate_exact_size(
         vec2(ui.available_width(), if card { 68. } else { 44. }),
@@ -102,13 +115,19 @@ fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) 
     }
     let start = r.left_center();
     let mark = start + vec2(24., 0.);
-    paint.text(
-        mark,
-        Align2::CENTER_CENTER,
-        icon,
-        FontId::proportional(if card { 24. } else { 20. }),
-        accent,
-    );
+    if let Some(texture) = picture {
+        egui::Image::new(texture)
+            .corner_radius(16.)
+            .paint_at(ui, Rect::from_center_size(mark, vec2(32., 32.)));
+    } else {
+        paint.text(
+            mark,
+            Align2::CENTER_CENTER,
+            icon,
+            FontId::proportional(if card { 24. } else { 20. }),
+            accent,
+        );
+    }
     let title = start + vec2(48., 0.);
     // Clip long localized strings away from the trailing navigation arrow.
     let text = paint.with_clip_rect(Rect::from_min_max(r.min, r.max - vec2(38., 0.)));
@@ -155,18 +174,26 @@ impl Sonexo {
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let item = |ui: &mut Ui, icon, label| row(ui, icon, label, accent, None);
         ui.spacing_mut().item_spacing.y = 1.;
-        if row(
+        // Like the web, the profile entry shows the signed-in account.
+        let account = self
+            .db
+            .p
+            .github
+            .as_ref()
+            .map(|a| format!("@{} · GitHub", a.login));
+        if picture_row(
             ui,
             ic::USER_CIRCLE,
+            self.github.avatar(),
             tr("Mi perfil", "My profile"),
             accent,
-            Some(if self.db.p.google_account.is_some() {
-                tr(
+            Some(match &account {
+                Some(name) => name.as_str(),
+                None if self.db.p.google_account.is_some() => tr(
                     "Canciones, galaxias y playlists",
                     "Songs, galaxies and playlists",
-                )
-            } else {
-                tr("Iniciar sesión o crear cuenta", "Sign in or create account")
+                ),
+                None => tr("Iniciar sesión con GitHub", "Sign in with GitHub"),
             }),
         ) {
             self.open(WebProfile);
@@ -302,6 +329,51 @@ mod tests {
     }
 
     #[test]
+    fn a_github_account_replaces_sign_in_in_the_menu_and_profile() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = false;
+        app.db.p.offline = true;
+        app.db.p.github = Some(crate::github::Remembered {
+            slot: "0".repeat(32),
+            id: 7,
+            login: "ana".into(),
+            name: Some("Ana".into()),
+            ..Default::default()
+        });
+        let size = vec2(1366., 768.);
+        app.open(Options);
+        for _ in 0..3 {
+            frame(&ctx, &mut app, size, vec![]);
+        }
+        let labels: Vec<String> = frame(&ctx, &mut app, size, vec![])
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        assert!(labels.iter().any(|s| s == "@ana · GitHub"), "{labels:?}");
+        assert!(!labels.iter().any(|s| s.starts_with("Iniciar sesión")));
+        app.open(WebProfile);
+        for _ in 0..3 {
+            frame(&ctx, &mut app, size, vec![]);
+        }
+        let labels: Vec<String> = frame(&ctx, &mut app, size, vec![])
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        for expected in [
+            "Ana",
+            "Cerrar sesión",
+            "Servicios de música",
+            "Actividad de Mi Órbita",
+        ] {
+            assert!(
+                labels.iter().any(|s| s.ends_with(expected)),
+                "{expected} {labels:?}"
+            );
+        }
+    }
+
+    #[test]
     fn options_sheet_scrolls_and_reopens_with_one_profile_and_saved_first() {
         let ctx = egui::Context::default();
         let mut app = Sonexo::new(&ctx);
@@ -322,7 +394,7 @@ mod tests {
                 labels.starts_with(&[
                     "Más opciones",
                     "Mi perfil",
-                    "Iniciar sesión o crear cuenta",
+                    "Iniciar sesión con GitHub",
                     "Tu música",
                     "Guardados",
                     "Playlist similar",

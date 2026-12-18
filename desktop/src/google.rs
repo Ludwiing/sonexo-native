@@ -549,13 +549,16 @@ impl Sonexo {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         ui.add_space(6.);
+        if self.github_account(ui) {
+            return;
+        }
+        ui.add_space(7.);
+        ui.separator();
+        ui.add_space(6.);
+        ui.strong(tr("Órbita de sonexo.app", "sonexo.app orbit"));
         self.private_profile(ui);
         if self.panel != Some(crate::Panel::WebProfile) {
             return;
-        }
-        if let Some(name) = self.github.username() {
-            ui.add_space(5.);
-            ui.strong(format!("GitHub · @{name}"));
         }
         ui.add_space(5.);
         if action(
@@ -587,6 +590,95 @@ impl Sonexo {
             self.library_tab = 0;
             self.open(crate::Panel::Shelf);
         }
+    }
+
+    /// The account section of My profile, like the web's Google profile:
+    /// who is signed in, sync, My Orbit, music services, Clear counts and
+    /// Sign out. Returns true when the panel changed.
+    fn github_account(&mut self, ui: &mut egui::Ui) -> bool {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        if self.db.p.github.is_none() {
+            ui.strong(tr("Iniciar sesión", "Sign in"));
+            ui.label(tr(
+                "Guarda tus galaxias, playlists, Me gusta, guardados y ajustes de reproducción en tu cuenta de GitHub para abrirlos en otro equipo.",
+                "Keep your galaxies, playlists, likes, saved songs and playback settings in your GitHub account and open them on another computer.",
+            ));
+            muted(ui, tr(
+                "Mi Órbita usa tus Me gusta y el número de veces que escuchas cada canción. Puedes borrar los recuentos desde tu perfil.",
+                "My Orbit uses likes and how often you play each song. You can clear counts in your profile.",
+            ));
+            ui.add_space(4.);
+            if action(
+                ui,
+                ic::GITHUB_LOGO,
+                tr("Continuar con GitHub", "Continue with GitHub"),
+                true,
+            ) {
+                self.open(crate::Panel::GitHub);
+                if !self.db.p.offline && !self.protect {
+                    self.github.start_login();
+                }
+                return true;
+            }
+            return false;
+        }
+        self.github.header(ui, &self.db, en);
+        ui.add_space(5.);
+        let mut opened = false;
+        ui.horizontal_wrapped(|ui| {
+            if self.github.signed_in()
+                && action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false)
+            {
+                self.github.sync_now();
+            }
+            if action(ui, ic::SIGN_OUT, tr("Cerrar sesión", "Sign out"), false) {
+                self.github.sign_out(&mut self.db);
+                self.dirty = true;
+            }
+        });
+        ui.add_space(4.);
+        if action(
+            ui,
+            ic::PLANET,
+            tr(
+                "Mi Órbita · Me gusta, guardados y frecuentes",
+                "My Orbit · Liked, saved and frequent",
+            ),
+            false,
+        ) {
+            self.close();
+            if !self.is_orbit() {
+                self.toggle_personal_orbit();
+            }
+            return true;
+        }
+        if action(
+            ui,
+            ic::HEADPHONES,
+            tr("Servicios de música", "Music services"),
+            false,
+        ) {
+            self.open_media(self.selected());
+            opened = true;
+        }
+        if opened {
+            return true;
+        }
+        ui.collapsing(tr("Actividad de Mi Órbita", "My Orbit activity"), |ui| {
+            muted(ui, tr(
+                "Las canciones que guardas o marcas con Me gusta entran de inmediato. Las demás aparecen al escucharlas 21 veces. Borrar los recuentos conserva tus Me gusta y guardados, también en tus otros equipos.",
+                "Songs you save or like appear right away. Other songs appear on their 21st play. Clearing counts keeps your likes and saved songs, on your other computers too.",
+            ));
+            if action(ui, ic::TRASH, tr("Borrar recuentos", "Clear counts"), false) {
+                self.db.p.clear_activity();
+                self.dirty = true;
+                self.rebuild();
+                self.github.sync_now();
+                self.note(tr("Recuentos borrados", "Counts cleared"));
+            }
+        });
+        false
     }
 
     pub(crate) fn google_panel(&mut self, ui: &mut egui::Ui) {

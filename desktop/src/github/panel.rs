@@ -55,8 +55,20 @@ impl Notice {
                 "No se pudo abrir el navegador. Abre el enlace manualmente.",
                 "Could not open your browser. Open the link manually.",
             ),
+            Self::Keychain(problem) => problem.message(en),
+            Self::SignedOut => tr(
+                "Sesión de GitHub cerrada en este equipo. Tu música sigue aquí y en tu repositorio.",
+                "Signed out of GitHub on this device. Your music stays here and in your repository.",
+            ),
+            Self::Deleted => tr(
+                "Se borraron los datos de Sonexo de tu repositorio y se cerró la sesión. Tu música sigue en este equipo.",
+                "Sonexo's data was deleted from your repository and you were signed out. Your music stays on this device.",
+            ),
         };
-        let ok = matches!(self, Self::Saved | Self::Merged | Self::Unchanged);
+        let ok = matches!(
+            self,
+            Self::Saved | Self::Merged | Self::Unchanged | Self::SignedOut | Self::Deleted
+        );
         ui.colored_label(if ok { FG } else { GOLD }, text);
         if let Self::Browser(address) = self {
             ui.monospace(address);
@@ -120,17 +132,14 @@ impl Link {
 
     fn sign_in(&mut self, ui: &mut Ui, en: bool) {
         let tr = |es, eng| if en { eng } else { es };
-        ui.strong(tr(
-            "Tu música en otro equipo",
-            "Your music on another device",
-        ));
+        ui.strong(tr("Iniciar sesión", "Sign in"));
         ui.label(tr(
-            "Guarda tu biblioteca en un repositorio privado. Si ya tienes una copia, entra con la misma cuenta de GitHub y elige el mismo repositorio para restaurarla.",
-            "Back up to a private repository. Already have a backup? Sign in with the same GitHub account and choose the same repository to restore it.",
+            "Entra con GitHub para guardar tus galaxias, playlists, Me gusta, guardados, recuentos de Mi Órbita y preferencias de reproducción en un repositorio privado, y tenerlos en cualquier equipo.",
+            "Sign in with GitHub to keep your galaxies, playlists, likes, saved songs, My Orbit counts and playback preferences in a private repository and use them on any computer.",
         ));
         muted(ui, tr(
-            "Al cerrar Sonexo termina la sesión y se conserva la música local. Las copias son manuales e independientes de sonexo.app.",
-            "Closing Sonexo ends the session and keeps your local music. Backups are manual and independent of sonexo.app.",
+            "Sonexo recuerda la sesión en el llavero del sistema y sincroniza sola. Es independiente de sonexo.app.",
+            "Sonexo remembers the session in the system keychain and syncs on its own. It is independent of sonexo.app.",
         ));
         ui.add_space(8.);
         let Some(id) = client_id() else {
@@ -170,6 +179,12 @@ impl Link {
                 ),
                 Task::Check => tr("Comprobando la copia…", "Checking the backup…"),
                 Task::Save => tr("Guardando en GitHub…", "Saving to GitHub…"),
+                Task::Resume => tr("Conectando con GitHub…", "Connecting to GitHub…"),
+                Task::Pull | Task::Push => tr("Sincronizando…", "Syncing…"),
+                Task::Delete => tr(
+                    "Borrando los datos de Sonexo en GitHub…",
+                    "Deleting Sonexo's data on GitHub…",
+                ),
             });
         });
         if let Some(code) = &self.code {
@@ -206,6 +221,9 @@ impl Link {
                 });
             }
         }
+        if task == Task::Delete {
+            return;
+        }
         if task == Task::Save {
             muted(
                 ui,
@@ -221,24 +239,40 @@ impl Link {
         }
     }
 
-    fn choose_repo(&mut self, ui: &mut Ui, en: bool, db: &crate::library::Library) {
-        let tr = |es, eng| if en { eng } else { es };
-        let Some(session) = &self.session else { return };
-        let sign_out = ui
-            .horizontal_wrapped(|ui| {
-                ui.strong(format!("{}  @{}", ic::GITHUB_LOGO, session.login));
-                action(
-                    ui,
-                    ic::SIGN_OUT,
-                    tr("Cerrar sesión en este equipo", "Sign out on this device"),
-                    false,
-                )
-            })
-            .inner;
-        if sign_out {
-            *self = Self::default();
-            return;
+    /// Account header with avatar, as My profile shows it.
+    pub(crate) fn header(&self, ui: &mut Ui, db: &crate::library::Library, en: bool) {
+        let Some(account) = &db.p.github else { return };
+        ui.horizontal(|ui| {
+            if let Some(texture) = self.avatar() {
+                ui.add(
+                    egui::Image::new(texture)
+                        .fit_to_exact_size(egui::vec2(40., 40.))
+                        .corner_radius(20.),
+                );
+            } else {
+                ui.label(egui::RichText::new(ic::GITHUB_LOGO).size(34.));
+            }
+            ui.vertical(|ui| {
+                ui.strong(account.name.as_deref().unwrap_or(&account.login));
+                muted(ui, format!("@{} · GitHub", account.login));
+            });
+        });
+        if let Some(status) = self.status(db, en) {
+            muted(ui, status);
         }
+    }
+
+    fn account(&mut self, ui: &mut Ui, en: bool, db: &mut crate::library::Library) -> bool {
+        let tr = |es, eng| if en { eng } else { es };
+        let Some(session) = self.session.clone() else {
+            return false;
+        };
+        self.header(ui, db, en);
+        if let Some(problem) = self.sync.keychain {
+            ui.colored_label(GOLD, problem.message(en));
+        }
+        ui.add_space(6.);
+        let mut changed = false;
         if session.repos.is_empty() {
             ui.label(tr(
                 "GitHub no devolvió repositorios privados personales disponibles. Usa uno propio y original, con una rama inicial.",
@@ -246,6 +280,7 @@ impl Link {
             ));
         } else {
             section(ui, tr("Repositorio privado", "Private repository"));
+            let mut picked = None;
             egui::ComboBox::from_id_salt("github_repository")
                 .width(ui.available_width())
                 .height(160.)
@@ -261,20 +296,50 @@ impl Link {
                             .selectable_label(self.selected.as_ref() == Some(repo), &repo.full_name)
                             .clicked()
                         {
-                            self.selected = Some(repo.clone());
-                            self.notice = None;
+                            picked = Some(repo.clone());
                         }
                     }
                 });
-            if self.selected.is_some() {
+            if let Some(repo) = picked {
+                self.choose(db, repo);
+                changed = true;
+            }
+        }
+        if self.selected.is_some() {
+            if let Some(account) = db.p.github.as_mut() {
+                if ui
+                    .checkbox(
+                        &mut account.automatic,
+                        tr("Sincronizar automáticamente", "Sync automatically"),
+                    )
+                    .changed()
+                {
+                    changed = true;
+                }
+            }
+            muted(ui, tr(
+                "Se sincronizan galaxias, playlists, álbumes y canciones guardadas, Me gusta, recuentos de Mi Órbita y tus preferencias de reproducción. Lo que borres en un equipo se borra en los demás.",
+                "Galaxies, playlists, saved albums and songs, likes, My Orbit counts and playback preferences sync. Anything you remove on one computer is removed on the others.",
+            ));
+            ui.horizontal_wrapped(|ui| {
+                if action(
+                    ui,
+                    ic::ARROWS_CLOCKWISE,
+                    tr("Sincronizar ahora", "Sync now"),
+                    true,
+                ) {
+                    self.sync_now();
+                }
+            });
+            ui.add_space(4.);
+            ui.collapsing(tr("Copia manual", "Manual backup"), |ui| {
                 muted(ui, client::FILE);
-                ui.add_space(5.);
                 ui.horizontal_wrapped(|ui| {
                     if action(
                         ui,
                         ic::CLOUD_ARROW_UP,
                         tr("Guardar copia", "Save backup"),
-                        true,
+                        false,
                     ) {
                         self.check(Some(db));
                     }
@@ -294,9 +359,64 @@ impl Link {
                         "Review the backup before confirming.",
                     ),
                 );
+            });
+        }
+        ui.add_space(6.);
+        if action(ui, ic::SIGN_OUT, tr("Cerrar sesión", "Sign out"), false) {
+            self.sign_out(db);
+            return true;
+        }
+        if self.selected.is_some() {
+            ui.collapsing(tr("Eliminar mis datos de GitHub", "Delete my GitHub data"), |ui| {
+                ui.label(tr(
+                    "Se borrarán la biblioteca y las preferencias de Sonexo de tu repositorio y se cerrará la sesión. La música de este equipo se conserva. Las versiones anteriores siguen en el historial de Git hasta que borres el repositorio.",
+                    "This deletes Sonexo's library and preferences from your repository and signs you out. Music on this computer is kept. Earlier versions remain in the Git history until you delete the repository.",
+                ));
+                if action(
+                    ui,
+                    ic::TRASH,
+                    tr("Eliminar mis datos y cerrar sesión", "Delete my data and sign out"),
+                    false,
+                ) {
+                    self.delete();
+                }
+            });
+        }
+        ui.collapsing(tr("Configuración de GitHub", "GitHub setup"), |ui| {
+            self.setup(ui, en);
+        });
+        changed
+    }
+
+    fn remembered(&mut self, ui: &mut Ui, en: bool, db: &mut crate::library::Library) -> bool {
+        let tr = |es, eng| if en { eng } else { es };
+        self.header(ui, db, en);
+        if let Some(problem) = self.sync.keychain {
+            ui.colored_label(GOLD, problem.message(en));
+        }
+        ui.add_space(6.);
+        if self.sync.expired {
+            if let Some(id) = client_id() {
+                if action(
+                    ui,
+                    ic::GITHUB_LOGO,
+                    tr("Continuar con GitHub", "Continue with GitHub"),
+                    true,
+                ) {
+                    self.login(id);
+                }
             }
         }
-        self.setup(ui, en);
+        if action(
+            ui,
+            ic::SIGN_OUT,
+            tr("Olvidar esta cuenta", "Forget this account"),
+            false,
+        ) {
+            self.sign_out(db);
+            return true;
+        }
+        false
     }
 
     fn review(&mut self, ui: &mut Ui, en: bool) -> Option<library::Backup> {
@@ -364,19 +484,32 @@ impl Link {
 impl Sonexo {
     pub(crate) fn github_panel(&mut self, ui: &mut Ui) {
         if self.db.p.offline || self.protect {
-            self.github = Link::default();
+            if self
+                .github
+                .job
+                .as_ref()
+                .is_some_and(|j| !j.task.background())
+            {
+                self.github.cancel();
+            }
+            self.github.header(ui, &self.db, self.en);
             ui.label(self.tr(
                 "GitHub requiere conexión y una biblioteca que se pueda guardar.",
                 "GitHub requires an internet connection and a writable library.",
             ));
             return;
         }
-        self.github.poll();
         ui.add_space(6.);
         if let Some(notice) = &self.github.notice {
             notice.show(ui, self.en);
         }
-        if let Some(task) = self.github.job.as_ref().map(|job| job.task) {
+        let foreground = self
+            .github
+            .job
+            .as_ref()
+            .map(|job| job.task)
+            .filter(|task| !task.background() || *task == Task::Delete);
+        if let Some(task) = foreground {
             self.github.progress(ui, self.en, task);
         } else if self.github.review.is_some() {
             if let Some(backup) = self.github.review(ui, self.en) {
@@ -394,7 +527,13 @@ impl Sonexo {
                 });
             }
         } else if self.github.session.is_some() {
-            self.github.choose_repo(ui, self.en, &self.db);
+            if self.github.account(ui, self.en, &mut self.db) {
+                self.dirty = true;
+            }
+        } else if self.db.p.github.is_some() {
+            if self.github.remembered(ui, self.en, &mut self.db) {
+                self.dirty = true;
+            }
         } else {
             self.github.sign_in(ui, self.en);
         }

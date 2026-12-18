@@ -66,6 +66,10 @@ pub struct Profile {
     pub orbit_owner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub google_account: Option<crate::google::Account>,
+    /// Signed-in GitHub account for My profile and synchronization. The
+    /// token is kept in the system keychain, never in this file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub github: Option<crate::github::Remembered>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub youtube_player: Option<crate::youtube::Source>,
     pub youtube_continue: bool,
@@ -104,6 +108,7 @@ impl Default for Profile {
         Self {
             orbit_owner: None,
             google_account: None,
+            github: None,
             youtube_player: None,
             youtube_continue: true,
             #[cfg(target_os = "linux")]

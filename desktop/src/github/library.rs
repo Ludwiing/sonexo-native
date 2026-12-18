@@ -126,6 +126,20 @@ fn label(s: &str, max: usize) -> bool {
 }
 
 impl Song {
+    fn clone_song(&self) -> Self {
+        Self {
+            title: self.title.clone(),
+            artist: self.artist.clone(),
+            album: self.album.clone(),
+            album_artist: self.album_artist.clone(),
+            album_id: self.album_id,
+            year: self.year,
+            number: self.number,
+            duration: self.duration,
+            bpm: self.bpm,
+        }
+    }
+
     fn from_track(t: &Track) -> Self {
         // Album URLs and arbitrary local IDs never leave the device.
         let album_id = if t.album_id.len() <= 15 && t.album_id.bytes().all(|b| b.is_ascii_digit()) {
@@ -432,6 +446,275 @@ pub fn merge(db: &mut Library, backup: Backup) -> bool {
     changed
 }
 
+type Key = (String, String, String);
+
+fn key(song: &Song) -> Key {
+    (song.artist.clone(), song.title.clone(), song.album.clone())
+}
+
+/// Items present on both sides stay. Items added on one side since the
+/// last synchronized snapshot are added. Items removed on one side since
+/// that snapshot are removed. Without a snapshot this is a plain union.
+fn three<T: Eq + std::hash::Hash + Clone>(local: &[T], remote: &[T], base: Option<&[T]>) -> Vec<T> {
+    let r: HashSet<_> = remote.iter().collect();
+    let l: HashSet<_> = local.iter().collect();
+    let b: Option<HashSet<_>> = base.map(|b| b.iter().collect());
+    let added = |x: &T| b.as_ref().is_none_or(|b| !b.contains(x));
+    let mut out: Vec<T> = local
+        .iter()
+        .filter(|x| r.contains(x) || added(x))
+        .cloned()
+        .collect();
+    out.extend(
+        remote
+            .iter()
+            .filter(|x| !l.contains(x) && added(x))
+            .cloned(),
+    );
+    out
+}
+
+/// Play counts grow on several devices at once. Add both increments since
+/// the snapshot. A decrease means Clear counts, which wins on that side.
+fn plays(local: u32, remote: u32, base: Option<u32>) -> u32 {
+    let Some(base) = base else {
+        return local.max(remote);
+    };
+    let dl = local as i64 - base as i64;
+    let dr = remote as i64 - base as i64;
+    let value = match (dl < 0, dr < 0) {
+        (false, false) => base as i64 + dl + dr,
+        (true, false) => local as i64 + dr,
+        (false, true) => remote as i64 + dl,
+        (true, true) => local.min(remote) as i64,
+    };
+    value.clamp(0, u32::MAX as i64) as u32
+}
+
+fn flag(local: bool, remote: bool, base: Option<bool>) -> bool {
+    match base {
+        None => local || remote,
+        Some(b) if local != b => local,
+        Some(_) => remote,
+    }
+}
+
+struct View<'a> {
+    songs: HashMap<Key, &'a Song>,
+    marks: HashMap<Key, (bool, bool, u32)>,
+    albums: Vec<Key>,
+    lists: Vec<((String, usize), Vec<Key>)>,
+    maps: Vec<(String, &'a Galaxy, Vec<Key>)>,
+}
+
+impl<'a> View<'a> {
+    fn new(d: &'a Data) -> Self {
+        let keys: Vec<Key> = d.tracks.iter().map(key).collect();
+        let songs = d.tracks.iter().map(|s| (key(s), s)).collect();
+        let marks = d
+            .orbit
+            .iter()
+            .map(|m| (keys[m.track].clone(), (m.liked, m.saved, m.plays)))
+            .collect();
+        let albums = d.albums.iter().map(|&i| keys[i].clone()).collect();
+        let mut nth = HashMap::new();
+        let lists = d
+            .playlists
+            .iter()
+            .map(|l| {
+                let n = nth.entry(l.name.clone()).or_insert(0);
+                *n += 1;
+                (
+                    (l.name.clone(), *n),
+                    l.tracks.iter().map(|&i| keys[i].clone()).collect(),
+                )
+            })
+            .collect();
+        let maps = d
+            .galaxies
+            .iter()
+            .map(|g| {
+                let tracks: Vec<Key> = g.tracks.iter().map(|&i| keys[i].clone()).collect();
+                let sig = serde_json::to_string(&(&g.name, g.orbit, g.weights, &g.scores, &tracks))
+                    .unwrap_or_default();
+                (sig, g, tracks)
+            })
+            .collect();
+        Self {
+            songs,
+            marks,
+            albums,
+            lists,
+            maps,
+        }
+    }
+}
+
+fn find(db: &Library, song: &Song) -> Option<usize> {
+    db.t.iter().position(|s| {
+        s.title.eq_ignore_ascii_case(&song.title)
+            && s.artist.eq_ignore_ascii_case(&song.artist)
+            && (song.album.is_empty() || s.album.eq_ignore_ascii_case(&song.album))
+    })
+}
+
+/// Result of one automatic synchronization round.
+pub struct Synced {
+    /// The local library changed and must be saved.
+    pub changed: bool,
+    /// The file to upload and keep as the next snapshot.
+    pub bytes: Vec<u8>,
+}
+
+/// Three-way synchronization against the last uploaded snapshot. Unlike
+/// merge(), removals and Clear counts on either device are kept.
+pub fn reconcile(
+    db: &mut Library,
+    remote: Option<&[u8]>,
+    base: Option<&[u8]>,
+    owner: u64,
+) -> Result<Synced, String> {
+    let before = encode(db, owner)?;
+    let Some(remote) = remote else {
+        return Ok(Synced {
+            changed: false,
+            bytes: before,
+        });
+    };
+    let remote = decode(remote, owner)?.0;
+    // A snapshot from another account or an older format means "no base".
+    let base = base.and_then(|b| decode(b, owner).ok()).map(|b| b.0);
+    let local = decode(&before, owner)?.0;
+    let (l, r) = (View::new(&local), View::new(&remote));
+    let b = base.as_ref().map(View::new);
+    let song = |k: &Key| r.songs.get(k).or_else(|| l.songs.get(k)).copied();
+    let row = |db: &mut Library, k: &Key| -> Option<usize> {
+        let s = l.songs.get(k).or_else(|| r.songs.get(k)).copied()?;
+        Some(find(db, s).unwrap_or_else(|| db.insert(s.clone_song().into_track())))
+    };
+
+    // Liked, saved and plays for every song any side knows about.
+    let mut keys: Vec<&Key> = l.marks.keys().chain(r.marks.keys()).collect();
+    if let Some(b) = &b {
+        keys.extend(b.marks.keys());
+    }
+    keys.sort();
+    keys.dedup();
+    for k in keys {
+        let Some(s) = song(k).or_else(|| b.as_ref().and_then(|b| b.songs.get(k).copied())) else {
+            continue;
+        };
+        let at = find(db, s);
+        let mine = at.map(|i| db.stat(i)).unwrap_or_default();
+        let theirs = r.marks.get(k).copied().unwrap_or_default();
+        let old = b
+            .as_ref()
+            .map(|b| b.marks.get(k).copied().unwrap_or_default());
+        let liked = flag(mine.liked, theirs.0, old.map(|o| o.0));
+        let saved = flag(mine.saved, theirs.1, old.map(|o| o.1));
+        let count = plays(mine.plays, theirs.2, old.map(|o| o.2));
+        if (liked, saved, count) == (mine.liked, mine.saved, mine.plays) {
+            continue;
+        }
+        let i = match at {
+            Some(i) => i,
+            None if liked || saved || count >= 21 => match row(db, k) {
+                Some(i) => i,
+                None => continue,
+            },
+            None => continue,
+        };
+        let a = db.stat_mut(i);
+        a.liked = liked;
+        a.saved = saved;
+        a.plays = count;
+    }
+
+    let albums = three(
+        &l.albums,
+        &r.albums,
+        b.as_ref().map(|b| b.albums.as_slice()),
+    );
+    let mut ids = Vec::new();
+    let mut seen = HashSet::new();
+    for k in &albums {
+        if let Some(i) = row(db, k) {
+            if seen.insert(album_key(&db.t[i])) {
+                ids.push(db.t[i].id.clone());
+            }
+        }
+    }
+    db.p.albums = ids;
+
+    let names = |v: &View| v.lists.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+    let kept = three(&names(&l), &names(&r), b.as_ref().map(names).as_deref());
+    let tracks = |v: &View, n: &(String, usize)| {
+        v.lists.iter().find(|(m, _)| m == n).map(|(_, t)| t.clone())
+    };
+    let mut lists = Vec::new();
+    for n in &kept {
+        let (lt, rt) = (tracks(&l, n), tracks(&r, n));
+        let bt = b.as_ref().and_then(|b| tracks(b, n));
+        let merged = match (lt, rt) {
+            (Some(lt), Some(rt)) => three(&lt, &rt, bt.as_deref()),
+            (Some(t), None) | (None, Some(t)) => t,
+            (None, None) => continue,
+        };
+        let mut seen = HashSet::new();
+        let rows: Vec<usize> = merged.iter().filter_map(|k| row(db, k)).collect();
+        let ids = rows
+            .into_iter()
+            .map(|i| db.t[i].id.clone())
+            .filter(|id| seen.insert(id.clone()))
+            .collect();
+        lists.push(List {
+            name: n.0.clone(),
+            ids,
+        });
+    }
+    db.p.lists = lists;
+
+    let sigs = |v: &View| v.maps.iter().map(|(s, ..)| s.clone()).collect::<Vec<_>>();
+    let kept: HashSet<_> = three(&sigs(&l), &sigs(&r), b.as_ref().map(sigs).as_deref())
+        .into_iter()
+        .collect();
+    let local_sigs = sigs(&l);
+    let mut index = 0;
+    db.p.maps.retain(|_| {
+        let keep = local_sigs.get(index).is_none_or(|s| kept.contains(s));
+        index += 1;
+        keep
+    });
+    let present: HashSet<_> = local_sigs.iter().collect();
+    for (sig, g, keys) in &r.maps {
+        if present.contains(sig) || !kept.contains(sig) {
+            continue;
+        }
+        let rows: Vec<usize> = keys.iter().filter_map(|k| row(db, k)).collect();
+        let tracks = rows
+            .into_iter()
+            .map(|i| {
+                let mut t = db.t[i].clone();
+                t.preview.clear();
+                t
+            })
+            .collect();
+        db.p.maps.push(Map {
+            name: g.name.clone(),
+            orbit: g.orbit,
+            scores: g.scores.clone(),
+            weights: g.weights,
+            tracks,
+        });
+    }
+
+    let bytes = encode(db, owner)?;
+    Ok(Synced {
+        changed: bytes != before,
+        bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -490,6 +773,111 @@ mod tests {
             weights: [12; 8],
         });
         db
+    }
+
+    fn sync(db: &mut Library, remote: &[u8], base: Option<&[u8]>) -> Synced {
+        reconcile(db, Some(remote), base, OWNER).unwrap()
+    }
+
+    #[test]
+    fn first_sync_is_a_union_and_repeating_it_changes_nothing() {
+        let mut a = fixture();
+        let mut b = Library::new(Profile::default());
+        b.stat_mut(5).liked = true;
+        let first = reconcile(&mut b, None, None, OWNER).unwrap();
+        assert!(!first.changed);
+        let remote = encode(&a, OWNER).unwrap();
+        let joined = sync(&mut b, &remote, None);
+        assert!(joined.changed);
+        assert!(b.stat(5).liked && b.stat(0).saved);
+        assert_eq!(b.p.lists.len(), 1);
+        assert_eq!(b.p.maps.len(), 1);
+        let again = sync(&mut b, &joined.bytes, Some(&joined.bytes));
+        assert!(!again.changed);
+        assert_eq!(again.bytes, joined.bytes);
+        // The other device catches up and keeps its own data.
+        let caught = sync(&mut a, &joined.bytes, Some(&remote));
+        assert!(caught.changed && a.stat(5).liked);
+        assert_eq!(caught.bytes, joined.bytes);
+    }
+
+    #[test]
+    fn removals_on_either_device_are_not_brought_back() {
+        let mut a = fixture();
+        let base = encode(&a, OWNER).unwrap();
+        // This device removes a like, an album, a playlist and a galaxy.
+        let extra = a.p.lists[0].ids[0].clone();
+        let i = a.ids[&extra];
+        a.stat_mut(i).liked = false;
+        a.stat_mut(i).plays = 0;
+        a.p.albums.clear();
+        a.p.lists.clear();
+        a.p.maps.clear();
+        let out = sync(&mut a, &base, Some(&base));
+        assert!(!out.changed);
+        assert!(!a.stat(i).member());
+        assert!(a.p.albums.is_empty() && a.p.lists.is_empty() && a.p.maps.is_empty());
+        // The other device applies those removals on its next sync.
+        let mut b = fixture();
+        let applied = sync(&mut b, &out.bytes, Some(&base));
+        assert!(applied.changed);
+        let j = b.ids[&extra];
+        assert!(!b.stat(j).liked);
+        assert!(b.p.albums.is_empty() && b.p.lists.is_empty() && b.p.maps.is_empty());
+        assert_eq!(applied.bytes, out.bytes);
+    }
+
+    #[test]
+    fn plays_add_up_across_devices_and_clear_counts_wins() {
+        assert_eq!(plays(25, 23, Some(21)), 27);
+        assert_eq!(plays(25, 23, None), 25);
+        assert_eq!(plays(0, 30, Some(30)), 0);
+        assert_eq!(plays(0, 33, Some(30)), 3);
+        assert_eq!(plays(2, 0, Some(30)), 0);
+        let mut a = fixture();
+        let base = encode(&a, OWNER).unwrap();
+        let mut b = fixture();
+        b.stat_mut(1).plays = 24;
+        let remote = encode(&b, OWNER).unwrap();
+        a.stat_mut(1).plays = 22;
+        sync(&mut a, &remote, Some(&base));
+        assert_eq!(a.stat(1).plays, 25);
+        a.p.clear_activity();
+        let cleared = sync(&mut a, &remote, Some(&remote));
+        assert_eq!(a.stat(1).plays, 0);
+        assert!(!a.stat(1).member());
+        sync(&mut b, &cleared.bytes, Some(&remote));
+        assert_eq!(b.stat(1).plays, 0);
+    }
+
+    #[test]
+    fn playlist_edits_merge_track_by_track() {
+        let mut a = fixture();
+        let base = encode(&a, OWNER).unwrap();
+        let mut b = fixture();
+        let added = b.t[7].id.clone();
+        b.p.lists[0].ids.push(added.clone());
+        let remote = encode(&b, OWNER).unwrap();
+        let removed = a.p.lists[0].ids.remove(1);
+        sync(&mut a, &remote, Some(&base));
+        assert!(a.p.lists[0].ids.contains(&added));
+        assert!(!a.p.lists[0].ids.contains(&removed));
+        assert_eq!(a.p.lists.len(), 1);
+    }
+
+    #[test]
+    fn a_new_remote_like_is_added_and_a_foreign_snapshot_is_ignored() {
+        let mut a = Library::new(Profile::default());
+        let mut b = Library::new(Profile::default());
+        let extra = b.insert(custom());
+        b.stat_mut(extra).liked = true;
+        let remote = encode(&b, OWNER).unwrap();
+        let foreign = encode(&b, OWNER + 1).unwrap();
+        let out = sync(&mut a, &remote, Some(&foreign));
+        assert!(out.changed);
+        let i = find(&a, &decode(&remote, OWNER).unwrap().0.tracks[0]).unwrap();
+        assert!(a.stat(i).liked);
+        assert!(reconcile(&mut a, Some(&foreign), None, OWNER).is_err());
     }
 
     #[test]

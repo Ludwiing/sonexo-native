@@ -490,9 +490,106 @@ fn topic_recording(track: &Track, title: &Value, channel: &Value) -> bool {
     suffix.trim().eq_ignore_ascii_case("topic")
         && !artist.is_empty()
         && !song.is_empty()
-        && clean(owner) == artist
-        && clean(&title) == song
+        && (clean(owner) == artist || clean(owner) == lead_artist(&track.artist))
+        && same_recording(&track.title, &title)
         && cleaned_title(&title) == title
+}
+
+/// The first credited artist. Topic channels belong to the lead artist
+/// ("Drake - Topic" for "Drake, Future & Molly Santana"). "&" and "and"
+/// stay intact: they are usually part of a group's name.
+fn lead_artist(artist: &str) -> String {
+    let lower = artist.to_lowercase();
+    let cut = [
+        ", ",
+        " feat. ",
+        " feat ",
+        " ft. ",
+        " ft ",
+        " featuring ",
+        " with ",
+        " x ",
+    ]
+    .iter()
+    .filter_map(|sep| lower.find(sep))
+    .min()
+    .unwrap_or(lower.len());
+    clean(&artist[..cut.min(artist.len())])
+}
+
+/// Decorations that name the same studio recording on an Art Track. Live,
+/// remix, acoustic, sped-up and similar versions are never in this list.
+fn same_edition(tag: &str) -> bool {
+    let words: Vec<&str> = tag.split_whitespace().collect();
+    let year = |w: &str| w.len() == 4 && w.bytes().all(|b| b.is_ascii_digit());
+    match words.as_slice() {
+        [first, ..] if matches!(*first, "feat" | "ft" | "featuring" | "with" | "con") => true,
+        [w] => matches!(*w, "remaster" | "remastered" | "mono" | "stereo"),
+        [a, b] => {
+            (year(a) && matches!(*b, "remaster" | "remastered" | "mix" | "version"))
+                || (matches!(*a, "remastered" | "remaster") && (year(b) || *b == "version"))
+                || matches!(
+                    (*a, *b),
+                    ("single", "version")
+                        | ("album", "version")
+                        | ("radio", "edit")
+                        | ("mono", "version")
+                        | ("stereo", "version")
+                        | ("original", "version")
+                )
+        }
+        [a, b, c] => {
+            (*a == "remastered" && *b == "in" && year(c))
+                || (year(a) && matches!(*b, "remaster" | "remastered") && *c == "version")
+                || (matches!(*a, "digitally") && *b == "remastered" && year(c))
+        }
+        _ => false,
+    }
+}
+
+/// Remove trailing "(…)", "[…]" or " - …" groups that only name the same
+/// recording, and featured-artist credits inside the title.
+fn base_title(title: &str) -> String {
+    let mut rest = title.trim().replace(['–', '—'], "-");
+    loop {
+        let trimmed = rest.trim_end();
+        let tail = if trimmed.ends_with([')', ']']) {
+            trimmed
+                .rfind(['(', '['])
+                .map(|pos| (pos, &trimmed[pos + 1..trimmed.len() - 1]))
+        } else {
+            trimmed.rfind(" - ").map(|pos| (pos, &trimmed[pos + 3..]))
+        };
+        match tail {
+            Some((pos, tag)) if pos > 0 && same_edition(&clean(tag)) => {
+                rest = trimmed[..pos].to_owned();
+            }
+            _ => break,
+        }
+    }
+    // "Song feat. Guest" without brackets.
+    let lower = rest.to_lowercase();
+    if let Some(pos) = [" feat. ", " ft. ", " featuring "]
+        .iter()
+        .filter_map(|sep| lower.find(sep))
+        .min()
+    {
+        rest.truncate(pos);
+    }
+    clean(&rest)
+}
+
+/// The same studio recording, allowing remaster, edition and featured
+/// artist differences between the catalog and the Art Track title.
+fn same_recording(wanted: &str, found: &str) -> bool {
+    let (a, b) = (clean(wanted), clean(found));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    a == b || {
+        let (a, b) = (base_title(wanted), base_title(found));
+        !a.is_empty() && a == b
+    }
 }
 
 fn topic_candidate(track: &Track, data: &Value) -> Option<String> {
@@ -799,8 +896,38 @@ pub fn local_video(track: &Track) -> Option<&'static str> {
 /// Resolve an Art Track independently of the user's normal video choice.
 /// Only the official visible YouTube player receives the resulting ID.
 pub fn youtube_music(track: &Track) -> Response<String> {
-    let key = std::env::var("SONEXO_YOUTUBE_API_KEY").ok();
-    find_music(track, key.as_deref(), json)
+    use std::{collections::HashMap, sync::Mutex, time::Instant};
+    // Art Tracks found during this run. A hit keeps the same cover for the
+    // whole session; a miss is retried after half an hour.
+    type Found = HashMap<(String, String), (Option<String>, Instant)>;
+    static FOUND: OnceLock<Mutex<Found>> = OnceLock::new();
+    let cache = FOUND.get_or_init(Default::default);
+    let id = key(track);
+    if let Ok(found) = cache.lock() {
+        match found.get(&id) {
+            Some((Some(video), _)) => return Ok(video.clone()),
+            Some((None, at)) if at.elapsed() < Duration::from_secs(1800) => {
+                return Err("No se encontró una versión de YouTube Music con portada".into())
+            }
+            _ => {}
+        }
+    }
+    let api = std::env::var("SONEXO_YOUTUBE_API_KEY").ok();
+    let result = find_music(track, api.as_deref(), json);
+    // Only cache definite answers, never network failures or cooldowns.
+    let definite = match &result {
+        Ok(_) => true,
+        Err(e) => e.starts_with("No se encontró"),
+    };
+    if definite {
+        if let Ok(mut found) = cache.lock() {
+            if found.len() >= 2000 {
+                found.clear();
+            }
+            found.insert(id, (result.as_ref().ok().cloned(), Instant::now()));
+        }
+    }
+    result
 }
 
 fn find_music(
@@ -1040,6 +1167,61 @@ mod tests {
         });
         assert_eq!(result.unwrap(), "ccccccccccc");
         assert_eq!(track.youtube, "aaaaaaaaaaa");
+    }
+
+    #[test]
+    fn art_tracks_match_remasters_guests_and_the_lead_artist_only() {
+        let track = |artist: &str, title: &str| Track {
+            artist: artist.into(),
+            title: title.into(),
+            ..Default::default()
+        };
+        let yes =
+            |t: &Track, title: &str, owner: &str| topic_recording(t, &title.into(), &owner.into());
+        let beatles = track("The Beatles", "Let It Be");
+        for title in [
+            "Let It Be",
+            "Let It Be (Remastered 2009)",
+            "Let It Be - Remastered 2009",
+            "Let It Be - 2009 Remaster",
+            "Let It Be (Single Version)",
+            "Let It Be [Mono]",
+        ] {
+            assert!(yes(&beatles, title, "The Beatles - Topic"), "{title}");
+        }
+        for title in [
+            "Let It Be (Live)",
+            "Let It Be - Live at the BBC",
+            "Let It Be (Remix)",
+            "Let It Be (Acoustic)",
+            "Let It Be (Instrumental)",
+            "Let It Be (Sped Up)",
+            "Let It Be (Official Video)",
+            "Let It Be Naked",
+        ] {
+            assert!(!yes(&beatles, title, "The Beatles - Topic"), "{title}");
+        }
+        let guests = track("Drake, Future & Molly Santana", "Ran To Atlanta");
+        assert!(yes(&guests, "Ran To Atlanta", "Drake - Topic"));
+        assert!(yes(
+            &guests,
+            "Ran To Atlanta (feat. Future)",
+            "Drake - Topic"
+        ));
+        assert!(!yes(&guests, "Ran To Atlanta", "Future - Topic"));
+        let feat = track(
+            "Calvin Harris feat. Rihanna",
+            "This Is What You Came For (feat. Rihanna)",
+        );
+        assert!(yes(
+            &feat,
+            "This Is What You Came For",
+            "Calvin Harris - Topic"
+        ));
+        // Group names with "&" stay whole.
+        let duo = track("Simon & Garfunkel", "The Boxer");
+        assert!(yes(&duo, "The Boxer", "Simon & Garfunkel - Topic"));
+        assert!(!yes(&duo, "The Boxer", "Simon - Topic"));
     }
 
     #[test]

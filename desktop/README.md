@@ -4,6 +4,12 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.0
+
+- **Your GitHub account in My profile.** Like the web profile with Google, **⋯ → My profile** shows your GitHub avatar, name and `@username` instead of **Sign in**. Sonexo remembers the session in the system keychain (Windows Credential Manager, macOS Keychain or the Secret Service on Linux) and renews it without asking again. Without a keychain the session lasts until you quit. See [Sync your library with GitHub](#sync-your-library-with-github).
+- **Automatic sync.** Galaxies, playlists, saved songs and albums, likes, My Orbit counts and playback preferences sync with your private repository in the background. Anything you remove on one computer is removed on the others, and **Clear counts** applies everywhere.
+- **More cover art in YouTube Music mode.** Art Tracks with remaster or edition labels, featured artists or the lead artist's Topic channel now match, so the cover appears more often than the video. Live, remix, acoustic and sped-up versions never match. Found Art Tracks are reused for the rest of the session.
+
 ## What's new in 0.4.12
 
 - **Linux video** defaults to shared memory in the WebKitGTK helper to avoid blank frames on X11 and XWayland. The helper requests a redraw when it first appears and after window changes. The orbit keeps its own graphics settings. If you hear audio and see a white player, click the source above the queue, open **Check the Linux player**, choose **Software** and click YouTube or YouTube Music again to restart the song. **System** restores the previous renderer selection. The choice is saved locally. The Linux player forwards events only from its own host page, so embedded frames and ads cannot report playback, end a song or skip the queue.
@@ -76,7 +82,20 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 [PUBLICAR.md](PUBLICAR.md) explains how to publish signed releases from your public GitHub fork. Keep the application under `desktop/` and the workflow under `.github/workflows/` at the repository root. Keep the private signing key out of the source tree and distribution packages. The workflow builds the signer from [`packaging/signer`](packaging/signer/Cargo.toml) inside the signing job, with four locked dependencies and no network, so app tests and build artifacts never run beside the key. Protect the `sonexo-release` environment with branch rules and required reviewers as described in PUBLICAR.md. Only a release with a higher version number triggers the update prompt.
 
+## Sync your library with GitHub
+
+After the one-time setup below, sign in once on each computer with **⋯ → My profile → Continue with GitHub**. My profile then shows your account, **Sync**, **My Orbit**, **Music services**, **My Orbit activity → Clear counts** and **Sign out**, like the web profile.
+
+- With a single eligible repository Sonexo selects it. Otherwise choose it once in **GitHub library**.
+- Sonexo checks for changes every 20 seconds and for other computers' changes every 5 minutes, and syncs right away after **Sync** or **Clear counts**. Syncing compares this computer, GitHub and the last synced copy, so removals and cleared counts are kept instead of coming back. Play counts from several computers add up.
+- `sonexo-settings-v1.json` stores the playback source, Affinity Loop, the Different artist filter, volume and affinity weights. Renderer choice, linked files, offline mode and the Google identity stay on each computer. On the first sync on a computer, the account's preferences win.
+- If the repository holds a file this version cannot read, automatic sync pauses and never overwrites it. **Sync now** retries.
+- **Sign out** removes the session from this computer's keychain and keeps your music here and on GitHub. **Delete my GitHub data** removes both Sonexo files from the repository and signs you out. Earlier versions stay in Git history until you delete the repository. To revoke the app itself, use **Manage access**.
+- The keychain holds the GitHub token and its refresh token. The library file only keeps your username, the chosen repository and the last synced copy.
+
 ## Back up your library to GitHub
+
+The manual backup below stays available under **GitHub library → Manual backup**.
 
 Use the same GitHub account on Linux, Windows and macOS. Set up the repository once per account. On another computer, skip straight to step 3 and use step 5 to restore. Keep Sonexo online and open a library that you can save.
 
@@ -85,7 +104,7 @@ Use the same GitHub account on Linux, Windows and macOS. Set up the repository o
 3. Return to Sonexo, click **Continue with GitHub**, then **Copy code → Open GitHub**. Enter the code shown by Sonexo only at `github.com/login/device`. Confirm the account, app name and permissions. Keep the code private and leave the Sonexo panel open until GitHub responds. If the code expires, request another one.
 4. Check the displayed GitHub username and select the repository. Click **Save backup**, review the location and counts, then choose **Create backup** or **Replace backup**. Wait for GitHub’s confirmation. Replacing the file omits any music found only in the previous backup. If another computer has newer music, restore and merge it first.
 5. On the other computer, repeat step 3 with the same GitHub account. Select the same repository, click **Restore backup**, review the counts and choose **Merge into my library**. Sonexo keeps local items, adds missing music and keeps the higher play count per song. It appends missing songs to playlists with matching names. Restoring leaves the GitHub copy unchanged. Save again to upload the combined library.
-6. Choose **Sign out on this device** or quit Sonexo to end the in-memory session. **Manage access** opens GitHub’s installation settings. Sign in again after changing permissions. If an upload was interrupted or another device changed the file, check the backup again before retrying. Cancelling cannot undo an upload already sent.
+6. Choose **Sign out** to remove the remembered session from this computer. **Manage access** opens GitHub’s installation settings. Sign in again after changing permissions. If an upload was interrupted or another device changed the file, check the backup again before retrying. Cancelling cannot undo an upload already sent.
 
 ### What the backup contains
 

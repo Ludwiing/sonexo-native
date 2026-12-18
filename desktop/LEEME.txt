@@ -12,6 +12,14 @@ NOVEDADES DE LA 0.4.12
   con imagen fija de Happy Xmas (War Is Over), Wonderful Christmastime,
   Blue Velvet y The Hellfire Club.
 
+PRÓXIMAMENTE EN LA 0.5.0
+Tu cuenta de GitHub aparece en ⋯ → Mi perfil con tu avatar y tu usuario,
+como la cuenta de Google en la web. Sonexo recuerda la sesión en el
+llavero del sistema y sincroniza sola galaxias, listas, guardados,
+Me gusta, recuentos de Mi Órbita y preferencias de reproducción con tu
+repositorio privado. Lo que borras en un equipo se borra en los demás.
+YouTube Music muestra la portada en más canciones.
+
 NOVEDADES DE LA 0.4.11
 En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia de tu
 música y combinarla con la biblioteca de otro equipo. Cada operación es
@@ -231,9 +239,10 @@ Guardar o combinar
    Las listas con el mismo nombre reciben al final las canciones que
    falten. La copia de GitHub queda intacta. Para subir la biblioteca
    combinada, vuelve a pulsar Guardar copia y revisa los cambios.
-6. Pulsa Cerrar sesión en este equipo o cierra Sonexo. La sesión de la app
-   se guarda solo en memoria. Para cambiar permisos, pulsa Administrar
-   acceso y vuelve a iniciar sesión tras el cambio.
+6. Sonexo recuerda la sesión en el llavero del sistema y sincroniza sola.
+   Pulsa Cerrar sesión para borrarla de este equipo. Eliminar mis datos
+   de GitHub borra los archivos de Sonexo del repositorio. Para cambiar
+   permisos, pulsa Administrar acceso y vuelve a iniciar sesión.
 
 Si otro equipo modificó la copia o la subida se interrumpió, consulta
 de nuevo la copia antes de reintentar. Cancelar un envío ya iniciado

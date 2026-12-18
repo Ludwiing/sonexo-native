@@ -1,5 +1,7 @@
-//! GitHub App device authorization and one fixed backup file. No OAuth app
-//! scopes, client secret, refresh-token storage, or URLs supplied by responses.
+//! GitHub App device authorization and two fixed files. No OAuth app scopes,
+//! client secret or URLs supplied by responses. Device-flow tokens renew
+//! without a secret. Renewed credentials go only to the system keychain.
+use super::keychain::{self, Credentials};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{
     blocking::{Client, RequestBuilder, Response},
@@ -9,13 +11,20 @@ use reqwest::{
 use serde::{de::DeserializeOwned, Deserialize};
 use std::{
     io::Read,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
 
 pub(crate) const VERIFY_URL: &str = "https://github.com/login/device";
 pub(crate) const FILE: &str = "sonexo-library-v1.json";
+/// Playback and music-service preferences. A separate file keeps older
+/// releases able to read and replace the music backup.
+pub(crate) const SETTINGS: &str = "sonexo-settings-v1.json";
+const AVATARS: &str = "https://avatars.githubusercontent.com/";
 pub(crate) const MAX_BYTES: usize = 1_000_000;
 const API: &str = "https://api.github.com";
 const DEVICE: &str = "https://github.com/login/device/code";
@@ -140,18 +149,22 @@ impl Challenge {
     }
 }
 
-pub(crate) fn begin(client_id: &str) -> Result<Device, Error> {
-    if !valid_client_id(client_id) {
-        return Err(Error::Configuration);
-    }
-    let client = Client::builder()
+fn http() -> Result<Client, Error> {
+    Client::builder()
         .user_agent(concat!("Sonexo-Native/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(20))
         .build()
-        .map_err(|_| Error::Network)?;
+        .map_err(|_| Error::Network)
+}
+
+pub(crate) fn begin(client_id: &str) -> Result<Device, Error> {
+    if !valid_client_id(client_id) {
+        return Err(Error::Configuration);
+    }
+    let client = http()?;
     let started = Instant::now();
     let reply = send(
         client
@@ -202,9 +215,35 @@ struct Grant {
     interval: Option<u64>,
     token_type: Option<String>,
     access_token: Option<String>,
+    refresh_token: Option<String>,
+    expires_in: Option<u64>,
+    refresh_token_expires_in: Option<u64>,
 }
 impl Grant {
-    fn poll(self, interval: &mut u64) -> Result<Option<HeaderValue>, Error> {
+    fn credentials(self) -> Result<Credentials, Error> {
+        if let Some(name) = self.error.as_deref() {
+            return Err(oauth_error(name));
+        }
+        if !self
+            .token_type
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("bearer"))
+        {
+            return Err(Error::Invalid);
+        }
+        let at = keychain::now();
+        let credentials = Credentials {
+            access: self.access_token.ok_or(Error::Invalid)?,
+            refresh: self.refresh_token,
+            expires: self.expires_in.map(|s| at.saturating_add(s)),
+            refresh_expires: self.refresh_token_expires_in.map(|s| at.saturating_add(s)),
+        };
+        if !credentials.valid() {
+            return Err(Error::Invalid);
+        }
+        Ok(credentials)
+    }
+
+    fn poll(self, interval: &mut u64) -> Result<Option<Credentials>, Error> {
         match self.error.as_deref() {
             Some("authorization_pending") => return Ok(None),
             Some("slow_down") => {
@@ -218,21 +257,15 @@ impl Grant {
             Some(name) => return Err(oauth_error(name)),
             None => (),
         }
-        let token = self.access_token.ok_or(Error::Invalid)?;
-        if !self
-            .token_type
-            .is_some_and(|kind| kind.eq_ignore_ascii_case("bearer"))
-            || !token.starts_with("ghu_")
-            || !(16..=1024).contains(&token.len())
-            || !token.bytes().all(|b| b.is_ascii_graphic())
-        {
-            return Err(Error::Invalid);
-        }
-        let mut header =
-            HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| Error::Invalid)?;
-        header.set_sensitive(true);
-        Ok(Some(header))
+        self.credentials().map(Some)
     }
+}
+
+fn bearer(credentials: &Credentials) -> Result<HeaderValue, Error> {
+    let mut header = HeaderValue::from_str(&format!("Bearer {}", credentials.access))
+        .map_err(|_| Error::Invalid)?;
+    header.set_sensitive(true);
+    Ok(header)
 }
 fn active(stop: &AtomicBool) -> Result<(), Error> {
     if stop.load(Ordering::Relaxed) {
@@ -271,11 +304,15 @@ impl Device {
                 return Err(Error::Auth);
             }
             let grant: Grant = decode(reply, 16384)?;
-            if let Some(auth) = grant.poll(&mut self.interval)? {
+            if let Some(credentials) = grant.poll(&mut self.interval)? {
                 return Session::discover(
                     Api {
                         client: self.client,
-                        auth,
+                        client_id: self.client_id,
+                        state: Arc::new(Mutex::new(Tokens {
+                            credentials,
+                            slot: None,
+                        })),
                     },
                     stop,
                 );
@@ -284,19 +321,84 @@ impl Device {
     }
 }
 
+struct Tokens {
+    credentials: Credentials,
+    /// Keychain slot that receives renewed credentials, once remembered.
+    slot: Option<String>,
+}
+
 #[derive(Clone)]
 struct Api {
     client: Client,
-    auth: HeaderValue,
+    client_id: String,
+    state: Arc<Mutex<Tokens>>,
 }
 impl Api {
-    fn request(&self, request: RequestBuilder) -> Result<Response, Error> {
+    /// Exchange the single-use refresh token. GitHub rotates both tokens, so
+    /// the new pair must reach the keychain before the next request.
+    fn renew(&self, tokens: &mut Tokens) -> Result<(), Error> {
+        let at = keychain::now();
+        let refresh = match &tokens.credentials.refresh {
+            Some(r) if tokens.credentials.renewable(at) => r.clone(),
+            _ => return Err(Error::Auth),
+        };
         let reply = send(
+            self.client
+                .post(TOKEN)
+                .header(ACCEPT, "application/json")
+                .form(&[
+                    ("client_id", self.client_id.as_str()),
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", refresh.as_str()),
+                ]),
+        )?;
+        if !reply.status().is_success() {
+            return Err(Error::Auth);
+        }
+        let grant: Grant = decode(reply, 16384)?;
+        let credentials = grant.credentials().map_err(|e| match e {
+            Error::Invalid => Error::Invalid,
+            _ => Error::Auth,
+        })?;
+        if let Some(slot) = &tokens.slot {
+            // Losing the rotated pair would sign the user out next time.
+            // A keychain failure keeps the session for this run only.
+            let _ = keychain::save(slot, &credentials);
+        }
+        tokens.credentials = credentials;
+        Ok(())
+    }
+
+    fn header(&self, force: bool) -> Result<HeaderValue, Error> {
+        let mut tokens = self.state.lock().map_err(|_| Error::Invalid)?;
+        if force || tokens.credentials.stale(keychain::now()) {
+            self.renew(&mut tokens)?;
+        }
+        bearer(&tokens.credentials)
+    }
+
+    fn request(&self, request: RequestBuilder) -> Result<Response, Error> {
+        let retry = request.try_clone();
+        let reply = self.attempt(request, false)?;
+        // An access token can be revoked or expire early. Renew once.
+        if reply.status().as_u16() == 401 {
+            if let Some(again) = retry {
+                return self.check(self.attempt(again, true)?);
+            }
+        }
+        self.check(reply)
+    }
+
+    fn attempt(&self, request: RequestBuilder, force: bool) -> Result<Response, Error> {
+        send(
             request
                 .header(ACCEPT, "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2026-03-10")
-                .header(AUTHORIZATION, self.auth.clone()),
-        )?;
+                .header(AUTHORIZATION, self.header(force)?),
+        )
+    }
+
+    fn check(&self, reply: Response) -> Result<Response, Error> {
         match reply.status().as_u16() {
             200 | 201 | 404 => Ok(reply),
             401 => Err(Error::Auth),
@@ -315,7 +417,7 @@ impl Api {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub(crate) struct Repo {
     pub(crate) full_name: String,
     pub(crate) id: u64,
@@ -327,6 +429,10 @@ struct Account {
     login: String,
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    avatar_url: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -399,8 +505,56 @@ impl Metadata {
 pub(crate) struct Session {
     pub(crate) id: u64,
     pub(crate) login: String,
+    pub(crate) name: Option<String>,
+    pub(crate) avatar: Option<String>,
     pub(crate) repos: Vec<Repo>,
     api: Api,
+}
+
+/// Only GitHub's avatar host, over HTTPS, with no credentials or port.
+fn avatar_url(raw: Option<String>) -> Option<String> {
+    let raw = raw?;
+    let url = url::Url::parse(&raw).ok()?;
+    (raw.starts_with(AVATARS)
+        && url.scheme() == "https"
+        && url.host_str() == Some("avatars.githubusercontent.com")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && raw.len() <= 300)
+        .then_some(raw)
+}
+
+fn display_name(raw: Option<String>) -> Option<String> {
+    let name = raw?.trim().to_owned();
+    (!name.is_empty() && name.chars().count() <= 80 && !name.chars().any(char::is_control))
+        .then_some(name)
+}
+
+/// Rebuild a remembered session from the keychain without a new sign-in.
+pub(crate) fn resume(
+    client_id: &str,
+    credentials: Credentials,
+    slot: String,
+    stop: &AtomicBool,
+) -> Result<Session, Error> {
+    if !valid_client_id(client_id) {
+        return Err(Error::Configuration);
+    }
+    if !credentials.valid() || !keychain::valid_slot(&slot) {
+        return Err(Error::Auth);
+    }
+    Session::discover(
+        Api {
+            client: http()?,
+            client_id: client_id.to_owned(),
+            state: Arc::new(Mutex::new(Tokens {
+                credentials,
+                slot: Some(slot),
+            })),
+        },
+        stop,
+    )
 }
 
 pub(crate) struct Remote {
@@ -426,6 +580,8 @@ impl Session {
         let mut session = Self {
             id: user.id,
             login: user.login,
+            name: display_name(user.name),
+            avatar: avatar_url(user.avatar_url),
             repos: Vec::new(),
             api,
         };
@@ -477,7 +633,33 @@ impl Session {
         Err(Error::TooMany)
     }
 
-    fn location(&self, repo: &Repo) -> Result<String, Error> {
+    /// Start saving renewed credentials to this keychain slot, and return
+    /// the current pair so the caller can store it right away.
+    pub(crate) fn remember(&self, slot: &str) -> Option<Credentials> {
+        let mut tokens = self.api.state.lock().ok()?;
+        tokens.slot = Some(slot.to_owned());
+        Some(tokens.credentials.clone())
+    }
+
+    /// Download the small avatar shown in My profile. PNG or JPEG only.
+    pub(crate) fn avatar_bytes(&self) -> Option<Vec<u8>> {
+        let mut url = url::Url::parse(self.avatar.as_deref()?).ok()?;
+        url.query_pairs_mut().append_pair("s", "96");
+        let reply = self.api.client.get(url).send().ok()?;
+        if reply.status().as_u16() != 200 {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        reply.take(256 * 1024 + 1).read_to_end(&mut bytes).ok()?;
+        (bytes.len() <= 256 * 1024
+            && (bytes.starts_with(b"\x89PNG") || bytes.starts_with(&[0xff, 0xd8, 0xff])))
+        .then_some(bytes)
+    }
+
+    fn file_location(&self, repo: &Repo, file: &'static str) -> Result<String, Error> {
+        if !matches!(file, FILE | SETTINGS) {
+            return Err(Error::Invalid);
+        }
         // Never trust an earlier listing for current visibility, ownership or
         // identity. A repository can be transferred, renamed or made public.
         if !self.repos.contains(repo) {
@@ -488,17 +670,49 @@ impl Session {
         if current.eligible(self.id, &self.login).as_ref() != Some(repo) {
             return Err(Error::Repository);
         }
-        Ok(format!("{API}{path}/contents/{FILE}"))
+        Ok(format!("{API}{path}/contents/{file}"))
     }
 
     pub(crate) fn load(&self, repo: &Repo) -> Result<Option<Remote>, Error> {
-        let url = self.location(repo)?;
+        self.load_file(repo, FILE)
+    }
+
+    pub(crate) fn load_file(
+        &self,
+        repo: &Repo,
+        name: &'static str,
+    ) -> Result<Option<Remote>, Error> {
+        let url = self.file_location(repo, name)?;
         let response = self.api.request(self.api.client.get(url))?;
         if response.status().as_u16() == 404 {
             return Ok(None);
         }
         let file: File = decode(response, PAGE_LIMIT)?;
-        file.remote().map(Some)
+        file.remote(name).map(Some)
+    }
+
+    /// Remove one of Sonexo's files at the observed revision. Git history
+    /// keeps earlier commits; deleting the repository is left to the user.
+    pub(crate) fn delete_file(
+        &self,
+        repo: &Repo,
+        name: &'static str,
+        sha: &str,
+        stop: &AtomicBool,
+    ) -> Result<(), Error> {
+        active(stop)?;
+        if !valid_sha(sha) {
+            return Err(Error::Invalid);
+        }
+        let url = self.file_location(repo, name)?;
+        let body = serde_json::json!({"message":"Remove Sonexo Native data", "sha":sha});
+        let request = self.api.client.delete(url).json(&body);
+        active(stop)?;
+        let response = self.api.request(request)?;
+        if response.status().as_u16() == 404 {
+            return Err(Error::Conflict);
+        }
+        Ok(())
     }
 
     pub(crate) fn save(
@@ -508,9 +722,20 @@ impl Session {
         expected_sha: Option<&str>,
         stop: &AtomicBool,
     ) -> Result<String, Error> {
+        self.save_file(repo, FILE, bytes, expected_sha, stop)
+    }
+
+    pub(crate) fn save_file(
+        &self,
+        repo: &Repo,
+        name: &'static str,
+        bytes: &[u8],
+        expected_sha: Option<&str>,
+        stop: &AtomicBool,
+    ) -> Result<String, Error> {
         active(stop)?;
         let data = write_body(bytes, expected_sha)?;
-        let url = self.location(repo)?;
+        let url = self.file_location(repo, name)?;
         let request = self.api.client.put(url).json(&data);
         // Cancellation cannot roll back a commit once the PUT is in flight.
         active(stop)?;
@@ -523,7 +748,7 @@ impl Session {
             content: Identity,
         }
         let saved: Saved = decode(response, 128 * 1024)?;
-        saved.content.verify()?;
+        saved.content.verify(name)?;
         Ok(saved.content.sha)
     }
 }
@@ -560,8 +785,8 @@ struct Identity {
     target: Option<String>,
 }
 impl Identity {
-    fn verify(&self) -> Result<(), Error> {
-        if self.path != FILE
+    fn verify(&self, name: &str) -> Result<(), Error> {
+        if self.path != name
             || self.kind != "file"
             || !valid_sha(&self.sha)
             || self.submodule_git_url.is_some()
@@ -582,8 +807,8 @@ struct File {
     content: String,
 }
 impl File {
-    fn remote(self) -> Result<Remote, Error> {
-        self.identity.verify()?;
+    fn remote(self, name: &str) -> Result<Remote, Error> {
+        self.identity.verify(name)?;
         if self.size > MAX_BYTES {
             return Err(Error::TooLarge);
         }
@@ -663,7 +888,8 @@ mod tests {
                     json!({"error":name,"error_description":"hidden"}),
                     &mut delay
                 )
-                .unwrap_err(),
+                .err()
+                .unwrap(),
                 problem
             );
             assert!(!problem.message(false).contains("hidden"));
@@ -679,12 +905,59 @@ mod tests {
             interval: None,
             token_type: Some(kind.into()),
             access_token: Some(format!("{prefix}{}", "x".repeat(36))),
+            refresh_token: Some(format!("ghr_{}", "y".repeat(76))),
+            expires_in: Some(28_800),
+            refresh_token_expires_in: Some(15_811_200),
         };
         let mut delay = 5;
-        let header = grant("bearer", "ghu_").poll(&mut delay).unwrap().unwrap();
-        assert!(header.is_sensitive());
+        let credentials = grant("bearer", "ghu_").poll(&mut delay).unwrap().unwrap();
+        assert!(bearer(&credentials).unwrap().is_sensitive());
+        let at = keychain::now();
+        assert!(credentials.expires.is_some_and(|e| e >= at + 28_700));
+        assert!(credentials.renewable(at));
         assert!(grant("bearer", "gho_").poll(&mut delay).is_err());
         assert!(grant("other", "ghu_").poll(&mut delay).is_err());
+        let mut odd = grant("bearer", "ghu_");
+        odd.refresh_token = Some("not-a-refresh-token".into());
+        assert!(odd.poll(&mut delay).is_err());
+        // Non-expiring tokens from apps without expiry stay valid.
+        let mut fixed = grant("bearer", "ghu_");
+        fixed.refresh_token = None;
+        fixed.expires_in = None;
+        let fixed = fixed.poll(&mut delay).unwrap().unwrap();
+        assert!(!fixed.stale(u64::MAX - 1) && !fixed.renewable(at));
+    }
+
+    #[test]
+    fn only_github_avatars_and_plain_names_are_kept() {
+        assert_eq!(
+            avatar_url(Some("https://avatars.githubusercontent.com/u/1?v=4".into())).as_deref(),
+            Some("https://avatars.githubusercontent.com/u/1?v=4")
+        );
+        for bad in [
+            "http://avatars.githubusercontent.com/u/1?v=4",
+            "https://avatars.githubusercontent.com.evil.example/u/1",
+            "https://avatars.githubusercontent.com:444/u/1",
+            "https://user@avatars.githubusercontent.com/u/1",
+            "https://example.com/u/1",
+        ] {
+            assert!(avatar_url(Some(bad.into())).is_none(), "{bad}");
+        }
+        assert_eq!(display_name(Some(" Ana ".into())).as_deref(), Some("Ana"));
+        assert!(display_name(Some("a\nb".into())).is_none());
+        assert!(display_name(Some(" ".into())).is_none());
+    }
+
+    #[test]
+    fn only_sonexo_files_are_addressed() {
+        let fixture = json!({"path":SETTINGS,"type":"file","sha":SHA,"size":2,"encoding":"base64","content":"e30="});
+        let file = serde_json::from_value::<File>(fixture).unwrap();
+        assert!(file.remote(SETTINGS).is_ok());
+        let fixture = json!({"path":SETTINGS,"type":"file","sha":SHA,"size":2,"encoding":"base64","content":"e30="});
+        assert!(serde_json::from_value::<File>(fixture)
+            .unwrap()
+            .remote(FILE)
+            .is_err());
     }
 
     #[test]
@@ -743,7 +1016,7 @@ mod tests {
     #[test]
     fn accepts_wrapped_base64_and_rejects_unexpected_files_and_oversized_bodies() {
         let fixture = json!({"path":FILE,"type":"file","sha":SHA,"size":2,"encoding":"base64","content":"e3\r\n0=\n"});
-        let parse = |data: Value| serde_json::from_value::<File>(data).unwrap().remote();
+        let parse = |data: Value| serde_json::from_value::<File>(data).unwrap().remote(FILE);
         let result = parse(fixture.clone()).unwrap();
         assert_eq!(result.bytes, b"{}");
         assert_eq!(result.sha, SHA);
