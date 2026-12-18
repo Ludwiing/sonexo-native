@@ -254,6 +254,18 @@ fn replace(
             format!("No se pudo guardar la actualización. Comprueba el espacio disponible. {e}")
         })?;
     drop(dest);
+    // Keep the installed file's read and execute bits so a shared Linux
+    // installation stays usable by every account that could open it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(current)
+            .map(|m| m.permissions().mode() & 0o755 | 0o700)
+            .unwrap_or(0o700);
+        fs::set_permissions(&staged.path, fs::Permissions::from_mode(mode)).map_err(|e| {
+            format!("No se pudieron preparar los permisos de la actualización. {e}")
+        })?;
+    }
     staged.verify(bytes)?;
     check(&staged.path)?;
     staged.verify(bytes)?;
@@ -333,6 +345,18 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(self.0.parent().unwrap());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacement_keeps_shared_execute_permissions_without_write_access() {
+        use std::os::unix::fs::PermissionsExt;
+        let s = Sandbox::new();
+        fs::set_permissions(&s.0, fs::Permissions::from_mode(0o4777)).unwrap();
+        let old = s.old();
+        replace(&old, b"new release", |_| Ok(()), |_| Ok(())).unwrap();
+        let mode = fs::metadata(&s.0).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o755);
     }
 
     #[test]

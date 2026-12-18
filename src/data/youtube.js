@@ -824,10 +824,14 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
       (a.group<3?Number(b.owned)-Number(a.owned)||a.length-b.length:0));
   }
   const ranked=ordered(rows.slice(0,searchCount)).concat(ordered(rows.slice(searchCount)));
+  // Only verified tiers or an artist channel can move ahead. Live takes,
+  // covers and unrelated uploads never replace the search order.
   const best=ranked.reduce((pick,item,i)=>{
+    if(!(item.group<3||(item.group===3&&item.owned)))return pick;
+    if(pick<0)return i;
     const diff=item.group-ranked[pick].group;
     return (diff<0||(diff===0&&item.owned&&!ranked[pick].owned))?i:pick;
-  },0);
+  },-1);
   if(best>0)ranked.unshift(...ranked.splice(best,1));
   return ranked.map(item=>item.row);
 }

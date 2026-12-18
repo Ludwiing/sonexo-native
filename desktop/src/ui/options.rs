@@ -5,7 +5,7 @@ use super::*;
 // The person and its orbit share the web header's 24 point coordinate system.
 pub(super) fn orbit_symbol(ui: &Ui, center: egui::Pos2, color: C) {
     let point = |x: f32, y: f32| center + vec2(x - 12., y - 12.);
-    let pen = Stroke::new(1.6, color);
+    let pen = Stroke::new(1.6_f32, color);
     let paint = ui.painter();
     let curve = |points| {
         paint.add(egui::epaint::CubicBezierShape::from_points_stroke(
@@ -60,7 +60,7 @@ fn section_title(ui: &mut Ui, name: &str) {
     let y = r.top() + 7.;
     ui.painter().line_segment(
         [pos2(r.left() + 4., y), pos2(r.right() - 4., y)],
-        Stroke::new(1., LINE),
+        Stroke::new(1.0_f32, LINE),
     );
     ui.painter().text(
         r.left_bottom() + vec2(12., -12.),
@@ -93,7 +93,7 @@ fn row(ui: &mut Ui, icon: &str, label: &str, accent: C, subtitle: Option<&str>) 
                 C::from_white_alpha(8)
             },
             if card {
-                Stroke::new(1., LINE)
+                Stroke::new(1.0_f32, LINE)
             } else {
                 Stroke::NONE
             },

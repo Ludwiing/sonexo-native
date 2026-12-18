@@ -50,7 +50,39 @@ mod linux {
         ),
         (&["vivaldi", "vivaldi-stable"], "com.vivaldi.Vivaldi"),
         (&["librewolf"], "io.gitlab.librewolf-community"),
+        (&["floorp"], "one.ablaze.floorp"),
+        (&["zen-browser", "zen"], "app.zen_browser.zen"),
+        (&["waterfox"], "net.waterfox.waterfox"),
+        (&["opera"], "com.opera.Opera"),
+        (&["epiphany", "epiphany-browser"], "org.gnome.Epiphany"),
+        (&["falkon"], "org.kde.falkon"),
     ];
+
+    /// Chromium-based browsers register installed web apps as
+    /// chrome-<app>-Default.desktop and similar. Those must never receive
+    /// sign-in pages through the generic system handler.
+    fn web_app(id: &str) -> bool {
+        let id = id.strip_suffix(".desktop").unwrap_or(id);
+        [
+            "chrome-",
+            "chromium-",
+            "brave-",
+            "msedge-",
+            "vivaldi-",
+            "opera-",
+        ]
+        .iter()
+        .any(|prefix| id.starts_with(prefix))
+            && id.contains('-')
+            && (id.ends_with("-Default") || id.contains("-Profile_"))
+    }
+
+    /// Use the desktop's own handler only when no known browser started and
+    /// the registered default is a plain desktop ID rather than a web app.
+    fn system_fallback(desktop: &str) -> bool {
+        let id = desktop.trim();
+        !id.is_empty() && id.ends_with(".desktop") && !id.contains('/') && !web_app(id)
+    }
 
     fn query(program: &str, args: &[&str]) -> String {
         Command::new(program)
@@ -109,6 +141,20 @@ mod linux {
                 return Ok(());
             }
         }
+        // Browsers outside the list, such as GNOME Web from a distribution
+        // package with another name, still open through xdg-open.
+        if system_fallback(&desktop) {
+            if let Ok(mut child) = Command::new("xdg-open")
+                .arg(url)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                std::thread::spawn(move || child.wait());
+                return Ok(());
+            }
+        }
         Err("No se encontró un navegador compatible".into())
     }
 
@@ -124,6 +170,38 @@ mod linux {
             assert_eq!(choices[0], "firefox");
             assert!(!choices.contains(&"com.openai.ChatGPT"));
         }
+    }
+
+    #[test]
+    fn falls_back_to_the_system_handler_only_for_plain_desktop_ids() {
+        for id in [
+            "org.gnome.Epiphany.desktop",
+            "ChatGPT.desktop",
+            "seamonkey.desktop",
+        ] {
+            assert!(system_fallback(id), "{id}");
+        }
+        for id in [
+            "",
+            "chrome-chatgpt-Default.desktop",
+            "brave-abcdefghijklmnop-Default.desktop",
+            "msedge-cdefghijklmnopab-Profile_1.desktop",
+            "/tmp/firefox.desktop",
+            "firefox",
+        ] {
+            assert!(!system_fallback(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn recognizes_more_browser_families() {
+        assert_eq!(
+            candidates("org.gnome.Epiphany.desktop", "org.gnome.Epiphany")[0],
+            "org.gnome.Epiphany"
+        );
+        assert_eq!(candidates("epiphany.desktop", "")[0], "epiphany");
+        assert_eq!(candidates("opera.desktop", "")[0], "opera");
+        assert_eq!(candidates("floorp.desktop", "")[0], "floorp");
     }
 
     #[test]

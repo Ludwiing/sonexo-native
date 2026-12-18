@@ -401,7 +401,7 @@ impl Flight {
             .collect();
         p.add(Shape::line(
             guide,
-            Stroke::new(1.1, tint(color, fade * (0.27 + 0.25 * (1. - approach)))),
+            Stroke::new(1.1_f32, tint(color, fade * (0.27 + 0.25 * (1. - approach)))),
         ));
     }
 

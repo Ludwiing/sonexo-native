@@ -26,7 +26,7 @@ fn capsule(ui: &Ui, r: Rect) {
         r,
         r.height() / 2.,
         BAR,
-        Stroke::new(1., C::from_white_alpha(33)),
+        Stroke::new(1.0_f32, C::from_white_alpha(33)),
         egui::StrokeKind::Inside,
     );
 }

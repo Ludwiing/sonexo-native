@@ -80,17 +80,17 @@ pub fn install(ctx: &egui::Context) {
         let v = &mut s.visuals;
         v.panel_fill = BG;
         v.window_fill = SHEET;
-        v.window_stroke = Stroke::new(1., LINE);
+        v.window_stroke = Stroke::new(1.0_f32, LINE);
         v.window_corner_radius = 16.into();
         v.extreme_bg_color = BG;
         v.faint_bg_color = SURFACE;
-        v.widgets.noninteractive.bg_stroke = Stroke::new(1., LINE);
+        v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, LINE);
         v.widgets.noninteractive.fg_stroke.color = FG;
         v.widgets.inactive.weak_bg_fill = SURFACE;
         v.widgets.inactive.bg_fill = SURFACE;
         v.widgets.inactive.fg_stroke.color = FG;
         v.widgets.hovered.weak_bg_fill = C::from_rgb(57, 57, 66);
-        v.widgets.hovered.bg_stroke = Stroke::new(1., LILAC);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, LILAC);
         v.widgets.active.bg_fill = AQUA;
         v.widgets.active.fg_stroke.color = AQUA;
         v.hyperlink_color = AQUA;
@@ -208,7 +208,7 @@ impl Sonexo {
         let width = (ctx.screen_rect().width() * 0.225).clamp(282., 338.);
         let frame = Frame::new()
             .fill(SHEET)
-            .stroke(Stroke::new(1., LINE))
+            .stroke(Stroke::new(1.0_f32, LINE))
             .inner_margin(17)
             .corner_radius(20);
         egui::Area::new("info".into())
@@ -708,7 +708,7 @@ impl Sonexo {
                                 c,
                                 r.width() / 2.,
                                 C::from_rgba_premultiplied(15, 15, 23, 224),
-                                Stroke::new(1., C::from_gray(100)),
+                                Stroke::new(1.0_f32, C::from_gray(100)),
                             );
                             p.text(
                                 c,
@@ -888,7 +888,7 @@ impl Sonexo {
                     .show(ctx, |ui| {
                         Frame::new()
                             .fill(SURFACE)
-                            .stroke(Stroke::new(1., LINE))
+                            .stroke(Stroke::new(1.0_f32, LINE))
                             .corner_radius(12)
                             .inner_margin(14)
                             .show(ui, |ui| {

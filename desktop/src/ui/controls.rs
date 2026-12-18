@@ -13,7 +13,7 @@ fn capsule(ui: &Ui, r: Rect, fill: C, outline: C) {
         r,
         r.height() * 0.5,
         fill,
-        Stroke::new(1., outline),
+        Stroke::new(1.0_f32, outline),
         egui::StrokeKind::Inside,
     );
 }
@@ -257,7 +257,7 @@ impl Sonexo {
             ui.painter().vline(
                 r.right() - 109.,
                 y - 10. ..=y + 10.,
-                Stroke::new(1., STROKE),
+                Stroke::new(1.0_f32, STROKE),
             );
             if tool(
                 ui,
@@ -654,7 +654,7 @@ impl Sonexo {
                     z,
                     15,
                     C::from_rgba_premultiplied(13, 13, 13, 13),
-                    Stroke::new(1., STROKE),
+                    Stroke::new(1.0_f32, STROKE),
                     egui::StrokeKind::Inside,
                 );
                 let step = width / 178.;
@@ -739,7 +739,7 @@ impl Sonexo {
                     r,
                     12,
                     C::from_rgba_premultiplied(22, 22, 22, 22),
-                    Stroke::new(1., STROKE),
+                    Stroke::new(1.0_f32, STROKE),
                     egui::StrokeKind::Inside,
                 );
                 if tool(

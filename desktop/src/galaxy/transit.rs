@@ -97,14 +97,14 @@ impl Home {
                     let points = (0..=96)
                         .map(|i| project(track.point(i as f32 * TAU / 96.).at))
                         .collect();
-                    p.add(Shape::line(points, Stroke::new(1.1, tint(GOLD, 0.31))));
+                    p.add(Shape::line(points, Stroke::new(1.1_f32, tint(GOLD, 0.31))));
                 }
             } else {
                 let to = project(b.rect.center());
                 let points = (0..=30)
                     .map(|i| follow::arc_point(sun.center(), to, i as f32 / 30., 0.25))
                     .collect();
-                p.add(Shape::line(points, Stroke::new(1.6, tint(AQUA, 0.6))));
+                p.add(Shape::line(points, Stroke::new(1.6_f32, tint(AQUA, 0.6))));
             }
         }
         for (i, (node, b)) in self.objects.iter().enumerate() {
@@ -127,7 +127,7 @@ impl Home {
             p.rect_stroke(
                 rect,
                 rounding,
-                Stroke::new(1., tint(C::WHITE, 0.33)),
+                Stroke::new(1.0_f32, tint(C::WHITE, 0.33)),
                 StrokeKind::Inside,
             );
         }

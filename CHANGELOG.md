@@ -5,6 +5,11 @@
 ## Pending changes
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
+- **Minor** Keep live takes, covers and unrelated uploads out of the automatic first YouTube pick.
+- **Minor** Sonexo Native: open links in more Linux browsers and fall back to xdg-open unless the default is a web app.
+- **Minor** Sonexo Native: keep read and execute permissions after a Linux self-update.
+- **Minor** Sonexo Native: accept Linux player events only from the host page.
+- **Minor** Sonexo Native: build the release signer inside the signing job and document environment protection.
 
 ## 1.1.3 · 2026-12-17
 

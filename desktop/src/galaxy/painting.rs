@@ -70,7 +70,7 @@ fn orbit_guides(p: &Painter, bodies: &[Body]) {
             p.add(Shape::line(
                 points,
                 Stroke::new(
-                    if track.moon { 0.92 } else { 1.12 },
+                    if track.moon { 0.92_f32 } else { 1.12_f32 },
                     tint.gamma_multiply(if bright { 1. } else { 0.58 }),
                 ),
             ));
@@ -205,7 +205,12 @@ fn guides(p: &Painter, cam: Camera, bodies: &[Body], orbit: bool) {
                 }
             }
             line.push(line[0]);
-            p.extend(Shape::dashed_line(&line, Stroke::new(0.86, guide), 3., 5.));
+            p.extend(Shape::dashed_line(
+                &line,
+                Stroke::new(0.86_f32, guide),
+                3.,
+                5.,
+            ));
         }
     }
 }
@@ -366,7 +371,7 @@ impl Galaxy {
                     C::from_rgb(140, 207, 255)
                 };
                 let weight = if selected { 0.92 } else { 0.26 };
-                let w = if selected { 1.75 } else { 1.05 };
+                let w = if selected { 1.75_f32 } else { 1.05_f32 };
                 // The highlight travels with the planet along its own ring.
                 // There is no free-running spark cutting across the radius.
                 if !self.reduced && b.primary {
@@ -521,14 +526,14 @@ impl Galaxy {
             p.rect_stroke(
                 r,
                 corner,
-                Stroke::new(1., tint(C::WHITE, 0.12)),
+                Stroke::new(1.0_f32, tint(C::WHITE, 0.12)),
                 StrokeKind::Inside,
             );
             if playing {
                 p.rect_stroke(
                     r.expand(2.),
                     corner.saturating_add(2),
-                    Stroke::new(3., base),
+                    Stroke::new(3.0_f32, base),
                     StrokeKind::Middle,
                 );
             }

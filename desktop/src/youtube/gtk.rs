@@ -212,6 +212,38 @@ struct Player {
     window: Ptr,
     view: Ptr,
     commands: Receiver<Value>,
+    key: String,
+}
+
+// WebKitGTK exposes the message handler to every frame and does not say
+// which frame posted. Only the host document knows this per-process key,
+// so cross-origin frames (the embed and its ads) cannot forge events.
+fn new_key() -> Result<String, Failure> {
+    let mut bytes = [0u8; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes)
+        .map_err(|_| bounds("Random key unavailable"))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn keyed(html: &str, key: &str) -> String {
+    html.replace(
+        "JSON.stringify({...data, serial})",
+        &format!("JSON.stringify({{...data, serial, key: '{key}'}})"),
+    )
+    .replace(
+        r#"'{"event":"error","code":2}'"#,
+        &format!(r#"'{{"event":"error","code":2,"key":"{key}"}}'"#),
+    )
+}
+
+fn accept(raw: &[u8], key: &str) -> Option<Value> {
+    if raw.len() > 1024 {
+        return None;
+    }
+    let Ok(Value::Object(mut event)) = serde_json::from_slice(raw) else {
+        return None;
+    };
+    (event.remove("key")? == key).then_some(Value::Object(event))
 }
 
 impl Player {
@@ -309,8 +341,9 @@ unsafe extern "C" fn terminated(_: Ptr, _: i32, data: Ptr) {
 }
 
 unsafe extern "C" fn message(_: Ptr, result: Ptr, data: Ptr) {
-    let api = &(*(data as *const Player)).api;
-    let js = match &(*(data as *const Player)).toolkit {
+    let player = &*(data as *const Player);
+    let api = &player.api;
+    let js = match &player.toolkit {
         Toolkit::Three(gtk) => (gtk.webkit_javascript_result_get_js_value)(result),
         Toolkit::Four(_, _) => result, // WebKitGTK 6.0 passes JSCValue directly.
     };
@@ -319,12 +352,9 @@ unsafe extern "C" fn message(_: Ptr, result: Ptr, data: Ptr) {
     }
     let value = (api.jsc_value_to_string)(js);
     if !value.is_null() {
-        let raw = CStr::from_ptr(value).to_bytes();
-        if raw.len() <= 1024 {
-            if let Ok(event @ Value::Object(_)) = serde_json::from_slice(raw) {
-                // Re-serialize to a single line even for untrusted frames.
-                let _ = writeln!(io::stdout().lock(), "{event}");
-            }
+        // Re-serialize to a single line and drop the frame key.
+        if let Some(event) = accept(CStr::from_ptr(value).to_bytes(), &player.key) {
+            let _ = writeln!(io::stdout().lock(), "{event}");
         }
         (api.g_free)(value.cast());
     }
@@ -410,7 +440,8 @@ fn start() -> Result<(), Failure> {
         .as_str()
         .ok_or_else(|| bounds("Missing video"))?;
     let volume = init["volume"].as_u64().unwrap_or(70).min(100) as u8;
-    let html = CString::new(page::html(video, volume)).map_err(bounds)?;
+    let key = new_key()?;
+    let html = CString::new(keyed(&page::html(video, volume), &key)).map_err(bounds)?;
     let base = CString::new(page::BASE).map_err(bounds)?;
 
     // SAFETY: this helper owns the process main thread and only initializes
@@ -432,6 +463,7 @@ fn start() -> Result<(), Failure> {
             window,
             view,
             commands: rx,
+            key,
         }));
         let api = &(*player).api;
         (api.g_signal_connect_data)(
@@ -487,6 +519,33 @@ mod tests {
             v[key] = invalid.into();
             assert!(rect(&v).is_none());
             v[key] = old;
+        }
+    }
+
+    #[test]
+    fn only_the_host_document_key_reaches_playback() {
+        let key = new_key().unwrap();
+        assert_eq!(key.len(), 32);
+        assert_ne!(key, new_key().unwrap());
+        let html = keyed(&page::html("Abc-123_456", 50), &key);
+        assert!(html.contains(&format!("serial, key: '{key}'")));
+        let error = keyed(&page::html("bad", 50), &key);
+        assert!(error.contains(&format!(r#""key":"{key}""#)));
+        let own = format!(r#"{{"event":"playing","serial":2,"key":"{key}"}}"#);
+        assert_eq!(
+            accept(own.as_bytes(), &key),
+            Some(json!({"event": "playing", "serial": 2}))
+        );
+        for forged in [
+            r#"{"event":"ended"}"#.to_string(),
+            r#"{"event":"ended","key":"0000"}"#.to_string(),
+            format!(
+                r#"{{"event":"ended","key":"{key}","pad":"{}"}}"#,
+                "x".repeat(1024)
+            ),
+            format!(r#"["{key}"]"#),
+        ] {
+            assert_eq!(accept(forged.as_bytes(), &key), None, "{forged}");
         }
     }
 

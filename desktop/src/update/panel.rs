@@ -319,7 +319,7 @@ impl Sonexo {
                     .fill(SHEET)
                     .corner_radius(18)
                     .inner_margin(17)
-                    .stroke(egui::Stroke::new(1., egui::Color32::from_gray(60)))
+                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_gray(60)))
                     .show(ui, |ui| {
                         ui.set_width(270.);
                         ui.horizontal(|ui| {

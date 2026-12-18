@@ -115,9 +115,8 @@ jobs:
           else
             cargo +stable test --locked --release
             CARGO_TARGET_DIR="$PWD/target" cargo +stable test --locked --release --manifest-path desktop-link/Cargo.toml
-            cargo +stable build --locked --release --bin sonexo-release
             ./target/release/sonexo-native --self-test
-            cp target/release/sonexo-native target/release/sonexo-release bundle/
+            cp target/release/sonexo-native bundle/
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -156,11 +155,25 @@ jobs:
           mac="Sonexo-Native-${RELEASE_TAG#v}-macOS-Universal.zip"
           (cd mac && sha256sum --check "$mac.sha256")
           cp "mac/$mac" dist/
+      # Compile the signer here from the checked-out commit. Only its four
+      # locked dependencies build in this job, offline and before the key
+      # enters any step. Build and test artifacts never run beside the key.
+      - name: Build the standalone signer
+        run: |
+          set -euo pipefail
+          rustup update stable --no-self-update
+          version=$(cargo +stable metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
+          test "$RELEASE_TAG" = "v$version"
+          cd packaging/signer
+          cargo +stable fetch --locked
+          SONEXO_SIGNER_VERSION="$version" CARGO_TARGET_DIR="$RUNNER_TEMP/signer" \
+            cargo +stable build --offline --locked --release
+          install -m 0755 "$RUNNER_TEMP/signer/release/sonexo-release" "$RUNNER_TEMP/sonexo-release"
       - name: Prepare public channel and portable packages
         run: |
           set -euo pipefail
           version=${RELEASE_TAG#v}
-          chmod +x dist/sonexo-release dist/sonexo-native
+          chmod +x dist/sonexo-native
           jq -n --arg repo "$SONEXO_REPOSITORY" --arg key "$SONEXO_PUBLIC_KEY" \
             '{repository:$repo,public_key:$key}' > dist/Sonexo-channel.json
           for platform in Windows Linux; do
@@ -185,11 +198,10 @@ jobs:
       - name: Sign and verify manifest
         env:
           SONEXO_SIGNING_KEY: ${{ secrets.SONEXO_SIGNING_KEY }}
-        run: ./dist/sonexo-release sign dist/Sonexo-channel.json dist
+        run: '"$RUNNER_TEMP/sonexo-release" sign dist/Sonexo-channel.json dist'
       - name: Save only public assets for a resumable publication
         run: |
           cd dist
-          rm sonexo-release
           sha256sum Sonexo-Native-*.zip Sonexo-Native-*.tar.gz > SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

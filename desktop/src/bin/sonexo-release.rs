@@ -18,7 +18,12 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+// The standalone signer in packaging/signer receives the desktop version
+// from the release job. Builds of the desktop crate use their own version.
+const VERSION: &str = match option_env!("SONEXO_SIGNER_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 const MAX_SIZE: u64 = 128 * 1024 * 1024;
 const USAGE: &str = "sonexo-release keygen USUARIO/REPO CARPETA_PRIVADA_NUEVA\nsonexo-release sign CANAL_JSON CARPETA_DE_BINARIOS [ARCHIVO_CLAVE]\nSin ARCHIVO_CLAVE se usa la variable de entorno SONEXO_SIGNING_KEY.";
 

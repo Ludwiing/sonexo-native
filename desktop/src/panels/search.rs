@@ -176,7 +176,7 @@ impl Sonexo {
             },
         );
         ui.painter()
-            .circle_stroke(close.center(), 19.5, Stroke::new(1., BORDER));
+            .circle_stroke(close.center(), 19.5, Stroke::new(1.0_f32, BORDER));
         ui.painter().text(
             close.center(),
             Align2::CENTER_CENTER,
@@ -192,7 +192,7 @@ impl Sonexo {
             input,
             20,
             C::from_rgb(32, 33, 37),
-            Stroke::new(1., PINK),
+            Stroke::new(1.0_f32, PINK),
             StrokeKind::Inside,
         );
         ui.painter().text(
@@ -255,7 +255,7 @@ impl Sonexo {
                 Rect::from_center_size(end, Vec2::splat(23.)),
                 6,
                 C::from_white_alpha(6),
-                Stroke::new(1., C::from_rgb(67, 68, 76)),
+                Stroke::new(1.0_f32, C::from_rgb(67, 68, 76)),
                 StrokeKind::Inside,
             );
             ui.painter().text(
@@ -331,7 +331,7 @@ impl Sonexo {
             box_rect,
             20,
             C::from_rgb(29, 29, 32),
-            Stroke::new(1., BORDER),
+            Stroke::new(1.0_f32, BORDER),
             StrokeKind::Inside,
         );
         let origin = box_rect.min;
@@ -473,7 +473,7 @@ impl Sonexo {
             ui.painter().hline(
                 box_rect.x_range(),
                 body.bottom() + 3.,
-                Stroke::new(1., BORDER),
+                Stroke::new(1.0_f32, BORDER),
             );
             let end = box_rect.right_bottom() - vec2(26., 19.);
             if recent

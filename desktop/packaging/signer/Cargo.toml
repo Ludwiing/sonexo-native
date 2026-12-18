@@ -1,0 +1,22 @@
+# Minimal build of the release signer. The signing job compiles only these
+# dependencies, so no desktop crate or test code runs next to the key.
+[package]
+name = "sonexo-signer"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "sonexo-release"
+path = "../../src/bin/sonexo-release.rs"
+
+[dependencies]
+base64 = "0.22"
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = "symbols"

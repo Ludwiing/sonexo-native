@@ -43,7 +43,13 @@ Anota la huella SHA-256 de la terminal. Guarda una copia cifrada de la carpeta y
 | **Environments → New environment**. Crea `sonexo-release` y abre **Environment secrets → Add secret** | `SONEXO_SIGNING_KEY` | Contenido privado de `sonexo-signing-key.txt` en una línea |
 | **Secrets and variables → Actions → Variables → New repository variable** | `SONEXO_PUBLIC_KEY` | Valor de `public_key` de `Sonexo-channel.json`, sin comillas |
 
-**Nunca publiques la clave privada ni la envíes por chat.** Restringe quién puede modificar los flujos y crear etiquetas. Puedes compartir el archivo público `Sonexo-channel.json`.
+**Nunca publiques la clave privada ni la envíes por chat.** Puedes compartir el archivo público `Sonexo-channel.json`. Las versiones instaladas aceptan siempre esta misma clave, así que una filtración permitiría firmar actualizaciones para todas ellas. Protégela también en GitHub:
+
+1. En **Settings → Environments → sonexo-release → Deployment branches and tags**, elige **Selected branches and tags** y añade solo la rama `main`. Si activas `SONEXO_SIGN_ON_TAG`, añade también el patrón de etiqueta `v*`.
+2. En el mismo entorno, activa **Required reviewers** con tu cuenta y, si lo admite tu plan, **Prevent self-review** cuando haya más mantenedores.
+3. En **Settings → Rules → Rulesets**, protege `main` y las etiquetas `v*` contra borrado, actualización forzada y creación por personas sin permiso de publicación.
+
+Sin estas reglas, cualquier persona con permiso de escritura puede ejecutar en otra rama un flujo propio que use el entorno y lea el secreto. El flujo compila el firmador en el propio trabajo de firma desde `desktop/packaging/signer`, con solo cuatro dependencias bloqueadas y sin red, para que ni las pruebas ni los binarios de la aplicación se ejecuten junto a la clave.
 
 ### Configurar y probar Biblioteca en GitHub
 
@@ -84,7 +90,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 Para actualizar de la 0.4.11 a la 0.4.12, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.4.12`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe `v0.4.12`.
 
-El flujo comprueba la versión, compila para Linux, Windows y macOS, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
+El flujo comprueba la versión, compila para Linux, Windows y macOS, espera la aprobación del entorno `sonexo-release` si la configuraste, firma el manifiesto de Linux y Windows y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
 Como alternativa puedes activar `SONEXO_SIGN_ON_TAG=true` en las variables del repositorio y subir una etiqueta nueva `vX.Y.Z` desde el commit de esa versión. Usa un solo método por versión. Antes de crear una etiqueta, comprueba que no exista en el servidor.
 

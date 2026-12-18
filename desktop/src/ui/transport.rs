@@ -262,7 +262,7 @@ impl Sonexo {
                 p.rect_stroke(
                     outer,
                     22,
-                    Stroke::new(1., C::from_rgba_premultiplied(40, 40, 40, 40)),
+                    Stroke::new(1.0_f32, C::from_rgba_premultiplied(40, 40, 40, 40)),
                     StrokeKind::Inside,
                 );
                 let i = self.current();
@@ -652,7 +652,7 @@ impl Sonexo {
         let sep = x + step * 3. + 4.;
         p.line_segment(
             [pos2(sep, y - 8.), pos2(sep, y + 8.)],
-            Stroke::new(1., C::from_rgba_premultiplied(36, 36, 36, 36)),
+            Stroke::new(1.0_f32, C::from_rgba_premultiplied(36, 36, 36, 36)),
         );
         let label = if let Some(next) = self.successor {
             format!(

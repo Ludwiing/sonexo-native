@@ -322,7 +322,7 @@ The player reserves a key **when scheduling**. A track skipped during loading st
 
 ## Playback
 
-On phones, **Adjust affinity** comes first under **More options → Your music**, above **Saved**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
+On phones, **Saved** comes first under **More options → Your music**, directly above **Adjust affinity**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 
 **More** gives Profile and Saved separate entries. Playback groups providers and preferences. Change video loads results on demand. **More options → View → Cast screen** and the player’s cast icon both open the same [screen sharing panel](../src/features/map/display.js). The menu entry stays available even when the player is visible. **Back** returns to More options when you enter through the menu.
 
@@ -342,7 +342,7 @@ When the visible and audible songs differ, identify the map center, `queue[posit
 | YouTube | Resolve an ID, then wait for confirmation from the official viewer. | Embedding permission, autoplay and region |
 | SoundCloud | Load the public URL with oEmbed and the official widget. | Availability and user gesture requirements |
 
-A saved YouTube choice wins. Keyed searches use API candidates. Public links and the bundled index have limited coverage. Up to five alternatives can be tried before playback starts. A deliberate pause must stop advancement. Docking and detaching reuse the same viewer.
+A saved YouTube choice wins. Keyed searches use API candidates. Public links and the bundled index have limited coverage. Up to five alternatives can be tried before playback starts. Only a verified recording, an official or lyric video, or an upload from the artist's channel can move ahead of the search order automatically. Live takes, covers and unrelated uploads stay manual options. A deliberate pause must stop advancement. Docking and detaching reuse the same viewer.
 
 ### Spotify sign-in and playback
 
