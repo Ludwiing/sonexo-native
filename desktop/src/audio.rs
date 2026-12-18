@@ -54,6 +54,9 @@ pub struct Audio {
     surface: Option<crate::youtube::embedded::Surface>,
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     video_plan: Option<crate::youtube::queue::Request>,
+    /// Successor handed to the player for a crossfade.
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    blend_offered: Option<usize>,
     between_videos: bool,
     clock: VideoClock,
     next: Plan,
@@ -74,6 +77,8 @@ impl Default for Audio {
             surface: None,
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             video_plan: None,
+            #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+            blend_offered: None,
             between_videos: false,
             clock: Default::default(),
             next: None,
@@ -151,6 +156,7 @@ impl Audio {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if self.embedded()
             && self.youtube == Some(source)
+            && self.blend_offered != Some(index)
             && !self
                 .video_plan
                 .as_ref()
@@ -158,6 +164,42 @@ impl Audio {
         {
             self.video_plan = Some(crate::youtube::queue::Request::new(index, track, source));
         }
+    }
+
+    /// Let the player crossfade into the prepared successor `index`.
+    pub fn offer_blend(&mut self, index: usize) {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if self.blend_offered != Some(index) {
+            if let (Some(surface), Some(plan)) = (&self.surface, self.video_plan.take()) {
+                if plan.index != index {
+                    self.video_plan = Some(plan);
+                } else if let Some(back) = surface.offer_blend(plan) {
+                    self.video_plan = Some(back);
+                } else {
+                    self.blend_offered = Some(index);
+                }
+            }
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        let _ = index;
+    }
+
+    /// True while two players share the video area for a crossfade.
+    pub fn blending(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        return self.surface.as_ref().is_some_and(|s| s.blending());
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        false
+    }
+
+    /// Whether the UI has room to show two players side by side.
+    pub fn allow_blend(&self, ok: bool) {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if let Some(surface) = &self.surface {
+            surface.allow_blend(ok);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        let _ = ok;
     }
 
     pub fn play(&mut self, id: usize, source: String) {
@@ -186,11 +228,6 @@ impl Audio {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             use crate::youtube::{embedded, queue::Request};
-            let mut request = self
-                .video_plan
-                .take()
-                .filter(|r| r.matches(id, track, source))
-                .unwrap_or_else(|| Request::new(id, track, source));
             #[cfg(target_os = "linux")]
             let same_mode = self
                 .surface
@@ -198,7 +235,35 @@ impl Audio {
                 .is_some_and(|s| s.renderer == renderer);
             #[cfg(not(target_os = "linux"))]
             let same_mode = true;
-            if same_mode && self.between_videos && self.youtube == Some(source) {
+            let continuing = same_mode && self.between_videos && self.youtube == Some(source);
+            self.blend_offered = None;
+            // The successor is already fading in next to the old song.
+            if continuing {
+                if let (Some(surface), Some(_)) = (&self.surface, &self.session) {
+                    if surface.adopt_blend(id) {
+                        self.between_videos = false;
+                        self.current = Some(id);
+                        self.loading = true;
+                        self.paused = false;
+                        self.elapsed = 0.;
+                        self.duration = 0.;
+                        self.clock = Default::default();
+                        return;
+                    }
+                }
+            }
+            let reclaimed = self
+                .surface
+                .as_ref()
+                .and_then(|s| s.reclaim_blend())
+                .filter(|r| r.matches(id, track, source));
+            let mut request = self
+                .video_plan
+                .take()
+                .filter(|r| r.matches(id, track, source))
+                .or(reclaimed)
+                .unwrap_or_else(|| Request::new(id, track, source));
+            if continuing {
                 if let (Some(surface), Some(session)) = (&self.surface, &self.session) {
                     self.between_videos = false;
                     self.current = Some(id);
@@ -268,7 +333,11 @@ impl Audio {
     pub fn show_video(&mut self, _ctx: &eframe::egui::Context, _rect: eframe::egui::Rect) {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(surface) = &mut self.surface {
-            surface.show(_ctx.pixels_per_point(), _rect);
+            if surface.blending() {
+                surface.show_blend(_ctx.pixels_per_point(), _rect);
+            } else {
+                surface.show(_ctx.pixels_per_point(), _rect);
+            }
         }
     }
 
