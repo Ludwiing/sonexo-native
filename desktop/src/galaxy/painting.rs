@@ -50,7 +50,7 @@ fn star(p: &Painter, r: Rect, round: bool) {
 // the far side so that the near arc reads as a foreground crescent.
 fn orbit_guides(p: &Painter, bodies: &[Body]) {
     for b in bodies {
-        let Some(track) = b.track.filter(|t| t.leader) else {
+        let Some(track) = b.ring.filter(|t| t.leader) else {
             continue;
         };
         let steps = if track.moon { 48 } else { 144 };

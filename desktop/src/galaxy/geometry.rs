@@ -212,6 +212,10 @@ pub(super) struct Body {
     pub primary: bool,
     pub slot: Option<Slot>,
     pub track: Option<orbits::Track>,
+    /// The orbit as laid out. A planet gliding to a new lane or slot moves
+    /// on a rescaled copy of `track`; its ring is still drawn from this one,
+    /// so the other planets of the lane stay on the drawn ring.
+    pub ring: Option<orbits::Track>,
 }
 
 fn flat_slots(cam: Camera, count: usize) -> Vec<Vec2> {
@@ -466,6 +470,7 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
             primary,
             slot,
             track: None,
+            ring: None,
         });
     }
     result

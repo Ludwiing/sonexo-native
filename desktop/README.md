@@ -6,7 +6,8 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## Coming in 0.5.10
 
-- **Planets stay on their orbits.** The next song in the queue no longer drifts toward the center during the whole song, which took it off its orbit for minutes and back up whenever the queue changed. It stays on its orbit and only spirals in over the last eight seconds, right before it is swallowed.
+- **Planets stay on their orbits.** The next song in the queue no longer drifts toward the center during the whole song, which took it off its orbit for minutes and back up whenever the queue changed. It stays on its orbit and only spirals in over the last eight seconds, reaching its closest point as the merge begins. Its quick action is hidden only while it moves.
+- **Rings stay where the planets are in My Orbit.** When a song moves to another ring, its gliding planet no longer resizes the drawn ring of its lane, which for about a second left the other planets of that lane off their orbit.
 
 ## What's new in 0.5.9
 

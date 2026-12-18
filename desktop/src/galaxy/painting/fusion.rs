@@ -39,11 +39,13 @@ impl Pose {
         let total = duration + scene.handoff.clamp(0., 4.);
         let fraction = (scene.playing_elapsed / total).clamp(0., 1.);
         let remaining = (1. - fraction) * total;
-        let outgoing = ease(remaining / 3_f32.min(total * 0.2));
-        // The incoming album stays on its orbit for most of the song and only
-        // leaves it in the last eight seconds. Drifting in from the start took
-        // it off its orbit for minutes, and back up whenever the queue changed.
-        let lead = ease(1. - remaining / 8_f32.min(total * 0.35));
+        let merge = 3_f32.min(total * 0.2);
+        let outgoing = ease(remaining / merge);
+        // The incoming album stays on its orbit for most of the song. It
+        // leaves it only in the approach window and reaches its closest point
+        // as the merge begins, as it did when it drifted in all song long.
+        let window = approach_window(total);
+        let lead = ease((window - remaining) / (window - merge).max(0.01));
         Some(Self {
             index,
             outgoing,

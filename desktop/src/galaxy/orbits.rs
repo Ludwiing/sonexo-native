@@ -407,6 +407,10 @@ impl Smooth {
                 if let Some(t) = &mut b.track {
                     t.center += delta;
                 }
+                // A moon's ring circles its planet wherever the planet is.
+                if let Some(t) = &mut b.ring {
+                    t.center += delta;
+                }
                 b.opacity *= fade;
             }
         }
@@ -509,6 +513,7 @@ pub(super) fn system(
             depth: q.depth,
             primary,
             track,
+            ring: track,
             opacity: 1.,
             slot: None,
         });
@@ -576,6 +581,32 @@ mod tests {
         assert!(!smooth.animating());
     }
 
+    #[test]
+    fn a_gliding_planet_never_resizes_the_ring_of_its_lane() {
+        let mut smooth = Smooth::default();
+        // Enough songs for an outer lane. The first song moves to the end,
+        // so every planet changes slot and the lane leaders glide.
+        let ids: Vec<usize> = (1..=30).collect();
+        frame(&mut smooth, &songs(&ids), 0.016);
+        let mut moved = ids.clone();
+        moved.rotate_left(1);
+        let gliding = frame(&mut smooth, &songs(&moved), 0.016);
+        let target = geometry::layout(camera(), &songs(&moved), true);
+        assert!(smooth.animating());
+        // Some planet really glides on a rescaled orbit in this frame.
+        assert!(gliding
+            .iter()
+            .zip(&target)
+            .any(|(b, t)| matches!((b.track, t.track), (Some(a), Some(g)) if a.u != g.u)));
+        for (b, t) in gliding.iter().zip(&target) {
+            let (Some(ring), Some(goal)) = (b.ring, t.track) else {
+                continue;
+            };
+            // The drawn ring is the laid-out orbit, not the gliding copy.
+            assert_eq!(ring.u, goal.u);
+            assert_eq!(ring.center, goal.center);
+        }
+    }
     #[test]
     fn songs_enter_and_leave_the_orbit_the_same_spiralling_way() {
         let mut smooth = Smooth::default();

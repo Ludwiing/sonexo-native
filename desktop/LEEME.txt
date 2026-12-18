@@ -4,7 +4,8 @@ Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 d
 PRÓXIMAMENTE EN LA 0.5.10
 Los planetas se quedan en su órbita. La siguiente canción ya no se acerca al
 centro durante toda la canción; solo baja en los últimos ocho segundos, justo
-antes de que se la coman.
+antes de que se la coman. En Mi Órbita, cuando una canción cambia de anillo,
+los demás planetas ya no quedan fuera de su órbita.
 
 NOVEDADES DE LA 0.5.9
 El planeta se come mientras carga la siguiente canción y termina justo cuando
