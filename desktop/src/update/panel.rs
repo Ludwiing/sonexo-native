@@ -192,7 +192,7 @@ impl Sonexo {
         muted(
             ui,
             format!(
-                "macOS Universal  ·  GitHub Releases  ·  {}",
+                "macOS Apple silicon  ·  GitHub Releases  ·  {}",
                 fetch::DEFAULT_REPO
             ),
         );
@@ -201,8 +201,8 @@ impl Sonexo {
             "Download and unzip the archive. Quit Sonexo and replace the entire Sonexo.app in Applications. Your library is stored separately.",
         ));
         muted(ui, tr(
-            "Esta versión de prueba para Apple Silicon e Intel no está notarizada por Apple. macOS puede impedir que se abra.",
-            "This preview for Apple silicon and Intel is not notarized by Apple. macOS may prevent it from opening.",
+            "Esta versión de prueba para Mac con Apple silicon no está notarizada por Apple. macOS puede impedir que se abra. Los Mac con Intel no son compatibles.",
+            "This preview for Macs with Apple silicon is not notarized by Apple. macOS may prevent it from opening. Intel Macs are not supported.",
         ));
         if self.db.p.offline {
             muted(ui, tr("Sin conexión.", "Offline."));
@@ -264,8 +264,8 @@ impl Sonexo {
                         "GitHub limited requests. Try again later.",
                     ),
                     mac::Error::Missing => tr(
-                        "No se encontró un ZIP Universal para la última versión estable.",
-                        "No Universal ZIP found for the latest stable release.",
+                        "No se encontró un ZIP para Mac con Apple silicon en la última versión estable.",
+                        "No Apple silicon ZIP found for the latest stable release.",
                     ),
                     mac::Error::Invalid => tr(
                         "La publicación no coincide con el paquete esperado.",

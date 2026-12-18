@@ -146,13 +146,13 @@ jobs:
           digest-mismatch: error
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: Sonexo-macOS-Universal
+          name: Sonexo-macOS-AppleSilicon
           path: desktop/mac/
           digest-mismatch: error
       - name: Verify the macOS archive from this run
         run: |
           set -euo pipefail
-          mac="Sonexo-Native-${RELEASE_TAG#v}-macOS-Universal.zip"
+          mac="Sonexo-Native-${RELEASE_TAG#v}-macOS-AppleSilicon.zip"
           (cd mac && sha256sum --check "$mac.sha256")
           cp "mac/$mac" dist/
       # Compile the signer here from the checked-out commit. Only its four

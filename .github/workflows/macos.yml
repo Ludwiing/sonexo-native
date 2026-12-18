@@ -14,24 +14,24 @@ env:
   SONEXO_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.SONEXO_GOOGLE_DESKTOP_CLIENT_ID }}
 
 jobs:
-  universal:
-    name: Build and verify Sonexo.app
-    runs-on: macos-15-intel
+  apple-silicon:
+    name: Build and verify Sonexo.app for Apple silicon
+    runs-on: macos-15
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Compile both architectures and test the archived app
+      - name: Compile for Apple silicon and test the archived app
         working-directory: desktop
         run: bash packaging/macos/build.sh
       - name: Save development build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Sonexo-macOS-Universal
+          name: Sonexo-macOS-AppleSilicon
           path: |
-            desktop/target/macos/Sonexo-Native-*-macOS-Universal.zip
-            desktop/target/macos/Sonexo-Native-*-macOS-Universal.zip.sha256
+            desktop/target/macos/Sonexo-Native-*-macOS-AppleSilicon.zip
+            desktop/target/macos/Sonexo-Native-*-macOS-AppleSilicon.zip.sha256
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

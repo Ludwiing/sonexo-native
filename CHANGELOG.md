@@ -14,6 +14,7 @@
 - **Minor** Sonexo Native: find Art Tracks with remaster labels, featured artists or the lead artist's Topic channel.
 - **Minor** Sonexo Native: remove playlists and galaxies, name recent-play playlists, show Adjust affinity in More options, add the Sonexo guide and link the sonexo.app privacy notice.
 - **Minor** Sonexo Native: open pasted Spotify song links in search and let Affinity Loop skip songs Spotify cannot match.
+- **Minor** Sonexo Native: build macOS for Apple silicon only and publish English GitHub release notes.
 
 ## 1.1.3 · 2026-12-17
 

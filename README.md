@@ -2,7 +2,7 @@
 
 [**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 
-This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS Universal preview](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a signed stable release. Source commits and development builds are separate from releases. The release workflow compiles the signer on its own, away from app tests, and the publisher protects the signing environment.
+This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS preview for Apple silicon](desktop/packaging/macos/). [Signed updates](desktop/PUBLICAR.md) for Windows and Linux appear only after the publisher creates a signed stable release. Source commits and development builds are separate from releases. The release workflow compiles the signer on its own, away from app tests, and the publisher protects the signing environment.
 
 **Listening with YouTube** · [Linux video and cover art](desktop/README.md#whats-new-in-0412) · [Play inside Sonexo](desktop/README.md#listening-with-youtube) on Windows with WebView2, Linux with WebKitGTK and X11 or XWayland, and macOS with WKWebView. Choose YouTube or YouTube Music under **Play in Sonexo**. YouTube plays the video. YouTube Music prefers an Art Track with album artwork and falls back to the visible video. Both use the official YouTube player. With an empty queue, ∞ continues by affinity unless you switch it off. To use a browser session, explicitly choose **Open in another app**.
 
@@ -12,7 +12,7 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **Shared orbits** · [Open a shared orbit link](desktop/README.md#open-a-shared-orbit) to travel to your host’s Sun. Choose a planet and use **Best match** to fly to another song. Select **Skip** during a flight or **Back to My Orbit** to return to your own map.
 
-**Same features as the web** · The desktop app can remove playlists and galaxies, create a named playlist from recent plays and open pasted Spotify song links. It also has **Adjust affinity** in More options and a desktop [Sonexo guide](desktop/README.md#coming-in-050).
+**Same features as the web** · The desktop app can remove playlists and galaxies, create a named playlist from recent plays and open pasted Spotify song links. It also has **Adjust affinity** in More options and a desktop [Sonexo guide](desktop/README.md#whats-new-in-050).
 
 **Sonexo orbit linking** · The [proposed Rust integration](desktop/desktop-link/README.md) requires approval and activation by the operator of sonexo.app. Manual import remains available.
 

@@ -1,5 +1,5 @@
-SONEXO NATIVE 0.4.12
-Guía de inicio · Windows y Linux de 64 bits · macOS Universal · 17 de diciembre de 2026
+SONEXO NATIVE 0.5.0
+Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
 NOVEDADES DE LA 0.4.12
 • En Linux, el reproductor usa memoria compartida para mostrar la imagen
@@ -12,7 +12,7 @@ NOVEDADES DE LA 0.4.12
   con imagen fija de Happy Xmas (War Is Over), Wonderful Christmastime,
   Blue Velvet y The Hellfire Club.
 
-PRÓXIMAMENTE EN LA 0.5.0
+NOVEDADES DE LA 0.5.0
 Tu cuenta de GitHub aparece en ⋯ → Mi perfil con tu avatar y tu usuario,
 como la cuenta de Google en la web. Sonexo recuerda la sesión en el
 llavero del sistema y sincroniza sola galaxias, listas, guardados,
@@ -69,7 +69,7 @@ pantalla X11, instala xwayland-satellite y vuelve a iniciar tu sesión.
 
 ACTUALIZAR EN MAC
 En ⋯ → Actualizaciones, pulsa Buscar actualizaciones. Si aparece una
-versión Universal más reciente, elige Descargar ZIP en el navegador.
+versión más reciente para Apple silicon, elige Descargar ZIP en el navegador.
 Descomprime el archivo, cierra Sonexo y sustituye Sonexo.app completa
 en Aplicaciones. La biblioteca se guarda por separado.
 
@@ -78,7 +78,7 @@ La 0.4.1 ya busca versiones en GitHub. Si el menú se ve pequeño, coloca
 el puntero sobre él y desplázate hasta Actualizaciones. La comprobación
 automática también se ejecuta al abrir la aplicación con conexión.
 Solo las versiones con manifiesto firmado activan el botón Actualizar.
-Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.4.12.
+Si usas la 0.4.0 sin canal, cierra la aplicación y extrae la 0.5.0.
 Sustituye Sonexo.exe o sonexo-native en la carpeta que ya utilizas.
 Conserva tus perfiles y tu biblioteca. No hace falta desinstalar nada.
 

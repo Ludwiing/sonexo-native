@@ -1,10 +1,10 @@
-# Sonexo Native 0.4.12
+# Sonexo Native 0.5.0
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.0
+## What's new in 0.5.0
 
 - **Your GitHub account in My profile.** Like the web profile with Google, **⋯ → My profile** shows your GitHub avatar, name and `@username` instead of **Sign in**. Sonexo remembers the session in the system keychain (Windows Credential Manager, macOS Keychain or the Secret Service on Linux) and renews it without asking again. Without a keychain the session lasts until you quit. See [Sync your library with GitHub](#sync-your-library-with-github).
 - **Automatic sync.** Galaxies, playlists, saved songs and albums, likes, My Orbit counts and playback preferences sync with your private repository in the background. Anything you remove on one computer is removed on the others, and **Clear counts** applies everywhere.
@@ -16,6 +16,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
   - **More options → Sonexo guide** explains the map, My Orbit, Affinity Loop, 3D, search and the data sources for desktop.
   - **My profile** links the sonexo.app privacy notice.
 - **Spotify.** Paste an `open.spotify.com/track/…` link or a `spotify:track:…` URI in search to open that song when it is in the catalog. With Spotify Connect, Affinity Loop skips a song Spotify cannot match exactly instead of stopping.
+- **macOS for Apple silicon only.** The macOS package is now `Sonexo-Native-0.5.0-macOS-AppleSilicon.zip`. Intel Macs are no longer supported. Version 0.4.x on a Mac does not detect this archive in **Updates**, so download it once from the release page. Later versions are detected again.
 
 ## What's new in 0.4.12
 
@@ -75,11 +76,11 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 [Build Sonexo.app](packaging/macos/README.md) · [GitHub Actions builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 
-The macOS 12+ development package combines Apple silicon and Intel code. The build uses an ad hoc signature for development. Gatekeeper may block a downloaded copy. It has no Apple Developer ID or notarization. Open **⋯ → Updates → Check for updates**. If a newer Universal build appears, click **Download ZIP in browser**, unzip it, quit Sonexo and replace the entire app bundle in Applications. The executable updater below is specific to Windows and Linux.
+The macOS 12+ development package runs on Macs with Apple silicon only. Intel Macs are not supported from 0.5.0. The build uses an ad hoc signature for development. Gatekeeper may block a downloaded copy. It has no Apple Developer ID or notarization. Open **⋯ → Updates → Check for updates**. If a newer Universal build appears, click **Download ZIP in browser**, unzip it, quit Sonexo and replace the entire app bundle in Applications. The executable updater below is specific to Windows and Linux.
 
 ### Updating on Windows and Linux
 
-From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.4.12 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
+From 0.4.1 use the steps below when a signed release is available. To upgrade manually, close Sonexo, extract the 0.5.0 package and replace the executable in your existing writable folder. Keep your library in its normal profile location. No uninstall is necessary.
 
 1. Open **⋯ → Updates → Check for updates**. The initial package verifies the public GitHub repository Ludwiing/sonexo-native and its owner account ID over HTTPS before obtaining a first public signing key from the latest stable release. A valid manifest signature is required to save that key for future updates. Previously configured keys remain pinned. Packages from the supplied release workflow already embed their publishing key.
 2. By default, the app checks the latest stable release at startup and every six hours. Data saver pauses automatic checks. Offline mode blocks update checks and downloads. You can also select **Check for updates** when online.

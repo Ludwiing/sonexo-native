@@ -1,16 +1,16 @@
 # Sonexo Native for macOS
 
-Use a Mac with the macOS SDK, Xcode command line tools and [rustup](https://rustup.rs/). A GitHub Actions `macos-15-intel` runner provides the build environment. From the Rust project directory, run
+Use a Mac with the macOS SDK, Xcode command line tools and [rustup](https://rustup.rs/). A GitHub Actions `macos-15` (Apple silicon) runner provides the build environment. From the Rust project directory, run
 
 ```sh
 bash packaging/macos/build.sh
 ```
 
-The script installs the two stable Rust targets, builds the locked project for Apple silicon and Intel, and combines both slices with `lipo`. The minimum deployment target is macOS 12. The ZIP in `target/macos/` contains **Sonexo.app**. An adjacent `.sha256` file records the ZIP checksum. The script checks both architectures and the code signature, then runs the extracted app's self-test on the host architecture.
+The script installs the stable `aarch64-apple-darwin` target and builds the locked project for Apple silicon only. Intel Macs are not supported from 0.5.0. The minimum deployment target is macOS 12. The ZIP in `target/macos/` contains **Sonexo.app**. An adjacent `.sha256` file records the ZIP checksum. The script checks both architectures and the code signature, then runs the extracted app's self-test on the host architecture.
 
 Select **Play in Sonexo → YouTube** or **YouTube Music** for the official player in a visible WKWebView. **Open in another app** offers external YouTube and YouTube Music playback using the browser session. A Google account linked to the local profile does not transfer a browser's Premium session. To include a public desktop OAuth client ID, set `SONEXO_GOOGLE_DESKTOP_CLIENT_ID` before running the build script. Never package a client secret or OAuth file.
 
-In **⋯ → Updates → Check for updates**, Sonexo checks GitHub Releases for a newer stable Universal ZIP. Click **Download ZIP in browser**, unzip the package, quit Sonexo and replace the entire **Sonexo.app** in Applications. The library lives separately. The Windows and Linux executable updater does not replace macOS bundles.
+In **⋯ → Updates → Check for updates**, Sonexo checks GitHub Releases for a newer stable Apple silicon ZIP (or the Universal ZIP of releases before 0.5.0). Click **Download ZIP in browser**, unzip the package, quit Sonexo and replace the entire **Sonexo.app** in Applications. The library lives separately. The Windows and Linux executable updater does not replace macOS bundles.
 
 This development build uses an ad hoc signature. Public distribution outside the Mac App Store requires a separate [Developer ID signing and notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). An ad hoc build downloaded from the internet may be blocked by Gatekeeper.
 

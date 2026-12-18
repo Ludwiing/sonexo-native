@@ -36,7 +36,7 @@ check_tag
 [[ "$1" == publish ]]
 cd dist
 files=(Sonexo-channel.json sonexo-update.json Sonexo.exe sonexo-native SHA256SUMS.txt
-  Sonexo-Native-"${tag#v}"-{Linux-x64.zip,Linux-x64.tar.gz,Windows-x64.zip,macOS-Universal.zip})
+  Sonexo-Native-"${tag#v}"-{Linux-x64.zip,Linux-x64.tar.gz,Windows-x64.zip,macOS-AppleSilicon.zip})
 sha256sum --check SHA256SUMS.txt
 expected=$(sha256sum "${files[@]}" | jq -Rn '
   [inputs | split("  ") | {name:.[1], digest:("sha256:"+.[0]),state:"uploaded"}] | sort_by(.name)')
@@ -77,6 +77,12 @@ check_tag
 [[ "$draft" =~ ^[0-9]+$ ]] || stop 'Draft changed.'
 jq -e --argjson expected "$expected" '. == $expected' <<<"$(read_draft)" >/dev/null ||
   stop 'Upload verification failed.'
-notes="Windows y Linux x64 con actualización integrada. macOS Universal requiere instalación manual."
+# GitHub release notes are written in English in desktop/RELEASE_NOTES.md.
+# RELEASE_NOTES.txt holds the localized notes inside the signed manifest.
+if [[ -s ../RELEASE_NOTES.md ]]; then
+  notes=$(head -c 20000 ../RELEASE_NOTES.md)
+else
+  notes="Windows and Linux x64 with built-in updates. macOS for Apple silicon requires manual installation."
+fi
 gh api -X PATCH "$repo/releases/$draft" -F draft=false -f make_latest=true \
   -f name="$title" -f body="$notes" --jq .html_url

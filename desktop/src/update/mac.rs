@@ -1,4 +1,4 @@
-//! Manual Universal bundle checks. The Linux/Windows signed executable
+//! Manual macOS bundle checks. The Linux/Windows signed executable
 //! manifest cannot authorize replacement of the whole macOS app bundle.
 use super::{egui, fetch::DEFAULT_REPO, protocol};
 use reqwest::{blocking::Client, redirect::Policy, StatusCode};
@@ -53,7 +53,13 @@ fn inspect(bytes: &[u8], current: &str) -> Result {
     if !newer {
         return Ok(None);
     }
-    let name = format!("Sonexo-Native-{version}-macOS-Universal.zip");
+    // From 0.5.0 the macOS build targets Apple silicon only. Earlier
+    // releases published a Universal ZIP.
+    let name = ["AppleSilicon", "Universal"]
+        .iter()
+        .map(|kind| format!("Sonexo-Native-{version}-macOS-{kind}.zip"))
+        .find(|name| release.assets.iter().any(|a| &a.name == name))
+        .ok_or(Error::Missing)?;
     let url = format!("{base}/download/{tag}/{name}");
     let mut matching = release.assets.iter().filter(|a| a.name == name);
     let asset = matching.next().ok_or(Error::Missing)?;
@@ -174,6 +180,28 @@ mod tests {
                 "state":"uploaded","size":13918934}]
         })
     }
+    #[test]
+    fn apple_silicon_archives_are_preferred_from_0_5_0() {
+        let mut release = fixture();
+        release["tag_name"] = json!("v0.5.0");
+        release["html_url"] =
+            json!("https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.0");
+        let name = "Sonexo-Native-0.5.0-macOS-AppleSilicon.zip";
+        release["assets"][0]["name"] = json!(name);
+        release["assets"][0]["browser_download_url"] = json!(format!(
+            "https://github.com/Ludwiing/sonexo-native/releases/download/v0.5.0/{name}"
+        ));
+        let zip = inspect(&serde_json::to_vec(&release).unwrap(), "0.4.12")
+            .unwrap()
+            .unwrap();
+        assert!(zip.url.ends_with(name));
+        release["assets"][0]["name"] = json!("Sonexo-Native-0.5.0-macOS-Intel.zip");
+        assert_eq!(
+            inspect(&serde_json::to_vec(&release).unwrap(), "0.4.12"),
+            Err(Error::Missing)
+        );
+    }
+
     #[test]
     fn only_newer_stable_universal_archives_are_offered() {
         let bytes = serde_json::to_vec(&fixture()).unwrap();
