@@ -1,5 +1,23 @@
-SONEXO NATIVE 0.5.0
+SONEXO NATIVE 0.5.1
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
+
+NOVEDADES DE LA 0.5.1
+Las canciones de YouTube se mezclan al final, como en Apple Music, con los
+dos reproductores oficiales visibles. Sin pista con portada, YouTube Music
+muestra la portada grande y el video pequeño al lado. En Mi Órbita los
+planetas se mueven con suavidad y entran y salen de órbita en espiral. Al
+elegir otra canción en el buscador, la nave atraviesa un agujero negro y
+aterriza en el planeta nuevo. Mi perfil muestra tus canciones guardadas y
+galaxias como en la web, y Publicar y copiar enlace siempre da un enlace
+que cualquiera puede abrir en sonexo.app.
+
+NOVEDADES DE LA 0.5.0
+Tu cuenta de GitHub aparece en ⋯ → Mi perfil con tu avatar y tu usuario,
+como la cuenta de Google en la web. Sonexo recuerda la sesión en el
+llavero del sistema y sincroniza sola galaxias, listas, guardados,
+Me gusta, recuentos de Mi Órbita y preferencias de reproducción con tu
+repositorio privado. Lo que borras en un equipo se borra en los demás.
+YouTube Music muestra la portada en más canciones.
 
 NOVEDADES DE LA 0.4.12
 • En Linux, el reproductor usa memoria compartida para mostrar la imagen
@@ -11,14 +29,6 @@ NOVEDADES DE LA 0.4.12
 • La portada del catálogo aparece junto al título. Se reconocen las pistas
   con imagen fija de Happy Xmas (War Is Over), Wonderful Christmastime,
   Blue Velvet y The Hellfire Club.
-
-NOVEDADES DE LA 0.5.0
-Tu cuenta de GitHub aparece en ⋯ → Mi perfil con tu avatar y tu usuario,
-como la cuenta de Google en la web. Sonexo recuerda la sesión en el
-llavero del sistema y sincroniza sola galaxias, listas, guardados,
-Me gusta, recuentos de Mi Órbita y preferencias de reproducción con tu
-repositorio privado. Lo que borras en un equipo se borra en los demás.
-YouTube Music muestra la portada en más canciones.
 
 NOVEDADES DE LA 0.4.11
 En ⋯ → Mi perfil → Biblioteca en GitHub puedes guardar una copia de tu

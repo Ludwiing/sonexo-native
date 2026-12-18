@@ -1,11 +1,17 @@
-# Sonexo Native 0.5.0
+# Sonexo Native 0.5.1
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.1
+## What's new in 0.5.1
 
+- **Crossfade with YouTube, like Apple Music.** In the last five seconds a second official YouTube player opens beside the first and the volumes cross. Both stay fully visible at 200 px or more: a wide video is split in place, square frames double while blending. Choosing another song or an error cancels the crossfade.
+- **Cover first in YouTube Music.** Without an Art Track, the catalog cover fills the large slot and the official player keeps its minimum 200 px frame beside it.
+- **Smooth orbits.** In My Orbit, planets glide along their orbit when a play reorders the songs or a lane changes. Songs enter and leave the orbit the same way, spiralling in or out while they fade.
+- **Black-hole jump.** Choosing another song or album in search flies the ship into a black hole and out next to the new planet, which it circles before landing. Playback is untouched; reduced motion skips it.
+- **Links anyone can open.** **Publish and copy link** returns the short sonexo.app link, or a link that carries the orbit itself when sonexo.app refuses the publication or you are offline.
+- **Web look.** Buttons use the web's pill shapes, story colors sit in one segmented control and every panel follows the Neon theme.
 - **My profile like the web.** Below your GitHub account, My profile shows cards for **Music services** (with the current playback source) and **My Orbit**, **My Orbit activity**, **Saved songs** with a count, cards and **View all**, and **My galaxies** with a preview of each map. With the **Neon** theme, links, buttons, card outlines and galaxy links use the Neon accent.
 
 ## What's new in 0.5.0

@@ -1,26 +1,18 @@
-## Sonexo Native 0.5.0
+## Sonexo Native 0.5.1
 
-Windows and Linux x64 update from 0.4.x with **⋯ → Updates**. macOS is now built for Apple silicon only. On a Mac, **⋯ → Updates** finds the new ZIP, also from 0.4.x. Unzip it and replace the whole Sonexo.app. `Sonexo-Native-0.5.0-macOS-Universal.zip` is the same Apple silicon build under the name 0.4.x looks for. Intel Macs are no longer supported: keep 0.4.12 on them.
-
-### Your GitHub account
-- **⋯ → My profile** shows your GitHub avatar, name and username instead of **Sign in**.
-- Sonexo remembers the session in the system keychain (Windows Credential Manager, macOS Keychain or the Linux Secret Service) and renews it on its own.
-- Galaxies, playlists, saved songs and albums, likes, My Orbit counts and playback preferences sync automatically with your private repository. Removals and **Clear counts** apply on every computer.
-- **Sign out** forgets the session on this computer. **Delete my GitHub data** removes Sonexo's files from the repository.
+Windows and Linux x64 update from 0.4.x and 0.5.0 with **⋯ → Updates**. On a Mac with Apple silicon, **⋯ → Updates** finds the new ZIP; unzip it and replace the whole Sonexo.app. `Sonexo-Native-0.5.1-macOS-Universal.zip` is the same Apple silicon build under the name 0.4.x looks for. Intel Macs are not supported: keep 0.4.12 on them.
 
 ### Listening
-- YouTube Music shows the album cover for more songs, including remastered editions, featured artists and the lead artist's Topic channel. Live, remix, acoustic and sped-up versions never replace the original.
-- Paste a Spotify song link in search to open that song. With Spotify Connect, Affinity Loop skips songs Spotify cannot match instead of stopping.
+- **Crossfade with YouTube, like Apple Music.** In the last seconds of a song, a second official YouTube player opens beside the first and the next song fades in while the current one fades out. Both players stay fully visible, as YouTube requires.
+- **Cover first in YouTube Music.** When a song has no Art Track, the catalog cover fills the large slot and the official player keeps its minimum 200 px frame beside it.
 
-### Library and navigation
-- Remove playlists and galaxies from **My library**.
-- Create a named playlist from your last 5, 10, 20 or 50 plays.
-- **More options** lists **Adjust affinity** after **Saved** and adds the **Sonexo guide**.
+### My Orbit and navigation
+- Planets glide along their orbit when a play reorders My Orbit or a lane changes. Songs enter and leave the orbit the same way, spiralling in or out while they fade.
+- Choosing another song or album in search flies through a black hole: the ship leaves the map, crosses the hole, circles the new planet and lands on it while the music keeps playing.
 
-### Linux, updates and security
-- Links open in more Linux browsers, with `xdg-open` as a fallback.
-- Self-updates keep the program's read and execute permissions.
-- The Linux player accepts events only from its own page.
-- The release signer is built inside the signing job with four locked dependencies.
+### Profile, sharing and look
+- **My profile like the web:** Music services and My Orbit cards, My Orbit activity, saved songs with a count and **View all**, and a preview of each galaxy with round covers.
+- **Publish and copy link** always gives a sonexo.app link anyone can open. If sonexo.app does not accept the publication, or you are offline, the link carries the orbit itself.
+- Buttons use the web's pill shapes, story colors sit in one segmented control and every panel follows the Neon theme.
 
 The macOS build uses an ad hoc signature without Apple notarization. Gatekeeper may block it until you allow it in System Settings.

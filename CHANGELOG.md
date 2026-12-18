@@ -6,6 +6,9 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
+- **Important** Sonexo Native: crossfade YouTube songs with two visible players and show the cover when no Art Track exists.
+- **Important** Sonexo Native: glide planets in My Orbit, spiral songs in and out and fly through a black hole to searched songs.
+- **Minor** Sonexo Native: always give a shareable sonexo.app link and use the web's button shapes and the Neon theme in every panel.
 
 ## 1.1.4 · 2026-12-17
 

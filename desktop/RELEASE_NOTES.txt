@@ -1,9 +1,10 @@
-Sonexo Native 0.5.0
+Sonexo Native 0.5.1
 
-• Tu cuenta de GitHub aparece en ⋯ → Mi perfil con tu avatar y tu usuario. Sonexo recuerda la sesión en el llavero del sistema y sincroniza sola galaxias, playlists, Me gusta, guardados, recuentos de Mi Órbita y preferencias de reproducción con tu repositorio privado. Lo que borras en un equipo se borra en los demás.
-• YouTube Music muestra la portada del álbum en más canciones, incluidas versiones remasterizadas y con artistas invitados.
-• Mi biblioteca permite quitar playlists y galaxias y crear una playlist con nombre a partir de tus últimas escuchas. Más opciones incluye Ajustar afinidad y la Guía de Sonexo.
-• Pega un enlace de canción de Spotify en el buscador para abrirla. Con Spotify Connect, ∞ salta las canciones sin coincidencia.
-• Linux abre los enlaces en más navegadores, conserva los permisos al actualizarse y el reproductor solo acepta eventos de su propia página.
+• Mezcla entre canciones de YouTube como en Apple Music: en los últimos segundos aparece la siguiente junto a la actual y sube mientras la otra baja.
+• Sin pista con portada, YouTube Music muestra la portada grande y el video en su tamaño mínimo al lado.
+• Mi Órbita: los planetas se desplazan suavemente al cambiar de lugar y entran y salen de órbita en espiral, de la misma forma.
+• Al elegir otra canción en el buscador, la nave atraviesa un agujero negro, orbita el planeta nuevo y entra en él mientras suena la música.
+• Mi perfil muestra Servicios de música, Mi Órbita, canciones guardadas y tus galaxias como en la web. Botones como en la web y paneles con el tema Neón.
+• Publicar y copiar enlace siempre da un enlace de sonexo.app que cualquiera puede abrir.
 
-En macOS solo hay versión para Apple silicon: Actualizaciones la encuentra también desde la 0.4.x. Sustituye Sonexo.app completa con el ZIP. En Mac con Intel, conserva la 0.4.12. Firma ad hoc sin notarización de Apple.
+En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.
