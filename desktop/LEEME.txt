@@ -5,6 +5,9 @@ PRÓXIMAMENTE EN LA 0.5.5
 Basta con Continuar con GitHub: Sonexo guarda tu biblioteca cifrada en un
 gist secreto, sin crear repositorios. En cada equipo nuevo escribe una vez
 el código de vinculación que aparece en Mi perfil de un equipo vinculado.
+Más canciones encuentran su video: Sonexo entiende títulos como
+«Canción (feat. X) | Official Music Video | Artista» cuando el video es del
+artista, sin tener que pegar el enlace.
 
 NOVEDADES DE LA 0.5.4
 En un equipo nuevo, Sonexo busca entre tus repositorios privados el que ya

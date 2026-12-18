@@ -399,6 +399,7 @@ fn exact_video(track: &Track, name: &Value, channel: &Value) -> bool {
             || text == format!("{title} {artist}")
     };
     matches(&raw)
+        || credited::credited(track, name, channel)
         || [
             " official music video",
             " official video",

@@ -7,6 +7,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 ## Coming in 0.5.5
 
 - **Sync with nothing to set up, encrypted end to end.** Continue with GitHub is all it takes: Sonexo finds or creates a secret gist called *Sonexo Native library* and keeps your library there, with no repository or installation. Everything is sealed with AES-128-GCM before it leaves the computer, so not even someone with the gist's link can read it. The key stays in the system keychain. On each new computer, type the **link code** shown in **My profile → Link code** on a linked computer once. Accounts that already use a private repository keep it.
+- **More songs find their video.** Sonexo now recognizes the way videos are usually titled on YouTube, such as *Trust In God (feat. Chris Brown) | Official Music Video | Elevation Worship* or *Artist & Guest - Song (Lyric Video)*, as long as the artist is credited in the title or owns the channel. Live takes, covers, remixes, reactions and videos with another guest are still skipped, so you no longer have to paste the link for songs that have an official video.
 
 ## What's new in 0.5.4
 

@@ -15,6 +15,7 @@
 - **Minor** Sonexo Native: fly through the black hole when entering and leaving My Orbit.
 - **Minor** Sonexo Native: explain in My profile when no repository is shared with the app and look again after installing it.
 - **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
+- **Minor** Sonexo Native finds the video for songs whose YouTube titles split the song, guest credit and labels with separators, while still skipping live, cover and remix uploads
 
 ## 1.1.4 · 2026-12-17
 

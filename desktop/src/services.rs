@@ -28,6 +28,7 @@ pub use previews::preview;
 use previews::resolve_preview;
 mod genres;
 pub use genres::directory;
+mod credited;
 mod lists;
 mod transfer;
 pub use discovery::{chart, related};
