@@ -87,10 +87,23 @@ impl Default for Audio {
 #[derive(Default)]
 struct VideoClock {
     sample: Option<(f32, std::time::Instant)>,
+    /// The last position shown. Small steps back (a late report, a pause or
+    /// buffering) hold here, so a planet never moves back along its path.
+    shown: Option<f32>,
 }
 
 impl VideoClock {
     fn position(&mut self, seconds: f32, running: bool, now: std::time::Instant) -> f32 {
+        let next = self.estimate(seconds, running, now);
+        let shown = match self.shown {
+            // A seek back of a second or more is the listener's choice.
+            Some(last) if next < last && last - next < 1. => last,
+            _ => next,
+        };
+        self.shown = Some(shown);
+        shown
+    }
+    fn estimate(&mut self, seconds: f32, running: bool, now: std::time::Instant) -> f32 {
         if !running {
             self.sample = None;
             return seconds;
@@ -870,7 +883,13 @@ fn video_clock_smooths_samples_and_resets_on_pause_seek_or_buffering() {
         11.12
     );
     assert_eq!(clock.position(11., true, t + Duration::from_secs(2)), 11.32);
-    assert_eq!(clock.position(11., false, t + Duration::from_secs(2)), 11.);
-    assert_eq!(clock.position(11., true, t + Duration::from_secs(3)), 11.);
+    // A pause, buffering or a late report never steps back.
+    assert_eq!(
+        clock.position(11., false, t + Duration::from_secs(2)),
+        11.32
+    );
+    assert_eq!(clock.position(11., true, t + Duration::from_secs(3)), 11.32);
+    assert_eq!(clock.position(11.5, true, t + Duration::from_secs(3)), 11.5);
+    // A seek back does.
     assert_eq!(clock.position(3., true, t + Duration::from_secs(4)), 3.);
 }

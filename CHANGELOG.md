@@ -11,6 +11,7 @@
 - **Important** Sonexo Native for Mac installs from the Terminal without the Gatekeeper warning and, from 0.5.6, updates itself from a separately signed macOS manifest
 - **Minor** Sonexo Native draws the black-hole flight over the whole window, behind the player too
 - **Important** Sonexo Native searches YouTube directly for each song's video, so a browser security check on www.sonexo.app no longer makes every video appear missing
+- **Minor** Sonexo Native's animation clock never steps back on a late YouTube report, a pause or buffering, so a merging planet does not move back along its path
 
 ## 1.1.5 · 2026-12-18
 
