@@ -1,6 +1,10 @@
 SONEXO NATIVE 0.5.11
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
+PRÓXIMAMENTE EN LA 0.5.12
+Al abrir, Sonexo empieza siempre con una canción al azar de la lista global
+del día, que en diciembre trae las canciones de temporada, como la web.
+
 NOVEDADES DE LA 0.5.11
 El mapa de la canción se mueve otra vez como en sonexo.app: la siguiente
 canción se acerca al centro durante toda la canción y, al comérsela, los

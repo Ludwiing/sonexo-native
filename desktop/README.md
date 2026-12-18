@@ -4,6 +4,10 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.12
+
+- **Opens with a random song of the season, as sonexo.app does.** Sonexo now always opens with a random song from the day's global chart, which in December carries its holiday songs, rotating without repeats. Before, a library with liked or saved songs made it open with one of them or a related song, often with very few planets around it.
+
 ## What's new in 0.5.11
 
 - **The song map moves like sonexo.app again.** As on the web, the next song in the queue drifts toward the center over the whole song and, while it is swallowed, the other planets, links and names fade out before the next song's map appears. This undoes the song-map change from 0.5.10. The My Orbit ring fix from 0.5.10 stays.

@@ -18,6 +18,7 @@
 - **Minor** Sonexo Native draws each My Orbit ring from its laid-out orbit, so a planet gliding to another ring no longer leaves the rest of its lane off the drawn ring
 - **Minor** Sonexo Native keeps the other planets, links and names visible while a planet is swallowed instead of fading the map out
 - **Minor** Sonexo Native's song map moves like sonexo.app again: the queued planet drifts in over the whole song and the map fades while it is swallowed
+- **Minor** Sonexo Native always opens with a random song from the day's global chart, as sonexo.app does, instead of a song from the listener's orbit
 
 ## 1.1.5 · 2026-12-18
 

@@ -101,6 +101,8 @@ pub struct Profile {
     pub round: Vec<String>,
     pub chart: Vec<String>,
     pub chart_date: String,
+    /// Kept so older profiles still load. The opening song no longer
+    /// alternates with the listener's orbit.
     pub next_personal: bool,
 }
 impl Default for Profile {
@@ -458,28 +460,10 @@ impl Library {
             .take(15)
             .collect()
     }
+    /// The song Sonexo opens with, as on sonexo.app: a random song from the
+    /// day's global chart, which in season carries its holiday songs. It
+    /// rotates without repeats until the whole list has come up.
     pub fn home(&mut self, rng: &mut u64) -> usize {
-        let saved: Vec<_> = self
-            .orbit()
-            .into_iter()
-            .filter(|&j| self.stat(j).liked || self.stat(j).saved)
-            .collect();
-        if !saved.is_empty() {
-            let i = saved[(random(rng) * saved.len() as f64) as usize];
-            self.p.next_personal = !self.p.next_personal;
-            if self.p.next_personal {
-                return i;
-            }
-            let related: Vec<_> = self
-                .mix(i)
-                .into_iter()
-                .filter(|j| !saved.contains(j))
-                .collect();
-            return related
-                .get((random(rng) * related.len() as f64) as usize)
-                .copied()
-                .unwrap_or(i);
-        }
         let mut chart: Vec<_> = (0..self.t.len()).filter(|&i| self.t[i].rank > 0).collect();
         if chart.is_empty() {
             chart.extend(0..self.t.len())
@@ -591,6 +575,24 @@ mod tests {
             recent(&mut items, i, 10)
         }
         assert_eq!(items, ["A", "B"]);
+    }
+    #[test]
+    fn the_opening_song_comes_from_the_chart_even_with_a_full_orbit() {
+        let mut db = Library::new(Profile::default());
+        // Like every song outside the chart: the orbit no longer decides.
+        let outside: Vec<usize> = (0..db.t.len())
+            .filter(|&i| db.t[i].rank == 0)
+            .take(40)
+            .collect();
+        for i in outside {
+            db.stat_mut(i).liked = true;
+            db.stat_mut(i).saved = true;
+        }
+        let mut rng = 7;
+        for _ in 0..60 {
+            let i = db.home(&mut rng);
+            assert!(db.t[i].rank > 0, "{}", db.t[i].title);
+        }
     }
     #[test]
     fn bundled_example_and_home() {
