@@ -1,7 +1,7 @@
-SONEXO NATIVE 0.5.8
+SONEXO NATIVE 0.5.9
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.9
+NOVEDADES DE LA 0.5.9
 El planeta se come mientras carga la siguiente canción y termina justo cuando
 empieza a sonar, sin quedarse esperando. Los planetas ya no retroceden por un
 retraso del reloj de YouTube.

@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.8
+# Sonexo Native 0.5.9
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.9
+## What's new in 0.5.9
 
 - **The planet is swallowed as the music changes.** A YouTube song no longer finishes the merge at its end and then waits, merged, for the next video. The merge spans the end of the song and the next video's start-up, which Sonexo measures on each change, so it completes as the next song starts.
 - **Planets never step back along their path.** A late YouTube position report, a pause or buffering no longer moves the merging planet back; only a seek back does.

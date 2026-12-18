@@ -1,6 +1,6 @@
-Sonexo Native 0.5.8
+Sonexo Native 0.5.9
 
-• Los videos vuelven a aparecer. Sonexo busca cada video directamente en YouTube, como el servidor de la web. Antes pasaba primero por www.sonexo.app, que podía responder a la app con una comprobación de seguridad, y por eso salía «No se encontró el video» en todas las canciones.
-• Se reconocen títulos con el invitado entre paréntesis, como «Another One (Chris Brown) | Elevation Worship».
+• El planeta se come mientras carga la siguiente canción de YouTube y termina justo cuando empieza a sonar, sin quedarse esperando. Sonexo mide cuánto tarda en arrancar cada video para acompasarlo.
+• Los planetas ya no retroceden en su camino por un retraso del reloj de YouTube, una pausa o una carga. Solo retroceden si atrasas la canción.
 
 En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.

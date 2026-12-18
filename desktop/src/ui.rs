@@ -713,7 +713,7 @@ impl Sonexo {
         let after_end = self
             .song_ended
             .filter(|_| waiting || hold)
-            .map(|t| t.elapsed().as_secs_f32());
+            .map(|(t, _)| t.elapsed().as_secs_f32());
         let (time, duration) = if waiting || hold {
             let base = self.galaxy.playing_duration;
             match after_end {
