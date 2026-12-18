@@ -652,13 +652,24 @@ impl Sonexo {
                     ),
                 );
             } else {
-                muted(
-                    ui,
+                // Sonexo Native Library has no repository yet: nothing has
+                // ever been synced from any computer.
+                ui.colored_label(
+                    crate::ui::GOLD,
                     tr(
-                        "GitHub no devolvió repositorios privados. Abre Biblioteca en GitHub para crear uno.",
-                        "GitHub returned no private repositories. Open GitHub library to create one.",
+                        "Tu música aún no está en GitHub: la app Sonexo Native Library no tiene acceso a ningún repositorio privado tuyo. Hazlo una vez y después elige el mismo repositorio en cada equipo.",
+                        "Your music isn't on GitHub yet: the Sonexo Native Library app has no access to any private repository of yours. Do this once, then choose the same repository on every computer.",
                     ),
                 );
+                self.github.setup(ui, en);
+                if action(
+                    ui,
+                    ic::ARROWS_CLOCKWISE,
+                    tr("Ya lo hice, buscar de nuevo", "Done, look again"),
+                    true,
+                ) {
+                    self.github.refresh();
+                }
             }
             ui.add_space(5.);
         }

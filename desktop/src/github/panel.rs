@@ -97,7 +97,7 @@ impl Link {
         }
     }
 
-    fn setup(&mut self, ui: &mut Ui, en: bool) {
+    pub(crate) fn setup(&mut self, ui: &mut Ui, en: bool) {
         let tr = |es, eng| if en { eng } else { es };
         section(
             ui,

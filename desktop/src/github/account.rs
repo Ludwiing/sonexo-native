@@ -99,6 +99,19 @@ impl Link {
         self.sync.avatar.as_ref()
     }
 
+    /// Ask GitHub again for the repositories Sonexo may use, for example
+    /// after installing the app or granting it a repository.
+    pub(crate) fn refresh(&mut self) {
+        if self.job.is_some() {
+            return;
+        }
+        self.session = None;
+        self.sync.resumed = false;
+        self.sync.due = None;
+        self.sync.searched = false;
+        self.sync.search_after = None;
+    }
+
     /// Looking for the repository that already holds the library.
     pub(crate) fn searching(&self) -> bool {
         self.job
@@ -607,6 +620,11 @@ impl Link {
             )
         } else if self.session.is_none() {
             tr("Conectando con GitHub…", "Connecting to GitHub…")
+        } else if account.repo.is_none() && self.session.as_ref().is_some_and(|s| s.repos.is_empty()) {
+            tr(
+                "Sin sincronizar: falta un repositorio privado para tu biblioteca.",
+                "Not synced: your library needs a private repository.",
+            )
         } else if account.repo.is_none() && self.searching() {
             tr(
                 "Buscando tu biblioteca en tus repositorios…",
