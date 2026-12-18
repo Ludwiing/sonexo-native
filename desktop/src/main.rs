@@ -69,6 +69,7 @@ enum Panel {
     Cast,
     Chart,
     Edit,
+    Help,
 }
 use Panel::*;
 enum Reply {
@@ -138,6 +139,8 @@ struct Sonexo {
     lang: u8,
     different: bool,
     library_tab: usize,
+    /// "Create from recently played": title and number of songs.
+    journey: (String, usize),
     filter: String,
     collection: View,
     list_title: String,
@@ -272,6 +275,7 @@ impl Sonexo {
             edit: Default::default(),
             edit_track: i,
             library_tab: 0,
+            journey: (String::new(), 10),
             filter: String::new(),
             collection: view,
             list_title: String::new(),
@@ -445,6 +449,62 @@ impl Sonexo {
             self.forward.clear();
         }
         self.change(v)
+    }
+    /// Keep navigation consistent after a playlist or galaxy was removed at
+    /// `removed`, or after synchronization replaced the collections.
+    fn collections_changed(&mut self, removed: Option<View>) {
+        let shift = |v: View| -> Option<View> {
+            match (removed, v) {
+                (Some(Playlist(r)), Playlist(k)) if k == r => None,
+                (Some(Playlist(r)), Playlist(k)) if k > r => Some(Playlist(k - 1)),
+                (Some(Snapshot(r)), Snapshot(k)) if k == r => None,
+                (Some(Snapshot(r)), Snapshot(k)) if k > r => Some(Snapshot(k - 1)),
+                _ => Some(v),
+            }
+        };
+        let (lists, maps) = (self.db.p.lists.len(), self.db.p.maps.len());
+        let valid = |v: &View| match v {
+            Playlist(k) => *k < lists,
+            Snapshot(k) => *k < maps,
+            _ => true,
+        };
+        self.prev = self
+            .prev
+            .drain(..)
+            .filter_map(shift)
+            .filter(valid)
+            .collect();
+        self.forward = self
+            .forward
+            .drain(..)
+            .filter_map(shift)
+            .filter(valid)
+            .collect();
+        match shift(self.view).filter(valid) {
+            Some(v) if v == self.view => {}
+            Some(v) => self.view = v,
+            None => {
+                let i = self.now.unwrap_or(0).min(self.db.t.len().saturating_sub(1));
+                self.view = Song(i);
+                self.change(Song(i));
+            }
+        }
+    }
+    fn remove_list(&mut self, k: usize) {
+        if k < self.db.p.lists.len() {
+            self.db.p.lists.remove(k);
+            self.dirty = true;
+            self.collections_changed(Some(Playlist(k)));
+            self.rebuild();
+        }
+    }
+    fn remove_map(&mut self, k: usize) {
+        if k < self.db.p.maps.len() {
+            self.db.p.maps.remove(k);
+            self.dirty = true;
+            self.collections_changed(Some(Snapshot(k)));
+            self.rebuild();
+        }
     }
     fn travel(&mut self, forward: bool) {
         let v = if forward {

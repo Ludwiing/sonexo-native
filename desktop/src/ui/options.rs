@@ -203,6 +203,14 @@ impl Sonexo {
             self.library_tab = 0;
             self.open(Shelf);
         }
+        // Web 1.1.3 order: Saved, then Adjust affinity.
+        if item(
+            ui,
+            ic::SLIDERS_HORIZONTAL,
+            tr("Ajustar afinidad", "Adjust affinity"),
+        ) {
+            self.open(Affinity);
+        }
         if !self.is_orbit()
             && item(
                 ui,
@@ -293,6 +301,9 @@ impl Sonexo {
         }
         if item(ui, ic::GEAR_SIX, tr("Ajustes", "Settings")) {
             self.open(Settings);
+        }
+        if item(ui, ic::QUESTION, tr("Guía de Sonexo", "Sonexo guide")) {
+            self.open(Help);
         }
     }
 }
@@ -397,6 +408,7 @@ mod tests {
                     "Iniciar sesión con GitHub",
                     "Tu música",
                     "Guardados",
+                    "Ajustar afinidad",
                     "Playlist similar",
                     "Abrir órbita o playlist",
                 ]),

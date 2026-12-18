@@ -12,6 +12,8 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **Shared orbits** · [Open a shared orbit link](desktop/README.md#open-a-shared-orbit) to travel to your host’s Sun. Choose a planet and use **Best match** to fly to another song. Select **Skip** during a flight or **Back to My Orbit** to return to your own map.
 
+**Same features as the web** · The desktop app can remove playlists and galaxies, create a named playlist from recent plays and open pasted Spotify song links. It also has **Adjust affinity** in More options and a desktop [Sonexo guide](desktop/README.md#coming-in-050).
+
 **Sonexo orbit linking** · The [proposed Rust integration](desktop/desktop-link/README.md) requires approval and activation by the operator of sonexo.app. Manual import remains available.
 
 ## Original Sonexo web project

@@ -151,7 +151,7 @@ impl Sonexo {
 
     fn link_query(&self) -> bool {
         let s = self.query.trim();
-        s.contains("://") || s.starts_with("#g=")
+        (s.contains("://") || s.starts_with("#g=")) && services::spotify_track(s).is_none()
     }
 
     fn query_input(&mut self, ui: &mut Ui, bar: Rect) -> (Vec<View>, bool) {
@@ -688,6 +688,31 @@ mod tests {
                 app.query = "Parachutes".to_owned();
                 app.lookup();
                 assert!(app.search_rows(ui).iter().any(|v| matches!(v, Album(_))));
+            });
+        });
+    }
+    #[test]
+    fn a_pasted_spotify_song_link_finds_that_song() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.db.p.offline = true;
+        app.new_search(0, None);
+        let i = (0..app.db.t.len())
+            .find(|&i| app.db.t[i].spotify.len() == 22)
+            .unwrap();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                app.query = format!(
+                    "https://open.spotify.com/track/{}?si=x",
+                    app.db.t[i].spotify
+                );
+                app.lookup();
+                assert!(!app.link_query());
+                assert!(app.remote_after.is_none());
+                assert_eq!(app.search_rows(ui).first(), Some(&Song(i)));
+                app.query = "spotify:track:0000000000000000000000".to_owned();
+                app.lookup();
+                assert!(app.results.is_empty() && !app.remote_error.is_empty());
             });
         });
     }

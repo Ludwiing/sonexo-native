@@ -2,6 +2,7 @@ use super::*;
 use egui::{RichText as R, Ui};
 use egui_phosphor::regular as ic;
 use ui::{action, glyph, muted, section, short, AQUA, LILAC, SOFT};
+mod guide;
 mod media;
 mod scoring;
 mod search;
@@ -32,6 +33,7 @@ impl Sonexo {
             Cast => self.tr("Segunda pantalla", "Second screen"),
             Chart => "Spotify · Top 50",
             Edit => self.tr("Acordes y estructura", "Chords and structure"),
+            Help => self.tr("Guía de Sonexo", "Sonexo guide"),
         };
         // All measurements use logical points. A cached egui area can be tiny
         // after Back or after an initially empty list, so recompute the actual
@@ -47,7 +49,7 @@ impl Sonexo {
                 .min((screen.x - 2. * padding as f32 - 36.).max(160.))
         };
         let limit = match p {
-            WebProfile => 356.,
+            WebProfile => 520.,
             GitHub => 480.,
             GoogleSetup => 310.,
             OrbitLink => 420.,
@@ -123,6 +125,7 @@ impl Sonexo {
                         match p {
                             Search => unreachable!(),
                             Options => self.options_panel(ui),
+                            Help => self.guide_panel(ui),
                             Shelf => self.shelf(ui),
                             Compare => self.compare_panel(ui),
                             Affinity => self.affinity_panel(ui),
@@ -642,12 +645,14 @@ impl Sonexo {
                         self.show_group(Orbit)
                     }
                 });
+                let mut remove = None;
                 for k in (0..self.db.p.lists.len()).rev() {
                     ui.horizontal(|ui| {
                         if glyph(ui, ic::LIST, self.tr("Editar", "Edit"), false) {
                             self.show_group(Playlist(k))
                         }
                         let list = &self.db.p.lists[k];
+                        let name = list.name.clone();
                         if ui
                             .selectable_label(
                                 false,
@@ -657,7 +662,14 @@ impl Sonexo {
                         {
                             self.go(Playlist(k))
                         }
+                        let label = format!("{}{name}", self.tr("Quitar ", "Remove "));
+                        if glyph(ui, ic::X, &label, false) {
+                            remove = Some(k);
+                        }
                     });
+                }
+                if let Some(k) = remove {
+                    self.remove_list(k);
                 }
             }
             3 => {
@@ -669,6 +681,7 @@ impl Sonexo {
                 ) {
                     self.open(Import)
                 }
+                let mut remove = None;
                 for k in (0..self.db.p.maps.len()).rev() {
                     ui.horizontal(|ui| {
                         let map = &mut self.db.p.maps[k];
@@ -679,14 +692,25 @@ impl Sonexo {
                                     .char_limit(90),
                             )
                             .changed();
+                        let label = format!(
+                            "{}{}",
+                            self.tr("Quitar ", "Remove "),
+                            self.db.p.maps[k].name
+                        );
                         if action(ui, ic::PLANET, self.tr("Abrir", "Open"), false) {
                             self.open_map(k)
                         }
+                        if glyph(ui, ic::X, &label, false) {
+                            remove = Some(k);
+                        }
                     });
+                }
+                if let Some(k) = remove {
+                    self.remove_map(k);
                 }
             }
             _ => {
-                let mut rows = self.db.ids_for(&self.db.p.history);
+                let rows = self.db.ids_for(&self.db.p.history);
                 if rows.is_empty() {
                     muted(
                         ui,
@@ -696,25 +720,68 @@ impl Sonexo {
                         ),
                     )
                 } else {
+                    // Same form as the web library: a title, the number of
+                    // recent songs and how many distinct songs are available.
                     section(
                         ui,
                         self.tr(
-                            "Crear lista de escuchas recientes",
-                            "Make a recent listening playlist",
+                            "Crear con mis últimas escuchas",
+                            "Create from recently played",
                         ),
                     );
+                    if self.journey.0.trim().is_empty() {
+                        self.journey.0 = format!(
+                            "{} {}",
+                            self.tr("Mi recorrido", "My journey"),
+                            self.db.p.lists.len() + 1
+                        );
+                    }
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.journey.0)
+                            .desired_width(310.)
+                            .char_limit(80),
+                    );
+                    let available = self.db.unique(rows.clone()).len();
                     ui.horizontal(|ui| {
-                        for n in [5, 10, 20, 50] {
-                            if ui.button(n.to_string()).clicked() {
-                                rows.truncate(n);
-                                rows.reverse();
-                                self.make_list(
-                                    format!("{} · {}", self.tr("Recientes", "Recent"), rows.len()),
-                                    rows.clone(),
-                                )
-                            }
-                        }
+                        egui::ComboBox::from_id_salt("recent_count")
+                            .selected_text(format!(
+                                "{}{}",
+                                self.tr("Últimas ", "Last "),
+                                self.journey.1
+                            ))
+                            .show_ui(ui, |ui| {
+                                for n in [5, 10, 20, 50] {
+                                    let label = format!("{}{n}", self.tr("Últimas ", "Last "));
+                                    ui.selectable_value(&mut self.journey.1, n, label);
+                                }
+                            });
+                        muted(
+                            ui,
+                            format!(
+                                "{} · {available}",
+                                self.tr("Canciones disponibles", "Songs available")
+                            ),
+                        );
                     });
+                    let ready = available > 0;
+                    if ui
+                        .add_enabled(
+                            ready,
+                            egui::Button::new(format!(
+                                "{}  {}",
+                                ic::PLAYLIST,
+                                self.tr("Crear playlist", "Create playlist")
+                            )),
+                        )
+                        .clicked()
+                    {
+                        let mut picked = self.db.unique(rows.clone());
+                        picked.truncate(self.journey.1);
+                        picked.reverse();
+                        let title = self.journey.0.trim().to_owned();
+                        self.journey.0.clear();
+                        self.make_list(title, picked);
+                    }
                     for j in rows {
                         if self.row(ui, Song(j), 0, true) {
                             self.go(Song(j));
@@ -1092,6 +1159,47 @@ impl Sonexo {
 mod dialog_tests {
     use super::*;
     use egui::{vec2, Event, Id, Pos2, RawInput, Rect, Vec2};
+
+    #[test]
+    fn removing_a_playlist_or_galaxy_keeps_navigation_valid() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        for name in ["a", "b", "c"] {
+            app.db.p.lists.push(List {
+                name: name.into(),
+                ids: app.db.ids_of(&[0, 1]),
+            });
+        }
+        app.go(Playlist(0));
+        app.go(Playlist(2));
+        app.go(Playlist(1));
+        app.remove_list(1);
+        assert_eq!(app.db.p.lists.len(), 2);
+        assert!(matches!(app.view, Song(_)));
+        assert!(
+            app.prev.ends_with(&[Playlist(0), Playlist(1)]),
+            "{:?}",
+            app.prev
+        );
+        assert_eq!(app.db.p.lists[1].name, "c");
+        app.go(Playlist(1));
+        app.remove_list(0);
+        assert_eq!(app.view, Playlist(0));
+        // Synchronization may replace every collection at once.
+        app.db.p.lists.clear();
+        app.collections_changed(None);
+        assert!(matches!(app.view, Song(_)));
+        assert!(!app.prev.iter().any(|v| matches!(v, Playlist(_))));
+        app.db.p.maps.push(share::Map {
+            name: "g".into(),
+            orbit: false,
+            tracks: vec![app.db.t[0].clone()],
+            scores: vec![100.],
+            weights: [10; 8],
+        });
+        app.remove_map(0);
+        assert!(app.db.p.maps.is_empty() && app.dirty);
+    }
 
     fn frame(ctx: &egui::Context, app: &mut Sonexo, size: Vec2, events: Vec<Event>) -> Vec<String> {
         let mut input = RawInput {

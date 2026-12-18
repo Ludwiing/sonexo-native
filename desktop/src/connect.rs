@@ -24,6 +24,8 @@ use std::{
 const PLAYER: &str = "https://api.spotify.com/v1/me/player";
 const OFFLINE: &str = "Spotify · Abre Spotify en un dispositivo activo";
 const CHANGED: &str = "Spotify · Cambió la pista o el dispositivo activo";
+/// Spotify has no exact match for this recording. Affinity Loop skips it.
+pub(crate) const UNMATCHED: &str = "Spotify · No hay una coincidencia exacta";
 
 pub(crate) mod oauth;
 pub(crate) use oauth::token;
@@ -177,7 +179,7 @@ pub(crate) fn run(
         return Ok(());
     }
     let token = token(false)?;
-    let recording = spotify_id(track, &token)?.ok_or("Spotify · No hay una coincidencia exacta")?;
+    let recording = spotify_id(track, &token)?.ok_or(UNMATCHED)?;
     let api = Client::builder()
         .https_only(true)
         .redirect(Policy::none())

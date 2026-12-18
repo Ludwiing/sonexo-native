@@ -579,6 +579,8 @@ impl crate::Sonexo {
     pub(crate) fn github_tick(&mut self, ctx: &eframe::egui::Context) {
         if self.github.poll(&mut self.db) {
             self.dirty = true;
+            // Synchronization can remove the playlist or galaxy on screen.
+            self.collections_changed(None);
             self.rebuild();
         }
         if self.db.p.offline || self.protect {

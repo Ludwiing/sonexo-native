@@ -29,6 +29,7 @@ const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const USER: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 const CLIENTS: &str = "https://console.cloud.google.com/auth/clients";
+const PRIVACY: &str = "https://www.sonexo.app/privacidad";
 const LIMIT: u64 = 65536;
 
 // Only closed categories leave the worker. Provider descriptions, callback
@@ -552,14 +553,7 @@ impl Sonexo {
         if self.github_account(ui) {
             return;
         }
-        ui.add_space(7.);
-        ui.separator();
-        ui.add_space(6.);
-        ui.strong(tr("Órbita de sonexo.app", "sonexo.app orbit"));
-        self.private_profile(ui);
-        if self.panel != Some(crate::Panel::WebProfile) {
-            return;
-        }
+        // Web order: account first, then the library saved on this device.
         ui.add_space(5.);
         if action(
             ui,
@@ -570,17 +564,6 @@ impl Sonexo {
             self.open(crate::Panel::GitHub);
             return;
         }
-        if let Some(account) = &self.db.p.google_account {
-            ui.add_space(6.);
-            ui.label(format!(
-                "{} · {}",
-                tr("Google en este equipo", "Google on this device"),
-                account.email
-            ));
-        }
-        ui.add_space(7.);
-        ui.separator();
-        ui.add_space(6.);
         if action(
             ui,
             ic::BOOKMARK_SIMPLE,
@@ -589,6 +572,33 @@ impl Sonexo {
         ) {
             self.library_tab = 0;
             self.open(crate::Panel::Shelf);
+            return;
+        }
+        ui.add_space(7.);
+        ui.separator();
+        ui.add_space(6.);
+        ui.strong(tr("Órbita de sonexo.app", "sonexo.app orbit"));
+        self.private_profile(ui);
+        if self.panel != Some(crate::Panel::WebProfile) {
+            return;
+        }
+        if let Some(account) = &self.db.p.google_account {
+            ui.add_space(6.);
+            ui.label(format!(
+                "{} · {}",
+                tr("Google en este equipo", "Google on this device"),
+                account.email
+            ));
+        }
+        // The web profile links its privacy notice. It covers sonexo.app;
+        // GitHub sync keeps data only in the user's own repository.
+        ui.add_space(5.);
+        if ui
+            .link(tr("Privacidad de sonexo.app", "sonexo.app privacy"))
+            .clicked()
+            && crate::browser::open_account(PRIVACY).is_err()
+        {
+            self.note(PRIVACY);
         }
     }
 

@@ -9,6 +9,13 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 - **Your GitHub account in My profile.** Like the web profile with Google, **⋯ → My profile** shows your GitHub avatar, name and `@username` instead of **Sign in**. Sonexo remembers the session in the system keychain (Windows Credential Manager, macOS Keychain or the Secret Service on Linux) and renews it without asking again. Without a keychain the session lasts until you quit. See [Sync your library with GitHub](#sync-your-library-with-github).
 - **Automatic sync.** Galaxies, playlists, saved songs and albums, likes, My Orbit counts and playback preferences sync with your private repository in the background. Anything you remove on one computer is removed on the others, and **Clear counts** applies everywhere.
 - **More cover art in YouTube Music mode.** Art Tracks with remaster or edition labels, featured artists or the lead artist's Topic channel now match, so the cover appears more often than the video. Live, remix, acoustic and sped-up versions never match. Found Art Tracks are reused for the rest of the session.
+- **Closer to sonexo.app.**
+  - **My library** can remove playlists and galaxies.
+  - **History → Create from recently played** takes a title (default **My journey N**), the last 5, 10, 20 or 50 plays and shows how many songs are available.
+  - **More options → Your music** lists **Adjust affinity** after **Saved**.
+  - **More options → Sonexo guide** explains the map, My Orbit, Affinity Loop, 3D, search and the data sources for desktop.
+  - **My profile** links the sonexo.app privacy notice.
+- **Spotify.** Paste an `open.spotify.com/track/…` link or a `spotify:track:…` URI in search to open that song when it is in the catalog. With Spotify Connect, Affinity Loop skips a song Spotify cannot match exactly instead of stopping.
 
 ## What's new in 0.4.12
 

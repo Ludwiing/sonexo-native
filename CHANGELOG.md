@@ -12,6 +12,8 @@
 - **Minor** Sonexo Native: build the release signer inside the signing job and document environment protection.
 - **Important** Sonexo Native: show the GitHub account in My profile, remember it in the system keychain and sync the library, My Orbit and playback preferences automatically.
 - **Minor** Sonexo Native: find Art Tracks with remaster labels, featured artists or the lead artist's Topic channel.
+- **Minor** Sonexo Native: remove playlists and galaxies, name recent-play playlists, show Adjust affinity in More options, add the Sonexo guide and link the sonexo.app privacy notice.
+- **Minor** Sonexo Native: open pasted Spotify song links in search and let Affinity Loop skip songs Spotify cannot match.
 
 ## 1.1.3 · 2026-12-17
 

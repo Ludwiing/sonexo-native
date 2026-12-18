@@ -621,6 +621,52 @@ pub fn lyrics(track: &Track) -> Response<String> {
     Ok(format!("{text}\n\nLRCLIB · {credit}"))
 }
 
+/// The 22-character song ID from an open.spotify.com/track link (with or
+/// without a locale segment) or a spotify:track URI. Albums, playlists and
+/// other hosts are rejected.
+pub fn spotify_track(input: &str) -> Option<String> {
+    let s = input.trim();
+    let valid = |id: &str| id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    if let Some(id) = s.strip_prefix("spotify:track:") {
+        return valid(id).then(|| id.to_owned());
+    }
+    let url = Url::parse(s).ok()?;
+    if url.scheme() != "https" || url.host_str() != Some("open.spotify.com") {
+        return None;
+    }
+    let mut parts = url.path_segments()?.filter(|p| !p.is_empty());
+    let mut first = parts.next()?;
+    if first.starts_with("intl-") {
+        first = parts.next()?;
+    }
+    let id = parts.next()?;
+    (first == "track" && parts.next().is_none() && valid(id)).then(|| id.to_owned())
+}
+
+#[test]
+fn spotify_song_links_resolve_to_their_id() {
+    let id = "4uLU6hMCjMI75M1A2tKUQC";
+    for link in [
+        format!("https://open.spotify.com/track/{id}"),
+        format!("https://open.spotify.com/track/{id}?si=abc123"),
+        format!("https://open.spotify.com/intl-es/track/{id}"),
+        format!("spotify:track:{id}"),
+        format!("  https://open.spotify.com/track/{id}/  "),
+    ] {
+        assert_eq!(spotify_track(&link).as_deref(), Some(id), "{link}");
+    }
+    for link in [
+        format!("https://open.spotify.com/album/{id}"),
+        format!("http://open.spotify.com/track/{id}"),
+        format!("https://open.spotify.com.evil.example/track/{id}"),
+        "https://open.spotify.com/track/short".to_owned(),
+        format!("spotify:playlist:{id}"),
+        "Get Lucky Daft Punk".to_owned(),
+    ] {
+        assert!(spotify_track(&link).is_none(), "{link}");
+    }
+}
+
 pub fn link(track: &Track, provider: &str) -> String {
     let query = format!("{} {}", track.artist, track.title);
     let mut target = match provider {

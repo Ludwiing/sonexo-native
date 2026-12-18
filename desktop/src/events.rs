@@ -1,6 +1,23 @@
 //! Background work posts values only. Navigation and audio commits happen on the UI thread.
 use super::*;
 
+/// Affinity Loop moves past a song that Spotify cannot match exactly.
+fn skips_on_spotify(spotify: bool, auto: bool, error: &str) -> bool {
+    spotify && auto && error == connect::UNMATCHED
+}
+
+#[test]
+fn affinity_loop_skips_only_unmatched_spotify_songs() {
+    assert!(skips_on_spotify(true, true, connect::UNMATCHED));
+    assert!(!skips_on_spotify(true, false, connect::UNMATCHED));
+    assert!(!skips_on_spotify(false, true, connect::UNMATCHED));
+    assert!(!skips_on_spotify(
+        true,
+        true,
+        "Spotify · Sesión no disponible"
+    ));
+}
+
 fn provider_error(message: String, en: bool) -> String {
     if services::is_limited(&message) {
         services::limit_message(&message, en)
@@ -58,6 +75,23 @@ impl Sonexo {
             if let Some(id) = catalog::genre_index(&q, g) {
                 self.results.retain(|&i| i != id);
                 self.results.insert(0, id)
+            }
+            return;
+        }
+        // A pasted Spotify song link opens that song, as on the web.
+        if let Some(id) = services::spotify_track(q) {
+            self.remote_after = None;
+            self.results = (0..self.db.t.len())
+                .filter(|&i| self.db.t[i].spotify == id)
+                .take(1)
+                .collect();
+            if self.results.is_empty() {
+                self.remote_error = self
+                    .tr(
+                        "Esa canción de Spotify no está en el catálogo. Busca por título y artista.",
+                        "That Spotify song isn't in the catalog. Search by title and artist.",
+                    )
+                    .into();
             }
             return;
         }
@@ -623,6 +657,11 @@ impl Sonexo {
                     self.auto = false;
                     self.candidate = None;
                     self.note(e)
+                }
+                // As on the web, Affinity Loop skips a song Spotify cannot
+                // match instead of stopping. Other Spotify errors stop it.
+                audio::Event::Error(i, e) if skips_on_spotify(self.spotify, self.auto, &e) => {
+                    self.failure(i, provider_error(e, self.en))
                 }
                 audio::Event::Error(_, e) if self.spotify => {
                     self.auto = false;

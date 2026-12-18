@@ -234,7 +234,7 @@ pub struct Library {
     pub ids: HashMap<String, usize>,
     hay: Vec<String>,
     pub members: Vec<Vec<usize>>,
-    base: usize,
+    pub(crate) base: usize,
 }
 impl Library {
     pub fn new(p: Profile) -> Self {
