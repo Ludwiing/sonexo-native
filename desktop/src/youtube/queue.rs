@@ -132,7 +132,7 @@ impl Request {
         let unavailable = Arc::new(AtomicBool::new(false));
         let failed = unavailable.clone();
         std::thread::spawn(move || {
-            let result = lookup(&copy, source, services::youtube, |d| std::thread::sleep(d));
+            let result = lookup(&copy, source, services::youtube, std::thread::sleep);
             failed.store(result.is_err(), Ordering::Relaxed);
             let _ = tx.send(result);
         });
