@@ -107,11 +107,10 @@ impl Sonexo {
             if !self.link.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     // A self-contained link can be long. Show its start only.
-                    ui.label(ui::short(&self.link, 64))
-                        .on_hover_text(self.tr(
-                            "Cualquiera puede abrir este enlace en sonexo.app y escuchar la órbita.",
-                            "Anyone can open this link on sonexo.app and listen to the orbit.",
-                        ));
+                    ui.label(ui::short(&self.link, 64)).on_hover_text(self.tr(
+                        "Cualquiera puede abrir este enlace en sonexo.app y escuchar la órbita.",
+                        "Anyone can open this link on sonexo.app and listen to the orbit.",
+                    ));
                     if ui::action(ui, ic::COPY, self.tr("Copiar", "Copy"), false) {
                         ui.ctx().copy_text(self.link.clone());
                         self.note(self.tr("Enlace copiado", "Link copied"));
@@ -148,23 +147,40 @@ impl Sonexo {
                 "Portrait story  ·  1080 × 1920",
             ),
         );
-        ui.horizontal_wrapped(|ui| {
-            for (i, (name, color)) in [
-                ("Solar", [255, 129, 157]),
-                ("Aurora", [110, 246, 247]),
-                ("Coral", [255, 200, 110]),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let dot = egui::Color32::from_rgb(color[0], color[1], color[2]);
-                ui.selectable_value(
-                    &mut self.palette,
-                    i,
-                    egui::RichText::new(format!("●  {name}")).color(dot),
-                );
-            }
-        });
+        // A segmented pill like the web's story format control.
+        egui::Frame::new()
+            .fill(ui::CHIP)
+            .stroke(egui::Stroke::new(1.0_f32, ui::CHIP_LINE))
+            .corner_radius(24)
+            .inner_margin(4)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 3.;
+                    let fill = ui.visuals().widgets.active.bg_fill;
+                    for (i, (name, color)) in [
+                        ("Solar", [255, 129, 157]),
+                        ("Aurora", [110, 246, 247]),
+                        ("Coral", [255, 200, 110]),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let dot = egui::Color32::from_rgb(color[0], color[1], color[2]);
+                        let on = self.palette == i;
+                        let text = egui::RichText::new(format!("●  {name}"))
+                            .size(14.)
+                            .color(if on { egui::Color32::WHITE } else { dot });
+                        let button = egui::Button::new(if on { text.strong() } else { text })
+                            .corner_radius(20)
+                            .min_size(egui::vec2(0., 32.))
+                            .fill(if on { fill } else { egui::Color32::TRANSPARENT })
+                            .stroke(egui::Stroke::NONE);
+                        if ui.add(button).clicked() {
+                            self.palette = i;
+                        }
+                    }
+                });
+            });
         self.story_preview(ui, &map);
         ui.horizontal_wrapped(|ui| {
             if ui::action(ui, ic::IMAGE, self.tr("Guardar JPG", "Save JPG"), false) {

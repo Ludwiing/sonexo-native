@@ -129,15 +129,45 @@ pub fn action(ui: &mut Ui, icon: &str, text: &str, primary: bool) -> bool {
     } else {
         format!("{icon}  {text}")
     };
-    let mut btn = egui::Button::new(R::new(s).size(14.).color(if primary { BG } else { FG }))
-        .corner_radius(9)
-        .min_size(vec2(0., 34.));
+    // Same shapes as the web's .chip and .primary: pill-shaped, a raised
+    // dark fill with a thin outline, or the accent fill with bold text.
+    let fill = ui.visuals().widgets.active.bg_fill;
+    let ink = if primary {
+        // White on the red accent like the web; dark on a light Neon fill.
+        let [r, g, b, _] = fill.to_array();
+        if 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32 > 160. {
+            BG
+        } else {
+            C::WHITE
+        }
+    } else {
+        CHIP_INK
+    };
+    let mut label = R::new(s).size(14.).color(ink);
     if primary {
-        // Follows the theme set on this Ui, AQUA by default.
-        btn = btn.fill(ui.visuals().widgets.active.bg_fill)
+        label = label.strong();
     }
-    ui.add(btn).clicked()
+    let btn = egui::Button::new(label)
+        .corner_radius(20)
+        .min_size(vec2(0., 36.))
+        .fill(if primary { fill } else { CHIP })
+        .stroke(if primary {
+            Stroke::NONE
+        } else {
+            Stroke::new(1.0_f32, CHIP_LINE)
+        });
+    let response = ui.add(btn);
+    if response.hovered() && !primary {
+        ui.painter()
+            .rect_filled(response.rect, 20, C::from_white_alpha(6));
+    }
+    response.clicked()
 }
+
+/// The web's .chip colors.
+pub const CHIP: C = C::from_rgb(32, 31, 34);
+pub const CHIP_LINE: C = C::from_rgb(50, 51, 57);
+pub const CHIP_INK: C = C::from_rgb(226, 226, 231);
 /// Tint links, emphasis, primary buttons and selections of one panel with
 /// the theme accent, so the Neon theme reaches My profile as well.
 pub fn themed(ui: &mut Ui, accent: C) {
