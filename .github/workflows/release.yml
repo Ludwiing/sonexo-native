@@ -155,6 +155,9 @@ jobs:
           mac="Sonexo-Native-${RELEASE_TAG#v}-macOS-AppleSilicon.zip"
           (cd mac && sha256sum --check "$mac.sha256")
           cp "mac/$mac" dist/
+          # Releases 0.4.x look for the Universal name. The same arm64 ZIP
+          # under that name lets Apple silicon Macs on 0.4.x find updates.
+          cp "mac/$mac" "dist/${mac/AppleSilicon/Universal}"
       # Compile the signer here from the checked-out commit. Only its four
       # locked dependencies build in this job, offline and before the key
       # enters any step. Build and test artifacts never run beside the key.

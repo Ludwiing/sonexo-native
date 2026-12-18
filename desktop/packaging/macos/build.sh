@@ -28,11 +28,13 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-for arch in aarch64; do
-    cargo +stable build --locked --release --bin sonexo-native --target "$arch-apple-darwin"
-done
+cargo +stable build --locked --release --bin sonexo-native --target aarch64-apple-darwin
 
-cargo +stable test --locked --release --bin sonexo-native --target aarch64-apple-darwin youtube::macos::tests
+# The WKWebView bridge tests run natively on the build host, which can be an
+# Intel runner when GitHub has no Apple silicon capacity. The shipped binary
+# is always arm64 only.
+host="$(uname -m)"
+cargo +stable test --locked --release --bin sonexo-native youtube::macos::tests
 app="$stage/Sonexo.app"
 resources="$app/Contents/Resources"
 binary="$app/Contents/MacOS/sonexo-native"
@@ -73,7 +75,13 @@ ditto -c -k --keepParent "$app" "$stage/$archive"
 ditto -x -k "$stage/$archive" "$stage/check"
 checked="$stage/check/Sonexo.app"
 codesign --verify --strict --verbose=2 "$checked"
-"$checked/Contents/MacOS/sonexo-native" --self-test "--expect-version=$version"
+if [[ "$host" == arm64 ]]; then
+    "$checked/Contents/MacOS/sonexo-native" --self-test "--expect-version=$version"
+else
+    # An Intel host cannot execute the arm64 app. The architecture and
+    # signature checks above still apply to the archived bundle.
+    echo "Skipping the arm64 self-test on $host"
+fi
 mv -f "$stage/$archive" "$output/$archive"
 (cd "$output" && shasum -a 256 "$archive" > "$archive.sha256" && shasum -a 256 -c "$archive.sha256")
 printf 'Created %s\n' "$output/$archive"

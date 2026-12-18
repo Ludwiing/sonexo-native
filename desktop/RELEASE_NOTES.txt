@@ -6,4 +6,4 @@ Sonexo Native 0.5.0
 • Pega un enlace de canción de Spotify en el buscador para abrirla. Con Spotify Connect, ∞ salta las canciones sin coincidencia.
 • Linux abre los enlaces en más navegadores, conserva los permisos al actualizarse y el reproductor solo acepta eventos de su propia página.
 
-En macOS solo hay versión para Apple silicon. Sustituye Sonexo.app completa con el ZIP. Firma ad hoc sin notarización de Apple.
+En macOS solo hay versión para Apple silicon: Actualizaciones la encuentra también desde la 0.4.x. Sustituye Sonexo.app completa con el ZIP. En Mac con Intel, conserva la 0.4.12. Firma ad hoc sin notarización de Apple.

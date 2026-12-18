@@ -1,6 +1,6 @@
 ## Sonexo Native 0.5.0
 
-Windows and Linux x64 update from 0.4.x with **⋯ → Updates**. macOS is now built for Apple silicon only: download `Sonexo-Native-0.5.0-macOS-AppleSilicon.zip` and replace the whole Sonexo.app. Intel Macs are no longer supported.
+Windows and Linux x64 update from 0.4.x with **⋯ → Updates**. macOS is now built for Apple silicon only. On a Mac, **⋯ → Updates** finds the new ZIP, also from 0.4.x. Unzip it and replace the whole Sonexo.app. `Sonexo-Native-0.5.0-macOS-Universal.zip` is the same Apple silicon build under the name 0.4.x looks for. Intel Macs are no longer supported: keep 0.4.12 on them.
 
 ### Your GitHub account
 - **⋯ → My profile** shows your GitHub avatar, name and username instead of **Sign in**.

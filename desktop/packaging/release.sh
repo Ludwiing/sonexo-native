@@ -36,7 +36,7 @@ check_tag
 [[ "$1" == publish ]]
 cd dist
 files=(Sonexo-channel.json sonexo-update.json Sonexo.exe sonexo-native SHA256SUMS.txt
-  Sonexo-Native-"${tag#v}"-{Linux-x64.zip,Linux-x64.tar.gz,Windows-x64.zip,macOS-AppleSilicon.zip})
+  Sonexo-Native-"${tag#v}"-{Linux-x64.zip,Linux-x64.tar.gz,Windows-x64.zip,macOS-AppleSilicon.zip,macOS-Universal.zip})
 sha256sum --check SHA256SUMS.txt
 expected=$(sha256sum "${files[@]}" | jq -Rn '
   [inputs | split("  ") | {name:.[1], digest:("sha256:"+.[0]),state:"uploaded"}] | sort_by(.name)')

@@ -16,7 +16,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
   - **More options → Sonexo guide** explains the map, My Orbit, Affinity Loop, 3D, search and the data sources for desktop.
   - **My profile** links the sonexo.app privacy notice.
 - **Spotify.** Paste an `open.spotify.com/track/…` link or a `spotify:track:…` URI in search to open that song when it is in the catalog. With Spotify Connect, Affinity Loop skips a song Spotify cannot match exactly instead of stopping.
-- **macOS for Apple silicon only.** The macOS package is now `Sonexo-Native-0.5.0-macOS-AppleSilicon.zip`. Intel Macs are no longer supported. Version 0.4.x on a Mac does not detect this archive in **Updates**, so download it once from the release page. Later versions are detected again.
+- **macOS for Apple silicon only.** The macOS package is now `Sonexo-Native-0.5.0-macOS-AppleSilicon.zip`. Intel Macs are no longer supported. Each release also carries the same arm64 ZIP under the older `-macOS-Universal.zip` name, so Apple silicon Macs on 0.4.x find the update in **⋯ → Updates**. On an Intel Mac, keep 0.4.12.
 
 ## What's new in 0.4.12
 
