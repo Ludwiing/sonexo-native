@@ -1,14 +1,14 @@
-## Sonexo Native 0.5.6
+## Sonexo Native 0.5.7
 
-Windows and Linux x64 update from 0.4.x and 0.5.x with **⋯ → Updates**. Intel Macs are not supported: keep 0.4.12 on them.
+Windows and Linux x64 update from 0.4.x and 0.5.x with **⋯ → Updates**. On a Mac with Apple silicon running 0.5.6, **⋯ → Updates → Update and restart** installs this version by itself. From older Mac versions, run `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash`. Intel Macs are not supported.
 
-### Mac without the Gatekeeper warning
-- **Install from the Terminal** on a Mac with Apple silicon:
-  ```bash
-  curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
-  ```
-  The script checks the ZIP against `SHA256SUMS.txt` and the app's code signature, replaces Sonexo.app in Applications and opens it. Files downloaded this way carry no quarantine mark, so macOS does not show *Apple could not verify "Sonexo"*.
-- **Mac updates install themselves from now on.** Each release carries a separately signed `sonexo-update-macos.json`. From 0.5.6, **⋯ → Updates → Update and restart** checks it with the app's built-in key, downloads the ZIP, verifies its size, SHA-256, code signature, version and self-test, replaces Sonexo.app and restarts.
-- **Updating from 0.5.5 or earlier** still needs the Terminal command, or **Download ZIP in browser** and replacing the whole Sonexo.app. `Sonexo-Native-0.5.6-macOS-Universal.zip` is the same Apple silicon build under the name 0.4.x looks for.
+### Listening
+- **Every song plays its YouTube video.** The embedded player always plays the YouTube video. YouTube Music and its cover-art mode are gone from **Play in Sonexo**, and a saved YouTube Music choice plays the video.
+- **More videos are found.** When no studio video matches, Sonexo accepts the artist's own live video, then, like the web, a video whose title names the song and whose title or channel names the artist. Covers, remixes, karaoke and reactions are still skipped.
+- **Connection problems are not "video not found".** A failed search is retried once and then reported as a connection problem.
 
-The macOS build uses an ad hoc signature without Apple notarization. A ZIP downloaded in a browser may be blocked until you allow it in System Settings.
+### Animation
+- **The planet is swallowed while the song fades.** The next album merges into the center over the same four seconds as the YouTube fade-out and finishes when the song ends.
+- **The black-hole flight fills the window**, behind the player too.
+
+The macOS build uses an ad hoc signature without Apple notarization.

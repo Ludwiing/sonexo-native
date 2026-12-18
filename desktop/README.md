@@ -1,10 +1,10 @@
-# Sonexo Native 0.5.6
+# Sonexo Native 0.5.7
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.7
+## What's new in 0.5.7
 
 - **Every song plays its YouTube video.** The embedded player always plays the YouTube video; YouTube Music and its cover-art mode are gone from **Play in Sonexo**, and a saved YouTube Music choice now plays the video. When no studio video matches, Sonexo accepts the artist's own live video, then, like the web, a video whose title names the song and whose title or channel names the artist. Covers, remixes, karaoke and reactions are still skipped. A failed search is retried once and reported as a connection problem instead of *Video not found*.
 - **The planet is swallowed while the song fades.** When a YouTube song ends, the next album merges into the center over the same four seconds as the fade-out, and the merge finishes at the end instead of freezing while the next video loads.

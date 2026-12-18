@@ -1,8 +1,8 @@
-Sonexo Native 0.5.6
+Sonexo Native 0.5.7
 
-• Mac sin el aviso «Apple no pudo verificar»: instala Sonexo desde la Terminal con
-curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash
-El instalador comprueba el ZIP y su firma y deja Sonexo.app en Aplicaciones.
-• Desde la 0.5.6, en Mac, ⋯ > Actualizaciones > Actualizar y reiniciar descarga la siguiente versión firmada, la comprueba, reemplaza Sonexo.app y se reinicia sin que macOS la bloquee.
+• Todas las canciones usan el video de YouTube. Se quitó YouTube Music y la carátula en el lugar del video.
+• Más canciones encuentran su video: si no hay video de estudio, Sonexo usa el video en vivo del artista. Si la búsqueda falla por la conexión, se reintenta y lo indica.
+• La canción siguiente se funde con el centro mientras baja el volumen de la anterior.
+• El vuelo del agujero negro ocupa toda la ventana.
 
-En macOS solo hay versión para Apple silicon. Esta actualización desde la 0.5.5 todavía se instala con el comando de la Terminal o sustituyendo Sonexo.app con el ZIP. Firma ad hoc sin notarización de Apple.
+En Mac con la 0.5.6: ⋯ > Actualizaciones > Actualizar y reiniciar instala esta versión sola. Desde versiones anteriores, usa el instalador de la Terminal.
