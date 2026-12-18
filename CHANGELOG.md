@@ -10,6 +10,7 @@
 - **Minor** Sonexo Native: always give a shareable sonexo.app link and use the web's button shapes and the Neon theme in every panel.
 - **Minor** Sonexo Native: remove the two-player YouTube crossfade so YouTube songs change one at a time with the full merge animation.
 - **Minor** Sonexo Native: keep the whole black hole in view during the flight instead of filling the screen.
+- **Minor** Sonexo Native: fade YouTube songs out over the last four seconds and fade the next one in, with a single player.
 
 ## 1.1.4 · 2026-12-17
 

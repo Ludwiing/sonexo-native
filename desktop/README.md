@@ -4,6 +4,11 @@ Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sone
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
+## Coming in 0.5.3
+
+- **Smooth changes between YouTube songs.** There is still one official player and no overlap, but the song fades out over its last four seconds and, after a natural end, the next one fades in over 1.6 seconds, so the beat never stops on a hard cut. The next video is looked up ahead of time. The volume slider keeps your level, and a volume change in the YouTube controls is kept.
+- **The whole black hole stays in view.** During the flight the hole and its disk stay centered and complete instead of filling the window.
+
 ## What's new in 0.5.2
 
 - **No more double YouTube player.** The YouTube crossfade from 0.5.1 is gone. It showed two players side by side and could leave both paused. YouTube songs change one at a time again, and the Affinity Loop merge animation, where the next cover is swallowed by the current one, plays in full during the last three seconds. Real crossfades remain for Apple previews and linked local files.
@@ -83,7 +88,7 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 **Rocket flight** starts when you open a shared orbit. The small ring marks your selected song. The camera moves with the rocket as it leaves the old orbit, arcs toward the new planet and settles into a repeating ellipse. Dragging or zooming takes manual control of the camera. Use the map pause and speed buttons to control the flight independently of audio. **Settings → Reduce motion** skips the flight.
 
-**Affinity Loop (∞)** shows the upcoming song in the **Next** row. When the center track is playing, the next song is a direct neighbor and the duration is known, its cover moves along a curved path and merges with the center cover during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The animation follows playback. Compatible local tracks and previews can crossfade after preloading. YouTube loads one recording at a time.
+**Affinity Loop (∞)** shows the upcoming song in the **Next** row. When the center track is playing, the next song is a direct neighbor and the duration is known, its cover moves along a curved path and merges with the center cover during the final three seconds. For clips under 15 seconds, the merge uses the last fifth of the clip. The animation follows playback. Compatible local tracks and previews can crossfade after preloading. YouTube loads one recording at a time, fades it out over the last four seconds and fades the next song in.
 
 **Dialogs and navigation** now use more of the window height and scroll when needed. Reopening Settings brings you back to account and update controls. Enable reduced motion to suppress camera tracking and the merge animation.
 

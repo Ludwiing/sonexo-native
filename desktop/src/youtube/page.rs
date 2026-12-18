@@ -30,9 +30,37 @@ const PLAYER: &str = r#"<!doctype html>
 let serial = 0, pending, expected = '@VIDEO@';
 const send = data => window.webkit.messageHandlers.sonexo.postMessage(JSON.stringify({...data, serial}));
 let player, start = true, volume = @VOLUME@, seek;
+// One visible player, no overlap: a song fades out over its last seconds and
+// the song after a natural end fades in, so the beat never drops to a hard cut.
+const FADE_OUT = 4, FADE_IN = 1.6;
+let applied = -1, rise = 0, waiting = false;
+function gain() {
+  if (waiting) return 0;
+  let g = 1;
+  const d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
+  if (d > FADE_OUT * 3) g = Math.min(1, Math.max(0, (d - t) / FADE_OUT));
+  if (rise) {
+    const u = (performance.now() - rise) / (FADE_IN * 1000);
+    if (u >= 1) rise = 0;
+    else g = Math.min(g, Math.max(0, u));
+  }
+  return g;
+}
 function setVolume() {
-  player.setVolume(volume);
+  const level = Math.round(volume * gain());
+  if (level !== applied) {
+    player.setVolume(level);
+    applied = level;
+  }
   if (volume && player.isMuted()) player.unMute();
+}
+// The YouTube controls can change the volume too; keep that as the user's.
+function follow() {
+  const actual = player.getVolume();
+  if (applied >= 0 && Math.abs(actual - applied) > 1 && !waiting && !rise && gain() > 0.999) {
+    volume = actual;
+    applied = actual;
+  }
 }
 function startVisible() {
   if (!player || !start || document.hidden) return;
@@ -84,12 +112,17 @@ function state(code) {
     const current = new URL(player.getVideoUrl() || '/', 'https://www.youtube.com/').searchParams.get('v');
     if (current && current !== expected) return;
   }
+  if (event === 'ended') waiting = true;
+  if (event === 'playing' && waiting) {
+    waiting = false;
+    rise = performance.now();
+  }
   if (event === 'playing' && document.hidden) {
     player.pauseVideo();
     return;
   }
   send({event, position: player.getCurrentTime() || 0, duration: player.getDuration() || 0,
-        volume: player.isMuted() ? 0 : player.getVolume()});
+        volume: player.isMuted() ? 0 : volume});
 }
 function onYouTubeIframeAPIReady() {
   new YT.Player('player', {
@@ -101,9 +134,12 @@ function onYouTubeIframeAPIReady() {
         send({event: 'ready'});
         setVolume();
         startVisible();
+        let ticks = 0;
         setInterval(() => {
-          if (player.getPlayerState() === YT.PlayerState.PLAYING) state(1);
-        }, 300);
+          follow();
+          setVolume();
+          if (++ticks % 3 === 0 && player.getPlayerState() === YT.PlayerState.PLAYING) state(1);
+        }, 100);
       },
       onStateChange: e => state(e.data),
       onAutoplayBlocked: () => { if (!pending) send({event: 'blocked'}); },
@@ -130,5 +166,15 @@ mod tests {
             assert!(!error.contains("iframe_api"));
             assert!(error.contains(r#""code":2"#));
         }
+    }
+
+    #[test]
+    fn songs_fade_out_and_the_next_one_fades_in_without_moving_the_volume_slider() {
+        let page = html("Abc-123_456", 60);
+        assert!(page.contains("const FADE_OUT = 4, FADE_IN = 1.6;"));
+        assert!(page.contains("if (event === 'ended') waiting = true;"));
+        // The faded level never reaches the app's volume setting.
+        assert!(page.contains("volume: player.isMuted() ? 0 : volume}"));
+        assert!(!page.contains("player.getVolume()})"));
     }
 }
