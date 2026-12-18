@@ -31,10 +31,8 @@ impl Pose {
             .skip(1)
             .find(|(_, n)| n.queued && n.parent == 0)?
             .0;
-        // The last three seconds merge the next album, like the web. For a
-        // YouTube song that span ends when the next video usually starts, so
-        // the planet is swallowed while it loads, not before.
-        let total = duration + scene.handoff.clamp(0., 4.);
+        // The last three seconds merge the next album, like the web.
+        let total = duration;
         let fraction = (scene.playing_elapsed / total).clamp(0., 1.);
         let outgoing = ease((1. - fraction) * total / 3_f32.min(total * 0.2));
         Some(Self {
@@ -74,7 +72,7 @@ impl Pose {
         } else if i == 0 {
             self.rim()
         } else {
-            self.outgoing
+            1.
         }
     }
     pub fn rim(self) -> f32 {
@@ -121,7 +119,9 @@ impl Liquid {
             // visible dark pulse just before handing off to the next track.
             1. - self.alpha * ease((self.pose.outgoing - 0.14) / 0.08)
         } else {
-            self.pose.outgoing
+            // The rest of the map stays on its orbits while the next album
+            // is swallowed; it does not fade out.
+            1.
         }
     }
     fn half_width(&self, u: f32) -> f32 {
@@ -251,21 +251,22 @@ mod tests {
     }
 
     #[test]
-    fn a_youtube_song_is_swallowed_while_the_next_video_starts() {
+    fn the_merge_ends_with_the_song_and_the_rest_of_the_map_stays() {
         let (mut scene, nodes) = fixture(0., 200.);
-        // Without a handoff the merge ends with the song.
         scene.playing_elapsed = 200.;
         assert_eq!(Pose::new(&scene, &nodes).unwrap().outgoing, 0.);
-        // With one, the song ends half merged and the merge finishes as the
-        // next video starts.
-        scene.handoff = 1.5;
-        assert!((Pose::new(&scene, &nodes).unwrap().outgoing - 0.5).abs() < 0.0001);
-        scene.playing_elapsed = 201.5;
-        assert_eq!(Pose::new(&scene, &nodes).unwrap().outgoing, 0.);
-        scene.playing_elapsed = 198.;
-        assert!(Pose::new(&scene, &nodes).unwrap().outgoing > 0.9);
+        let to = Rect::from_center_size(Pos2::ZERO, Vec2::splat(160.));
+        for elapsed in [197.5, 199., 199.9] {
+            scene.playing_elapsed = elapsed;
+            let pose = Pose::new(&scene, &nodes).unwrap();
+            let from = Rect::from_center_size(pos2(300., 0.), Vec2::splat(60.));
+            let q = Liquid::new(pose, pose.project(from, to), to);
+            for other in [2, 5] {
+                assert_eq!(q.base(other), 1., "{elapsed}");
+                assert_eq!(pose.caption(other), 1., "{elapsed}");
+            }
+        }
     }
-
     #[test]
     fn curved_approach_sweeps_in_orbit_direction_and_lands_at_rest() {
         let to = Rect::from_center_size(pos2(540., 290.), Vec2::splat(160.));

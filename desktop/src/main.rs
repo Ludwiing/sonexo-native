@@ -12,6 +12,7 @@ mod google;
 #[cfg(test)]
 mod integration;
 mod library;
+mod lyrics;
 mod migration;
 mod model;
 mod network;
@@ -80,7 +81,7 @@ enum Reply {
     Search(u64, Result<Vec<Track>, String>),
     Expand(View, Result<Vec<Track>, String>),
     Preview(usize, Result<String, String>),
-    Lyrics(usize, Result<String, String>),
+    Lyrics(usize, Result<lyrics::Lyrics, String>),
     Playlist(Result<(Vec<Track>, bool), String>),
     Chart(Result<(Vec<Track>, String), String>),
     Video(usize, Result<String, String>),
@@ -163,7 +164,7 @@ struct Sonexo {
     loading: HashSet<String>,
     missed: HashMap<String, Instant>,
     fetching: HashSet<usize>,
-    lyrics: HashMap<usize, Result<String, String>>,
+    lyrics: HashMap<usize, Result<lyrics::Lyrics, String>>,
     lyric_wait: HashSet<usize>,
     expanded: HashSet<View>,
     busy: HashSet<View>,
@@ -173,11 +174,9 @@ struct Sonexo {
     candidate: Option<usize>,
     video_issue: Option<(usize, String)>,
     video_follow: Option<(usize, View)>,
-    /// When the last YouTube song ended and the queued song that follows it
-    /// on its own, and how long that next video usually takes to start. The
-    /// planet is swallowed across that gap.
-    song_ended: Option<(std::time::Instant, usize)>,
-    handoff: f32,
+    /// The YouTube song ended and the queued one is loading: the merge is
+    /// complete, as on sonexo.app, until the next song starts.
+    song_ended: bool,
     preview_hold: Option<usize>,
     preview_retry: Option<Instant>,
     preview_error: String,
@@ -313,8 +312,7 @@ impl Sonexo {
             candidate: None,
             video_issue: None,
             video_follow: None,
-            song_ended: None,
-            handoff: 0.8,
+            song_ended: false,
             preview_hold: None,
             preview_retry: None,
             preview_error: String::new(),

@@ -396,17 +396,30 @@ impl Sonexo {
             return;
         }
         match self.lyrics.get(&i) {
-            Some(Ok(text)) => {
-                let (lyrics, source) = text
-                    .rsplit_once("\n\nLRCLIB · ")
-                    .unwrap_or((text.as_str(), ""));
-                if !source.is_empty()
-                    && source.starts_with("https://lrclib.net/")
-                    && !self.db.p.offline
-                {
-                    ui.hyperlink_to(format!("{}  LRCLIB", ic::ARROW_SQUARE_OUT), source);
+            Some(Ok(found)) => {
+                let found = found.clone();
+                match found.source.as_deref() {
+                    Some(source)
+                        if source.starts_with("https://lrclib.net/") && !self.db.p.offline =>
+                    {
+                        ui.hyperlink_to(format!("{}  LRCLIB", ic::ARROW_SQUARE_OUT), source);
+                    }
+                    _ => {}
                 }
-                ui.label(egui::RichText::new(lyrics).size(17.).color(ui::FG));
+                if found.instrumental {
+                    ui::muted(ui, self.tr("Instrumental", "Instrumental"));
+                } else if found.lines.is_empty() {
+                    ui.label(egui::RichText::new(&found.text).size(17.).color(ui::FG));
+                } else {
+                    // Sung along like Apple Music while this song plays.
+                    let playing = self.now == Some(i) && self.audio.current == Some(i);
+                    let time = playing.then(|| self.audio.visual_position());
+                    if let Some(at) = self.karaoke(ui, &found.lines, time) {
+                        if playing {
+                            self.audio.seek(at);
+                        }
+                    }
+                }
             }
             _ if self.db.p.offline => ui::muted(
                 ui,

@@ -580,7 +580,7 @@ pub fn album(track: &Track) -> Response<Vec<Track>> {
     Ok(result)
 }
 
-pub fn lyrics(track: &Track) -> Response<String> {
+pub fn lyrics(track: &Track) -> Response<crate::lyrics::Lyrics> {
     let data = get(
         "https://lrclib.net/api/get",
         &[("artist_name", &track.artist), ("track_name", &track.title)],
@@ -604,8 +604,16 @@ pub fn lyrics(track: &Track) -> Response<String> {
             ],
         )
     })?;
+    let source = data["id"]
+        .as_u64()
+        .map(|id| format!("https://lrclib.net/api/get/{id}"));
     if data["instrumental"] == true {
-        return Ok("Instrumental · LRCLIB".into());
+        return Ok(crate::lyrics::Lyrics {
+            text: "Instrumental".into(),
+            instrumental: true,
+            source,
+            ..Default::default()
+        });
     }
     let text = data["plainLyrics"]
         .as_str()
@@ -615,11 +623,18 @@ pub fn lyrics(track: &Track) -> Response<String> {
     if text.is_empty() || text.len() > 120000 {
         return Err("Letra no disponible".into());
     }
-    let credit = data["id"]
-        .as_u64()
-        .map(|id| format!("https://lrclib.net/api/get/{id}"))
-        .unwrap_or_else(|| "https://lrclib.net".into());
-    Ok(format!("{text}\n\nLRCLIB · {credit}"))
+    // The synced lyrics carry a start time for each line.
+    let lines = data["syncedLyrics"]
+        .as_str()
+        .filter(|s| s.len() <= 200_000)
+        .map(crate::lyrics::parse_lrc)
+        .unwrap_or_default();
+    Ok(crate::lyrics::Lyrics {
+        text: text.to_owned(),
+        lines,
+        instrumental: false,
+        source,
+    })
 }
 
 /// The 22-character song ID from an open.spotify.com/track link (with or

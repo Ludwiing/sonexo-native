@@ -583,15 +583,7 @@ impl Sonexo {
         for event in self.audio.tick() {
             match event {
                 audio::Event::Started(i) => {
-                    // Learn how long the queued video takes to start after an end.
-                    // A faster start lowers the estimate at once, so the merge is
-                    // never cut short twice. A slower one raises it gently.
-                    if let Some((ended, next)) = self.song_ended.take() {
-                        let gap = ended.elapsed().as_secs_f32();
-                        if next == i && gap < 5. {
-                            self.handoff = learn_handoff(self.handoff, gap);
-                        }
-                    }
+                    self.song_ended = false;
                     self.visit_started(i);
                     self.clear_preview_hold();
                     let follow = if self.audio.embedded() {
@@ -640,13 +632,10 @@ impl Sonexo {
                     self.plan()
                 }
                 audio::Event::Ended(_) => {
-                    self.song_ended = None;
                     if self.candidate.is_none() && self.successor.is_some() {
-                        // Only an automatic change to the queued song measures
-                        // the start-up gap, never a stop, an error or a manual pick.
-                        if let Some(next) = self.successor.filter(|_| self.audio.embedded()) {
-                            self.song_ended = Some((Instant::now(), next));
-                        }
+                        // The song is over: the merge stays complete while the
+                        // queued video loads, as on sonexo.app.
+                        self.song_ended = self.audio.embedded();
                         self.advance(false)
                     } else {
                         if self.audio.embedded() {
@@ -658,7 +647,7 @@ impl Sonexo {
                     }
                 }
                 audio::Event::VideoError(i, e) => {
-                    self.song_ended = None;
+                    self.song_ended = false;
                     // Keep the failed recording selected. Never skip it, mark
                     // it played, launch a browser or advance the queue here.
                     self.auto = false;
@@ -926,12 +915,8 @@ impl Sonexo {
                 }
                 Reply::Lyrics(i, r) => {
                     self.lyric_wait.remove(&i);
-                    if let Ok(ref s) = r {
-                        affinity::register_lyrics(
-                            &self.db.t[i],
-                            s.split("\n\nLRCLIB · ").next().unwrap_or(s),
-                            s.starts_with("Instrumental ·"),
-                        );
+                    if let Ok(ref l) = r {
+                        affinity::register_lyrics(&self.db.t[i], &l.text, l.instrumental);
                         let target = self.graph[self.picked].view;
                         self.rebuild();
                         self.picked = self
@@ -1378,26 +1363,4 @@ mod tests {
         assert!(app.candidate.is_none() && app.preview_hold.is_none());
         assert_eq!(app.queue, [old]);
     }
-}
-
-/// The start-up time of the next YouTube video, learned from each automatic
-/// change: most of the way down toward a faster start, so the merge is not
-/// cut short again, and a quarter of the way up toward a slower one. One
-/// unusually fast start does not make later merges finish early and wait.
-pub(crate) fn learn_handoff(estimate: f32, gap: f32) -> f32 {
-    let gap = gap.clamp(0.3, 4.);
-    if gap < estimate {
-        0.4 * estimate + 0.6 * gap
-    } else {
-        0.75 * estimate + 0.25 * gap
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn the_handoff_drops_quickly_and_rises_slowly() {
-    assert!((learn_handoff(0.8, 0.5) - 0.62).abs() < 1e-6);
-    assert!((learn_handoff(0.8, 0.1) - 0.5).abs() < 1e-6);
-    assert!((learn_handoff(0.8, 1.8) - 1.05).abs() < 1e-6);
-    assert!((learn_handoff(1.0, 9.) - 1.75).abs() < 1e-6);
 }

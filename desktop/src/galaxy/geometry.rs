@@ -437,31 +437,10 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
                 (cam.stage.height() * 0.078).clamp(30., 70.) * (reach * cam.zoom).min(1.26) * 0.87;
             (world, q, side)
         };
-        let mut rect = Rect::from_center_size(q.at, Vec2::splat(side.max(9.)));
-        if i > 0 && cam.zoom >= 0.64 && cam.stage.contains(cam.origin) {
-            // Let a near-side record pass under the center controls. The
-            // screen-space adjustment eases in just outside the button row
-            // and is shared by the cover, hit test, label and route endpoint.
-            let controls = cam.action_center(result[0]);
-            let half = if cam.stage.width() < 1200. {
-                151.
-            } else {
-                182.
-            };
-            let dx = q.at.x - controls.x;
-            let radius = side * 0.5;
-            let clearance = half + radius + 6.;
-            let target = controls.y + 27. + radius;
-            let down = smooth((q.at.y - cam.origin.y - 8.) / 52.);
-            let overlap = smooth((clearance + 23. - dx.abs()) / 23.);
-            let shift = (target - q.at.y).max(0.) * down * overlap;
-            // The old sideways detour changed sign as x crossed zero,
-            // jumping across the entire control bar in one frame. Keep
-            // the same smooth arc on short screens with a smaller cover.
-            let space = (cam.stage.bottom() - controls.y - 28.).max(9.);
-            let shrink = (radius - space * 0.5).max(0.) * down * overlap;
-            rect = rect.shrink(shrink).translate(vec2(0., shift - shrink));
-        }
+        // Every record stays on its orbit, as on sonexo.app: one passing below
+        // the center song goes behind its buttons instead of being pushed
+        // down off the orbit and back up.
+        let rect = Rect::from_center_size(q.at, Vec2::splat(side.max(9.)));
         result.push(Body {
             world,
             depth: q.depth,

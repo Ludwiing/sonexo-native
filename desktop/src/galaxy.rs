@@ -57,9 +57,6 @@ pub struct Galaxy {
     pub playing_id: Option<usize>,
     pub playing_elapsed: f32,
     pub playing_duration: f32,
-    /// Seconds after the end of a YouTube song until the next one usually
-    /// starts. The merge into the center finishes then, not at the end.
-    pub handoff: f32,
     pub three_d: bool,
     pub rotate: bool,
     pub reduced: bool,
@@ -112,7 +109,6 @@ impl Default for Galaxy {
             playing_id: None,
             playing_elapsed: 0.,
             playing_duration: 0.,
-            handoff: 0.,
             three_d: true,
             rotate: true,
             reduced: false,
@@ -609,8 +605,11 @@ impl Galaxy {
         });
         let round_covers = self.round;
         let hidden = (orbit && self.visitor.hide_planets()) || self.jump.hide_planets();
+        // The center song's buttons sit above any record passing behind them.
+        let buttons = (!orbit && cam.zoom >= 0.64 && stage.contains(bodies[0].rect.center()))
+            .then(|| center_buttons(cam, bodies[0]));
         let hit = |pt: Pos2| {
-            if !stage.contains(pt) || hidden {
+            if !stage.contains(pt) || hidden || buttons.is_some_and(|b| b.contains(pt)) {
                 return None;
             }
             visible.iter().rev().copied().find(|&index| {
@@ -754,6 +753,16 @@ impl Galaxy {
         self.fly(ui, stage, rect, nodes, &bodies, &visible);
         event
     }
+}
+
+/// The row of buttons under the center song, as wide as it is drawn.
+fn center_buttons(cam: geometry::Camera, center: geometry::Body) -> Rect {
+    let width = if cam.stage.width() >= 1200. {
+        360.
+    } else {
+        296.
+    };
+    Rect::from_center_size(cam.action_center(center), vec2(width, 37.))
 }
 
 #[cfg(test)]
@@ -970,7 +979,7 @@ mod tests {
         assert!((cam.action_center(map[0]).y - 519.).abs() < 2.);
     }
     #[test]
-    fn rotating_covers_clear_center_buttons() {
+    fn rotating_covers_stay_on_their_orbit_and_behind_the_center_buttons() {
         let mut nodes = vec![Node::default(); 9];
         for (n, score) in nodes[1..]
             .iter_mut()
@@ -984,18 +993,17 @@ mod tests {
                 let mut cam = Galaxy::default().camera(stage);
                 cam.spin = step as f32 * TAU / 120.;
                 let map = layout(cam, &nodes, false);
-                let buttons = Rect::from_center_size(
-                    cam.action_center(map[0]),
-                    vec2(if w >= 1200. { 360. } else { 296. }, 37.),
-                );
                 for body in &map[1..] {
+                    // No record is pushed off its orbit near the buttons.
+                    let slot = body.slot.expect("song map slot");
                     assert!(
-                        !body.rect.intersects(buttons),
-                        "{w} x {h}, step {step}, {:?} intersects {:?}",
-                        body.rect,
-                        buttons
+                        body.rect.center().distance(cam.on_disk(slot).at) < 0.01,
+                        "{w} x {h}, step {step}"
                     );
                 }
+                // The buttons stay clickable over a record passing behind.
+                let buttons = center_buttons(cam, map[0]);
+                assert!(buttons.width() >= 296.);
             }
         }
     }

@@ -702,36 +702,17 @@ impl Sonexo {
             self.audio.current.filter(|_| !self.audio.loading)
         };
         let index = playing.and_then(|i| self.graph.iter().position(|v| v.track == Some(i)));
-        // A YouTube song is swallowed across the end and the next video's
-        // usual start-up time, so the merge finishes as the music changes
-        // instead of waiting, merged, for the next video.
-        let handoff = if self.audio.embedded() {
-            self.handoff.clamp(0.3, 4.)
-        } else {
-            0.
-        };
-        let after_end = self
-            .song_ended
-            .filter(|_| waiting || hold)
-            .map(|(t, _)| t.elapsed().as_secs_f32());
-        let (time, duration) = if waiting || hold {
-            let base = self.galaxy.playing_duration;
-            match after_end {
-                Some(s) => {
-                    if s < handoff {
-                        ctx.request_repaint();
-                    }
-                    (base + s.min(handoff), base)
-                }
-                None if waiting => (base + handoff, base),
-                None => (self.galaxy.playing_elapsed, base),
-            }
+        // Between songs the merge stays as it ended: complete once the song
+        // is over, as on sonexo.app, while the queued video loads.
+        let (time, duration) = if waiting || (hold && self.song_ended) {
+            (self.galaxy.playing_duration, self.galaxy.playing_duration)
+        } else if hold {
+            (self.galaxy.playing_elapsed, self.galaxy.playing_duration)
         } else {
             (visual_time, self.audio.duration)
         };
         let visit = self.visiting_map();
         for scene in [&mut self.galaxy, &mut self.second] {
-            scene.handoff = handoff;
             scene.visit(visit);
             scene.playing_id = playing;
             scene.playing = index;
