@@ -210,7 +210,7 @@ fn video_dock_size(
 }
 
 impl Sonexo {
-    pub(super) fn dock_size(&self, ctx: &egui::Context) -> egui::Vec2 {
+    pub(crate) fn dock_size(&self, ctx: &egui::Context) -> egui::Vec2 {
         let r = ctx.screen_rect();
         if self.audio.embedded() {
             return video_dock_size(

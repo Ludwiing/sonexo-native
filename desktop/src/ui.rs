@@ -737,7 +737,7 @@ impl Sonexo {
         self.galaxy.frozen = self.panel.is_some();
         self.galaxy.embedded_visible = self.audio.embedded()
             && !self.player_closed
-            && self.panel.is_none()
+            && (self.panel.is_none() || self.panel == Some(Lyrics))
             && !ctx.input(|i| i.viewport().minimized.unwrap_or(false));
         self.galaxy.duration = duration;
         self.galaxy.bpm = self.db.t[self.center()].bpm as f32;
@@ -906,13 +906,18 @@ impl Sonexo {
                 self.travel(false)
             }
         }
-        if self.panel.is_none() && !ctx.wants_keyboard_input() {
-            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Slash)) {
-                self.new_search(self.mode(), None)
-            }
-            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space)) {
-                self.manual(self.current())
-            }
+        if self.panel.is_none()
+            && !ctx.wants_keyboard_input()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Slash))
+        {
+            self.new_search(self.mode(), None)
+        }
+        // Space plays and pauses on the map and while the lyrics are open.
+        if (self.panel.is_none() || self.panel == Some(Lyrics))
+            && !ctx.wants_keyboard_input()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space))
+        {
+            self.manual(self.current())
         }
         self.scene(ctx);
         if self.panel != Some(Search) {
@@ -923,7 +928,9 @@ impl Sonexo {
         self.inspector(ctx);
         // A native child is always on top of the GL canvas. Give dialogs
         // priority, including on the frame when the user opens one.
-        if let Some(rect) = video.filter(|_| self.panel.is_none() && self.audio.embedded()) {
+        // The lyrics leave the player uncovered, so the video keeps playing.
+        let uncovered = self.panel.is_none() || self.panel == Some(Lyrics);
+        if let Some(rect) = video.filter(|_| uncovered && self.audio.embedded()) {
             self.audio.show_video(ctx, rect);
         }
         self.dialog(ctx);

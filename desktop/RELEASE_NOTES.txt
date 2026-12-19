@@ -1,9 +1,6 @@
-Sonexo Native 0.5.12
+Sonexo Native 0.5.13
 
-• Mi Órbita y el mapa de la canción se mueven como en sonexo.app: cada canción gira en su propia órbita con sus lunas, brazos dorados y conexiones azules; durante la canción el mapa se aleja y aparece un anillo exterior.
-• Al comerse la canción siguiente, los demás planetas siguen visibles, y los planetas ya no se salen de su órbita bajo los botones.
-• Letras tipo Apple Music: la línea que suena se resalta y la letra avanza sola.
-• Enlaces cortos para compartir (is.gd).
-• Al abrir, una canción al azar de la lista del día, con las de temporada.
+• Con la letra abierta, el video de YouTube sigue sonando y se ve: la letra se coloca arriba sin tapar el reproductor.
+• La barra espaciadora pausa y reanuda también con la letra abierta.
 
 En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.

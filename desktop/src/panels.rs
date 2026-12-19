@@ -61,6 +61,15 @@ impl Sonexo {
         } else {
             (screen.y - 2. * padding as f32 - 96.).clamp(80., limit)
         };
+        // The lyrics sit above the YouTube player, which keeps playing and
+        // stays visible: YouTube pauses a covered player.
+        let beside_video = p == Lyrics && self.audio.embedded() && !self.player_closed;
+        let top = 64.;
+        let body = if beside_video {
+            (screen.y - self.dock_size(ctx).y - 30. - top - 2. * padding as f32 - 70.).max(120.)
+        } else {
+            body
+        };
         let id = egui::Id::new(("pane", p as u8));
         let area = egui::Modal::default_area(id).default_size(egui::vec2(
             width + 2. * padding as f32,
@@ -70,6 +79,8 @@ impl Sonexo {
             egui::Modal::default_area(id)
                 .anchor(egui::Align2::RIGHT_TOP, egui::Vec2::ZERO)
                 .default_size(egui::vec2(screen.x.min(440.), screen.y))
+        } else if beside_video {
+            area.anchor(egui::Align2::CENTER_TOP, egui::vec2(0., top))
         } else {
             area
         };

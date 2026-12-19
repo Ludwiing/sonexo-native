@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.12
+SONEXO NATIVE 0.5.13
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
+
+NOVEDADES DE LA 0.5.13
+Con la letra abierta, el video de YouTube sigue sonando y se ve: la letra se
+coloca arriba sin tapar el reproductor. La barra espaciadora pausa y reanuda
+también con la letra abierta.
 
 NOVEDADES DE LA 0.5.12
 Mi Órbita y el mapa de la canción se mueven como en sonexo.app: cada canción

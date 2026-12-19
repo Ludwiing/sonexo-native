@@ -14,6 +14,7 @@
 - **Important** Sonexo Native: My Orbit moves like sonexo.app's Songs orbit — each song on its own radius around a centered sun, one shared counter-clockwise turn with a sway per song, gold spiral arms, elliptical affinity bonds, travelling lights, tilted moon rings and the turning, rocking camera while a song plays
 - **Important** Sonexo Native's song map and My Orbit move like sonexo.app: round orbits with their own sway, song-long breathing with an outer ring, staggered entries, and in My Orbit each song on its own orbit with moons, gold arms and blue bonds
 - **Important** Sonexo Native shows synced lyrics like Apple Music, highlighting and following the sung line and seeking when a line is clicked
+- **Minor** Sonexo Native keeps the YouTube video playing beside the lyrics and lets Space play and pause with them open
 
 ## 1.1.6 · 2026-12-18
 
