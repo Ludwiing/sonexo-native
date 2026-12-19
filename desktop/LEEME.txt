@@ -1,7 +1,13 @@
-SONEXO NATIVE 0.5.11
+SONEXO NATIVE 0.5.12
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
 
-PRÓXIMAMENTE EN LA 0.5.12
+NOVEDADES DE LA 0.5.12
+Mi Órbita y el mapa de la canción se mueven como en sonexo.app: cada canción
+gira en su propia órbita, con sus lunas, brazos dorados desde el sol y
+conexiones azules. Durante la canción el mapa se aleja y aparece un anillo
+exterior. Al comerse la canción siguiente, los demás planetas siguen visibles.
+Las letras se cantan como en Apple Music: la línea que suena se resalta y la
+letra avanza sola; toca una línea para ir a ese momento.
 Enlaces cortos para compartir: Publicar y copiar enlace da un enlace como
 https://is.gd/IbKktI que abre el mismo mapa en sonexo.app. También puedes
 pegar un enlace de is.gd en Sonexo para abrir el mapa.

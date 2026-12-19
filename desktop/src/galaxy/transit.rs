@@ -92,13 +92,20 @@ impl Home {
         let scale = sun.width() / base.width().max(1.);
         let project = |pt| sun.center() + (pt - base.center()) * scale;
         for (_, b) in self.objects.iter().skip(1) {
-            // Draw the laid-out ring, as the live map does, not a gliding copy.
+            // The lines of My Orbit, as the live map draws them: each song's
+            // gold arm and the moon rings.
             if let Some(track) = b.ring.or(b.track) {
-                if track.leader {
-                    let points = (0..=96)
-                        .map(|i| project(track.point(i as f32 * TAU / 96.).at))
-                        .collect();
+                if let Some(arm) = painting::arm(b) {
+                    let points = arm.into_iter().map(project).collect();
                     p.add(Shape::line(points, Stroke::new(1.1_f32, tint(GOLD, 0.31))));
+                } else if track.moon && track.leader {
+                    let points = (0..=48)
+                        .map(|i| project(track.point(i as f32 * TAU / 48.).at))
+                        .collect();
+                    p.add(Shape::line(
+                        points,
+                        Stroke::new(1.2_f32, C::from_rgba_unmultiplied(167, 216, 255, 98)),
+                    ));
                 }
             } else {
                 let to = project(b.rect.center());

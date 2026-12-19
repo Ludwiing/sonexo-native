@@ -659,11 +659,20 @@ impl Sonexo {
                             && v.parent == 0
                             && matches!(self.view, Song(_)))),
                 quick_action: matches!(v.view, Song(_)) && !orbit,
+                // Songs mode ranks by personal score; its radii follow the score.
+                weight: match v.track {
+                    Some(i)
+                        if k > 0 && v.parent == 0 && self.view == Orbit && self.orbit_mode == 0 =>
+                    {
+                        self.db.stat(i).score() as f32
+                    }
+                    _ => 0.,
+                },
                 texture: None,
             };
             if let Some(i) = v.track {
                 node.texture = if v.parent == 0
-                    || (!orbit && self.galaxy.zoom < 0.85)
+                    || (!orbit && self.galaxy.shown_zoom() < 0.97)
                     || (orbit && k < 125 && !self.db.p.saver)
                 {
                     self.art(i)

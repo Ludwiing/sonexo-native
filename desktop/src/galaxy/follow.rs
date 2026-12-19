@@ -113,7 +113,11 @@ impl Galaxy {
         self.motion.arrival = None;
     }
     pub(super) fn begin_map(&mut self, nodes: &[Node], orbit: bool) {
-        self.recenter();
+        if self.carries_orbit(nodes, orbit) {
+            self.frame_view();
+        } else {
+            self.recenter();
+        }
         if orbit {
             self.motion.observed = None;
             return;
@@ -168,6 +172,14 @@ impl Galaxy {
             return None;
         }
         if !orbit && !nodes[i].quick_action {
+            return None;
+        }
+        // A neighbor played from its cover on the song map only plays, as
+        // sonexo.app's playSample: the camera stays framed on the center song
+        // and the orbit keeps turning.
+        if !orbit && i > 0 {
+            self.motion.observed = Some(id);
+            self.motion.target = None;
             return None;
         }
         let changed = self.motion.observed != Some(id);
@@ -484,5 +496,29 @@ mod tests {
             assert!(sag > 0.10, "{id}: {sag}");
             assert!(last.distance(rect().center()) < 0.001);
         }
+    }
+    #[test]
+    fn a_neighbor_played_on_the_song_map_only_plays() {
+        let nodes = songs();
+        let mut view = Galaxy {
+            zoom: 0.9,
+            ..Default::default()
+        };
+        for id in [1, 4] {
+            view.playing = Some(id);
+            view.playing_id = Some(id);
+            for _ in 0..120 {
+                let track = view.track_playing(&nodes, rect(), false, 1. / 60., false);
+                assert!(track.is_none());
+            }
+            // The camera stays framed on the center song.
+            assert_eq!((view.pan, view.zoom), (Vec2::ZERO, 0.9));
+            assert!(!view.motion.following());
+        }
+        // Pausing it does not hold the orbit either.
+        assert!(view
+            .track_playing(&nodes, rect(), false, 1. / 60., true)
+            .is_none());
+        assert!(!view.motion.following());
     }
 }

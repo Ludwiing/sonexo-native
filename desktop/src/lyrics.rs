@@ -122,8 +122,11 @@ impl Sonexo {
         }
         // Keep the line being sung a third of the way down, as Apple Music
         // does, and glide there instead of jumping.
-        let anchor = active.map_or(0., |i| tops[i]) - height * 0.32;
-        let target = anchor.clamp(-height * 0.32, (y - height * 0.5).max(0.));
+        // Before the first line, or with nothing playing, start at the top.
+        let target = match active {
+            Some(i) => (tops[i] - height * 0.32).clamp(0., (y - height * 0.5).max(0.)),
+            None => 0.,
+        };
         let scroll = ui.ctx().animate_value_with_time(
             ui.id().with("karaoke-scroll"),
             target,
@@ -181,20 +184,22 @@ impl Sonexo {
         }
         // Soft edges, so lines fade in and out at the top and bottom.
         let fade = 36.;
-        let bg = ui.visuals().panel_fill;
-        for (y0, up) in [(rect.top(), true), (rect.bottom() - fade, false)] {
-            for s in 0..12 {
-                let f = s as f32 / 12.;
-                let alpha = if up { 1. - f } else { f };
-                painter.rect_filled(
-                    Rect::from_min_size(
-                        egui::pos2(rect.left(), y0 + f * fade),
-                        Vec2::new(rect.width(), fade / 12. + 0.5),
-                    ),
-                    0.,
-                    C::from_rgba_unmultiplied(bg.r(), bg.g(), bg.b(), (alpha * 200.) as u8),
-                );
-            }
+        // The lyrics sheet's own colour, so the fade blends into it.
+        let bg = ui::SHEET;
+        let clear = C::TRANSPARENT;
+        // One gradient mesh per edge: no seams between slices.
+        for (y0, top_color, bottom_color) in
+            [(rect.top(), bg, clear), (rect.bottom() - fade, clear, bg)]
+        {
+            let mut mesh = egui::Mesh::default();
+            let (l, r) = (rect.left(), rect.right());
+            mesh.colored_vertex(egui::pos2(l, y0), top_color);
+            mesh.colored_vertex(egui::pos2(r, y0), top_color);
+            mesh.colored_vertex(egui::pos2(r, y0 + fade), bottom_color);
+            mesh.colored_vertex(egui::pos2(l, y0 + fade), bottom_color);
+            mesh.add_triangle(0, 1, 2);
+            mesh.add_triangle(0, 2, 3);
+            painter.add(egui::Shape::mesh(mesh));
         }
         if time.is_some() {
             ui.ctx().request_repaint();
@@ -237,6 +242,35 @@ mod tests {
                     assert_eq!(app.karaoke(ui, &[], time), None);
                 });
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod real {
+    // Real network check: cargo test --release real_lrclib -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_lrclib_synced_lyrics() {
+        for (artist, title) in [
+            ("Coldplay", "The Scientist"),
+            ("Loathe", "Theme"),
+            ("Elevation Worship", "Trust In God"),
+        ] {
+            let track = crate::model::Track {
+                artist: artist.into(),
+                title: title.into(),
+                ..Default::default()
+            };
+            match crate::services::lyrics(&track) {
+                Ok(l) => println!(
+                    "{artist} - {title}: {} synced lines, first {:?}, instrumental {}",
+                    l.lines.len(),
+                    l.lines.first(),
+                    l.instrumental
+                ),
+                Err(e) => println!("{artist} - {title}: {e}"),
+            }
         }
     }
 }

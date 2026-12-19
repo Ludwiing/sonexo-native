@@ -9,8 +9,15 @@
 - **Important** Sonexo Native: glide planets in My Orbit, spiral songs in and out and fly through the web's black hole to searched songs and back to My Orbit.
 - **Important** Sonexo Native: sync the library through an end-to-end encrypted secret gist created on sign-in, linked on new computers with a one-time code.
 - **Important** Sonexo Native for Mac installs from the Terminal without the Gatekeeper warning and, from 0.5.6, updates itself from a separately signed macOS manifest
-- **Minor** Sonexo Native draws the black-hole flight over the whole window, behind the player too
 - **Important** Sonexo Native searches YouTube directly for each song's video, so a browser security check on www.sonexo.app no longer makes every video appear missing
+- **Important** Sonexo Native shares maps with short is.gd links that open the same map on sonexo.app, and opens is.gd map links pasted in the app
+- **Important** Sonexo Native: My Orbit moves like sonexo.app's Songs orbit — each song on its own radius around a centered sun, one shared counter-clockwise turn with a sway per song, gold spiral arms, elliptical affinity bonds, travelling lights, tilted moon rings and the turning, rocking camera while a song plays
+- **Important** Sonexo Native's song map and My Orbit move like sonexo.app: round orbits with their own sway, song-long breathing with an outer ring, staggered entries, and in My Orbit each song on its own orbit with moons, gold arms and blue bonds
+- **Important** Sonexo Native shows synced lyrics like Apple Music, highlighting and following the sung line and seeking when a line is clicked
+
+## 1.1.6 · 2026-12-18
+
+- **Minor** Sonexo Native draws the black-hole flight over the whole window, behind the player too
 - **Minor** Sonexo Native's animation clock never steps back on a late YouTube report, a pause or buffering, so a merging planet does not move back along its path
 - **Minor** Sonexo Native swallows the planet across the end of a YouTube song and the next video's measured start-up, so the merge finishes as the music changes
 - **Minor** Sonexo Native learns the next video's start-up only from automatic changes to the queued song and lowers the estimate quickly, so the merge is neither cut short nor left waiting
@@ -19,7 +26,7 @@
 - **Minor** Sonexo Native keeps the other planets, links and names visible while a planet is swallowed instead of fading the map out
 - **Minor** Sonexo Native's song map moves like sonexo.app again: the queued planet drifts in over the whole song and the map fades while it is swallowed
 - **Minor** Sonexo Native always opens with a random song from the day's global chart, as sonexo.app does, instead of a song from the listener's orbit
-- **Important** Sonexo Native shares maps with short is.gd links that open the same map on sonexo.app, and opens is.gd map links pasted in the app
+- **Minor** Sonexo Native keeps the rest of the song map visible while the next album is swallowed and ends the merge with the song
 
 ## 1.1.5 · 2026-12-18
 

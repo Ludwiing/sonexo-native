@@ -376,6 +376,8 @@ impl Sonexo {
                 .extend(groups.into_iter().skip(self.page * 24).take(24));
             self.galaxy.bonds.clear();
             self.second.bonds.clear();
+            self.galaxy.focus_bonds.clear();
+            self.second.focus_bonds.clear();
             self.picked = 0;
             return;
         }
@@ -406,10 +408,14 @@ impl Sonexo {
             }
         }
         self.galaxy.bonds.clear();
+        self.galaxy.focus_bonds.clear();
         if self.is_orbit() {
-            self.galaxy.bonds = self.db.orbit_bonds(&self.graph, self.view != Orbit);
+            let pairs = self.db.orbit_pairs(&self.graph, self.view != Orbit);
+            self.galaxy.bonds = network::cap_bonds(pairs.clone(), self.graph.len());
+            self.galaxy.focus_bonds = pairs;
         }
         self.second.bonds.clone_from(&self.galaxy.bonds);
+        self.second.focus_bonds.clone_from(&self.galaxy.focus_bonds);
         self.picked = 0;
     }
     fn change(&mut self, v: View) {
@@ -429,7 +435,7 @@ impl Sonexo {
         self.seen.clear();
         self.override_rows.clear();
         self.rebuild();
-        self.galaxy.recenter();
+        self.galaxy.navigate();
         if let Album(i) | Tracks(i) = v {
             if self.db.t[i].external && self.db.album(i).len() < 3 {
                 self.expand(v, i, true)

@@ -27,6 +27,21 @@ fn caption(p: &Painter, at: Pos2, width: f32, text: &str, font: FontId, color: C
     p.galley(pt, line, color);
 }
 
+/// Song-map covers keep the front side opaque and fade by steps behind the
+/// disk, down to 46% at the far pole, as sonexo.app's `--air` does.
+pub(super) fn back_air(depth: f32) -> f32 {
+    let back = (-depth).clamp(0., 1.);
+    (100. - (54. * back * back * (3. - 2. * back)).round()) / 100.
+}
+
+/// sonexo.app's quietLabel for a My Orbit song: its title only shows on
+/// hover or while it plays when the orbit is zoomed out to 80% or less, the
+/// cover is under 28 points or, below 110%, the song is past the first
+/// turn of eight.
+pub(super) fn quiet_title(zoom: f32, side: f32, rank: usize) -> bool {
+    zoom <= 0.8 || side < 28. || (rank >= 8 && zoom < 1.1)
+}
+
 fn star(p: &Painter, r: Rect, round: bool) {
     let at = r.center() + vec2(1., -1.) * r.width() * if round { 0.36 } else { 0.5 };
     let radius = (r.width() * 0.15).clamp(8., 14.);
@@ -46,67 +61,138 @@ fn star(p: &Painter, r: Rect, round: bool) {
     p.add(m);
 }
 
-// The same orbital frames drive the guide and each thumbnail. Fade
-// the far side so that the near arc reads as a foreground crescent.
-fn orbit_guides(p: &Painter, bodies: &[Body]) {
-    for b in bodies {
-        let Some(track) = b.ring.filter(|t| t.leader) else {
+// sonexo.app draws no lane rings in Songs: only each planet's small tilted
+// moon ring (`.orbitEllipse`), from the same frame as its moons.
+fn orbit_guides(p: &Painter, nodes: &[Node], bodies: &[Body]) {
+    for (i, b) in bodies.iter().enumerate() {
+        let Some(track) = b.ring.filter(|t| t.moon && t.leader) else {
             continue;
         };
-        let steps = if track.moon { 48 } else { 144 };
-        let near = track.point(PI * 0.5).depth >= track.point(-PI * 0.5).depth;
-        for half in 0..2 {
-            let bright = (half == 0) == near;
-            let tint = if track.moon {
-                C::from_rgba_premultiplied(32, 38, 49, if bright { 65 } else { 108 })
-            } else if track.lane == 0 {
-                C::from_rgba_premultiplied(79, 60, 36, 96)
-            } else {
-                C::from_rgba_premultiplied(50, 56, 75, 96)
-            };
-            let points = (0..=steps)
-                .map(|s| track.point(PI * (half as f32 + s as f32 / steps as f32)).at)
-                .collect();
-            p.add(Shape::line(
-                points,
-                Stroke::new(
-                    if track.moon { 0.92_f32 } else { 1.12_f32 },
-                    tint.gamma_multiply(if bright { 1. } else { 0.58 }),
-                ),
-            ));
-        }
+        let fade = nodes
+            .get(i)
+            .and_then(|n| bodies.get(n.parent))
+            .map_or(1., |planet| planet.opacity);
+        let points = (0..=48)
+            .map(|s| track.point(TAU * s as f32 / 48.).at)
+            .collect();
+        p.add(Shape::line(
+            points,
+            Stroke::new(
+                1.2_f32,
+                C::from_rgba_unmultiplied(167, 216, 255, 98).gamma_multiply(fade),
+            ),
+        ));
     }
 }
 
-fn mutual_links(
-    p: &Painter,
-    bodies: &[Body],
-    bonds: &[(usize, usize, f32)],
-    hovered: Option<usize>,
-) {
+/// sonexo.app's `--line-alpha`: lines thin out as the orbit fills.
+fn line_alpha(bodies: &[Body]) -> f32 {
+    let songs = bodies.iter().skip(1).filter(|b| b.primary).count().max(1);
+    (12. / songs as f32).clamp(0.32, 1.)
+}
+
+/// A song's gold arm, sonexo.app's spiralLink from the sun to the planet.
+pub(super) fn arm(body: &Body) -> Option<Vec<Pos2>> {
+    let track = body.track.filter(|_| body.primary)?;
+    let (a, b) = (track.spiral_origin()?, track.spiral()?);
+    let [c1, c2] = orbits::handles(&a, &b, false);
+    Some(orbits::cubic(a.at, c1, c2, b.at, 32))
+}
+
+// Blue bonds between similar songs follow the disk's ellipse. While a
+// planet or one of its moons is under the pointer only its bonds show.
+fn mutual_links(p: &Painter, bodies: &[Body], bonds: &[(usize, usize, f32)], focus: Option<usize>) {
+    let alpha = line_alpha(bodies);
     for &(a, b, power) in bonds {
+        let hot = focus == Some(a) || focus == Some(b);
+        if focus.is_some() && !hot {
+            continue;
+        }
         let (Some(x), Some(y)) = (bodies.get(a), bodies.get(b)) else {
             continue;
         };
-        let (x, y) = (x.rect.center(), y.rect.center());
-        let hot = hovered == Some(a) || hovered == Some(b);
-        let col = C::from_rgb(87, 172, 255).gamma_multiply(if hot {
-            0.76
+        let (Some(x), Some(y)) = (
+            x.track.and_then(|t| t.spiral()),
+            y.track.and_then(|t| t.spiral()),
+        ) else {
+            continue;
+        };
+        let [c1, c2] = orbits::handles(&x, &y, true);
+        let affinity = power.clamp(0., 1.).powf(1.5);
+        let (col, width) = if hot {
+            (
+                C::from_rgb(166, 222, 255).gamma_multiply(0.32 + 0.64 * affinity),
+                2.2_f32,
+            )
         } else {
-            0.10 + 0.36 * power.powf(1.5)
-        });
-        let bend = (y - x).rot90() * 0.091;
-        let pts = (0..=28)
-            .map(|n| {
-                let t = n as f32 / 28.;
-                x.lerp(y, t) + bend * (4. * t * (1. - t))
-            })
-            .collect();
+            (
+                C::from_rgb(145, 194, 255).gamma_multiply((0.14 + 0.64 * affinity) * alpha),
+                1.4_f32,
+            )
+        };
         p.add(Shape::line(
-            pts,
-            Stroke::new(if hot { 1.9 } else { 0.7 + power }, col),
+            orbits::cubic(x.at, c1, c2, y.at, 32),
+            Stroke::new(width, col),
         ));
     }
+}
+
+/// sonexo.app's golden signal light: a small beam that runs along an arm
+/// by arc length, brightening after it leaves the sun and dimming before
+/// it reaches the planet (motion.css `flowAlong`).
+fn signal_light(p: &Painter, path: &[Pos2], s: f32, narrow: bool) {
+    if path.len() < 2 {
+        return;
+    }
+    let lengths: Vec<f32> = path.windows(2).map(|w| w[0].distance(w[1])).collect();
+    let total: f32 = lengths.iter().sum();
+    if total < 1. {
+        return;
+    }
+    let mut left = s * total;
+    let mut at = path[path.len() - 1];
+    let mut dir = (path[path.len() - 1] - path[path.len() - 2]).normalized();
+    for (k, &l) in lengths.iter().enumerate() {
+        if left <= l && l > 0. {
+            dir = (path[k + 1] - path[k]) / l;
+            at = path[k] + dir * left;
+            break;
+        }
+        left -= l;
+    }
+    let alpha = if s < 0.1 {
+        0.25 + 0.73 * s / 0.1
+    } else if s > 0.9 {
+        0.98 - 0.73 * (s - 0.9) / 0.1
+    } else {
+        0.98
+    };
+    let (length, height) = if narrow { (9., 3.) } else { (12., 4.) };
+    let gold = C::from_rgb(255, 186, 64);
+    let mut mesh = Mesh::default();
+    halo(
+        &mut mesh,
+        at,
+        Vec2::splat(length * 0.75),
+        gold,
+        0.32 * alpha,
+    );
+    p.add(mesh);
+    let tail = at - dir * length * 0.5;
+    let core = at + dir * length * 0.1;
+    p.line_segment(
+        [tail, core],
+        Stroke::new(height * 0.6, tint(gold, 0.55 * alpha)),
+    );
+    p.line_segment(
+        [at - dir * length * 0.1, at + dir * length * 0.34],
+        Stroke::new(height, tint(gold, alpha)),
+    );
+    p.circle_filled(
+        at + dir * length * 0.34,
+        height * 0.5,
+        tint(C::from_rgb(255, 249, 220), alpha),
+    );
 }
 
 // Fresnel-like edge lighting on the sunward side keeps the original
@@ -178,19 +264,21 @@ fn routes(cam: Camera, from: Body, to: Body, travelling: bool) -> Vec<Pos2> {
         .collect()
 }
 
-fn guides(p: &Painter, cam: Camera, bodies: &[Body], orbit: bool) {
+fn guides(p: &Painter, cam: Camera, nodes: &[Node], bodies: &[Body], orbit: bool) {
     let guide = tint(
         C::from_rgb(185, 199, 228),
         if cam.zoom < 0.66 { 0.10 } else { 0.19 },
     );
     if orbit {
-        orbit_guides(p, bodies);
+        orbit_guides(p, nodes, bodies);
     } else if !cam.flat {
         for k in 0..=6 {
             let mut slots: Vec<_> = bodies
                 .iter()
                 .filter(|b| b.opacity > 0.25)
                 .filter_map(|b| b.slot)
+                // The guide keeps the ring flat where an orbit crosses the center.
+                .map(|s| Slot { passage: 0., ..s })
                 .filter(|s| s.band == k as f32)
                 .collect();
             if slots.len() < 3 {
@@ -300,6 +388,60 @@ fn wire(
 }
 
 impl Galaxy {
+    /// My Orbit's lines, as sonexo.app's Songs orbit: a faint gold arm from
+    /// the sun to every song, the blue bonds and the travelling lights.
+    fn orbit_links(
+        &self,
+        p: &Painter,
+        cam: Camera,
+        nodes: &[Node],
+        bodies: &[Body],
+        hovered: Option<usize>,
+    ) {
+        // A hovered moon inspects its planet.
+        let focus = hovered.filter(|&i| i > 0 && i < nodes.len()).map(|i| {
+            if bodies[i].primary {
+                i
+            } else {
+                nodes[i].parent
+            }
+        });
+        let alpha = line_alpha(bodies) * if focus.is_some() { 0.45 } else { 1. };
+        let mut arms = Vec::new();
+        for (i, b) in bodies.iter().enumerate().skip(1) {
+            let Some(points) = arm(b) else {
+                continue;
+            };
+            // The next song's arm stands out in gold.
+            let stroke = if nodes.get(i).is_some_and(|n| n.queued) {
+                Stroke::new(3_f32, tint(GOLD, b.opacity))
+            } else {
+                Stroke::new(
+                    1.4_f32,
+                    C::from_rgb(255, 186, 78).gamma_multiply(0.44 * alpha * b.opacity),
+                )
+            };
+            p.add(Shape::line(points.clone(), stroke));
+            arms.push(points);
+        }
+        // A focused planet shows all its bonds, not only the two of the overview.
+        let bonds = if focus.is_some() && !self.focus_bonds.is_empty() {
+            &self.focus_bonds
+        } else {
+            &self.bonds
+        };
+        mutual_links(p, bodies, bonds, focus);
+        if self.reduced || cam.zoom <= 0.8 {
+            return;
+        }
+        let narrow = cam.stage.width() < 681.;
+        for (rank, path) in arms.iter().take(if narrow { 2 } else { 4 }).enumerate() {
+            let duration = 4. + (rank % 3) as f32 * 0.7;
+            let s = ((self.lights + 0.65 + 1.27 * rank as f32) / duration).fract();
+            signal_light(p, path, s, narrow);
+        }
+    }
+
     // Apply once before sorting, painting and hit-testing. Never write an
     // intermediate position back into the stored recommendation graph.
     pub(super) fn merge_projection(&self, nodes: &[Node], bodies: &mut [Body]) {
@@ -339,9 +481,9 @@ impl Galaxy {
         // The other planets, their links and names stay visible while the
         // next album is swallowed.
         let edges = p.clone();
-        guides(&edges, cam, bodies, orbit);
+        guides(&edges, cam, nodes, bodies, orbit);
         if orbit {
-            mutual_links(p, bodies, &self.bonds, hovered);
+            self.orbit_links(p, cam, nodes, bodies, hovered);
         }
         let beat = if self.bpm > 0. {
             (60. / self.bpm).clamp(0.38, 0.65)
@@ -355,7 +497,8 @@ impl Galaxy {
             let n = &nodes[i];
             let b = bodies[i];
             let hot = hovered == Some(i);
-            if orbit && !b.primary && !hot {
+            // Arms are drawn with the bonds; only a hovered moon shows here.
+            if orbit && (b.primary || !hot) {
                 continue;
             }
             let parent = bodies[n.parent.min(i - 1)];
@@ -366,41 +509,9 @@ impl Galaxy {
                 pose.is_some_and(|s| s.index == i || s.index == n.parent),
             );
             if orbit {
-                let selected = hot || n.queued;
-                let ink = if b.primary {
-                    C::from_rgb(254, 172, 60)
-                } else {
-                    C::from_rgb(140, 207, 255)
-                };
-                let weight = if selected { 0.92 } else { 0.26 };
-                let w = if selected { 1.75_f32 } else { 1.05_f32 };
-                // The highlight travels with the planet along its own ring.
-                // There is no free-running spark cutting across the radius.
-                if !self.reduced && b.primary {
-                    if let Some(track) = b.track {
-                        let bright = self.playing == Some(i) || selected;
-                        let sweep = if bright { 0.58 } else { 0.35 };
-                        let mut prev = track.point(track.angle).at;
-                        for step in 1..=24 {
-                            let t = step as f32 / 24.;
-                            let next = track.point(track.angle + sweep * t).at;
-                            let intensity = (1. - t).powi(2);
-                            let stroke = if bright { 3.6 } else { 2.25 };
-                            let glow = if bright { 0.93 } else { 0.58 };
-                            p.line_segment(
-                                [prev, next],
-                                Stroke::new(
-                                    stroke * (1. - t * 0.68),
-                                    ink.gamma_multiply(intensity * glow),
-                                ),
-                            );
-                            prev = next;
-                        }
-                    }
-                }
                 p.add(Shape::line(
                     points,
-                    Stroke::new(w, ink.gamma_multiply(weight)),
+                    Stroke::new(1.75_f32, C::from_rgb(140, 207, 255).gamma_multiply(0.92)),
                 ));
                 continue;
             }
@@ -421,7 +532,7 @@ impl Galaxy {
                 &edges,
                 points,
                 score,
-                tint(col, b.opacity),
+                tint(col, b.opacity * self.entry_wires()),
                 win,
                 light,
                 b.primary,
@@ -441,8 +552,16 @@ impl Galaxy {
             let playing = orbit && i != 0 && self.playing == Some(i);
             let air = if active || i == 0 || n.gold || incoming || playing {
                 1.
+            } else if orbit {
+                // Songs behind the sun dim as on sonexo.app; a moon's light
+                // is already in its opacity.
+                if b.primary {
+                    (1. + 0.38 * b.depth.min(0.)).max(0.)
+                } else {
+                    1.
+                }
             } else {
-                (0.96 + b.depth * 0.23).clamp(0.79, 1.)
+                back_air(b.depth)
             };
             let fade = liquid
                 .as_ref()
@@ -450,7 +569,8 @@ impl Galaxy {
             if fade < 0.001 {
                 continue;
             }
-            p.set_opacity(air * b.opacity * fade);
+            let entry = if orbit { 1. } else { self.entry_alpha(i) };
+            p.set_opacity(air * b.opacity * fade * entry);
             let r = if i != 0 && active && !incoming {
                 b.rect
                     .expand(b.rect.width() * 0.027)
@@ -586,10 +706,14 @@ impl Galaxy {
         if let Some(pose) = pose {
             center_label.multiply_opacity(pose.caption(0));
         }
+        if !orbital {
+            center_label.multiply_opacity(self.entry_title());
+        }
         let h = cam.stage.height();
         let compact = h < 430.;
         let narrow = h < 560.;
-        let far = cam.zoom < 0.64;
+        // The user's zoom, not the zoom-out over the song, sets the label size.
+        let far = if orbital { cam.zoom } else { self.zoom } < 0.64;
         let title_size = if orbital {
             15.
         } else if far {
@@ -687,6 +811,12 @@ impl Galaxy {
             if orbital && !body.primary && !active {
                 continue;
             }
+            if orbital && body.primary && !active {
+                let rank = bodies[1..i].iter().filter(|b| b.primary).count();
+                if quiet_title(cam.zoom, side, rank) {
+                    continue;
+                }
+            }
             if !active && (side < 23. || (!body.primary && cam.zoom > 0.72)) {
                 continue;
             }
@@ -720,19 +850,20 @@ impl Galaxy {
             let delta = if selected {
                 side * 0.64 + if narrow { 51. } else { 65. }
             } else if orbital && body.primary && (playing || !active) {
-                // Measure the projected minor axis instead of chasing the
-                // nearest moon. The title then holds its place as moons pass.
-                let clearance = if cam.zoom >= 1.45 || playing {
-                    1.23
-                } else {
-                    1.16
-                };
-                side * (clearance - 0.12 * cam.orbit_depth) + 14.
+                // Below the moon ring, as sonexo.app's `--label-gap`: the
+                // title holds its place as the moons pass.
+                side * 0.5 + body.label_gap + 9.
             } else {
                 side * 0.5 + if far { 13. } else { 18. }
             };
+            // As on sonexo.app, a song above the sun puts its title above.
+            let dirs = if orbital && body.primary && !selected && at.y < bodies[0].rect.center().y {
+                [-1., 1.]
+            } else {
+                [1., -1.]
+            };
             let mut chosen = None;
-            for dir in [1., -1.] {
+            for dir in dirs {
                 let y = at.y + dir * delta + if subtitle { (dir - 1.) * 9.5 } else { 0. };
                 let pos = pos2(at.x, y);
                 let mut w = max;
@@ -761,7 +892,14 @@ impl Galaxy {
             };
             reserved.push(bounds.expand(2.));
             let mut label = p.clone();
-            label.multiply_opacity(body.opacity * caption_alpha);
+            // Titles behind the disk dim less than their covers.
+            let air = if orbital || active || n.gold {
+                1.
+            } else {
+                back_air(body.depth).max(0.76)
+            };
+            let entry = if orbital { 1. } else { self.entry_alpha(i) };
+            label.multiply_opacity(body.opacity * caption_alpha * air * entry);
             caption(
                 &label,
                 pos,

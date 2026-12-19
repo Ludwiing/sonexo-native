@@ -370,9 +370,20 @@ fn orbit_links_are_local_to_each_page_and_exclude_history_only_songs() {
             }
         }
         assert_eq!(app.galaxy.bonds, app.second.bonds);
+        // Hovering a planet shows every pair above the threshold, which
+        // includes the capped bonds of the overview.
+        assert!(app.galaxy.focus_bonds.len() >= app.galaxy.bonds.len());
+        assert!(app
+            .galaxy
+            .bonds
+            .iter()
+            .all(|b| app.galaxy.focus_bonds.contains(b)));
+        assert!(app.galaxy.focus_bonds.windows(2).all(|w| w[0].2 >= w[1].2));
+        assert_eq!(app.galaxy.focus_bonds, app.second.focus_bonds);
     }
     app.go(Song(0));
     assert!(app.galaxy.bonds.is_empty());
+    assert!(app.galaxy.focus_bonds.is_empty());
 }
 
 #[test]

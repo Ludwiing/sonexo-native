@@ -1,11 +1,15 @@
-# Sonexo Native 0.5.11
+# Sonexo Native 0.5.12
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
 
-## Coming in 0.5.12
+## What's new in 0.5.12
 
+- **The song map moves like sonexo.app.** Rings stay round and centered while each neighbor sways at its own rhythm, at the web's pace and tilt. Over each song the map pulls back to reveal one evenly spaced outer ring of related songs and returns by the end. The orbit keeps turning through song changes, new planets fade in one after another, one or two first-ring orbits cross the center as on the web, records passing below the center song go behind its buttons instead of being pushed off their orbit, and playing a neighbor from its cover no longer moves the camera.
+- **Swallowing keeps the map.** While the next album merges into the center, the other planets, links and names stay visible, and the merge ends with the song.
+- **Lyrics sung along like Apple Music.** With LRCLIB's synced lyrics, the line being sung is large and bright, the others are dimmed, the text scrolls to keep it in view, instrumental gaps show pulsing dots and clicking a line seeks to it. Lyrics without timings are shown as before.
+- **My Orbit moves like sonexo.app's Songs orbit.** Each song turns on its own radius around the Sun, which now sits at the center of the orbit, and all songs turn counter-clockwise at one shared pace, each with a slow sway of its own, on the same warped disk as the song map. The shared lane rings are gone. As on the web, a faint gold arm spirals from the Sun to every song, affinity bonds are blue elliptical arcs (hovering a song shows every bond it has, not only its two strongest), golden lights travel along the arms of the first four songs, and each song's small moons circle it on a tilted ring. The title clears the ring, above the song when it is above the Sun; past the first eight songs, titles appear from 110% zoom, on hover or while the song plays. While a song plays in 3D, the disk slowly turns, shears and rocks up to 35°. Reduced motion stops the lights and the camera.
 - **Short share links.** **Publish and copy link** now gives a short link such as `https://is.gd/IbKktI` that opens the same map on sonexo.app. www.sonexo.app answers programs with a browser check, so the app cannot store the map there; it shortens the self-contained link with the public is.gd service instead, which accepts links up to 5,000 characters (a full map is about 4,000). Pasting an is.gd link in Sonexo opens the map too. Without a connection, or for a longer link, the long link is used.
 - **Opens with a random song of the season, as sonexo.app does.** Sonexo now always opens with a random song from the day's global chart, which in December carries its holiday songs, rotating without repeats. Before, a library with liked or saved songs made it open with one of them or a related song, often with very few planets around it.
 

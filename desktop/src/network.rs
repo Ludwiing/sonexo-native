@@ -19,6 +19,8 @@ pub enum View {
     Snapshot(usize),
 }
 use View::*;
+/// The most songs the outer ring of a song map holds, on the widest window.
+pub const OUTER_RING: usize = 19;
 #[derive(Clone, Debug)]
 pub struct Vertex {
     pub view: View,
@@ -82,9 +84,10 @@ impl Vertex {
     }
 }
 impl Library {
-    // The web client caps each song at its two strongest available links.
-    // Compute once per page, never on the animation thread's frame loop.
-    pub fn orbit_bonds(&self, nodes: &[Vertex], all: bool) -> Vec<(usize, usize, f32)> {
+    /// Every pair of saved songs similar enough for a blue bond, strongest
+    /// first. Hovering a planet shows all of its pairs, as sonexo.app's
+    /// orbitBonds with a focus does.
+    pub fn orbit_pairs(&self, nodes: &[Vertex], all: bool) -> Vec<(usize, usize, f32)> {
         let saved = nodes
             .iter()
             .enumerate()
@@ -107,15 +110,6 @@ impl Library {
             }
         }
         links.sort_by(|a, b| b.2.total_cmp(&a.2));
-        let mut degree = vec![0u8; nodes.len()];
-        links.retain(|&(a, b, _)| {
-            if degree[a] >= 2 || degree[b] >= 2 {
-                return false;
-            }
-            degree[a] += 1;
-            degree[b] += 1;
-            true
-        });
         links
     }
     pub fn group(&self, view: View) -> Vec<usize> {
@@ -384,19 +378,56 @@ impl Library {
                     seen.insert(affinity::recording_key(&self.t[j]));
                 }
             }
+            // A song map shows one outer ring of distinct songs, as on
+            // sonexo.app: each neighbor in turn adds its best song that is
+            // not on the map yet, up to the 19 slots of the widest ring.
+            let ring = match view {
+                Song(_) => true,
+                Snapshot(k) => !self.p.maps[k].orbit,
+                _ => false,
+            };
+            if ring {
+                let mut options: Vec<_> = (1..result.len())
+                    .filter_map(|parent| {
+                        let i = result[parent].track?;
+                        Some((parent, self.ranked(i, 64).into_iter()))
+                    })
+                    .collect();
+                let mut added = 0;
+                while added < OUTER_RING && !options.is_empty() {
+                    options.retain_mut(|(parent, ranks)| {
+                        if added >= OUTER_RING {
+                            return true;
+                        }
+                        let Some((j, m)) = ranks
+                            .by_ref()
+                            .find(|(j, _)| seen.insert(affinity::recording_key(&self.t[*j])))
+                        else {
+                            return false;
+                        };
+                        result.push(Vertex {
+                            view: Song(j),
+                            track: Some(j),
+                            parent: *parent,
+                            score: Some(m.score),
+                            gold: false,
+                        });
+                        added += 1;
+                        true
+                    });
+                }
+                return result;
+            }
             for parent in 1..result.len() {
                 let Some(i) = result[parent].track else {
                     continue;
                 };
                 let ranks = self.ranked(i, 64);
                 let plays = self.stat(i).plays;
-                let n = if matches!(view, Song(_)) {
-                    12
-                } else {
-                    5 + (plays >= 5) as usize
-                        + (plays >= 21) as usize
-                        + ranks.first().is_some_and(|m| m.1.score >= 80.) as usize
-                };
+                let n = 5
+                    + (plays >= 5) as usize
+                    + (plays >= 21) as usize
+                    + ranks.first().is_some_and(|m| m.1.score >= 80.) as usize;
                 for (j, m) in ranks
                     .into_iter()
                     .filter(|(j, _)| seen.insert(affinity::recording_key(&self.t[*j])))
@@ -415,6 +446,21 @@ impl Library {
         result
     }
 }
+/// The web client caps each song at its two strongest available links.
+/// Compute once per page, never on the animation thread's frame loop.
+pub fn cap_bonds(mut links: Vec<(usize, usize, f32)>, nodes: usize) -> Vec<(usize, usize, f32)> {
+    let mut degree = vec![0u8; nodes];
+    links.retain(|&(a, b, _)| {
+        if degree[a] >= 2 || degree[b] >= 2 {
+            return false;
+        }
+        degree[a] += 1;
+        degree[b] += 1;
+        true
+    });
+    links
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,6 +475,23 @@ mod tests {
             assert!(seen.insert(affinity::recording_key(&db.t[n.track.unwrap()])))
         }
         assert!(v.iter().filter(|n| n.gold).count() <= 1)
+    }
+    #[test]
+    fn song_maps_have_one_outer_ring_shared_by_their_neighbors() {
+        let db = Library::new(Default::default());
+        for seed in [0, 7, 120] {
+            let v = db.graph(Song(seed), &[], 0);
+            let neighbors = v.iter().skip(1).filter(|n| n.parent == 0).count();
+            let outer: Vec<_> = v.iter().filter(|n| n.parent != 0).collect();
+            assert_eq!(outer.len(), OUTER_RING, "{seed}");
+            // Each neighbor adds its next song in turn.
+            for parent in 1..=neighbors {
+                let own = outer.iter().filter(|n| n.parent == parent).count();
+                assert!(own <= OUTER_RING.div_ceil(neighbors), "{seed}: {own}");
+            }
+            // Outer songs only branch from first-ring neighbors.
+            assert!(outer.iter().all(|n| v[n.parent].parent == 0));
+        }
     }
     #[test]
     fn upstream_artist_groups_preserve_all_repertoires() {
