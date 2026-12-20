@@ -1,0 +1,36 @@
+{
+  "name": "iSonexo",
+  "identifier": "app.sonexo.ludwiing.isonexo.source",
+  "sourceURL": "https://raw.githubusercontent.com/Ludwiing/sonexo-native/ios-channel/apps.json",
+  "iconURL": "https://raw.githubusercontent.com/Ludwiing/sonexo-native/ios-channel/icon.png",
+  "website": "https://github.com/Ludwiing/sonexo-native/tree/ios-native/ios",
+  "tintColor": "#71D9FF",
+  "news": [],
+  "apps": [
+    {
+      "name": "iSonexo",
+      "bundleIdentifier": "app.sonexo.ludwiing.isonexo",
+      "developerName": "Ludwiing",
+      "localizedDescription": "Explora tu música y descubre conexiones entre canciones en iPhone y iPad.",
+      "iconURL": "https://raw.githubusercontent.com/Ludwiing/sonexo-native/ios-channel/icon.png",
+      "versions": [
+        {
+          "version": "0.6.0",
+          "buildVersion": "4",
+          "date": "2026-12-20T16:00:28Z",
+          "localizedDescription": "iSonexo 0.6.0 para iPhone y iPad.",
+          "downloadURL": "https://raw.githubusercontent.com/Ludwiing/sonexo-native/ios-channel/iSonexo-0.6.0.ipa",
+          "size": 1037430,
+          "sha256": "671972b50314c7aba85f269d0c9dfa4f468cfbc0101244e96576d7ab183044dd",
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "Guarda el póster o video de tu órbita cuando lo elijas en Compartir."
+        }
+      }
+    }
+  ]
+}
