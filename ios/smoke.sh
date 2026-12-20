@@ -29,7 +29,7 @@ def version(runtime):
 
 runtimes = json.loads(simctl("list", "runtimes", "--json"))["runtimes"]
 runtimes = sorted((r for r in runtimes if r["isAvailable"] and r["name"].startswith("iOS ")
-                   and 16 <= version(r)[0] < 27), key=version, reverse=True)
+                   and 16 <= version(r)[0] < 27), key=version)
 
 
 def select_device(family, preferred):
@@ -57,9 +57,6 @@ def smoke(family, preferred):
         except subprocess.TimeoutExpired:
             print("Boot check timed out. Testing installation directly.", flush=True)
         simctl("install", udid, app,timeout=120)
-        # Launch once before timing the app switch on a new simulator.
-        simctl("launch", udid, "com.apple.Preferences", timeout=120)
-        time.sleep(3)
         data = Path(simctl("get_app_container", udid, bundle, "data"))
         result = data / "Documents" / "SmokePassed.txt"
         launch = simctl("launch", f"--stderr={log}", udid, bundle, "-iSonexoSmoke", timeout=120)
@@ -73,9 +70,19 @@ def smoke(family, preferred):
             raise RuntimeError("iSonexo did not start the first audio item")
         # Force a real app switch. The Swift-free Rust simulator build checks
         # UIApplicationStateBackground at BOTH AVPlayer end notifications.
-        time.sleep(0.5)
-        simctl("launch", udid, "com.apple.Preferences")
-        for _ in range(70):
+        # Give the on-device Settings link time to open. Only intervene if
+        # UIKit did not deliver the didEnterBackground lifecycle notification.
+        for _ in range(25):
+            if (data / "Documents" / "Background.txt").is_file():
+                break
+            time.sleep(1)
+        else:
+            print("Retrying the app switch from the simulator host",flush=True)
+            try:
+                simctl("launch", udid, "com.apple.Preferences", timeout=100)
+            except subprocess.TimeoutExpired:
+                print("Checking app lifecycle after simulator command timeout",flush=True)
+        for _ in range(180):
             time.sleep(1)
             os.kill(pid, 0)  # Signal zero checks that this launch is still alive.
             if result.is_file():
@@ -83,10 +90,10 @@ def smoke(family, preferred):
         if not result.is_file():
             raise RuntimeError("Timed out waiting for both AVPlayer end events in the background")
         print(f"{family} audio passed: {result.read_text().strip()}", flush=True)
-        foreground = simctl("launch", udid, bundle,timeout=90)
+        foreground = simctl("launch", udid, bundle,timeout=150)
         if int(foreground.rsplit(":", 1)[1]) != pid:
             raise RuntimeError("iSonexo was relaunched after background playback")
-        time.sleep(3)
+        time.sleep(8)
         os.kill(pid, 0)
         print(f"{family} returned with the original process",flush=True)
         try:

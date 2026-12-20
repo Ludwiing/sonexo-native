@@ -876,6 +876,26 @@ impl App {
         send0::<()>(canvas, "setNeedsDisplay")
     }
     unsafe fn tick(&mut self) {
+        #[cfg(any(target_abi = "sim", target_arch = "x86_64"))]
+        if self.smoke == 1 {
+            let shared: Id = send0(class("UIApplication"), "sharedApplication");
+            if send0::<isize>(shared, "applicationState") == 0
+                && audio::progress().0 > 0.5
+                && !self.docs.join("Playing.txt").exists()
+            {
+                std::fs::write(self.docs.join("Playing.txt"), "Go to background").unwrap();
+                // Go through the public UIKit Settings link so the host's
+                // simulator-command latency is not part of the media clock.
+                extern "C" {
+                    static UIApplicationOpenSettingsURLString: Id;
+                }
+                eprintln!(
+                    "Active playback at {:.2}s. Opening Settings via UIKit",
+                    audio::progress().0
+                );
+                open_link(&text(UIApplicationOpenSettingsURLString));
+            }
+        }
         if send0::<Rect>(self.root, "bounds") != self.size
             || send0::<Insets>(self.root, "safeAreaInsets") != self.insets
         {
@@ -1190,6 +1210,13 @@ pub unsafe fn register() {
         submit as *const _,
         "v@:@",
     );
+    #[cfg(any(target_abi = "sim", target_arch = "x86_64"))]
+    add(
+        c,
+        "applicationDidEnterBackground:",
+        smoke::background as *const _,
+        "v@:@",
+    );
     audio::register(c);
     objc_registerClassPair(c);
 }
@@ -1373,7 +1400,7 @@ mod smoke {
     use super::*;
     fn wave(freq: f64) -> Vec<u8> {
         let mut wav = b"RIFF".to_vec();
-        let len = 88200u32 * 14;
+        let len = 88200u32 * if freq < 400. { 160 } else { 6 };
         wav.extend((36 + len).to_le_bytes());
         wav.extend(b"WAVEfmt ");
         wav.extend(16u32.to_le_bytes());
@@ -1404,7 +1431,22 @@ mod smoke {
         a.smoke = 1;
         a.action(100 + first as isize);
         eprintln!("iSonexo: playing first generated WAV");
-        std::fs::write(a.docs.join("Playing.txt"), "Go to background").unwrap();
+    }
+    pub unsafe extern "C" fn background(_: Id, _: Sel, _: Id) {
+        with(|a| {
+            if a.smoke == 1 {
+                std::fs::write(
+                    a.docs.join("Background.txt"),
+                    "UIApplicationDidEnterBackground",
+                )
+                .unwrap();
+                let (elapsed, duration) = audio::progress();
+                eprintln!("Entered background at {elapsed:.2} / {duration:.2} s");
+                if duration > 10. && audio::playing() {
+                    audio::seek(duration - 6.0);
+                }
+            }
+        });
     }
     pub unsafe fn ended(a: &mut App) {
         let shared: Id = send0(class("UIApplication"), "sharedApplication");
