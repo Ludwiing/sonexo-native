@@ -1,0 +1,91 @@
+#!/bin/bash
+# Exercise playback on clean devices without touching a developer's simulators.
+set -euo pipefail
+cd "$(dirname "$0")"
+bash build.sh simulator
+
+python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import time
+
+app = Path("out/simulator/iSonexo.app").resolve()
+bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
+screenshots = Path("out/screenshots").resolve()
+screenshots.mkdir(parents=True, exist_ok=True)
+
+
+def simctl(*args, timeout=60):
+    return subprocess.check_output(["xcrun", "simctl", *args], timeout=timeout, text=True).strip()
+
+
+def version(runtime):
+    return tuple(map(int, runtime["version"].split(".")))
+
+
+runtimes = json.loads(simctl("list", "runtimes", "--json"))["runtimes"]
+runtimes = sorted((r for r in runtimes if r["isAvailable"] and r["name"].startswith("iOS ")
+                   and 16 <= version(r)[0] < 27), key=version, reverse=True)
+
+
+def select_device(family, preferred):
+    for runtime in runtimes:
+        choices = [d for d in runtime["supportedDeviceTypes"] if d["name"].startswith(family)]
+        if choices:
+            for name in preferred:
+                for device in choices:
+                    if device["name"] == name:
+                        return runtime, device
+            return runtime, choices[0]
+    raise RuntimeError(f"No compatible {family} runtime installed in Xcode")
+
+
+def smoke(family, preferred):
+    runtime, device = select_device(family, preferred)
+    print(f'Testing {device["name"]} on {runtime["name"]}', flush=True)
+    udid = simctl("create", f"iSonexo-{family}", device["identifier"], runtime["identifier"])
+    screenshot = screenshots / f"{family}.png"
+    log = screenshots / f"{family}.log"
+    try:
+        simctl("bootstatus", udid, "-b", timeout=240)
+        simctl("install", udid, app)
+        data = Path(simctl("get_app_container", udid, bundle, "data"))
+        result = data / "Documents" / "SmokePassed.txt"
+        launch = simctl("launch", f"--stderr={log}", udid, bundle, "-iSonexoSmoke")
+        pid = int(launch.rsplit(":", 1)[1])
+        for _ in range(45):
+            time.sleep(1)
+            os.kill(pid, 0)  # Signal zero checks that this launch is still alive.
+            if result.is_file():
+                break
+        time.sleep(2)
+        simctl("io", udid, "screenshot", screenshot)
+        os.kill(pid, 0)
+        if not result.is_file():
+            raise RuntimeError("Timed out waiting for the playback check")
+        print(f"{family} passed: {result.read_text().strip()}", flush=True)
+    except Exception:
+        if log.exists():
+            print(log.read_text(errors="replace")[-4000:], file=sys.stderr)
+        raise
+    finally:
+        for action in ("shutdown", "delete"):
+            subprocess.run(["xcrun", "simctl", action, udid], timeout=60, check=False)
+
+
+failed = False
+for family, preferred in [
+    ("iPhone", ["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 15 Pro", "iPhone 14 Pro"]),
+    ("iPad", ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M2)"]),
+]:
+    try:
+        smoke(family, preferred)
+    except Exception as error:
+        failed = True
+        print(f"{family} smoke test failed: {error}", file=sys.stderr)
+sys.exit(int(failed))
+PY

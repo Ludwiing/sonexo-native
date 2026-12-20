@@ -1,0 +1,72 @@
+name: iSonexo for iPhone and iPad
+on:
+  push:
+    branches: [ios-native, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Build iSonexo and test playback
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Select the newest installed Xcode 26 with iOS support
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          from pathlib import Path
+          import re
+
+          apps = {}
+          for app in Path("/Applications").glob("Xcode_26*.app"):
+              match = re.fullmatch(r"Xcode_(26(?:\.\d+)*)", app.stem)
+              dev = app / "Contents/Developer"
+              if match and all((dev / "Platforms" / f"{p}.platform").is_dir()
+                               for p in ["iPhoneOS", "iPhoneSimulator"]):
+                  apps[tuple(map(int, match[1].split(".")))] = dev
+          if not apps:
+              raise SystemExit("Xcode 26 with iOS support is required")
+          print(f"DEVELOPER_DIR={apps[max(apps)]}")
+          PY
+      - name: Run host tests
+        run: |
+          xcodebuild -version
+          rustup toolchain install stable --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=stable cargo test --release --locked
+      - name: Package and validate the arm64 IPA
+        run: bash build.sh
+      # Publish the verified device build before waiting for any simulator.
+      - name: Save IPA, checksum and local USB installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: iSonexo
+          path: |
+            ios/out/*.ipa
+            ios/out/*.ipa.sha256
+            ios/out/install.sh
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Run the iPhone and iPad playback checks
+        timeout-minutes: 20
+        run: bash smoke.sh
+      - name: Save simulator screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: iSonexo-screenshots
+          path: ios/out/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
