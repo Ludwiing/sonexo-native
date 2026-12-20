@@ -769,7 +769,11 @@ impl eframe::App for Sonexo {
         self.render(ctx);
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.audio
-            .place_video(_frame, self.panel.is_none() && !self.player_closed);
+            // The lyrics leave the player uncovered, so it stays shown and plays.
+            .place_video(
+                _frame,
+                (self.panel.is_none() || self.panel == Some(Lyrics)) && !self.player_closed,
+            );
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.save();

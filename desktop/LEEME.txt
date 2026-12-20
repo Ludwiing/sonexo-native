@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.13
+SONEXO NATIVE 0.5.14
 Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
+
+NOVEDADES DE LA 0.5.14
+Ahora sí, con la letra abierta el video de YouTube sigue sonando y se ve. Si
+empieza la siguiente canción con la letra abierta, la letra cambia a la nueva
+canción, como en Apple Music.
 
 NOVEDADES DE LA 0.5.13
 Con la letra abierta, el video de YouTube sigue sonando y se ve: la letra se

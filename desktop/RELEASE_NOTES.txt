@@ -1,6 +1,6 @@
-Sonexo Native 0.5.13
+Sonexo Native 0.5.14
 
-• Con la letra abierta, el video de YouTube sigue sonando y se ve: la letra se coloca arriba sin tapar el reproductor.
-• La barra espaciadora pausa y reanuda también con la letra abierta.
+• Ahora sí: con la letra abierta, el video de YouTube sigue sonando y se ve.
+• Si empieza la siguiente canción con la letra abierta, la letra cambia a la nueva canción, como en Apple Music.
 
 En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.

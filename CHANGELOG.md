@@ -15,6 +15,7 @@
 - **Important** Sonexo Native's song map and My Orbit move like sonexo.app: round orbits with their own sway, song-long breathing with an outer ring, staggered entries, and in My Orbit each song on its own orbit with moons, gold arms and blue bonds
 - **Important** Sonexo Native shows synced lyrics like Apple Music, highlighting and following the sung line and seeking when a line is clicked
 - **Minor** Sonexo Native keeps the YouTube video playing beside the lyrics and lets Space play and pause with them open
+- **Minor** Sonexo Native keeps the embedded video shown and playing with the lyrics open and switches open lyrics to the next song
 
 ## 1.1.6 · 2026-12-18
 

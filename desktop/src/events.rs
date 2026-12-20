@@ -584,6 +584,11 @@ impl Sonexo {
             match event {
                 audio::Event::Started(i) => {
                     self.song_ended = false;
+                    // Open lyrics follow the music to the next song, as in Apple Music.
+                    if self.panel == Some(Lyrics) && self.edit_track != i {
+                        self.edit_track = i;
+                        self.get_lyrics(i);
+                    }
                     self.visit_started(i);
                     self.clear_preview_hold();
                     let follow = if self.audio.embedded() {
