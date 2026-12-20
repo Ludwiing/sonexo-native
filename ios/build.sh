@@ -60,7 +60,7 @@ plist="$app/Info.plist"
 mkdir -p "$app"
 cp Info.plist "$plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
-plutil -replace CFBundleSupportedPlatforms.0 -string "$platform" "$plist"
+plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"
 plutil -replace DTPlatformName -string "$sdk" "$plist"
 plutil -lint "$plist"
 
@@ -92,6 +92,9 @@ verify_bundle() {
     plutil -lint "$bundle/Info.plist"
     [[ "$(plutil -extract CFBundleSupportedPlatforms.0 raw -o - "$bundle/Info.plist")" == "$platform" ]] \
         || fail "Unexpected bundle platform"
+    python3 -c 'import sys,plistlib
+if plistlib.load(open(sys.argv[1], "rb"))["CFBundleSupportedPlatforms"] != [sys.argv[2]]:
+    raise SystemExit("Expected one runtime platform")' "$bundle/Info.plist" "$platform"
     [[ "$(xcrun lipo -archs "$executable")" == "$arch" ]] || fail "Unexpected CPU architecture"
     # Device and simulator binaries can both be arm64. Check the Mach-O platform too.
     xcrun vtool -show-build "$executable" | grep -Ei "platform[[:space:]]+${macho_platform}[[:space:]]*$" \

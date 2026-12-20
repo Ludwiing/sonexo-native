@@ -344,7 +344,14 @@ impl Library {
     }
 
     pub fn previous(&mut self) {
+        let local = self.tracks[self.current].file.is_some();
         while let Some(id) = self.state.history.pop() {
+            // Previous while listening to a local queue must not request a
+            // network preview (especially when the device is locked).
+            if local && !id.starts_with("file:") {
+                self.state.history.push(id);
+                return;
+            }
             if let Some(&i) = self.index.get(&id) {
                 if i != self.current {
                     self.current = i;
@@ -592,6 +599,24 @@ mod tests {
         assert!(library.orbit().is_empty());
         library.advance();
         assert_eq!(library.current, only);
+    }
+
+    #[test]
+    fn previous_from_first_import_never_opens_a_network_preview() {
+        let docs = Documents::new();
+        for filename in ["a.mp3", "b.m4a"] {
+            fs::write(docs.0.join(filename), b"data").unwrap();
+        }
+        let mut library = Library::open(&docs.0);
+        let first = library.local()[0];
+        library.select(first);
+        library.previous();
+        assert_eq!(library.current, first);
+        library.advance();
+        assert_ne!(library.current, first);
+        library.previous();
+        library.previous();
+        assert_eq!(library.current, first);
     }
 
     #[test]

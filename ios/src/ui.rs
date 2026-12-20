@@ -17,6 +17,8 @@ use std::{
 use Rect as R;
 extern "C" {
     static NSRunLoopCommonModes: Id;
+    static NSFileProtectionKey: Id;
+    static NSFileProtectionCompleteUntilFirstUserAuthentication: Id;
 }
 
 const MINT: u32 = 0x52e3d8;
@@ -239,6 +241,8 @@ impl App {
         let cache: Id = send0(class("NSCache"), "new");
         send1::<(), _>(cache, "setCountLimit:", 36usize);
         let logo: Id = send1(class("UIImage"), "imageNamed:", ns("logo"));
+        // Keep the placeholder alive across UIKit image-cache eviction.
+        send0::<Id>(logo, "retain");
         let link: Id = send2(
             class("CADisplayLink"),
             "displayLinkWithTarget:selector:",
@@ -302,6 +306,14 @@ impl App {
         let w = self.size.w - s.left - s.right;
         let h = self.size.h - s.top - s.bottom;
         self.wrap = view(self.root, "UIView", R::new(s.left, s.top, w, h));
+        // These are borrowed references into the old view hierarchy.
+        self.play = nil;
+        self.heart = nil;
+        self.clock = nil;
+        self.slider = nil;
+        self.source = nil;
+        self.planets = [nil; 9];
+        self.captions = [nil; 8];
         self.canvas = nil;
         self.subtitle = nil;
         self.list = nil;
@@ -914,7 +926,7 @@ impl App {
         }
     }
     unsafe fn timer(&self) {
-        if self.page != Page::Map {
+        if self.page != Page::Map || self.subtitle.is_null() {
             return;
         }
         let (pos, dur) = audio::progress();
@@ -940,7 +952,7 @@ impl App {
         );
     }
     unsafe fn refresh(&self) {
-        if self.page != Page::Map {
+        if self.page != Page::Map || self.subtitle.is_null() {
             return;
         }
         let tr = &self.lib.tracks[self.lib.current];
@@ -1051,10 +1063,10 @@ impl App {
                 } else {
                     None
                 };
+                self.start();
                 if tag >= 20 {
                     self.page = Page::Map
                 }
-                self.start();
             }
             7 => {
                 self.lib.toggle_saved();
@@ -1246,6 +1258,7 @@ unsafe extern "C" fn import(_: Id, _: Sel, _: Id, urls: Id) {
         let music = a.docs.join("Music");
         let _ = std::fs::create_dir_all(&music);
         let mut first = None;
+        let mut protected = false;
         let mut failures = 0;
         for i in 0..send0::<usize>(urls, "count") {
             let url: Id = send1(urls, "objectAtIndex:", i);
@@ -1283,11 +1296,11 @@ unsafe extern "C" fn import(_: Id, _: Sel, _: Id, urls: Id) {
             let attrs: Id = send2(
                 class("NSDictionary"),
                 "dictionaryWithObject:forKey:",
-                ns("NSFileProtectionCompleteUntilFirstUserAuthentication"),
-                ns("NSFileProtectionKey"),
+                NSFileProtectionCompleteUntilFirstUserAuthentication,
+                NSFileProtectionKey,
             );
             let fm: Id = send0(class("NSFileManager"), "defaultManager");
-            send3::<bool, _, _, _>(
+            protected |= !send3::<bool, _, _, _>(
                 fm,
                 "setAttributes:ofItemAtPath:error:",
                 attrs,
@@ -1304,6 +1317,12 @@ unsafe extern "C" fn import(_: Id, _: Sel, _: Id, urls: Id) {
                 .position(|t| t.file.as_ref() == Some(&path))
         }) {
             a.action(100 + i as isize);
+            if protected {
+                a.status =
+                    "iOS no confirmó el acceso a todos los archivos con la pantalla bloqueada."
+                        .into();
+                a.refresh();
+            }
         } else {
             a.status = if failures > 0 {
                 "Importación sin cambios. Comprueba el nombre y el espacio libre."
@@ -1354,7 +1373,7 @@ mod smoke {
     use super::*;
     fn wave(freq: f64) -> Vec<u8> {
         let mut wav = b"RIFF".to_vec();
-        let len = 88200u32 * 8;
+        let len = 88200u32 * 14;
         wav.extend((36 + len).to_le_bytes());
         wav.extend(b"WAVEfmt ");
         wav.extend(16u32.to_le_bytes());
@@ -1380,6 +1399,8 @@ mod smoke {
         }
         a.lib.rescan();
         let first = a.lib.local()[0];
+        // Exercise the same UI path as "Mi música" selecting an imported item.
+        a.action(3);
         a.smoke = 1;
         a.action(100 + first as isize);
         eprintln!("iSonexo: playing first generated WAV");

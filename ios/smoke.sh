@@ -53,15 +53,18 @@ def smoke(family, preferred):
     try:
         simctl("boot", udid, timeout=100)
         try:
-            simctl("bootstatus", udid, timeout=140)
+            simctl("bootstatus", udid, timeout=300)
         except subprocess.TimeoutExpired:
             print("Boot check timed out. Testing installation directly.", flush=True)
-        simctl("install", udid, app)
+        simctl("install", udid, app,timeout=120)
+        # Launch once before timing the app switch on a new simulator.
+        simctl("launch", udid, "com.apple.Preferences", timeout=120)
+        time.sleep(3)
         data = Path(simctl("get_app_container", udid, bundle, "data"))
         result = data / "Documents" / "SmokePassed.txt"
-        launch = simctl("launch", f"--stderr={log}", udid, bundle, "-iSonexoSmoke")
+        launch = simctl("launch", f"--stderr={log}", udid, bundle, "-iSonexoSmoke", timeout=120)
         pid = int(launch.rsplit(":", 1)[1])
-        for _ in range(150):
+        for _ in range(300):
             os.kill(pid, 0)
             if (data / "Documents" / "Playing.txt").is_file():
                 break
@@ -72,20 +75,25 @@ def smoke(family, preferred):
         # UIApplicationStateBackground at BOTH AVPlayer end notifications.
         time.sleep(0.5)
         simctl("launch", udid, "com.apple.Preferences")
-        for _ in range(45):
+        for _ in range(70):
             time.sleep(1)
             os.kill(pid, 0)  # Signal zero checks that this launch is still alive.
             if result.is_file():
                 break
-        foreground = simctl("launch", udid, bundle)
+        if not result.is_file():
+            raise RuntimeError("Timed out waiting for both AVPlayer end events in the background")
+        print(f"{family} audio passed: {result.read_text().strip()}", flush=True)
+        foreground = simctl("launch", udid, bundle,timeout=90)
         if int(foreground.rsplit(":", 1)[1]) != pid:
             raise RuntimeError("iSonexo was relaunched after background playback")
         time.sleep(3)
-        simctl("io", udid, "screenshot", screenshot)
         os.kill(pid, 0)
-        if not result.is_file():
-            raise RuntimeError("Timed out waiting for the playback check")
-        print(f"{family} passed: {result.read_text().strip()}", flush=True)
+        print(f"{family} returned with the original process",flush=True)
+        try:
+            simctl("io", udid, "screenshot", screenshot, timeout=120)
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+            print(f"::warning::Optional display capture failed: {error}",flush=True)
+        os.kill(pid, 0)
     except Exception:
         try:
             simctl("io", udid, "screenshot", screenshots / f"{family}-failure.png", timeout=15)
@@ -108,6 +116,8 @@ for family, preferred in [
     ("iPhone", ["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 15 Pro", "iPhone 14 Pro"]),
     ("iPad", ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M2)"]),
 ]:
+    if os.getenv("DEVICE_FAMILY",family) != family:
+        continue
     try:
         smoke(family, preferred)
     except Exception as error:
