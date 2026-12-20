@@ -71,8 +71,11 @@ for file in native/*.m; do
     xcrun --sdk "$sdk" clang -target "$target" -isysroot "$sdk_root" -O2 -fblocks -fobjc-arc -fmodules -c "$file" -o "$obj"
     objs+=("$obj")
 done
-xcrun --sdk "$sdk" swiftc -swift-version 5 -parse-as-library -O -target "$target" -sdk "$sdk_root" -emit-object native/SXGitCrypto.swift -o "$stage/SXGitCrypto.o"
-objs+=("$stage/SXGitCrypto.o")
+for file in native/*.swift; do
+    module="$(basename "$file" .swift)"
+    xcrun --sdk "$sdk" swiftc -swift-version 5 -parse-as-library -O -target "$target" -sdk "$sdk_root" -module-name "$module" -emit-object "$file" -o "$stage/$module.o"
+    objs+=("$stage/$module.o")
+done
 rustlib="$CARGO_TARGET_DIR/$rust_target/release/libsonexo_ios.a"
 archive_path="$CARGO_TARGET_DIR/$rust_target/release/libisonexo_full.a"
 xcrun libtool -static -o "$archive_path" "$rustlib" "${objs[@]}"

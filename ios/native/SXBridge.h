@@ -44,3 +44,12 @@ void SXShowExplore(UIViewController *host);
 void SXShowLists(UIViewController *host);
 BOOL SXExportSelfTest(void);
 BOOL SXExploreSelfTest(void);
+
+void SXShowProfiles(UIViewController *host);
+BOOL SXProfilesSelfTest(void);
+void SXShowTV(UIViewController *host);
+BOOL SXTVSelfTest(void);
+void SXShowSpotify(UIViewController *host);
+BOOL SXSpotifySelfTest(void);
+void SXShowCompare(UIViewController *host);
+BOOL SXCompareSelfTest(void);

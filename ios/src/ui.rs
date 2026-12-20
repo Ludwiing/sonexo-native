@@ -1535,6 +1535,7 @@ pub unsafe extern "C" fn SXDispatch(command:Id, data:Id)->Id{
     let mut out=Value::Null;
     with(|a|{
         match op.as_str(){
+            "pause"=>{a.loading=false;audio::pause();a.refresh();out=json!(true)},
             "canVideo"=>out=json!(a.lib.video_choice().is_some()),
             "current"=>{
                 out=a.lib.project(a.lib.current);

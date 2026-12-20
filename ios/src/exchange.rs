@@ -54,10 +54,16 @@ impl Library {
         let t=&self.entries[i];
         json!({"id":t.id,"title":t.title,"artist":t.artist,"album":t.album,
         "album_id":t.album_id.parse::<u64>().unwrap_or(0),"albumKey":t.album_id,"album_artist":t.album_artist,
-        "number":t.number,"year":t.year,"duration":t.duration,"bpm":t.bpm,"cover":t.cover,
+        "number":t.number,"language":t.language,"chords":t.chords,"structure":t.structure,"catalogDuration":t.duration,"year":t.year,"duration":t.duration,"bpm":t.bpm,"cover":t.cover,
         "genres":t.genres,"tags":t.tags,"apple":t.apple,"youtube":t.youtube,"spotify":t.spotify,
         "streams":t.streams,"rank":t.rank,"plays":self.state.counts.get(&t.id).copied().unwrap_or(0),
         "local":self.tracks[i].file.is_some(),"saved":self.is_saved(i)})
+    }
+    fn comparison(&self, i:usize)->Value {
+        let m=affinity::compare(&self.entries[self.current],&self.entries[i],&self.weights());
+        let mut t=self.project(i);
+        t["score"]=json!(m.score);t["values"]=json!(m.values.map(|v|v.map(|x|x*100.)));t["criteria"]=json!(m.criteria);
+        t["linked"]=json!(m.linked);t["star"]=json!(m.star);t["shared"]=json!(m.shared);t
     }
     fn resolve(&mut self, raw:&Value)->Option<String> {
         let v=tuple(raw);
@@ -170,12 +176,8 @@ impl Library {
             "history"=>return Value::Array(self.project_ids(&self.state.history).into_iter().rev().collect()),
             "queue"=>return Value::Array(self.project_ids(&self.state.queue)),
             "lists"=>return Value::Array(self.state.playlists.iter().map(|(title,ids)|json!({"title":title,"tracks":self.project_ids(ids)})).collect()),
-            "neighbors"=>return Value::Array(self.orbit().into_iter().map(|i|{
-                let m=affinity::compare(&self.entries[self.current],&self.entries[i],&self.weights());
-                let mut t=self.project(i);
-                t["score"]=json!(m.score);t["values"]=json!(m.values);t["criteria"]=json!(m.criteria);
-                t["linked"]=json!(m.linked);t["star"]=json!(m.star);t["shared"]=json!(m.shared);t
-            }).collect()),
+            "neighbors"=>return Value::Array(self.orbit().into_iter().map(|i|self.comparison(i)).collect()),
+            "compare"=>return v.as_str().and_then(|id|self.lookup(id)).map(|i|self.comparison(i)).unwrap_or_default(),
             "options"=>return json!({"theme":self.state.theme,"shape":self.state.shape,"still":self.state.still,
                 "language":self.state.language,"others":self.state.others,"source":self.state.source,"offline":self.state.offline,
                 "loop":!self.state.repeat_all.is_empty(),"shuffle":self.state.shuffle,"auto":!self.state.no_auto,"repeat":self.state.repeat_one}),

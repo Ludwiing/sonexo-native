@@ -116,7 +116,7 @@ private struct Music: Codable {
     }
     @objc(codeForKey:) static func code(for key: Data) -> String? {
         guard key.count == 16 else { return nil }
-        let bytes = [UInt8](key) + [SHA256.hash(data:key).first!]
+        let bytes = [UInt8](key) + [Data(SHA256.hash(data:key)).first!]
         var acc: UInt32 = 0, bits = 0, chars = [UInt8]()
         for byte in bytes {
             acc = (acc << 8) | UInt32(byte); bits += 8
@@ -143,7 +143,7 @@ private struct Music: Codable {
         }
         guard bytes.count == 17, bits == 4, acc & 15 == 0 else { return nil }
         let check = bytes.removeLast()
-        return SHA256.hash(data:bytes).first == check ? bytes : nil
+        return Data(SHA256.hash(data:bytes)).first == check ? bytes : nil
     }
     @objc(open:key:owner:settings:) static func open(_ data: Data, key: Data?, owner: UInt64, settings: Bool) -> NSDictionary? {
         guard data.count <= 1_000_000 else { return nil }
