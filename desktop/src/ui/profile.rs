@@ -85,12 +85,14 @@ impl Sonexo {
             return true;
         }
         ui.add_space(8.);
+        // Local songs remain available when the web grant needs renewal.
+        let web_music = self.web_link.linked() || self.db.p.orbit_owner.is_some();
         if options::row(
             ui,
             ic::PLANET,
             tr("Mi Órbita", "My Orbit"),
             GOLD,
-            Some(if self.web_link.linked() && self.db.p.github.is_some() {
+            Some(if web_music && self.db.p.github.is_some() {
                 tr(
                     "Tu música de sonexo.app y tu biblioteca de GitHub",
                     "Your sonexo.app music and GitHub library",

@@ -7,7 +7,7 @@ use crate::{
     share::PublicTrack,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 const INVALID: &str = "Datos de música no válidos / Invalid music data";
@@ -54,12 +54,17 @@ pub(crate) struct Preview {
     lists: Vec<(String, Vec<usize>)>,
 }
 
-/// The previous remote state for one authorized session, never serialized.
-/// Match on resolved library IDs, not positions in a possibly reordered reply.
-#[derive(Default)]
+/// Music-only state of the last successful read. Temporary sessions keep it
+/// in memory. Remembered sessions save it with this profile, outside backups
+/// sent to GitHub. Keys are resolved library IDs, independent of reply order.
+#[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct Baseline {
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
     activity: HashMap<String, Activity>,
+    #[serde(skip_serializing_if = "HashSet::is_empty")]
     albums: HashSet<String>,
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
     lists: HashMap<String, HashSet<String>>,
 }
 
@@ -330,22 +335,36 @@ pub(crate) fn parse(bytes: &[u8], db: &Library) -> Result<Preview, String> {
 impl Preview {
     pub(crate) fn apply(self, db: &mut Library) -> Vec<usize> {
         let mut visible = Vec::new();
-        self.merge_into(db, &mut Baseline::default(), Some(&mut visible));
+        self.merge_into(db, &Baseline::default(), Some(&mut visible));
         db.unique(visible)
     }
 
     /// Advance the baseline even if local data already includes every addition.
     /// A remote deletion never removes a local song, album, mark or playlist.
     pub(crate) fn apply_sync(self, db: &mut Library, baseline: &mut Baseline) -> bool {
-        self.merge_into(db, baseline, None)
+        let (changed, next) = self.merge_into(db, baseline, None);
+        *baseline = next;
+        changed
+    }
+
+    /// The caller has validated the account and its local keychain slot.
+    /// Save even a remote removal that changed only the comparison state,
+    /// so a subsequent re-add is still recognized after restarting.
+    pub(crate) fn apply_remembered(self, db: &mut Library) -> bool {
+        let old = db.p.web_baseline.take();
+        let empty = Baseline::default();
+        let (changed, next) = self.merge_into(db, old.as_ref().unwrap_or(&empty), None);
+        let save = changed || old.as_ref() != Some(&next);
+        db.p.web_baseline = Some(next);
+        save
     }
 
     fn merge_into(
         self,
         db: &mut Library,
-        baseline: &mut Baseline,
+        baseline: &Baseline,
         mut visible: Option<&mut Vec<usize>>,
-    ) -> bool {
+    ) -> (bool, Baseline) {
         let mut next = Baseline::default();
         let mut changed = false;
         let mut indices = Vec::with_capacity(self.total);
@@ -377,7 +396,11 @@ impl Preview {
                     0
                 },
             };
-            merge(next.activity.entry(id.clone()).or_default(), a);
+            // Playlist-only entries already appear in lists. A missing
+            // activity row compares the same as one with all zero values.
+            if a != Activity::default() {
+                merge(next.activity.entry(id.clone()).or_default(), a);
+            }
             if delta.plays > 0 {
                 db.p.web_play_floor.insert(id.clone(), delta.plays);
             }
@@ -433,8 +456,7 @@ impl Preview {
                 }
             }
         }
-        *baseline = next;
-        changed
+        (changed, next)
     }
 }
 
@@ -462,6 +484,69 @@ mod tests {
 
     fn preview(body: &Value, db: &Library) -> Preview {
         parse(&serde_json::to_vec(body).unwrap(), db).unwrap()
+    }
+
+    fn restart(db: &Library) -> Library {
+        let bytes = serde_json::to_vec(&db.snapshot()).unwrap();
+        Library::new(serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[test]
+    fn older_profiles_do_not_opt_into_a_remembered_session() {
+        let profile: crate::Profile =
+            serde_json::from_value(json!({"orbit_owner":"existing"})).unwrap();
+        assert!(profile.web_slot.is_none() && profile.web_baseline.is_none());
+        let saved = serde_json::to_value(profile).unwrap();
+        assert!(saved.get("web_slot").is_none() && saved.get("web_baseline").is_none());
+        assert_eq!(saved["orbit_owner"], "existing");
+    }
+
+    #[test]
+    fn remembered_reads_respect_local_edits_and_cleared_counts_after_restart() {
+        let mut db = Library::new(crate::Profile {
+            orbit_owner: Some("owner".into()),
+            web_slot: Some("b".repeat(32)),
+            ..Default::default()
+        });
+        let track = json!(["1122775993", "The Scientist"]);
+        let i = db.search("The Scientist Coldplay")[0];
+        let mut body = snapshot();
+        body["orbit"] = json!([{"track":track,"plays":24,"searches":6,"liked":true}]);
+        body["saved"] = json!([track]);
+        body["albums"] = json!([track]);
+        body["playlists"] = json!([{"title":"Offline", "tracks":[track]}]);
+        assert!(preview(&body, &db).apply_remembered(&mut db));
+        assert!(db.stat(i).liked && db.stat(i).saved);
+        assert_eq!(db.p.lists.len(), 1);
+        assert_eq!(db.p.albums.len(), 1);
+
+        db.stat_mut(i).liked = false;
+        db.stat_mut(i).saved = false;
+        db.p.clear_activity();
+        db.p.albums.clear();
+        db.p.lists.clear();
+        let mut resumed = restart(&db);
+        assert!(resumed.p.web_baseline == db.p.web_baseline);
+        assert_eq!(resumed.p.web_slot, db.p.web_slot);
+        assert!(!preview(&body, &resumed).apply_remembered(&mut resumed));
+        assert!(resumed.stat(i) == Activity::default());
+        assert!(resumed.p.albums.is_empty() && resumed.p.lists.is_empty());
+
+        body["orbit"][0]["plays"] = json!(25);
+        assert!(preview(&body, &resumed).apply_remembered(&mut resumed));
+        assert_eq!(resumed.stat(i).plays, 25);
+        assert_eq!(resumed.stat(i).searches, 0);
+        assert!(!resumed.stat(i).saved && !resumed.stat(i).liked);
+
+        // Removing a remote mark changes only the saved comparison state.
+        // A subsequent remote re-add should therefore be visible.
+        body["saved"] = json!([]);
+        assert!(preview(&body, &resumed).apply_remembered(&mut resumed));
+        let mut resumed = restart(&resumed);
+        assert!(!preview(&body, &resumed).apply_remembered(&mut resumed));
+        body["saved"] = json!([track]);
+        assert!(preview(&body, &resumed).apply_remembered(&mut resumed));
+        assert!(resumed.stat(i).saved && !resumed.stat(i).liked);
     }
 
     #[test]

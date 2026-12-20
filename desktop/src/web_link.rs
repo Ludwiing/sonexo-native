@@ -2,6 +2,8 @@
 //! Discovery cannot supply arbitrary URLs, redirect targets or scopes.
 mod panel;
 #[cfg(test)]
+mod renew_protocol_tests;
+#[cfg(test)]
 mod roundtrip;
 
 use crate::connect::oauth::{challenge, random};
@@ -35,6 +37,8 @@ pub(crate) enum Error {
     Local,
     OtherAccount,
     Revocation,
+    Storage,
+    MissingDevice,
 }
 
 enum Request {
@@ -68,7 +72,10 @@ fn check_response(status: u16, config: bool, json: bool) -> Result<(), Error> {
         404 | 405 | 410 | 501 if config => Err(Error::Unsupported),
         200 if json => Ok(()),
         200 if config => Err(Error::Unsupported),
+        // The v1 broker returns an empty 401 on revocation. A 403 HTML
+        // gateway challenge is not evidence that a device was revoked.
         400 | 401 | 403 if config => Err(Error::Network),
+        400 | 403 if !json => Err(Error::Network),
         400 | 401 | 403 => Err(Error::Rejected),
         _ => Err(Error::Invalid),
     }
@@ -114,6 +121,11 @@ impl Transport for Official {
             .and_then(|s| s.split(';').next())
             .is_some_and(|s| s.trim().eq_ignore_ascii_case("application/json"));
         check_response(r.status().as_u16(), config, json)?;
+        if revoke {
+            // The Sonexo contract confirms revocation with 204, never a
+            // JSON success response intended for another operation.
+            return Err(Error::Invalid);
+        }
         let mut body = Vec::new();
         r.take(limit + 1)
             .read_to_end(&mut body)
@@ -131,6 +143,8 @@ struct Config {
     client_id: String,
     scope: String,
     pkce: String,
+    #[serde(default)]
+    refresh_token_rotation: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,6 +153,13 @@ struct Ticket {
     access_token: String,
     expires_in: u32,
     scope: String,
+    // Optional for legacy servers. A present value must be a string.
+    #[serde(default, deserialize_with = "refresh_field")]
+    refresh_token: Option<String>,
+}
+
+fn refresh_field<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
 }
 // Do not derive Debug or Serialize for grants, replies or the local connection.
 struct Grant {
@@ -254,6 +275,7 @@ fn guard(cancelled: &AtomicBool) -> Result<(), Error> {
         Ok(())
     }
 }
+#[cfg(test)]
 fn connect(
     http: &impl Transport,
     open: impl FnOnce(&str) -> Result<(), String>,
@@ -264,21 +286,39 @@ fn connect(
     authorize(http, open, cancelled)
 }
 
+#[cfg(test)]
 fn discover(http: &impl Transport) -> Result<(), Error> {
+    capabilities(http).map(|_| ())
+}
+
+/// Legacy deployments reject unknown authorization parameters. Require an
+/// explicit opt-in by the issuer before offering to remember this device.
+fn capabilities(http: &impl Transport) -> Result<bool, Error> {
     let cfg: Config =
         serde_json::from_slice(&http.send(Request::Config)?).map_err(|_| Error::Unsupported)?;
     if cfg.version != 1 || cfg.client_id != ID || cfg.scope != SCOPE || cfg.pkce != "S256" {
         return Err(Error::Unsupported);
     }
-    Ok(())
+    Ok(cfg.refresh_token_rotation)
 }
 
 // Called after discovery only. Both the origin and the requested scope are fixed.
+#[cfg(test)]
 fn authorize(
     http: &impl Transport,
     open: impl FnOnce(&str) -> Result<(), String>,
     cancelled: &AtomicBool,
 ) -> Result<Grant, Error> {
+    authorize_device(http, open, cancelled, false).map(|(grant, _)| grant)
+}
+
+/// Set remember only after both discovery and the user's explicit choice.
+fn authorize_device(
+    http: &impl Transport,
+    open: impl FnOnce(&str) -> Result<(), String>,
+    cancelled: &AtomicBool,
+    remember: bool,
+) -> Result<(Grant, Option<String>), Error> {
     guard(cancelled)?;
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|_| Error::Local)?;
     listener.set_nonblocking(true).map_err(|_| Error::Local)?;
@@ -298,30 +338,89 @@ fn authorize(
         ("code_challenge", &challenge(&verifier)),
         ("code_challenge_method", "S256"),
     ]);
+    if remember {
+        url.query_pairs_mut().append_pair("access_type", "offline");
+    }
     guard(cancelled)?;
     open(url.as_str()).map_err(|_| Error::Browser)?;
     let code = receive(listener, cancelled, |line| parse_callback(line, &state))?;
     guard(cancelled)?;
+    let (grant, refresh) = exchange(
+        http,
+        vec![
+            ("grant_type".into(), "authorization_code".into()),
+            ("client_id".into(), ID.into()),
+            ("redirect_uri".into(), callback),
+            ("code".into(), code),
+            ("code_verifier".into(), verifier),
+        ],
+        remember,
+    )?;
+    // Consent can be cancelled while the token request is in flight.
+    if cancelled.load(Ordering::Acquire) {
+        let _ = match refresh.as_deref() {
+            Some(token) => revoke_device(http, token),
+            None => revoke(http, &grant),
+        };
+        return Err(Error::Cancelled);
+    }
+    Ok((grant, refresh))
+}
+
+fn exchange(
+    http: &impl Transport,
+    form: Vec<(String, String)>,
+    remember: bool,
+) -> Result<(Grant, Option<String>), Error> {
     let start = Instant::now();
-    let raw = http.send(Request::Token(vec![
-        ("grant_type".into(), "authorization_code".into()),
-        ("client_id".into(), ID.into()),
-        ("redirect_uri".into(), callback),
-        ("code".into(), code),
-        ("code_verifier".into(), verifier),
-    ]))?;
+    let raw = http.send(Request::Token(form))?;
     let ticket: Ticket = serde_json::from_slice(&raw).map_err(|_| Error::Invalid)?;
     if ticket.token_type != "Bearer"
         || ticket.scope != SCOPE
         || !(1..=900).contains(&ticket.expires_in)
         || !opaque(&ticket.access_token)
+        || ticket.refresh_token.as_ref().is_some_and(|token| {
+            !remember || ticket.expires_in < 120 || !opaque(token) || token == &ticket.access_token
+        })
     {
         return Err(Error::Invalid);
     }
-    Ok(Grant {
+    let grant = Grant {
         token: ticket.access_token,
         expiry: start + Duration::from_secs(ticket.expires_in.into()),
-    })
+    };
+    Ok((grant, ticket.refresh_token))
+}
+
+/// A rotation must return two distinct credentials, neither equal to the
+/// consumed refresh token. Never use a refresh token as an orbit bearer.
+fn renew(http: &impl Transport, refresh: &str) -> Result<(Grant, String), Error> {
+    if !opaque(refresh) {
+        return Err(Error::Invalid);
+    }
+    let (grant, rotated) = exchange(
+        http,
+        vec![
+            ("grant_type".into(), "refresh_token".into()),
+            ("client_id".into(), ID.into()),
+            ("refresh_token".into(), refresh.into()),
+        ],
+        true,
+    )?;
+    let rotated = rotated.ok_or(Error::Invalid)?;
+    if rotated == refresh || grant.token == refresh {
+        return Err(Error::Invalid);
+    }
+    Ok((grant, rotated))
+}
+
+/// Sonexo revokes the whole device grant. An already revoked device also
+/// receives HTTP 204, so repeating a successful sign-out is safe.
+fn revoke_device(http: &impl Transport, refresh: &str) -> Result<(), Error> {
+    if !opaque(refresh) {
+        return Err(Error::Invalid);
+    }
+    http.send(Request::Revoke(refresh.to_owned())).map(|_| ())
 }
 
 fn fetch(http: &impl Transport, grant: &Grant) -> Result<Snapshot, Error> {
@@ -373,6 +472,9 @@ mod tests {
         assert_eq!(check_response(200, true, false), Err(Error::Unsupported));
         assert_eq!(check_response(429, true, false), Err(Error::Limited(60)));
         assert_eq!(check_response(503, true, false), Err(Error::Network));
+        assert_eq!(check_response(403, false, false), Err(Error::Network));
+        assert_eq!(check_response(401, false, true), Err(Error::Rejected));
+        assert_eq!(check_response(401, false, false), Err(Error::Rejected));
         assert_eq!(check_response(302, false, true), Err(Error::Invalid));
     }
     #[test]

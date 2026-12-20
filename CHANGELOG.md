@@ -20,6 +20,8 @@
 - **Minor** Sonexo Native confirms sync for new GitHub accounts with imported music, handles long playlist titles and avoids counting a shared web total twice.
 - **Important** Sonexo Native adds the Connections drawer with theme, artwork, language and affinity controls.
 - **Important** Sonexo Native restores YouTube Music with Art Track preference, video, local recording and preview fallbacks.
+- **Important** Sonexo Native 0.5.16 supports resuming read-only orbit sync across restarts when sonexo.app enables rotating refresh tokens and the user opts in.
+- **Minor** Sonexo Native keeps GitHub sign-in and library sync available while sonexo.app is connected.
 
 ## 1.1.6 · 2026-12-18
 

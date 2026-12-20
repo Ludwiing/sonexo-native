@@ -175,9 +175,17 @@ impl Sonexo {
         let item = |ui: &mut Ui, icon, label| row(ui, icon, label, accent, None);
         ui.spacing_mut().item_spacing.y = 1.;
         // Like the web, the profile entry shows the signed-in account.
+        let web_live = self.web_link.linked();
+        let web_saved = self.db.p.web_slot.is_some();
         let account = self.db.p.github.as_ref().map(|a| {
-            if self.web_link.linked() {
+            if web_live {
                 format!("@{} · GitHub + sonexo.app", a.login)
+            } else if web_saved {
+                format!(
+                    "@{} · GitHub + sonexo.app ({})",
+                    a.login,
+                    tr("guardada", "saved")
+                )
             } else {
                 format!("@{} · GitHub", a.login)
             }
@@ -190,8 +198,9 @@ impl Sonexo {
             accent,
             Some(match &account {
                 Some(name) => name.as_str(),
-                None if self.web_link.linked() => {
-                    tr("sonexo.app · Solo lectura", "sonexo.app · Read only")
+                None if web_live => tr("sonexo.app · Solo lectura", "sonexo.app · Read only"),
+                None if web_saved => {
+                    tr("sonexo.app · Cuenta guardada", "sonexo.app · Saved account")
                 }
                 None if self.db.p.google_account.is_some() => tr(
                     "Canciones, galaxias y playlists",
@@ -405,6 +414,112 @@ mod tests {
                 "{expected} {labels:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_saved_web_account_keeps_github_and_local_music_accessible() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = false;
+        app.db.p.offline = true;
+        let slot = "1".repeat(32);
+        app.db.p.web_slot = Some(slot.clone());
+        app.db.p.orbit_owner = Some("web-owner".into());
+        let size = vec2(1366., 768.);
+        let inspect = |app: &mut Sonexo, panel| {
+            app.open(panel);
+            for _ in 0..3 {
+                frame(&ctx, app, size, vec![]);
+            }
+            frame(&ctx, app, size, vec![])
+        };
+        let menu = inspect(&mut app, Options);
+        assert!(menu
+            .iter()
+            .any(|(s, _)| s == "sonexo.app · Cuenta guardada"));
+        let labels = inspect(&mut app, WebProfile);
+        for text in [
+            "Continuar con GitHub",
+            "Biblioteca en GitHub",
+            "Canciones guardadas",
+            "Mis galaxias",
+        ] {
+            assert_eq!(
+                labels.iter().filter(|(s, _)| s.ends_with(text)).count(),
+                1,
+                "{labels:?}"
+            );
+        }
+        // Opening the library must not drop the remembered web permission.
+        let pos = labels
+            .iter()
+            .find(|(s, _)| s.ends_with("Biblioteca en GitHub"))
+            .unwrap()
+            .1;
+        for pressed in [true, false] {
+            frame(
+                &ctx,
+                &mut app,
+                size,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+        assert_eq!(app.panel, Some(GitHub));
+        assert_eq!(app.db.p.web_slot.as_ref(), Some(&slot));
+        assert_eq!(app.db.p.orbit_owner.as_deref(), Some("web-owner"));
+    }
+
+    #[test]
+    fn two_saved_accounts_keep_distinct_controls_without_enabling_sync() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = true;
+        app.db.p.offline = true;
+        app.db.p.web_slot = Some("1".repeat(32));
+        app.db.p.orbit_owner = Some("web-owner".into());
+        app.db.p.github = Some(crate::github::Remembered {
+            id: 7,
+            login: "ana".into(),
+            automatic: false,
+            ..Default::default()
+        });
+        for (panel, expected) in [
+            (Options, &["@ana · GitHub + sonexo.app (saved)"][..]),
+            (
+                WebProfile,
+                &[
+                    "@ana · GitHub",
+                    "GitHub library",
+                    "Sign out of GitHub",
+                    "Saved songs",
+                ][..],
+            ),
+        ] {
+            app.open(panel);
+            let size = vec2(1366., 768.);
+            for _ in 0..3 {
+                frame(&ctx, &mut app, size, vec![]);
+            }
+            let labels = frame(&ctx, &mut app, size, vec![]);
+            for &text in expected {
+                assert!(
+                    labels.iter().any(|(s, _)| s.ends_with(text)),
+                    "{text} {labels:?}"
+                );
+            }
+            assert!(!labels
+                .iter()
+                .any(|(s, _)| s.ends_with("Continue with GitHub")));
+        }
+        assert!(!app.db.p.github.as_ref().unwrap().automatic);
     }
 
     #[test]

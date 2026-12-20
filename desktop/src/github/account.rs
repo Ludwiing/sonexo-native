@@ -730,6 +730,8 @@ impl Link {
                 "Sesión caducada. Continúa con GitHub para volver a sincronizar.",
                 "Session expired. Continue with GitHub to sync again.",
             )
+        } else if db.p.offline {
+            tr("GitHub sin conexión", "GitHub offline")
         } else if self.session.is_none() {
             tr("Conectando con GitHub…", "Connecting to GitHub…")
         } else if account.repo.is_none()

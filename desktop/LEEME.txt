@@ -1,31 +1,32 @@
-SONEXO NATIVE 0.5.15
+SONEXO NATIVE 0.5.16
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
 
-NOVEDADES DE LA 0.5.15
-Esta versión incorpora la vinculación de tu órbita de sonexo.app, el panel
-Conexiones y el selector YouTube Music. Si ya usas la 0.5.14, entra en
-⋯ → Actualizaciones → Buscar actualizaciones para instalar la nueva versión.
-Tu biblioteca se conserva.
+NOVEDADES DE LA 0.5.16
+En ⋯ → Mi perfil puedes pulsar Continuar con GitHub aunque ya tengas
+vinculada tu órbita de sonexo.app. Si ya entraste con GitHub, verás tu
+usuario y Biblioteca en GitHub. Si estás comparando los códigos de la
+web, termina o cancela esa autorización para usar los botones de GitHub.
+Puedes cerrar cada sesión por separado.
 
-Para sincronizar, abre ⋯ → Mi perfil → Continuar con Google. Deja el panel
-abierto y comprueba los diez caracteres de la app y de www.sonexo.app.
-El permiso es de lectura y dura como máximo 15 minutos. Si activaste
-la sincronización de GitHub, puede incluir la música que importes.
-En Mi órbita verás una sola biblioteca. Las galaxias guardadas en la app
-nativa se sincronizan con GitHub. Sonexo web comparte música y actividad,
-pero su servicio de escritorio aún omite los mapas de galaxias.
-Si la web te pide iniciar sesión, vuelve a la pestaña de autorización y
-recárgala. Pulsa Permitir lectura solo si ambos códigos coinciden.
+La web sigue dando permisos de lectura de hasta 15 minutos. Cuando
+sonexo.app admita renovar el permiso, podrás elegir Mantener la sesión
+en este equipo al vincular la cuenta. Revisa MI PERFIL Y MI ÓRBITA DE
+SONEXO.APP para ver los pasos.
+
+En Mi órbita verás una sola biblioteca. GitHub permite sincronizar las
+galaxias guardadas en la app nativa. La web comparte música y actividad.
+Los mapas de galaxias de la web se quedan en sonexo.app.
 
 Si conectas una cuenta nueva de GitHub después de importar desde Sonexo,
 comprueba tu usuario y el destino. Pulsa Sincronizar una vez o activa
 Sincronizar automáticamente en Biblioteca en GitHub. Las cuentas que ya
 estaban vinculadas conservan su preferencia.
 
-En Conexiones puedes elegir el tema, la forma de la portada y el perfil de
-afinidad. Pulsa Aplicar al mapa para confirmar los ajustes musicales.
-
 HISTORIAL DE CAMBIOS
+
+NOVEDADES DE LA 0.5.15
+Se incorporaron la vinculación de sonexo.app con código de verificación,
+el panel Conexiones y el selector YouTube Music.
 
 NOVEDADES DE LA 0.5.14
 Ahora sí, con la letra abierta el video de YouTube sigue sonando y se ve. Si
@@ -328,9 +329,15 @@ solo navegador compatible identifica el video exacto mediante MPRIS.
 Si faltan datos o cambias de video, usa los controles del navegador.
 
 BIBLIOTECA EN GITHUB
-En Linux, Windows y macOS puedes usar la misma cuenta de GitHub. Si ya
-tienes una copia, ve al paso 3 y restaura desde el mismo repositorio.
-Necesitas conexión y una biblioteca que puedas guardar.
+En ⋯ → Mi perfil, pulsa Continuar con GitHub y autoriza este equipo.
+Si ya ves tu usuario, entra en Biblioteca en GitHub. Para sincronizar
+en otro equipo, usa la misma cuenta y el mismo destino. Si la biblioteca
+está cifrada, busca el código de vinculación en Mi perfil del primer
+equipo. Este código es privado.
+
+Para guardar o restaurar una copia en tu repositorio, abre Biblioteca
+en GitHub → Copia manual. Si ya tienes una copia, ve al paso 3. Necesitas
+conexión y una biblioteca que puedas guardar.
 
 Preparar el repositorio una vez
 
@@ -358,19 +365,19 @@ Autorizar este equipo
 
 Guardar o combinar
 
-4. Elige el repositorio privado y pulsa Guardar copia. Revisa la cuenta,
+4. Elige el repositorio y pulsa Copia manual → Guardar copia. Revisa la cuenta,
    el destino y las cantidades de canciones, álbumes, listas y galaxias.
    Pulsa Crear copia o Reemplazar copia y espera la confirmación de GitHub.
    Al reemplazar, los elementos que solo estaban en GitHub quedan fuera
    de la nueva copia. Si quieres conservarlos, combínalos primero.
 5. En el otro equipo repite el paso 3 con la misma cuenta. Elige el mismo
-   repositorio y pulsa Restaurar copia. Revisa el resumen y confirma con
+   repositorio y pulsa Copia manual → Restaurar copia. Confirma con
    Combinar con mi biblioteca. Se mantiene lo local, se añade la música
    que falta y se conserva el mayor recuento de escuchas de cada canción.
    Las listas con el mismo nombre reciben al final las canciones que
    falten. La copia de GitHub queda intacta. Para subir la biblioteca
    combinada, vuelve a pulsar Guardar copia y revisa los cambios.
-6. Sonexo recuerda la sesión en el llavero del sistema y sincroniza sola.
+6. Sonexo recuerda la sesión de GitHub en el llavero del sistema.
    Pulsa Cerrar sesión para borrarla de este equipo. Eliminar mis datos
    de GitHub borra los archivos de Sonexo del repositorio. Para cambiar
    permisos, pulsa Administrar acceso y vuelve a iniciar sesión.
@@ -408,8 +415,10 @@ sincronizar tu órbita no necesitas un archivo JSON ni un cliente de Google.
 Si aparece Abrir sonexo.app, revisa tu conexión e inténtalo más tarde.
 También puedes usar la importación manual.
 
-1. En ⋯ → Mi perfil, pulsa Continuar con Google. Deja el panel abierto
-   hasta que termine la autorización en el navegador.
+1. En ⋯ → Mi perfil, marca Mantener la sesión en este equipo si quieres
+   reanudar las importaciones al abrir la app. La opción solo aparece
+   si la web admite renovar el permiso. Pulsa Continuar con Google y
+   deja abierto el panel hasta que termine la autorización.
 2. Comprueba que el navegador te lleva a https://www.sonexo.app y que
    estás en la cuenta correcta. Si hace falta, inicia sesión con Google
    en la web. Vuelve a la pestaña de autorización y recárgala. Tienes
@@ -418,11 +427,21 @@ También puedes usar la importación manual.
    diferencia, cancela. El código de la biblioteca GitHub es independiente.
 3. Vuelve a Sonexo Native. La app importa tu música y abre Mi órbita
    automáticamente. Si la sincronización es parcial, revisa Mi perfil.
-   La app comprueba si hay cambios cada 60 segundos durante un máximo
-   de 15 minutos. Los fallos de conexión y los límites del servicio
-   pueden retrasar la siguiente consulta.
+   La app comprueba los cambios cada 60 segundos con conexión y permiso
+   vigente. Los fallos de red y los límites del servicio pueden retrasar
+   la siguiente consulta.
 4. Para detener la sincronización, pulsa Desconectar en ⋯ → Mi perfil
-   o en ⋯ → Ajustes → Órbita de sonexo.app. Conservas la música importada.
+   o en ⋯ → Ajustes → Órbita de sonexo.app. Con conexión, la app pide
+   a la web que revoque el permiso. Conservas la música importada.
+
+Si no aparece la opción de mantener la sesión o la dejas sin marcar,
+el permiso dura hasta 15 minutos y termina al cerrar la app. Para pasar
+a una sesión renovable tendrás que autorizar de nuevo en la web.
+
+Al mantener la sesión, la app guarda la credencial de renovación en
+el llavero del sistema. Al abrir el mismo perfil con conexión, renueva
+el acceso y reanuda las consultas. Con la app abierta, pide la renovación
+antes de que venza el acceso. GitHub no recibe estas credenciales.
 
 La sincronización va de la web al equipo. Añade canciones, Me gusta,
 guardados, álbumes y listas. Conserva el mayor número de escuchas y de
@@ -431,9 +450,8 @@ Las listas importadas llevan el sufijo «· sonexo.app» y mantienen el
 orden y las canciones añadidas en este equipo. La app no envía tus
 cambios a la web ni borra música local si la eliminas allí.
 
-La sincronización se detiene si cambia la cuenta, se cierra la sesión,
-caduca el permiso o activas Sin conexión. Para reanudarla, vuelve a
-autorizar el acceso. El perfil local queda asociado a la primera cuenta
+Sin conexión desactiva las consultas. Si la web revoca el permiso, vuelve
+a autorizar el acceso. El perfil local queda asociado a la primera cuenta
 de Sonexo que sincronices. Conserva una huella de su identificador incluso
 al desconectarte. Para otra cuenta, usa otro perfil local.
 
@@ -446,8 +464,7 @@ a mano, pulsa Desconectar.
 
 En Mi perfil también puedes abrir Mis guardados en este dispositivo.
 Si ya vinculaste una cuenta de Google local, verás el correo junto a
-Google en este equipo. La guía para el equipo de sonexo.app está en
-desktop-link/README.md del código fuente.
+Google en este equipo.
 
 CUENTA DE GOOGLE LOCAL (OPCIONAL)
 Esta opción de Ajustes sirve para identificarte en este equipo. Es

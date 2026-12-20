@@ -1,8 +1,7 @@
-Sonexo Native 0.5.15
+Sonexo Native 0.5.16
 
-• Vincula tu órbita mediante Google en sonexo.app. Confirma ambos códigos antes de permitir la lectura.
-• Usa GitHub para sincronizar tu biblioteca y las galaxias guardadas en la app nativa.
-• En Conexiones puedes ajustar tema, portadas, idioma de las canciones y afinidad.
-• YouTube Music prioriza la grabación con carátula. Si falta, intenta un video, el archivo vinculado y la muestra de Apple.
+• En ⋯ → Mi perfil puedes pulsar Continuar con GitHub aunque ya uses sonexo.app. Si ya entraste, verás tu usuario y Biblioteca en GitHub.
+• Puedes desconectar cada cuenta por separado. GitHub permite guardar tus galaxias nativas y la música importada. Si vinculas una cuenta nueva de GitHub después de importar, revisa el destino y activa Sincronizar automáticamente si quieres incluir esa música.
+• La app consulta los cambios de sonexo.app cada minuto con conexión y permiso de lectura. El permiso actual dura hasta 15 minutos. Cuando la web admita renovarlo, podrás marcar Mantener la sesión en este equipo al autorizar de nuevo. La app guardará la credencial en el llavero del sistema y reanudará la sincronización al abrir el mismo perfil.
 
-El permiso de sonexo.app es de solo lectura y dura hasta 15 minutos. Las galaxias guardadas en la web siguen en la web. La música importada puede sincronizarse con GitHub si activaste esa opción.
+La música importada se conserva al desconectar.

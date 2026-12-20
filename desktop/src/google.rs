@@ -551,58 +551,45 @@ impl Sonexo {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         ui.add_space(6.);
-        // Keep the web code and cancel button in view, even for a long
-        // GitHub library. A connected account retains its own identity.
-        if self.web_link.pending() {
-            self.private_profile(ui);
-            return;
-        }
-        // Keep the GitHub identity first without burying Sonexo consent
-        // below all saved songs and galaxies. A web-only user gets the
-        // same library cards without another login prompt.
-        let github = self.db.p.github.is_some();
-        let connected = self.web_link.linked();
-        if connected || !github {
-            self.private_profile(ui);
-            if self.panel != Some(crate::Panel::WebProfile) || self.web_link.pending() {
+        // Both providers belong above the library. Keep the signed-in
+        // GitHub identity first unless the user is comparing a web code.
+        let github_first = self.db.p.github.is_some() && !self.web_link.pending();
+        if github_first {
+            self.github_account(ui);
+            if self.panel != Some(crate::Panel::WebProfile) {
                 return;
             }
             ui.separator();
         }
-        if (github || !connected) && self.github_account(ui) {
-            return;
-        }
-        if github && !connected && !self.db.p.offline {
-            ui.separator();
-            self.private_profile(ui);
-            if self.panel != Some(crate::Panel::WebProfile) || self.web_link.pending() {
-                return;
-            }
-            ui.separator();
-        }
-        if (github || connected) && self.profile_cards(ui) {
-            return;
-        }
-        ui.horizontal_wrapped(|ui| {
-            if action(
-                ui,
-                ic::GITHUB_LOGO,
-                tr("Biblioteca en GitHub", "GitHub library"),
-                false,
-            ) {
-                self.open(crate::Panel::GitHub);
-            }
-            if action(
-                ui,
-                ic::BOOKMARK_SIMPLE,
-                tr("Mis guardados en este dispositivo", "Saved on this device"),
-                false,
-            ) {
-                self.library_tab = 0;
-                self.open(crate::Panel::Shelf);
-            }
-        });
+        self.private_profile(ui);
         if self.panel != Some(crate::Panel::WebProfile) {
+            return;
+        }
+        ui.separator();
+        if !github_first {
+            // Opening another panel during browser approval cancels the
+            // callback. Keep GitHub visible and wait for approval or Cancel.
+            ui.add_enabled_ui(!self.web_link.pending(), |ui| self.github_account(ui));
+            ui.separator();
+        }
+        if self.panel != Some(crate::Panel::WebProfile) || self.web_link.pending() {
+            return;
+        }
+        if self.db.p.github.is_some() {
+            self.github_setup(ui);
+        }
+        if action(
+            ui,
+            ic::BOOKMARK_SIMPLE,
+            tr("Mis guardados en este dispositivo", "Saved on this device"),
+            false,
+        ) {
+            self.library_tab = 0;
+            self.open(crate::Panel::Shelf);
+            return;
+        }
+        // Imported music stays accessible when either provider is offline.
+        if self.profile_cards(ui) {
             return;
         }
         if let Some(account) = &self.db.p.google_account {
@@ -626,38 +613,77 @@ impl Sonexo {
     }
 
     /// GitHub identity and sync controls, independent of web consent.
-    /// Returns true when the panel changed.
-    fn github_account(&mut self, ui: &mut egui::Ui) -> bool {
+    fn github_account(&mut self, ui: &mut egui::Ui) {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
-        if self.db.p.github.is_none() {
-            ui.strong(tr("Biblioteca de GitHub", "GitHub library"));
+        let remembered = self.db.p.github.is_some();
+        let can_sync = self.github.signed_in()
+            && self.github.has_repository()
+            && !self.db.p.offline
+            && !self.protect;
+        if remembered {
+            self.github.header(ui, &self.db, en);
+        } else {
+            ui.strong("GitHub");
             ui.label(tr(
-                "Guarda tus galaxias, playlists, Me gusta, guardados y ajustes de reproducción en tu cuenta de GitHub para abrirlos en otro equipo.",
-                "Keep your galaxies, playlists, likes, saved songs and playback settings in your GitHub account and open them on another computer.",
+                "Guarda tu órbita, galaxias y listas en GitHub para recuperarlas en otro equipo.",
+                "Save your orbit, galaxies and playlists on GitHub to restore them on another computer.",
             ));
-            muted(ui, tr(
-                "Mi Órbita usa tus Me gusta y el número de veces que escuchas cada canción. Puedes borrar los recuentos desde tu perfil.",
-                "My Orbit uses likes and how often you play each song. You can clear counts in your profile.",
-            ));
-            ui.add_space(4.);
-            if action(
-                ui,
-                ic::GITHUB_LOGO,
-                tr("Continuar con GitHub", "Continue with GitHub"),
-                true,
-            ) {
+        }
+        ui.add_space(4.);
+        ui.horizontal_wrapped(|ui| {
+            if (!remembered || self.github.expired())
+                && action(
+                    ui,
+                    ic::GITHUB_LOGO,
+                    tr("Continuar con GitHub", "Continue with GitHub"),
+                    true,
+                )
+            {
                 self.open(crate::Panel::GitHub);
                 if !self.db.p.offline && !self.protect {
                     self.github.start_login();
                 }
-                return true;
             }
-            return false;
+            if action(
+                ui,
+                ic::BOOKMARKS,
+                tr("Biblioteca en GitHub", "GitHub library"),
+                false,
+            ) {
+                self.open(crate::Panel::GitHub);
+            }
+            if can_sync && action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
+                self.github.sync_manually();
+            }
+            if remembered {
+                let sign_out = if self.web_link.linked() || self.db.p.web_slot.is_some() {
+                    tr("Cerrar sesión de GitHub", "Sign out of GitHub")
+                } else {
+                    tr("Cerrar sesión", "Sign out")
+                };
+                if action(ui, ic::SIGN_OUT, sign_out, false) {
+                    self.github.sign_out(&mut self.db);
+                    self.dirty = true;
+                }
+            }
+        });
+        if can_sync && self.db.p.github.is_some() {
+            muted(
+                ui,
+                tr(
+                    "Para guardar o restaurar tu órbita, abre Biblioteca en GitHub → Copia manual.",
+                    "To back up or restore your orbit, open GitHub library → Manual backup.",
+                ),
+            );
         }
-        self.github.header(ui, &self.db, en);
-        ui.add_space(5.);
-        let mut login = false;
+    }
+
+    // Repository setup and link codes can take several rows. Keep them
+    // below both sign-in options, even when the repository list is empty.
+    fn github_setup(&mut self, ui: &mut egui::Ui) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         // Without a repository there is nothing to sync: choose it here.
         let choosing = self.github.signed_in() && !self.github.has_repository();
         if choosing && !self.github.searching() {
@@ -695,35 +721,6 @@ impl Sonexo {
             ui.add_space(5.);
         }
         self.link_code_section(ui);
-        ui.horizontal_wrapped(|ui| {
-            if self.github.signed_in() && !choosing {
-                if action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
-                    self.github.sync_manually();
-                }
-            } else if self.github.expired()
-                && action(
-                    ui,
-                    ic::GITHUB_LOGO,
-                    tr("Continuar con GitHub", "Continue with GitHub"),
-                    true,
-                )
-            {
-                login = true;
-            }
-            if action(ui, ic::SIGN_OUT, tr("Cerrar sesión", "Sign out"), false) {
-                self.github.sign_out(&mut self.db);
-                self.dirty = true;
-            }
-        });
-        if login {
-            self.open(crate::Panel::GitHub);
-            if !self.db.p.offline && !self.protect {
-                self.github.start_login();
-            }
-            return true;
-        }
-        ui.add_space(8.);
-        false
     }
 
     /// The secret gist is sealed end to end. A new computer asks for the link

@@ -1,9 +1,9 @@
-//! One browser consent, one library, one in-memory baseline. The only
-//! scheduled network operation is a read using the unexpired Sonexo grant.
+//! Read-only imports use a short access grant. On devices the user opted in,
+//! restart and refresh run independently of the profile panel.
 use super::*;
 
 const EVERY: Duration = Duration::from_secs(60);
-type Check = Result<(), Error>;
+type Check = Result<bool, Error>;
 
 #[derive(Default)]
 pub(super) struct Discovery {
@@ -16,7 +16,7 @@ impl Discovery {
         self.pending = None;
         let ttl = match result {
             Err(Error::Limited(secs)) => secs.max(60),
-            Ok(()) | Err(Error::Unsupported) => 300,
+            Ok(_) | Err(Error::Unsupported) => 300,
             _ => 60,
         };
         self.cached = Some((result, Instant::now() + Duration::from_secs(ttl)));
@@ -29,7 +29,10 @@ impl Discovery {
     }
 
     pub(super) fn available(&self) -> bool {
-        self.result() == Some(Ok(()))
+        matches!(self.result(), Some(Ok(_)))
+    }
+    pub(super) fn supports_rotation(&self) -> bool {
+        self.result() == Some(Ok(true))
     }
     pub(super) fn throttled(&self) -> bool {
         matches!(self.result(), Some(Err(Error::Limited(_))))
@@ -49,7 +52,7 @@ impl Discovery {
             let (tx, rx) = mpsc::channel();
             self.pending = Some(rx);
             thread::spawn(move || {
-                let _ = tx.send(Official::new().and_then(|http| discover(&http)));
+                let _ = tx.send(Official::new().and_then(|http| capabilities(&http)));
             });
         }
         if self.pending.is_some() {
@@ -62,21 +65,43 @@ impl Discovery {
 pub(super) struct Live {
     baseline: sync_model::Baseline,
     due: Instant,
-    rx: Option<mpsc::Receiver<Result<Snapshot, Error>>>,
+    rx: Option<ReadJob>,
+    pub(super) device: Option<Device>,
+    paused: bool,
     skipped: usize,
     failures: u32,
     last_error: Option<Error>,
 }
 
+type Reading = Result<(Arc<Grant>, Snapshot), Error>;
+struct ReadJob {
+    rx: mpsc::Receiver<Reading>,
+    stop: Arc<AtomicBool>,
+}
+impl Drop for ReadJob {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+    }
+}
 impl Live {
     fn new() -> Self {
         Self {
             baseline: Default::default(),
             due: Instant::now() + EVERY,
             rx: None,
+            device: None,
+            paused: false,
             skipped: 0,
             failures: 0,
             last_error: None,
+        }
+    }
+
+    fn resume(device: Device) -> Self {
+        Self {
+            device: Some(device),
+            due: Instant::now(),
+            ..Self::new()
         }
     }
 
@@ -85,7 +110,11 @@ impl Live {
         self.failures = 0;
         self.last_error = None;
         self.skipped = data.skipped;
-        data.apply_sync(db, &mut self.baseline)
+        if self.device.is_some() {
+            data.apply_remembered(db)
+        } else {
+            data.apply_sync(db, &mut self.baseline)
+        }
     }
 
     fn delay(&mut self, error: Error) {
@@ -99,18 +128,34 @@ impl Live {
         self.due = Instant::now() + Duration::from_secs(secs);
     }
 
-    fn poll(&mut self, grant: &Arc<Grant>, ctx: &egui::Context) -> Option<Result<Snapshot, Error>> {
+    fn poll(&mut self, grant: Option<Arc<Grant>>, ctx: &egui::Context) -> Option<Reading> {
+        if self.paused {
+            return None;
+        }
         let now = Instant::now();
-        if self.rx.is_none() && now >= self.due && now < grant.expiry {
+        if self.rx.is_none() && now >= self.due {
             let grant = grant.clone();
+            let device = self.device.clone();
             let (tx, rx) = mpsc::channel();
-            self.rx = Some(rx);
+            let stop = Arc::new(AtomicBool::new(false));
+            self.rx = Some(ReadJob {
+                rx,
+                stop: stop.clone(),
+            });
             thread::spawn(move || {
-                let _ = tx.send(Official::new().and_then(|http| fetch(&http, &grant)));
+                let result = Official::new().and_then(|http| {
+                    guard(&stop)?;
+                    if let Some(device) = device {
+                        return device.read(&http, grant, &stop);
+                    }
+                    let g = grant.ok_or(Error::Rejected)?;
+                    fetch(&http, &g).map(|snapshot| (g, snapshot))
+                });
+                let _ = tx.send(result);
             });
         }
-        if let Some(rx) = &self.rx {
-            let result = match rx.try_recv() {
+        if let Some(job) = &self.rx {
+            let result = match job.rx.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => {
                     ctx.request_repaint_after(Duration::from_millis(150));
                     return None;
@@ -121,7 +166,12 @@ impl Live {
             self.rx = None;
             return Some(result);
         }
-        ctx.request_repaint_after(self.due.min(grant.expiry).saturating_duration_since(now));
+        let wake = if self.device.is_some() {
+            self.due
+        } else {
+            grant.map_or(self.due, |g| self.due.min(g.expiry))
+        };
+        ctx.request_repaint_after(wake.saturating_duration_since(now));
         None
     }
 }
@@ -142,51 +192,145 @@ impl Link {
         let Some(live) = &mut self.live else {
             return Ok(false);
         };
-        let (grant, owner) = self.session.as_ref().ok_or(Error::Rejected)?;
-        if db.p.orbit_owner.as_ref() != Some(owner) {
+        let owner = db.p.orbit_owner.as_ref().ok_or(Error::OtherAccount)?;
+        if live.device.as_ref().is_some_and(|d| !d.matches(&db.p))
+            || self.session.as_ref().is_some_and(|(_, id)| id != owner)
+            || (live.device.is_none() && self.session.is_none())
+        {
             return Err(Error::OtherAccount);
         }
-        let Some(result) = live.poll(grant, ctx) else {
+        let Some(result) = live.poll(self.session.as_ref().map(|(g, _)| g.clone()), ctx) else {
             return Ok(false);
         };
-        let snapshot = match result {
-            Ok(snapshot) => snapshot,
+        let (grant, snapshot) = match result {
+            Ok(pair) => pair,
             Err(error @ (Error::Network | Error::Limited(_))) => {
                 if matches!(error, Error::Limited(_)) {
-                    self.discovery.cache(Err(error));
+                    self.discovery.cache(Err(error))
                 }
                 live.delay(error);
+                ctx.request_repaint_after(live.due.saturating_duration_since(Instant::now()));
                 return Ok(false);
             }
             Err(error) => return Err(error),
         };
         // Validate again on arrival, before any mutation, even if the worker
         // started while the session was still valid.
+        let stale = |session: &mut Option<(Arc<Grant>, String)>, live: &mut Live| {
+            if live.device.is_none() {
+                return Err(Error::Rejected);
+            }
+            // A late result after sleep is not a device revocation.
+            *session = None;
+            live.due = Instant::now();
+            ctx.request_repaint();
+            Ok(false)
+        };
         if grant.expiry <= Instant::now() {
-            return Err(Error::Rejected);
+            return stale(&mut self.session, live);
         }
         if &challenge(&snapshot.account) != owner {
             return Err(Error::OtherAccount);
         }
         let data = sync_model::parse(&snapshot.music, db).map_err(|_| Error::Invalid)?;
         if grant.expiry <= Instant::now() {
-            return Err(Error::Rejected);
+            return stale(&mut self.session, live);
         }
-        Ok(live.received(db, data))
+        self.session = Some((grant, owner.clone()));
+        let changed = live.received(db, data);
+        ctx.request_repaint_after(EVERY);
+        Ok(changed)
     }
 }
 
 impl Sonexo {
+    pub(super) fn disconnect_web(&mut self) {
+        if self.protect {
+            return;
+        }
+        if self.db.p.web_slot.is_none() {
+            self.web_link.run(true, false, &self.db.p);
+            return;
+        }
+        // Persist the sign-out *before* starting I/O. On a locked
+        // keychain or interrupted shutdown we can only retry deletion.
+        self.web_link = Link::default();
+        self.db.p.web_forget = self.db.p.web_slot.take();
+        self.db.p.web_baseline = None;
+        self.dirty = true;
+        self.save();
+        self.retry_disconnect();
+    }
+
+    fn retry_disconnect(&mut self) {
+        if self.protect || self.web_link.cleanup.is_some() {
+            return;
+        }
+        let Some(slot) = self.db.p.web_forget.as_deref() else {
+            return;
+        };
+        let device = Device::bound(&self.db.p, slot);
+        self.web_link.cleanup_error = None;
+        let online = !self.db.p.offline;
+        let (tx, rx) = mpsc::channel();
+        self.web_link.cleanup = Some(rx);
+        thread::spawn(move || {
+            let result = device.and_then(|d| {
+                let http = online.then(Official::new).and_then(Result::ok);
+                d.remove(http.as_ref())
+            });
+            let _ = tx.send(result);
+        });
+    }
+
     pub(crate) fn tick_web_music(&mut self, ctx: &egui::Context) {
         let link = &mut self.web_link;
+        if self.db.p.web_forget.is_some() && link.cleanup.is_none() {
+            if link.cleanup_error.is_none() {
+                self.retry_disconnect();
+            }
+            return;
+        }
+        if let Some(rx) = &link.cleanup {
+            let result = match rx.try_recv() {
+                Ok(done) => done,
+                Err(mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                    return;
+                }
+                Err(_) => Err(Error::Storage),
+            };
+            link.cleanup = None;
+            link.cleanup_error = result.err();
+            if matches!(result, Ok(()) | Err(Error::Revocation)) {
+                self.db.p.web_forget = None;
+                self.dirty = true;
+                self.save();
+            }
+            if let Err(e) = result {
+                self.note(e.label(self.en))
+            }
+            return;
+        }
         if self.db.p.offline || self.protect {
-            // Never send a request to revoke while offline. Forget the grant
-            // locally; its lifetime on the server is bounded independently.
+            // Drop the short access grant and stop reads. The user can still sign out locally.
             link.discovery.pending = None;
             link.session = None;
             link.live = None;
             link.cancel();
             return;
+        }
+        if link.live.is_none() && self.db.p.web_slot.is_some() {
+            match Device::from_profile(&self.db.p) {
+                Ok(Some(device)) => {
+                    link.live = Some(Live::resume(device));
+                }
+                Err(e) => {
+                    link.error = Some(e);
+                    return;
+                }
+                Ok(None) => return,
+            }
         }
         let was_live = link.live.is_some();
         link.expire();
@@ -223,6 +367,11 @@ impl Sonexo {
                 return;
             }
             let mut live = Live::new();
+            if let Some(pending) = link.pending_device.take() {
+                let device = pending.claim();
+                self.db.p.web_slot = Some(device.slot.clone());
+                live.device = Some(device);
+            }
             live.received(&mut self.db, preview);
             let skipped = live.skipped;
             self.db.p.orbit_owner = Some(owner.clone());
@@ -265,7 +414,23 @@ impl Sonexo {
             }
             Ok(false) => {}
             Err(error) => {
-                link.stop_sync(error);
+                if let Some(live) = link.live.as_mut().filter(|l| l.device.is_some()) {
+                    link.session = None;
+                    if matches!(error, Error::Rejected | Error::OtherAccount) {
+                        link.stop_sync(error);
+                        self.db.p.web_slot = None;
+                        self.db.p.web_baseline = None;
+                        self.dirty = true;
+                        self.save();
+                    } else {
+                        // A locked keychain or a service downgrade needs an
+                        // explicit retry. Do not open the browser on a timer.
+                        live.paused = true;
+                        live.last_error = Some(error);
+                    }
+                } else {
+                    link.stop_sync(error);
+                }
                 self.note(error.label(self.en));
             }
         }
@@ -287,6 +452,7 @@ impl Sonexo {
         let ttl = self.web_link.session.as_ref().map_or(0, |(g, _)| {
             g.expiry.saturating_duration_since(now).as_secs()
         });
+        let device = live.device.is_some();
         let state = if live.rx.is_some() {
             tr("Actualizando…", "Updating…")
         } else if live.last_error.is_some() {
@@ -300,15 +466,28 @@ impl Sonexo {
             } else {
                 ui::GOLD
             },
-            format!(
-                "{state} · {} · {}:{:02}",
-                tr("Solo lectura", "Read only"),
-                ttl / 60,
-                ttl % 60
-            ),
+            if device {
+                format!("{state} · {}", tr("Solo lectura", "Read only"))
+            } else {
+                format!(
+                    "{state} · {} · {}:{:02}",
+                    tr("Solo lectura", "Read only"),
+                    ttl / 60,
+                    ttl % 60
+                )
+            },
         );
-        if live.last_error.is_some() {
-            if live.due.saturating_duration_since(now).as_secs() >= ttl {
+        if let Some(error) = live.last_error {
+            if live.paused {
+                let text = match error {
+                    Error::Unsupported if device => tr(
+                        "Sonexo.app no ofrece renovación en este momento. Tu sesión sigue guardada.",
+                        "Sonexo.app is not offering renewal right now. Your session is still saved.",
+                    ),
+                    _ => error.label(en),
+                };
+                muted(ui, text);
+            } else if !device && live.due.saturating_duration_since(now).as_secs() >= ttl {
                 muted(ui,tr("Sonexo no respondió a tiempo. Vuelve a conectar cuando termine el permiso.",
                   "Sonexo did not respond in time. Reconnect when permission expires."));
             } else {
@@ -322,6 +501,14 @@ impl Sonexo {
                     },
                 );
             }
+        } else if device {
+            muted(
+                ui,
+                tr(
+                    "Sesión guardada en este equipo. La app busca cambios al abrir y cada minuto.",
+                    "Session saved on this device. The app checks at startup and every minute.",
+                ),
+            );
         } else {
             muted(ui, tr("Revisamos tu música cada minuto hasta que termine el permiso. No enviamos tus cambios a sonexo.app.",
                        "Music is checked every minute until permission expires. No changes are sent to sonexo.app."));
@@ -337,12 +524,35 @@ impl Sonexo {
                 },
             );
         }
+        let retry = live.paused;
+        let busy = live.rx.is_some();
+        let can_sync = live.last_error.is_none() || retry;
         ui.horizontal_wrapped(|ui| {
+            if device
+                && !busy
+                && can_sync
+                && action(
+                    ui,
+                    ic::ARROWS_CLOCKWISE,
+                    if retry {
+                        tr("Reintentar", "Retry")
+                    } else {
+                        tr("Sincronizar ahora", "Sync now")
+                    },
+                    false,
+                )
+            {
+                if let Some(l) = self.web_link.live.as_mut() {
+                    l.paused = false;
+                    l.due = Instant::now();
+                }
+                ui.ctx().request_repaint();
+            }
             if action(ui, ic::PLANET, tr("Ver mi órbita", "View my orbit"), true) {
                 self.go(Orbit);
             }
             if action(ui, ic::X, tr("Desconectar", "Disconnect"), false) {
-                self.web_link.run(true);
+                self.disconnect_web();
             }
         });
         ui.ctx().request_repaint_after(Duration::from_secs(1));
@@ -353,6 +563,55 @@ impl Sonexo {
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         if self.web_link.live.is_some() {
             self.live_status(ui);
+            return;
+        }
+        if self.web_link.cleanup.is_some() {
+            ui.label(tr("Desconectando…", "Disconnecting…"));
+            return;
+        }
+        if let Some(error) = self.web_link.cleanup_error {
+            ui.colored_label(ui::GOLD, error.label(en));
+        }
+        if self.db.p.web_forget.is_some() {
+            muted(
+                ui,
+                tr(
+                    "Sesión cerrada. Falta eliminar el permiso guardado en este equipo.",
+                    "Signed out. The device still needs to clear its saved permission.",
+                ),
+            );
+            if !self.protect
+                && action(
+                    ui,
+                    ic::X,
+                    tr("Reintentar desconexión", "Retry disconnect"),
+                    false,
+                )
+            {
+                self.retry_disconnect();
+            }
+            return;
+        }
+        if self.db.p.web_slot.is_some() {
+            ui.strong(tr("Mi órbita de sonexo.app", "My sonexo.app orbit"));
+            if let Some(error) = self.web_link.error {
+                ui.colored_label(ui::GOLD, error.label(en));
+            } else {
+                muted(
+                    ui,
+                    if self.db.p.offline {
+                        tr(
+                            "Sin conexión. La sincronización está en pausa.",
+                            "Offline. Sync is paused.",
+                        )
+                    } else {
+                        tr("Restaurando sesión…", "Restoring session…")
+                    },
+                );
+            }
+            if !self.protect && action(ui, ic::X, tr("Desconectar", "Disconnect"), false) {
+                self.disconnect_web();
+            }
             return;
         }
         if !self.web_link.joining {
@@ -375,17 +634,38 @@ impl Sonexo {
         let available = if self.protect {
             Some(Err(Error::Local))
         } else if connected && !self.web_link.discovery.throttled() {
-            Some(Ok(()))
+            Some(Ok(false))
         } else {
             self.web_link.discovery.check(ui.ctx())
         };
         match available {
-            Some(Ok(())) => {
+            Some(Ok(renewable)) => {
                 ui.strong(tr("Mi órbita de sonexo.app", "My sonexo.app orbit"));
                 ui.label(tr("Al autorizar en sonexo.app, se añadirán a este perfil tus canciones, favoritos, álbumes y listas.",
                          "Approval on sonexo.app adds your songs, favorites, albums and playlists to this profile."));
-                muted(ui,tr("Solo lectura. Revisamos los cambios cada minuto durante el permiso, hasta 15 minutos. No borramos tu música local.",
-                         "Read only. Checks every minute while authorized, up to 15 minutes. No local music is removed."));
+                if renewable && !connected {
+                    ui.checkbox(
+                        &mut self.web_link.remember,
+                        tr(
+                            "Mantener la sesión en este equipo",
+                            "Stay signed in on this device",
+                        ),
+                    );
+                    muted(
+                        ui,
+                        if self.web_link.remember {
+                            tr("Se guardará el permiso en el llavero del sistema. Lectura automática al abrir y cada minuto.", "Permission will be saved in the system keychain. Read-only sync at launch and every minute.")
+                        } else {
+                            tr(
+                                "Sesión temporal de solo lectura, hasta 15 minutos.",
+                                "Temporary read-only session, up to 15 minutes.",
+                            )
+                        },
+                    );
+                } else {
+                    muted(ui,tr("Solo lectura cada minuto durante un máximo de 15 minutos. Tu música queda guardada en este equipo.",
+                         "Read-only sync every minute for up to 15 minutes. Imported music stays on this device."));
+                }
                 if self.db.p.github.is_some() {
                     muted(ui,tr("Mi órbita reúne las canciones de ambas cuentas. GitHub también puede sincronizar la música importada y tus galaxias nativas.",
                                 "My Orbit combines songs from both accounts. GitHub can also sync imported music and your native galaxies."));
@@ -403,7 +683,7 @@ impl Sonexo {
                     )
                 };
                 if action(ui, icon, text, true) && !cfg!(test) {
-                    self.web_link.run(false);
+                    self.web_link.run(false, true, &self.db.p);
                     self.web_link.joining = self.web_link.job.is_some();
                 }
             }
@@ -455,7 +735,7 @@ mod tests {
     use sonexo_desktop_link::Broker;
     use std::sync::Mutex;
 
-    fn fixture() -> (egui::Context, Sonexo) {
+    pub(super) fn fixture() -> (egui::Context, Sonexo) {
         let ctx = egui::Context::default();
         let mut app = Sonexo::new(&ctx);
         app.db.p.offline = false;
@@ -478,8 +758,12 @@ mod tests {
 
     fn deliver(app: &mut Sonexo, result: Result<Snapshot, Error>) {
         let (tx, rx) = mpsc::channel();
-        app.web_link.live.as_mut().unwrap().rx = Some(rx);
-        assert!(tx.send(result).is_ok());
+        app.web_link.live.as_mut().unwrap().rx = Some(ReadJob {
+            rx,
+            stop: Arc::new(AtomicBool::new(false)),
+        });
+        let grant = app.web_link.session.as_ref().unwrap().0.clone();
+        assert!(tx.send(result.map(|snap| (grant, snap))).is_ok());
     }
 
     fn active() -> (egui::Context, Sonexo) {
@@ -629,7 +913,7 @@ mod tests {
             login: "demo".into(),
             ..Default::default()
         });
-        app.web_link.discovery.cache(Ok(()));
+        app.web_link.discovery.cache(Ok(false));
         let labels = profile_text(&ctx, &mut app);
         let y = |label: &str| {
             labels
@@ -642,7 +926,7 @@ mod tests {
         assert!(y("Continuar con Google") < y("Canciones guardadas"));
     }
 
-    fn profile_text(ctx: &egui::Context, app: &mut Sonexo) -> Vec<(f32, String)> {
+    pub(super) fn profile_text(ctx: &egui::Context, app: &mut Sonexo) -> Vec<(f32, String)> {
         ctx.run(Default::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.set_width(640.);
@@ -659,7 +943,7 @@ mod tests {
     }
 
     #[test]
-    fn web_consent_alone_shows_library_and_disconnect_without_another_login() {
+    fn web_consent_keeps_github_login_and_library_available() {
         let (ctx, mut app) = active();
         app.open(WebProfile);
         app.en = false;
@@ -673,14 +957,19 @@ mod tests {
         ] {
             assert!(has(text), "{labels:?}");
         }
-        assert!(!has("Continuar con Google") && !has("Continuar con GitHub"));
+        assert!(!has("Continuar con Google") && has("Continuar con GitHub"));
         assert!(has("Biblioteca en GitHub"));
     }
 
     #[test]
     fn profile_only_offers_google_when_the_official_service_is_ready() {
         let (ctx, mut app) = fixture();
-        for result in [Err(Error::Unsupported), Err(Error::Limited(65)), Ok(())] {
+        for result in [
+            Err(Error::Unsupported),
+            Err(Error::Limited(65)),
+            Ok(false),
+            Ok(true),
+        ] {
             app.web_link.discovery.cache(result);
             for en in [false, true] {
                 app.en = en;
@@ -712,8 +1001,25 @@ mod tests {
                     result.is_err(),
                     "{labels:?}"
                 );
+                assert_eq!(
+                    has(if en {
+                        "Stay signed in on this device"
+                    } else {
+                        "Mantener la sesión en este equipo"
+                    }),
+                    result == Ok(true),
+                    "{labels:?}"
+                );
+                assert!(has(if en {
+                    "Continue with GitHub"
+                } else {
+                    "Continuar con GitHub"
+                }));
                 assert!(!labels.iter().any(|l| l.contains("JSON")));
             }
         }
     }
 }
+
+#[cfg(test)]
+mod remembered;

@@ -2,7 +2,7 @@
 //! can write a reviewed snapshot or merge one into the active library.
 mod account;
 mod client;
-mod keychain;
+pub(crate) mod keychain;
 mod library;
 mod panel;
 mod sealed;

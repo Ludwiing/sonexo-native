@@ -30,7 +30,7 @@ pub fn random(seed: &mut u64) -> f64 {
         .wrapping_add(1442695040888963407);
     (*seed >> 11) as f64 / ((1u64 << 53) as f64)
 }
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Activity {
     pub liked: bool,
@@ -64,6 +64,16 @@ pub struct Profile {
     // Local account mix-up guard, never a credential.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub orbit_owner: Option<String>,
+    /// Random identifier for this profile's entry in the OS keychain.
+    /// The refresh token itself is never part of the library.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_slot: Option<String>,
+    /// A disconnected device pending keychain cleanup. Never used for sync.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub web_forget: Option<String>,
+    /// Last remote music state, used to preserve local edits after a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_baseline: Option<crate::sync_model::Baseline>,
     /// Last play totals raised by an absolute web snapshot. Local only.
     /// The GitHub wire format still contains just a single total per song.
     #[serde(skip_serializing_if = "HashMap::is_empty")]
@@ -113,6 +123,9 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             orbit_owner: None,
+            web_slot: None,
+            web_forget: None,
+            web_baseline: None,
             web_play_floor: HashMap::new(),
             google_account: None,
             github: None,

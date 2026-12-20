@@ -2,6 +2,26 @@
 use super::*;
 use egui_phosphor::regular as ic;
 
+/// A copy can inherit the music and the account mix-up guard, but it must
+/// never resume or rotate the guest's Sonexo device grant.
+fn new_portable_profile(db: &Library, copy: bool) -> Profile {
+    if !copy {
+        return Profile {
+            language: db.p.language,
+            offline: db.p.offline,
+            saver: db.p.saver,
+            ..Default::default()
+        };
+    }
+    let mut p = db.snapshot();
+    p.files.clear();
+    p.google_account = None;
+    p.web_slot = None;
+    p.web_forget = None;
+    p.web_baseline = None;
+    p
+}
+
 impl Sonexo {
     fn switch_to(&mut self, p: Profile, vault: Option<vault::Vault>) {
         self.audio.stop();
@@ -75,14 +95,36 @@ impl Sonexo {
                         self.note(tr("Usa al menos 10 caracteres.","Use at least 10 characters."));return
                     }
                     if let Some(path)=rfd::FileDialog::new().set_file_name("Sonexo.sonexo-profile").add_filter("Sonexo",&["sonexo-profile"]).save_file(){
-                        let mut p=if self.copy_profile{self.db.snapshot()}else{Profile{language:self.db.p.language,offline:self.db.p.offline,saver:self.db.p.saver,..Default::default()}};
-                        p.files.clear();
-                        p.google_account = None;
+                        let p = new_portable_profile(&self.db, self.copy_profile);
                         let res=vault::Vault::create(path,&self.passphrase,&p);self.passphrase.clear();
                         match res{Ok(v)=>self.switch_to(p,Some(v)),Err(e)=>self.note(e)}
                     }
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_profiles_never_inherit_the_guest_web_session() {
+        let mut db = Library::new(Profile {
+            orbit_owner: Some("owner".into()),
+            web_slot: Some("a".repeat(32)),
+            web_forget: Some("b".repeat(32)),
+            web_baseline: Some(Default::default()),
+            ..Default::default()
+        });
+        db.stat_mut(0).saved = true;
+        for copy in [false, true] {
+            let p = new_portable_profile(&db, copy);
+            assert!(p.web_slot.is_none() && p.web_baseline.is_none() && p.web_forget.is_none());
+            assert_eq!(p.orbit_owner.as_deref(), copy.then_some("owner"));
+            assert_eq!(p.stats.contains_key(&db.t[0].id), copy);
+        }
+        assert!(db.p.web_slot.is_some() && db.p.web_baseline.is_some());
     }
 }

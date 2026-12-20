@@ -1,6 +1,8 @@
 //! Manual imports have a preview. Automatic reads require the user's explicit
-//! choice and browser consent for this profile. No grants go to disk.
+//! choice and browser consent for this profile. Only rotating refresh tokens enter the system keychain.
 mod automatic;
+mod device;
+mod store;
 use super::*;
 use crate::{
     browser,
@@ -11,6 +13,7 @@ use crate::{
     Sonexo,
     View::Orbit,
 };
+use device::Device;
 use eframe::egui::{self, Ui};
 use egui_phosphor::regular as ic;
 use std::sync::{mpsc, Arc};
@@ -19,6 +22,7 @@ enum Event {
     Browser(String),
     Reading,
     Music(Arc<Grant>, Snapshot),
+    Paired(Arc<Grant>, Snapshot, device::Pending),
     Failed(Error),
     Disconnected,
 }
@@ -43,6 +47,10 @@ pub(crate) struct Link {
     error: Option<Error>,
     discovery: automatic::Discovery,
     joining: bool,
+    remember: bool,
+    pending_device: Option<device::Pending>,
+    cleanup: Option<mpsc::Receiver<Result<(), Error>>>,
+    cleanup_error: Option<Error>,
     live: Option<automatic::Live>,
 }
 
@@ -105,34 +113,60 @@ fn download(
     stop: &AtomicBool,
     tx: &mpsc::Sender<Event>,
     discovered: bool,
+    remember: bool,
+    expected: Option<&str>,
 ) -> Result<Event, Error> {
-    let fresh = existing.is_none();
-    let grant = match existing {
-        Some(g) => g,
-        None => {
-            let browser = |url: &str| {
-                let pairing = pairing_code(url).ok_or("Missing or invalid challenge")?;
-                tx.send(Event::Browser(pairing)).map_err(|_| "Cancelled")?;
-                browser::open_account(url)
-            };
-            Arc::new(if discovered {
-                authorize(http, browser, stop)?
-            } else {
-                connect(http, browser, stop)?
-            })
-        }
-    };
-    let _ = tx.send(Event::Reading);
-    let result = guard(stop)
-        .and_then(|_| fetch(http, &grant))
-        .and_then(|data| {
-            guard(stop)?;
-            Ok(data)
-        });
-    if fresh && result.is_err() {
-        let _ = revoke(http, &grant);
+    if let Some(g) = existing {
+        guard(stop)?;
+        let _ = tx.send(Event::Reading);
+        return fetch(http, &g).map(|data| Event::Music(g, data));
     }
-    result.map(|data| Event::Music(grant, data))
+    guard(stop)?;
+    let persist = if discovered {
+        remember
+    } else {
+        capabilities(http)? && remember
+    };
+    let browser = |url: &str| {
+        let pairing = pairing_code(url).ok_or("Missing or invalid challenge")?;
+        tx.send(Event::Browser(pairing)).map_err(|_| "Cancelled")?;
+        browser::open_account(url)
+    };
+    let (g, refresh) = authorize_device(http, browser, stop, persist)?;
+    let _ = tx.send(Event::Reading);
+    finish_pairing(http, Arc::new(g), refresh, expected, stop)
+}
+
+fn finish_pairing(
+    http: &impl Transport,
+    grant: Arc<Grant>,
+    refresh: Option<String>,
+    expected: Option<&str>,
+    stop: &AtomicBool,
+) -> Result<Event, Error> {
+    let result = (|| {
+        guard(stop)?;
+        let data = fetch(http, &grant)?;
+        guard(stop)?;
+        let owner = challenge(&data.account);
+        if expected.is_some_and(|id| id != owner) {
+            return Err(Error::OtherAccount);
+        }
+        match refresh.as_deref() {
+            Some(token) => {
+                let pending = device::Pending::prepare(owner, token)?;
+                Ok(Event::Paired(grant.clone(), data, pending))
+            }
+            None => Ok(Event::Music(grant.clone(), data)),
+        }
+    })();
+    if result.is_err() {
+        let _ = match refresh.as_deref() {
+            Some(token) => revoke_device(http, token),
+            None => revoke(http, &grant),
+        };
+    }
+    result
 }
 
 fn discard(grant: Arc<Grant>) {
@@ -159,11 +193,16 @@ impl Link {
 
     pub(crate) fn cancel(&mut self) {
         self.joining = false;
+        self.remember = false;
+        self.pending_device = None;
         self.job = None;
         self.preview = None;
         self.error = None;
     }
     pub(crate) fn expire(&mut self) {
+        if self.live.as_ref().is_some_and(|live| live.device.is_some()) {
+            return;
+        }
         if self
             .session
             .as_ref()
@@ -175,15 +214,22 @@ impl Link {
             self.error = Some(Error::Rejected);
         }
     }
-    fn run(&mut self, disconnect: bool) {
-        if self.job.is_some() {
+    fn run(&mut self, disconnect: bool, automatic: bool, profile: &crate::Profile) {
+        if self.job.is_some()
+            || self.cleanup.is_some()
+            || profile.web_slot.is_some()
+            || profile.web_forget.is_some()
+        {
             return;
         }
         if !disconnect && (self.live.is_some() || self.discovery.throttled()) {
             return;
         }
-        self.cancel();
         let discovered = self.discovery.available();
+        let remember = automatic && self.remember && self.discovery.supports_rotation();
+        self.cleanup_error = None;
+        self.cancel();
+        let expected = profile.orbit_owner.clone();
         let current = if disconnect {
             self.live = None;
             self.session.take().map(|(g, _)| g)
@@ -213,7 +259,17 @@ impl Link {
                     })
                     .map_err(|_| Error::Revocation)
             } else {
-                Official::new().and_then(|http| download(&http, current, &stop, &tx, discovered))
+                Official::new().and_then(|http| {
+                    download(
+                        &http,
+                        current,
+                        &stop,
+                        &tx,
+                        discovered,
+                        remember,
+                        expected.as_deref(),
+                    )
+                })
             };
             if let Err(mpsc::SendError(Event::Music(grant, _))) =
                 tx.send(result.unwrap_or_else(Event::Failed))
@@ -263,6 +319,15 @@ impl Link {
                 job.status = ("Leyendo tu música…", "Reading your music…");
                 return;
             }
+            Ok(Event::Paired(grant, data, pending)) => {
+                if !self.joining || db.p.web_slot.is_some() {
+                    self.error = Some(Error::Cancelled);
+                } else if let Err(e) = self.accept(grant, data, db) {
+                    self.error = Some(e)
+                } else {
+                    self.pending_device = Some(pending);
+                }
+            }
             Ok(Event::Music(grant, data)) => {
                 if let Err(e) = self.accept(grant.clone(), data, db) {
                     self.session = None;
@@ -300,7 +365,9 @@ impl Error {
             Self::Cancelled=>("Autorización cancelada. Tu biblioteca sigue intacta.","Authorization cancelled. Your library is unchanged."),
             Self::Local=>("No se pudo iniciar el retorno local al escritorio.","Could not start the local desktop callback."),
             Self::OtherAccount=>("Esta cuenta no coincide con la de este perfil. Abre otro perfil local o usa la cuenta anterior.","This profile belongs to another account. Open a different local profile or use your previous account."),
-            Self::Revocation=>("Acceso local cerrado. No se pudo confirmar la revocación. El permiso caduca en 15 minutos como máximo.","Local access closed. Revocation could not be confirmed. Permission expires within 15 minutes."),
+            Self::MissingDevice=>("Este equipo no tiene el permiso de este perfil. Usa el equipo donde lo vinculaste o desconecta el perfil antes de volver a vincularlo.", "This device has no saved permission for this profile. Use the original device or disconnect the profile before linking again."),
+            Self::Storage=>("No se pudo acceder al llavero del sistema. Desbloquéalo y vuelve a intentarlo.", "Could not access the system keychain. Unlock it and try again."),
+            Self::Revocation=>("Se cerró la sesión local. Comprueba en sonexo.app si debes revocar el acceso de este equipo.", "Signed out locally. Check sonexo.app to see if you need to revoke this device."),
         };
         if en {
             eng
@@ -317,7 +384,7 @@ impl Sonexo {
         }
         self.web_link.expire();
         if !self.db.p.offline && !self.protect && self.web_link.preview.is_none() {
-            self.web_link.run(false);
+            self.web_link.run(false, false, &self.db.p);
         }
     }
     fn apply_web_music(&mut self) {
@@ -347,6 +414,10 @@ impl Sonexo {
         }
     }
     pub(crate) fn orbit_link_panel(&mut self, ui: &mut Ui) {
+        if self.db.p.web_slot.is_some() || self.db.p.web_forget.is_some() {
+            self.private_profile(ui);
+            return;
+        }
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         let allowed = !self.db.p.offline && !self.protect;
@@ -474,7 +545,7 @@ impl Sonexo {
             );
             if action(ui, ic::X, tr("Desconectar", "Disconnect"), false) {
                 if allowed {
-                    self.web_link.run(true);
+                    self.disconnect_web();
                 } else {
                     self.web_link = Default::default();
                     self.web_link.error = Some(Error::Revocation);

@@ -136,12 +136,25 @@ fn entry(slot: &str) -> Result<Entry, Problem> {
     named(&format!("github-{slot}"))
 }
 
+/// Sonexo web grants share the platform backend, never GitHub's entry names.
+pub(crate) fn orbit_entry(slot: &str) -> Result<Entry, Problem> {
+    if !valid_slot(slot) {
+        return Err(Problem::Damaged);
+    }
+    named(&format!("sonexo-orbit-{slot}"))
+}
+
 fn named(name: &str) -> Result<Entry, Problem> {
-    static STORE: OnceLock<Option<Arc<CredentialStore>>> = OnceLock::new();
-    let store = STORE
-        .get_or_init(platform)
-        .as_ref()
-        .ok_or(Problem::Unavailable)?;
+    // At login the Linux secret service may still be starting. Cache only
+    // successful initialization so an explicit retry can open the keychain.
+    static STORE: OnceLock<Arc<CredentialStore>> = OnceLock::new();
+    let store = match STORE.get() {
+        Some(store) => store,
+        None => {
+            let candidate = platform().ok_or(Problem::Unavailable)?;
+            STORE.get_or_init(|| candidate)
+        }
+    };
     Entry::new_in_store(store, SERVICE, name).map_err(problem)
 }
 

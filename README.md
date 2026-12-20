@@ -10,15 +10,15 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **GitHub account** · **More → My profile** shows your GitHub avatar and username once you continue with GitHub. Sonexo remembers the session in the system keychain and keeps galaxies, playlists, likes, My Orbit counts and playback preferences in sync with a dedicated personal private repository. Removals and Clear counts apply on every computer. Give [Sonexo Native Library](https://github.com/apps/sonexo-native-library) access to only that repository. Manual backups are separate from your sonexo.app profile. [Setup and privacy](desktop/README.md).
 
-**Profile** · [Read-only orbit sync](desktop/README.md#my-profile-and-private-orbit-sync) uses the official Sonexo website. Choose **More → My profile → Continue with Google** and compare the ten characters on both screens before approving. Imports run for up to 15 minutes. GitHub library sync is independent.
+**Profile** · [Read-only orbit sync](desktop/README.md#my-profile-and-private-orbit-sync) uses the official Sonexo website. Choose **More → My profile → Continue with Google** and compare the ten characters on both screens before approving. The current v1 permission lasts up to 15 minutes. GitHub library sync is independent.
 
-**Sonexo Native 0.5.15** · The [desktop source](desktop/) also includes the Connections drawer and YouTube Music fallback to video, a linked file and an Apple preview.
+**Sonexo Native 0.5.16** · In the [desktop source](desktop/README.md#whats-new-in-0516), **My profile** keeps **Continue with GitHub** available when you connect sonexo.app. A linked GitHub account shows its username and library controls.
 
 **Shared orbits** · [Open a shared orbit link](desktop/README.md#open-a-shared-orbit) to travel to your host’s Sun. Choose a planet and use **Best match** to fly to another song. Select **Skip** during a flight or **Back to My Orbit** to return to your own map.
 
 **Same features as the web** · The desktop app can remove playlists and galaxies, create a named playlist from recent plays and open pasted Spotify song links. It also has **Adjust affinity** in More options and a desktop [Sonexo guide](desktop/README.md#whats-new-in-050).
 
-**Sonexo orbit linking** · The [proposed Rust integration](desktop/desktop-link/README.md) requires approval and activation by the operator of sonexo.app. Manual import remains available.
+**Remembering a Sonexo session** · Sonexo Native can resume automatic imports on this device after a new approval if the server advertises [rotating refresh tokens](desktop/SESSION_PROTOCOL.md) and you opt in. Manual import remains available.
 
 ## Original Sonexo web project
 

@@ -73,12 +73,14 @@ Cada copia admite hasta **600 KiB**, 5000 canciones distintas, 256 listas y 256 
 
 ### Probar la sincronización con sonexo.app
 
-Publicar la actualización no habilita el servicio en la web. El equipo de sonexo.app debe desplegar la [integración de escritorio en Rust](desktop-link/README.md). La sincronización usa la sesión del navegador y no requiere configurar un cliente de Google ni descargar un JSON.
+El servicio v1 de sonexo.app concede permisos de lectura de hasta 15 minutos. La sesión renovable requiere que la web anuncie `refresh_token_rotation: true` y cumpla el [protocolo de renovación](SESSION_PROTOCOL.md). El usuario autoriza el acceso en el navegador. No necesita configurar un cliente de Google ni descargar un JSON.
 
 1. Abre **⋯ → Mi perfil** con conexión y un perfil que permita guardar cambios. Si el servicio no confirma compatibilidad, comprueba que puedes usar **Abrir sonexo.app** y la importación manual desde **⋯ → Ajustes → Órbita de sonexo.app → Traer mi órbita**.
-2. Cuando el servicio confirme compatibilidad, pulsa **Continuar con Google** en **Mi perfil**. Autoriza la lectura en **www.sonexo.app**. Al volver, comprueba que se importa la música y se abre **Mi órbita**.
-3. Mientras el permiso siga vigente, la app consulta los cambios cada 60 segundos durante un máximo de 15 minutos. Verifica que añade canciones, Me gusta, guardados, álbumes y listas y conserva los mayores recuentos de escuchas y búsquedas. La sincronización no borra contenido local ni envía cambios a la web.
+2. Cuando el servicio confirme compatibilidad, pulsa **Continuar con Google** en **Mi perfil**. Comprueba los diez caracteres antes de autorizar la lectura en **www.sonexo.app**. Al volver, comprueba que se importa la música y se abre **Mi órbita**.
+3. La app consulta los cambios cada 60 segundos con permiso vigente. En v1, verifica que no se ofrezca mantener la sesión y que el permiso temporal termine en 15 minutos como máximo. Verifica que añade canciones, Me gusta, guardados, álbumes y listas y conserva los mayores recuentos de escuchas y búsquedas. La sincronización no borra contenido local ni envía cambios a la web.
 4. Prueba **Desconectar** desde **Mi perfil** y desde **Ajustes → Órbita de sonexo.app**. Comprueba también que la app deja de consultar si cambia la cuenta, se cierra la sesión, expira el permiso o se activa **Sin conexión**. Usa otro perfil local para probar otra cuenta. Cada perfil queda asociado a la primera cuenta sincronizada.
+5. Con un servidor de pruebas compatible, marca **Mantener la sesión en este equipo** y autoriza de nuevo. Verifica la renovación antes de caducar, al reabrir el mismo perfil y tras reiniciar la app. Prueba con el llavero bloqueado y con el permiso revocado. Verifica que la app respete **Sin conexión** y que al desconectar en línea elimine la credencial del llavero y solicite la revocación.
+6. Con sonexo.app ya conectado, comprueba que **Mi perfil** ofrece **Continuar con GitHub**. Después de vincular GitHub debe mostrar el usuario y **Biblioteca en GitHub**. Repite en orden inverso. Desconecta cada cuenta por separado y comprueba que la otra siga activa. Verifica que ninguna credencial de sonexo.app aparezca en la biblioteca de GitHub.
 
 ### Configurar la identidad local de Google en Ajustes (opcional)
 
@@ -92,7 +94,7 @@ La [autorización de escritorio](https://developers.google.com/identity/protocol
 
 ## 3. Publicar una versión firmada
 
-Para actualizar de la 0.5.14 a la 0.5.15, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.5.15`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta nueva, `v0.5.15`.
+Para actualizar de la 0.5.15 a la 0.5.16, comprueba que `desktop/Cargo.toml` y la entrada `sonexo-native` de `desktop/Cargo.lock` indican `0.5.16`. Revisa las notas de `desktop/RELEASE_NOTES.txt` y confirma que los cambios están en `main`. En **Actions → Sonexo Native release → Run workflow**, elige `main` y escribe la etiqueta nueva, `v0.5.16`.
 
 El flujo comprueba la versión, compila para Linux, Windows y macOS, espera la aprobación del entorno `sonexo-release` si la configuraste, firma el manifiesto de Linux y Windows y el de macOS y guarda los archivos públicos en `signed-release`. Si falla la publicación, abre la ejecución y elige **Re-run failed jobs** para reutilizar los archivos firmados. Si existe un borrador manual o una versión ya publicada, el flujo se detiene para proteger sus archivos.
 
@@ -112,7 +114,7 @@ Si tienes la 0.4.0 sin canal, cierra la app y sustituye el ejecutable por el de 
 
 El paquete inicial de la 0.4.1 consulta exclusivamente el repositorio público `Ludwiing/sonexo-native` al iniciar la configuración. Comprueba el nombre y el identificador de la cuenta del propietario por HTTPS, descarga `Sonexo-channel.json` y verifica la firma de `sonexo-update.json` antes de fijar la clave. Esa primera comprobación depende del control de la cuenta y del repositorio en GitHub. Las versiones generadas por el flujo llevan la clave incorporada. Para otro repositorio, distribuye desde el principio una compilación con el canal incorporado.
 
-En Linux o Windows, cuando la 0.5.15 sea la última versión estable firmada de **Releases**, abre la 0.5.14 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.5.15 y que la biblioteca y los ajustes se conservan.
+En Linux o Windows, cuando la 0.5.16 sea la última versión estable firmada de **Releases**, abre la 0.5.15 en una carpeta con permiso de escritura. Desactiva **Sin conexión** y pulsa **⋯ → Actualizaciones → Buscar actualizaciones**. La app comprueba la firma del manifiesto. Al pulsar **Actualizar**, descarga el ejecutable de tu sistema, verifica su integridad y ejecuta `--self-test`. Conserva una copia del ejecutable anterior en la misma carpeta y se reinicia. Comprueba que **Actualizaciones** muestra la versión 0.5.16 y que la biblioteca y los ajustes se conservan.
 
 Si usabas un perfil cifrado, vuelve a abrirlo tras el reinicio. Para sincronizar la órbita se requiere un servicio compatible y autorización desde **Mi perfil**.
 

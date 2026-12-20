@@ -804,7 +804,12 @@ mod tests {
             "playlists":[{"title":"🎧".repeat(120),"tracks":[song]}]
         });
         let data = serde_json::to_vec(&snapshot).unwrap();
-        crate::sync_model::parse(&data, db).unwrap().apply(db);
+        let preview = crate::sync_model::parse(&data, db).unwrap();
+        if db.p.web_slot.is_some() {
+            preview.apply_remembered(db);
+        } else {
+            preview.apply(db);
+        }
     }
 
     #[test]
@@ -815,6 +820,7 @@ mod tests {
         for web_first in [true, false] {
             let mut db = Library::new(Profile::default());
             db.p.orbit_owner = Some("web-identity".into());
+            db.p.web_slot = Some("fedcba9876543210".repeat(2));
             if web_first {
                 import_web(&mut db, 23);
             }
@@ -822,7 +828,17 @@ mod tests {
             import_web(&mut db, 23);
             let combined = sync(&mut db, &source, Some(&source));
             let text = String::from_utf8_lossy(&combined.bytes);
-            for excluded in ["web-identity", "web_play_floor", "searches", "orbit_owner"] {
+            assert!(db.p.web_baseline.is_some());
+            for excluded in [
+                "web-identity",
+                "web_play_floor",
+                "searches",
+                "orbit_owner",
+                "web_slot",
+                "web_forget",
+                "web_baseline",
+                db.p.web_slot.as_deref().unwrap(),
+            ] {
                 assert!(!text.contains(excluded));
             }
             let mut second = Library::new(Profile::default());
@@ -833,6 +849,7 @@ mod tests {
             assert_eq!(second.stat(i).plays, 23);
             assert_eq!(second.stat(i).searches, 0);
             assert!(second.p.orbit_owner.is_none());
+            assert!(second.p.web_slot.is_none() && second.p.web_baseline.is_none());
             assert!(second.p.maps[0].orbit);
             assert_eq!(second.p.maps.len(), 1);
             assert_eq!(second.p.lists.len(), 2);
