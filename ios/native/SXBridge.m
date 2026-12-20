@@ -37,7 +37,16 @@ NSInteger SXImportTracks(NSArray<NSDictionary *> *tracks){return importResult(@"
 NSInteger SXImportSaved(NSArray<NSDictionary *> *tracks){return importResult(@"savedIn",tracks);}
 NSInteger SXImportPlaylists(NSArray<NSDictionary *> *incoming){return importResult(@"listsIn",incoming);}
 void SXCheckIn(UIViewController *host){
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"-iSonexoSmoke"]) return;
+#if TARGET_OS_SIMULATOR
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-iSonexoSmoke"]) {
+        NSURL *folder=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+        if([NSFileManager.defaultManager fileExistsAtPath:[folder URLByAppendingPathComponent:@"SmokePassed.txt"].path]){
+            extern void SXExerciseUI(UIViewController *);
+            SXExerciseUI(host);
+        }
+        return;
+    }
+#endif
     dispatch_async(dispatch_get_main_queue(), ^{
         if ([SXCall(@"options",nil)[@"offline"] boolValue]) return;
         SXResumeWebLink();
@@ -54,6 +63,11 @@ BOOL SXSelfTests(void){
     SXTEST(SXGitHubSelfTest);
     SXTEST(SXExportSelfTest);
     SXTEST(SXExploreSelfTest);
+    SXTEST(SXCompareSelfTest);
+    SXTEST(SXSpotifySelfTest);
+    SXTEST(SXTVSelfTest);
+    SXTEST(SXProfilesSelfTest);
+    SXTEST(SXGoogleSelfTest);
 #undef SXTEST
     return SXTrack()[@"id"]!=nil && SXWeights().count==8 && [SXCall(@"options",nil) isKindOfClass:NSDictionary.class];
 }

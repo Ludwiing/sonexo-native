@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import subprocess
 import sys
 import time
@@ -68,7 +69,7 @@ def smoke(family, preferred):
             time.sleep(0.2)
         else:
             raise RuntimeError("iSonexo did not start the first audio item")
-        # Force a real app switch. The Swift-free Rust simulator build checks
+        # Force a real app switch. The Rust simulator build checks
         # UIApplicationStateBackground at BOTH AVPlayer end notifications.
         # Give the on-device Settings link time to open. Only intervene if
         # UIKit did not deliver the didEnterBackground lifecycle notification.
@@ -93,7 +94,17 @@ def smoke(family, preferred):
         foreground = simctl("launch", udid, bundle,timeout=150)
         if int(foreground.rsplit(":", 1)[1]) != pid:
             raise RuntimeError("iSonexo was relaunched after background playback")
-        time.sleep(8)
+        for _ in range(65):
+            os.kill(pid,0)
+            if (data / "Documents" / "Screens.ok").is_file():
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Native sheets did not pass launch checks")
+        for panel in (data / "Documents").glob("Panel-*.png"):
+            shutil.copyfile(panel, screenshots / f"{family}-{panel.name}")
+        print("Verified screens:",(data/"Documents"/"Screens.ok").read_text(),flush=True)
+        time.sleep(2)
         os.kill(pid, 0)
         print(f"{family} returned with the original process",flush=True)
         try:

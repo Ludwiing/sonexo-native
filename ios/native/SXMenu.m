@@ -119,13 +119,18 @@ static UINavigationController *sheet(UIViewController *host, UIViewController *r
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     _groups=@[
      @[@[@"Mi órbita",@"Galaxias guardadas y enlaces",@"sparkles",@1],
+       @[@"Comparar",@"Ficha y mayor afinidad",@"chart.bar.xaxis",@12],
        @[@"Explorar",@"Artistas, géneros e importar listas",@"safari",@2],
        @[@"Listas y cola",@"Historial y próximas canciones",@"music.note.list",@3],
        @[@"Conexiones",@"Afinidad, filtros y aspecto del mapa",@"slider.horizontal.3",@4]],
      @[@[@"Reproducción",@"Fuentes y servicios de música",@"play.circle",@5],
        @[@"Letras",@"Seguir la canción actual",@"quote.bubble",@6],
+       @[@"Enviar a TV",@"Vincular pantalla con código",@"tv",@13],
        @[@"Exportar",@"Póster, video y pantalla externa",@"square.and.arrow.up",@7]],
      @[@[@"Vincular sonexo.app",@"Importar música y actividad",@"link",@8],
+       @[@"Cuenta de Google",@"Identidad en este dispositivo",@"person.crop.circle",@16],
+       @[@"Spotify Connect",@"Controlar un dispositivo activo",@"hifispeaker",@14],
+       @[@"Perfil portátil",@"Importar o guardar con contraseña",@"lock.doc",@15],
        @[@"Biblioteca en GitHub",@"Respaldo y sincronización",@"lock.icloud",@9]],
      @[@[@"Actualizaciones",[NSString stringWithFormat:@"Versión %@  ·  BariStore",version],@"arrow.down.circle",@10],
        @[@"Privacidad",@"Datos y permisos de iSonexo",@"hand.raised",@11]]];
@@ -191,7 +196,7 @@ void SXOpenSources(UIViewController *host){
 }
 static void route(UIViewController *host, NSInteger key){
     if(!host||host.presentedViewController)return;
-    if([SXCall(@"options",nil)[@"offline"] boolValue] && (key==6||key==10||key==11)){
+    if([SXCall(@"options",nil)[@"offline"] boolValue] && (key==6||key==10||key==11||key==13||key==14)){
         alert(host,@"Modo local",@"En Reproducción activa las consultas en línea para continuar.");return;
     }
     switch(key){
@@ -205,6 +210,11 @@ static void route(UIViewController *host, NSInteger key){
         case 8:SXShowWebLink(host);break;
         case 9:SXShowGitHub(host);break;
         case 10:SXCheckUpdates(host,YES);break;
+        case 12:SXShowCompare(host);break;
+        case 13:SXShowTV(host);break;
+        case 14:SXShowSpotify(host);break;
+        case 15:SXShowProfiles(host);break;
+        case 16:SXShowGoogle(host);break;
         case 11:[UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/Ludwiing/sonexo-native/blob/ios-native/ios/PRIVACY.md"] options:@{} completionHandler:nil];break;
     }
 }
@@ -220,3 +230,42 @@ void SXPresent(UIViewController *host,NSInteger tag){
         }
     });
 }
+
+#if TARGET_OS_SIMULATOR
+// Simulator-only integration exercise. The host launches an isolated device
+// with no account, waits for the two local tracks and then opens these sheets.
+static void smokePanel(UIViewController *h, NSUInteger idx) {
+    NSArray *panels=@[@0,@1,@2,@3,@4,@7,@12];
+    if (idx==panels.count) {
+        NSURL *url=[[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"Screens.ok"];
+        [@"map, menu, orbit, explorer, playlists, settings, export, comparison" writeToURL:url atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        return;
+    }
+    NSInteger key=[panels[idx] integerValue];
+    if(!key) SXShowMenu(h); else route(h,key);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        UIViewController *presented=h.presentedViewController;
+        if(!presented.viewIfLoaded.window || [presented isKindOfClass:UIAlertController.class] ||
+           CGRectGetWidth(presented.view.bounds)<200 || CGRectGetHeight(presented.view.bounds)<180){
+            NSLog(@"Invalid sheet %ld. Aborting the simulator check.",(long)key);abort();
+        }
+        UIView *v=presented.view;
+        UIGraphicsImageRendererFormat *fmt=[UIGraphicsImageRendererFormat defaultFormat];fmt.scale=1;
+        UIGraphicsImageRenderer *render=[[UIGraphicsImageRenderer alloc]initWithBounds:v.bounds format:fmt];
+        NSData *png=[render PNGDataWithActions:^(UIGraphicsImageRendererContext *ctx){
+            [v drawViewHierarchyInRect:v.bounds afterScreenUpdates:YES];
+        }];
+        NSURL *folder=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+        [png writeToURL:[folder URLByAppendingPathComponent:[NSString stringWithFormat:@"Panel-%ld.png",(long)key]] atomically:YES];
+        [h dismissViewControllerAnimated:NO completion:^{
+            dispatch_async(dispatch_get_main_queue(), ^{smokePanel(h,idx+1);});
+        }];
+    });
+}
+void SXExerciseUI(UIViewController *h){
+    static BOOL started;
+    if(started)return;
+    started=YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{smokePanel(h,0);});
+}
+#endif

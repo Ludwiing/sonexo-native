@@ -53,3 +53,5 @@ void SXShowSpotify(UIViewController *host);
 BOOL SXSpotifySelfTest(void);
 void SXShowCompare(UIViewController *host);
 BOOL SXCompareSelfTest(void);
+void SXShowGoogle(UIViewController *host);
+BOOL SXGoogleSelfTest(void);

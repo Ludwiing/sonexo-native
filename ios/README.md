@@ -15,17 +15,21 @@ Your installer signs and provisions the IPA for your device. Enable Developer Mo
 
 When the app becomes active with online queries enabled, it checks the stable channel if 12 hours have elapsed since the last successful check. A failed check can retry on a later activation after 15 minutes. **Más → Actualizaciones** lets you check manually, disable automatic checks or copy the source URL.
 
-Choose **Actualizar con BariStore** to download the IPA and verify its size and SHA-256 against the feed. iSonexo opens the source in a-Shell mini or a-Shell. BariStore downloads its own copy and asks for confirmation. If neither app opens, choose **Guardar IPA** for manual installation. Renewing a signing profile leaves the installed version unchanged.
+Newer compatible builds are downloaded to the cache on unmetered Wi-Fi after automatic checks and verified against the feed. Turn this off under **Más → Actualizaciones**. Choose **Actualizar con BariStore** to check the package and continue. iSonexo opens the source in a-Shell mini or a-Shell. BariStore downloads its own copy and asks for confirmation. If neither app opens, choose **Guardar IPA** for manual installation. Renewing a signing profile leaves the installed version unchanged.
 
 ## Listen and explore
 
 Import your audio with **Mi música → Importar desde Archivos**. Use `Artist - Title` filenames to identify local artists. Imported tracks support locked playback and system media controls. Apple previews are samples. YouTube requires consent and a visible player. Leaving the app stops video. YouTube Music prefers an Art Track where available.
 
+On the song map, drag to rotate, pinch to zoom, drag with two fingers to pan and double-tap the background to reset. With a hardware keyboard, use Space, the side arrows, slash, Escape, Command-L and Command-M for playback, navigation, search, back, lyrics and the menu.
+
 Tap **Más** (⋯) on the map.
 
 | Control | What to try |
 | --- | --- |
-| Mi órbita | Drag to rotate, pinch to zoom and tap a planet to play. Use ⋯ to save a galaxy or open a shared link. |
+| Mi órbita | Drag to rotate, pinch to zoom and tap a planet to play. Use ⋯ to save a galaxy or open a shared link, import a .sonexo or JSON map, or export a .sonexo file. |
+| Comparar | Inspect a recording, find its closest match or compare the eight factors against another song. |
+| Enviar a TV | Enter the ten digits shown by the Sonexo receiver to send a track map and progress while the app remains active. Audio stays on the device. |
 | Explorar | Browse artists, albums and genres, check the Top 50, search iTunes or import text, CSV, M3U and public YouTube lists. |
 | Listas y cola | Build a playlist from saved songs or orbital connections and edit the queue. |
 | Conexiones | Adjust the eight affinity weights, review scores, filter by language or artist and customize the map. |
@@ -37,6 +41,10 @@ Tap **Más** (⋯) on the map.
 
 - **Vincular sonexo.app** requests read-only access. Compare the approval codes before signing in. Temporary access lasts up to 15 minutes. Remembering a device requires server support for rotating refresh tokens.
 - **Biblioteca en GitHub** uses a separate sign-in. For an existing encrypted Desktop Gist, choose **Introducir código de vinculación** and enter the private library code from your other device. To create a backup, confirm **Combinar y guardar en GitHub**. Automatic sync merges additions and preserves remote items. Preferences transfer separately. Read [Privacy](PRIVACY.md) before choosing a backup destination.
+
+- **Perfil portátil** exports an encrypted .sonexo-profile snapshot or merges compatible tracks, marks, lists and maps after a preview. It never edits the original. It does not keep a desktop vault mounted as the active profile.
+- **Spotify Connect** controls an active, eligible Spotify player. Supply the public Client ID for a registered Web API app, with the exact redirect `isonexo-spotify://callback`. Playback controls require Premium. Playlist export sends known Spotify track IDs after explicit confirmation.
+- **Cuenta de Google** is optional. The build reads the public iOS OAuth client from `GOOGLE_IOS_CLIENT_ID` and its registered bundle ID from `GOOGLE_IOS_BUNDLE_ID`. They must match the final signed app. Without a registered client, use the independent sonexo.app web flow. Do not add a client secret.
 
 ## Build and verify
 

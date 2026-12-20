@@ -17,6 +17,7 @@ use std::{
 use Rect as R;
 extern "C" {
     fn SXPresent(host: Id, tag:isize);
+    fn SXInstallGestures(canvas:Id);
     fn SXCheckIn(host: Id);
     fn SXSelfTests()->bool;
     fn UIAccessibilityIsReduceMotionEnabled()->bool;
@@ -76,6 +77,7 @@ struct App {
     last: Sky,
     wrap: Id,
     canvas: Id,
+    layer: Id,
     planets: [Id; 9],
     captions: [Id; 8],
     orbit: Vec<usize>,
@@ -231,7 +233,7 @@ impl App {
             "initWithFrame:",
             bounds,
         );
-        let controller: Id = send0(class("UIViewController"), "new");
+        let controller: Id = send0(class("SXRootController"), "new");
         let root: Id = send0(controller, "view");
         bg(root, BASE);
         tint(root, MINT);
@@ -278,6 +280,7 @@ impl App {
             last: Sky::default(),
             wrap: nil,
             canvas: nil,
+            layer: nil,
             planets: [nil; 9],
             captions: [nil; 8],
             orbit: Vec::new(),
@@ -416,8 +419,13 @@ impl App {
         };
         let mw = if wide { px - 6. } else { w };
         let mh = if wide { h - 100. } else { py - 100. };
-        let canvas = view(self.wrap, "ISonexoMap", R::new(0., 50., mw, mh));
+        let canvas = view(self.wrap, "UIView", R::new(0., 50., mw, mh));
+        let actual = view(canvas,"ISonexoMap",R::new(0.,0.,mw,mh));
+        send1::<(), _>(actual,"setOpaque:",false);
+        send1::<(), _>(actual,"setUserInteractionEnabled:",false);
+        self.layer=actual;
         self.canvas = canvas;
+        SXInstallGestures(canvas);
         send1::<(), _>(canvas, "setOpaque:", false);
         self.orbit = self.lib.orbit();
         for i in 0..=self.orbit.len() {
@@ -896,7 +904,7 @@ impl App {
         rounded(self.planets[8], radius(sky.focus.w));
         self.last = sky;
         drawing::update(sky);
-        send0::<()>(canvas, "setNeedsDisplay")
+        send0::<()>(self.layer, "setNeedsDisplay")
     }
     unsafe fn tick(&mut self) {
         #[cfg(any(target_abi = "sim", target_arch = "x86_64"))]

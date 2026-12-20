@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-phones-tablets-${{ github.workflow }}-${{ github.ref }}
+  group: ios-phones-tablets-${{ github.workflow }}-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[check only]') }}
   cancel-in-progress: true
 
 jobs:
@@ -19,6 +19,8 @@ jobs:
         family: [iPhone, iPad]
     name: iSonexo · ${{ matrix.family }}
     env:
+      GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+      GOOGLE_IOS_BUNDLE_ID: ${{ vars.GOOGLE_IOS_BUNDLE_ID }}
       DEVICE_FAMILY: ${{ matrix.family }}
     runs-on: macos-15
     timeout-minutes: 40

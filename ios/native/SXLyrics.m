@@ -230,6 +230,8 @@ static BOOL SXAllowedLyrics;
                 if (wrap == self) continue;
                 for (UIView *view in wrap.subviews) {
                     if ([view isKindOfClass:mapType]) { hasMap = YES; break; }
+                    for (UIView *child in view.subviews) if ([child isKindOfClass:mapType]) { hasMap=YES; break; }
+                    if (hasMap) break;
                 }
                 if (hasMap) break;
             }

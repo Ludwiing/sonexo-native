@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static UIColor *SXInk(unsigned rgb, CGFloat opacity) {
     return [UIColor colorWithRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0
@@ -56,7 +57,16 @@ static NSArray *OTuple(NSDictionary *track) {
     if (!OMatch(albumID, @"^[0-9]{1,15}$") || [albumID isEqual:@"0"]) albumID = @"";
     NSString *title = track[@"title"], *artist = track[@"artist"], *album = track[@"album"] ?: @"";
     if (!OString(title,200) || !title.length || !OString(artist,160) || !artist.length || !OString(album,180)) return nil;
-    return @[albumID,title,artist,album,ONumber(track[@"year"],2200) ? track[@"year"] : @0,@"",@0,@[]];
+    NSMutableArray *genres=[NSMutableArray array];
+    if ([track[@"genres"] isKindOfClass:NSArray.class]) {
+        for (id genre in track[@"genres"]) {
+            if (OString(genre,60)) [genres addObject:genre];
+            if (genres.count==4) break;
+        }
+    }
+    NSString *apple=[track[@"apple"] description];
+    NSNumber *store=OMatch(apple,@"^[0-9]{1,15}$") ? @(apple.longLongValue) : @0;
+    return @[albumID,title,artist,album,ONumber(track[@"year"],2200) ? track[@"year"] : @0,@"",store,genres];
 }
 static NSArray *OFields(void) {
     return @[@"style",@"genre",@"tempo",@"lyrics",@"era",@"chords",@"progression",@"structure"];
@@ -98,7 +108,8 @@ static NSDictionary *OResolve(NSArray *tuple, NSArray *catalog) {
     if (tuple.count==8 && (!OString(tuple[2],160) || !OString(tuple[3],180))) return nil;
     for (NSDictionary *track in catalog) {
         if ([track[@"local"] boolValue] || ![track[@"title"] isEqual:tuple[1]]) continue;
-        if (([tuple[0] length] && [[track[@"album_id"] description] isEqual:tuple[0]]) ||
+        if (([tuple[0] length] && [[track[@"album_id"] description] isEqual:tuple[0]] &&
+             (tuple.count==2 || [track[@"artist"] isEqual:tuple[2]])) ||
             (tuple.count==8 && [track[@"artist"] isEqual:tuple[2]] && ([(track[@"album"] ?: @"") isEqual:tuple[3]] || [track[@"id"] hasPrefix:@"import:"])))
             return track;
     }
@@ -150,6 +161,141 @@ static NSDictionary *OReadPayload(id data, NSArray *catalog) {
     return OValid(map) ? map : nil;
 }
 
+// Portable Desktop snapshots are UTF-8 share::Map JSON. Project a narrow set
+// of metadata in both directions. Imported IDs must never identify a local file.
+static const NSUInteger OFileLimit = 4*1024*1024;
+static BOOL OBoolean(id value) {
+    return [value isKindOfClass:NSNumber.class] &&
+        CFGetTypeID((__bridge CFTypeRef)value)==CFBooleanGetTypeID();
+}
+static BOOL OInteger(id value, NSUInteger max) {
+    return ONumber(value,max) && !OBoolean(value) && [value doubleValue] == [value integerValue];
+}
+static NSString *OLabel(id value, NSUInteger max) {
+    if (!OString(value,max)) return nil;
+    return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+static NSDictionary *OFileTrack(id row, BOOL writing) {
+    if (![row isKindOfClass:NSDictionary.class]) return nil;
+    NSString *title=OLabel(row[@"title"],512), *artist=OLabel(row[@"artist"],512);
+    NSString *album=OLabel(row[@"album"] ?: @"",512);
+    if (!title.length || !artist.length || !album || (!writing && row[@"id"] && !OString(row[@"id"],1024))) return nil;
+    NSMutableDictionary *song=[@{@"title":title,@"artist":artist,@"album":album} mutableCopy];
+    if (row[@"album_artist"]) {
+        NSString *author=OLabel(row[@"album_artist"],512);
+        if (!author) return nil;
+        song[@"album_artist"]=author;
+    }
+    if (row[@"bpm"] && (!ONumber(row[@"bpm"],999) || OBoolean(row[@"bpm"]))) return nil;
+    if (row[@"bpm"]) song[@"bpm"]=row[@"bpm"];
+    NSDictionary *caps=@{@"year":@2200,@"number":@65535,@"duration":@4294967295ULL};
+    for (NSString *key in caps) {
+        if (!row[key]) continue;
+        if (writing && [key isEqual:@"duration"]) {
+            if (ONumber(row[key],86400)) song[key]=@([row[key] unsignedIntegerValue]);
+            continue;
+        }
+        if (!OInteger(row[key],[caps[key] unsignedIntegerValue])) return nil;
+        song[key]=@([row[key] unsignedIntegerValue]);
+    }
+    for (NSString *key in @[@"genres",@"themes",@"tags",@"profile",@"album_genres",@"album_themes"]) {
+        NSArray *values=row[key];
+        if (!values) continue;
+        if (![values isKindOfClass:NSArray.class] || values.count>128) return nil;
+        for (NSString *value in values)
+            if (!OString(value,512) || [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>512) return nil;
+        if ([key isEqual:@"genres"] || [key isEqual:@"tags"]) song[key]=values;
+    }
+    for (NSString *key in @[@"chords",@"structure"]) {
+        id v=row[key];
+        if (v && (!OString(v,4096) || [v lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)) return nil;
+    }
+    for (NSString *key in @[@"album_id",@"apple",@"spotify",@"youtube"]) {
+        id v=row[key];
+        if ([v isKindOfClass:NSNumber.class] && !OBoolean(v)) v=[v stringValue];
+        NSString *pattern=[key isEqual:@"spotify"] ? @"^[A-Za-z0-9_-]{22}$" :
+            ([key isEqual:@"youtube"] ? @"^[A-Za-z0-9_-]{11}$" : @"^[0-9]{1,15}$");
+        if (OString(v,22) && OMatch(v,pattern) && ![v isEqual:@"0"]) song[key]=v;
+    }
+    NSString *art=row[@"cover"];
+    if (OString(art,512) && ![art containsString:@".."] &&
+        OMatch(art,@"^https://is[0-9]+[a-z-]*[.]mzstatic[.]com/image/thumb/[A-Za-z0-9./_%~-]+$"))
+        song[@"cover"]=art;
+    // No audio, file IDs, listening history, sources or arbitrary URLs cross this boundary.
+    if (writing) {
+        NSString *catalogID=row[@"id"];
+        if (![row[@"local"] boolValue] && OString(catalogID,1024) &&
+            ![catalogID hasPrefix:@"file:"] && OMatch(catalogID,@"^[A-Za-z0-9._:-]+$")) {
+            song[@"id"]=catalogID;
+        } else {
+            NSString *portable=[NSString stringWithFormat:@"shared:%@:%@:%@",artist,album,title];
+            if (portable.length>1024) return nil;
+            song[@"id"]=portable;
+        }
+        song[@"external"]=@YES;
+    }
+    return song;
+}
+static NSDictionary *OFileMap(id value, BOOL writing) {
+    if (![value isKindOfClass:NSDictionary.class] || !OBoolean(value[@"orbit"]) ||
+        !OString(value[@"name"],240)) return nil;
+    NSArray *tracks=value[@"tracks"], *scores=value[@"scores"], *weights=value[@"weights"];
+    if (![tracks isKindOfClass:NSArray.class] || tracks.count<1 || tracks.count>1000 ||
+        ![scores isKindOfClass:NSArray.class] || scores.count!=tracks.count ||
+        ![weights isKindOfClass:NSArray.class] || weights.count!=8) return nil;
+    NSMutableArray *cleanWeights=[NSMutableArray array];
+    for (id w in weights) {
+        if (!OInteger(w,100)) return nil;
+        [cleanWeights addObject:@([w integerValue])];
+    }
+    for (id n in scores) if (OBoolean(n) || !ONumber(n,100.000001)) return nil;
+    NSMutableArray *songs=[NSMutableArray array];
+    for (id t in tracks) {
+        NSDictionary *song=OFileTrack(t,writing);
+        if (!song) return nil;
+        [songs addObject:song];
+    }
+    return @{@"name":value[@"name"],@"tracks":songs,@"scores":scores,@"weights":cleanWeights,@"orbit":value[@"orbit"]};
+}
+static NSData *OFileEncode(NSString *name, BOOL personal, NSArray *items, NSArray *weights) {
+    if (!name || !weights || !items.count || items.count>1000) return nil;
+    NSMutableArray *scores=[NSMutableArray array];
+    for (NSDictionary *item in items)
+        [scores addObject:item[@"score"] ?: (personal ? @0 : @100)];
+    NSDictionary *doc=OFileMap(@{@"name":name,@"tracks":items,@"scores":scores,@"weights":weights,@"orbit":@(personal)},YES);
+    if (!doc) return nil;
+    NSData *bytes=[NSJSONSerialization dataWithJSONObject:doc options:0 error:nil];
+    return bytes.length<=OFileLimit ? bytes : nil;
+}
+static NSDictionary *OFileDecode(NSData *data) {
+    if (!data.length || data.length>OFileLimit) return nil;
+    return OFileMap([NSJSONSerialization JSONObjectWithData:data options:0 error:nil],NO);
+}
+// Match by title, artist and edition against the *receiving* catalog. Reading
+// a .sonexo file never runs the player, changes weights or bookmarks a song.
+static NSString *OTrackKey(NSDictionary *song, BOOL includeAlbum) {
+    NSString *album=[song[@"album_id"] description] ?: @"";
+    if (!includeAlbum || [album isEqual:@"0"]) album=@"";
+    return [NSString stringWithFormat:@"%@\n%@\n%@",[song[@"title"] lowercaseString],[song[@"artist"] lowercaseString],album];
+}
+static NSDictionary *OFileResolve(NSDictionary *doc, NSArray *catalog) {
+    NSMutableDictionary *byAlbum=[NSMutableDictionary dictionary], *byName=[NSMutableDictionary dictionary];
+    for (NSDictionary *t in catalog) {
+        if ([t[@"local"] boolValue] || !t[@"id"]) continue;
+        byAlbum[OTrackKey(t,YES)]=t[@"id"];
+        byName[OTrackKey(t,NO)]=t[@"id"];
+    }
+    NSMutableArray *ids=[NSMutableArray array];
+    for (NSDictionary *song in doc[@"tracks"]) {
+        NSString *track=byAlbum[OTrackKey(song,YES)] ?: byAlbum[OTrackKey(song,NO)];
+        if (!track && !song[@"album_id"]) track=byName[OTrackKey(song,NO)];
+        if (!track) return nil;
+        [ids addObject:track];
+    }
+    NSMutableDictionary *map=[doc mutableCopy]; map[@"tracks"]=ids;
+    return OValid(map) ? map : nil;
+}
+
 // Dedicated, bounded connection for explicit link lookups. Never redirect off-host.
 @interface SXOrbitRequest : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic,strong) NSMutableData *bytes;
@@ -175,6 +321,7 @@ static NSDictionary *OReadPayload(id data, NSArray *catalog) {
 }
 @end
 static NSURLSessionDataTask *OGet(NSURL *url, NSUInteger max, void (^callback)(NSData *)) {
+    if ([SXCall(@"options",nil)[@"offline"] boolValue]) { callback(nil); return nil; }
     SXOrbitRequest *delegate=[SXOrbitRequest new];
     delegate.finish=callback; delegate.limit=max; delegate.bytes=[NSMutableData data];
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -247,6 +394,7 @@ void SXOrbitArt(NSString *url, void (^completion)(UIImage *)) {
     }
     UIImage *image=[cache objectForKey:url];
     if (image) { completion(image); return; }
+    if ([SXCall(@"options",nil)[@"offline"] boolValue]) { completion(nil); return; }
     if (pending[url]) { [pending[url] addObject:[completion copy]]; return; }
     if (pending.count>=48) { completion(nil); return; }
     pending[url]=[NSMutableArray arrayWithObject:[completion copy]];
@@ -438,7 +586,11 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
 }
 @end
 
-@interface SXOrbitController : UIViewController <UITableViewDataSource,UITableViewDelegate>
+@interface SXOrbitController : UIViewController <UITableViewDataSource,UITableViewDelegate,UIDocumentPickerDelegate>
+@property(nonatomic,strong) NSURL *exportFolder;
+@property(nonatomic,weak) UIDocumentPickerViewController *exportPicker;
+- (void)openMap;
+- (void)exportMap;
 @property(nonatomic,strong) SXOrbitalView *sky;
 @property(nonatomic,strong) UITableView *list;
 @property(nonatomic,strong) UISegmentedControl *modes;
@@ -611,8 +763,10 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
     if (self.items.count) {
         add(@"Guardar galaxia",@"square.and.arrow.down",^(SXOrbitController *s){ [s saveSnapshot]; });
         add(@"Compartir enlace",@"square.and.arrow.up",^(SXOrbitController *s){ [s share:NO]; });
-        add(@"Compartir enlace corto con is.gd",@"link",^(SXOrbitController *s){ [s share:YES]; });
+        add(@"Exportar archivo .sonexo",@"doc.badge.arrow.up",^(SXOrbitController *s){ [s exportMap]; });
+        if (![SXCall(@"options",nil)[@"offline"] boolValue]) add(@"Compartir enlace corto con is.gd",@"link",^(SXOrbitController *s){ [s share:YES]; });
     }
+    add(@"Abrir archivo .sonexo",@"doc.badge.plus",^(SXOrbitController *s){ [s openMap]; });
     add(@"Abrir enlace de Sonexo",@"link.badge.plus",^(SXOrbitController *s){ [s paste]; });
     if (SXGalaxies().count) add(@"Ver galaxias guardadas",@"square.stack",^(SXOrbitController *s){ [s chooseMap]; });
     if (self.items.count>12) add(@"Siguientes planetas",@"arrow.right.circle",^(SXOrbitController *s){
@@ -726,6 +880,86 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
 - (void)tableView:(UITableView *)list didSelectRowAtIndexPath:(NSIndexPath *)path {
     [list deselectRowAtIndexPath:path animated:YES]; [self playAtIndex:path.row];
 }
+- (void)openMap {
+    // Some providers give .sonexo files a dynamic UTI. Select data, then check
+    // the extension, regular-file flag, byte cap and actual map schema.
+    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
+    picker.allowsMultipleSelection=NO; picker.delegate=self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+- (void)clearExport {
+    if (self.exportFolder) [NSFileManager.defaultManager removeItemAtURL:self.exportFolder error:nil];
+    self.exportFolder=nil; self.exportPicker=nil;
+}
+- (void)dealloc {
+    if (_exportFolder) [NSFileManager.defaultManager removeItemAtURL:_exportFolder error:nil];
+}
+- (void)exportMap {
+    NSData *bytes=OFileEncode(self.titleText,self.personal,self.items,self.weights);
+    if (!bytes) {
+        [self message:@"No se pudo exportar el mapa" body:@"Comprueba el nombre, los datos de las pistas y los límites de 1,000 canciones y 4 MiB."];
+        return;
+    }
+    [self clearExport];
+    NSURL *dir=[NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+    NSURL *file=[dir URLByAppendingPathComponent:@"galaxy.sonexo"];
+    if (![NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:nil error:nil]) {
+        self.caption.text=@"No se pudo preparar el archivo"; return;
+    }
+    self.exportFolder=dir;
+    if (![bytes writeToURL:file options:NSDataWritingAtomic|NSDataWritingFileProtectionComplete error:nil]) {
+        [self clearExport]; self.caption.text=@"No se pudo guardar el archivo"; return;
+    }
+    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[file] asCopy:YES];
+    self.exportPicker=picker; picker.delegate=self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    if (controller==self.exportPicker) [self clearExport];
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (controller==self.exportPicker) {
+        [self clearExport]; self.caption.text=@"Mapa guardado en Archivos"; return;
+    }
+    NSURL *url=urls.firstObject;
+    if (urls.count!=1 || !url.isFileURL ||
+        ![@[@"sonexo",@"json"] containsObject:url.pathExtension.lowercaseString]) {
+        self.caption.text=@"Elige un mapa .sonexo o .json"; return;
+    }
+    NSUInteger ticket=++self.request;
+    self.caption.text=@"Leyendo mapa…";
+    __weak SXOrbitController *weak=self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        NSNumber *regular=nil, *size=nil, *link=nil;
+        [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil];
+        [url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil];
+        [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+        NSDictionary *doc=nil;
+        if (regular.boolValue && !link.boolValue && size.unsignedIntegerValue>0 && size.unsignedIntegerValue<=OFileLimit) {
+            NSFileHandle *handle=[NSFileHandle fileHandleForReadingFromURL:url error:nil];
+            NSData *bytes=[handle readDataUpToLength:OFileLimit+1 error:nil];
+            [handle closeAndReturnError:nil];
+            if (bytes.length==size.unsignedIntegerValue) doc=OFileDecode(bytes);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            SXOrbitController *screen=weak;
+            if (!screen || screen.request!=ticket || !screen.view.window) return;
+            if (!doc) {
+                screen.caption.text=@"Mapa no válido o mayor de 4 MiB"; return;
+            }
+            NSDictionary *map=OFileResolve(doc,SXTracks());
+            if (!map) {
+                // The user's selection authorizes importing only the validated
+                // metadata. Convert to existing IDs again after Rust merges it.
+                NSInteger count=SXImportTracks(doc[@"tracks"]);
+                if (count>=0) map=OFileResolve(doc,SXTracks());
+            }
+            if (!map) { screen.caption.text=@"No se pudieron identificar todas las pistas"; return; }
+            [screen loadMap:map]; screen.caption.text=@"Mapa abierto. Usa el menú para guardarlo.";
+        });
+    });
+}
 - (void)presentShare:(NSString *)link {
     if (!self.view.window || self.presentedViewController) return;
     UIActivityViewController *sheet=[[UIActivityViewController alloc] initWithActivityItems:@[[NSURL URLWithString:link]] applicationActivities:nil];
@@ -735,7 +969,7 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
 - (void)share:(BOOL)shorten {
     NSString *link=OLink(self.items,self.personal);
     if (!link || (shorten && link.length>5000)) {
-        [self message:@"El enlace supera el límite" body:shorten?@"Prueba compartir el enlace completo o abre una sola canción.":@"Abre la pestaña Canción para compartir hasta ocho conexiones."];
+        [self message:@"El enlace supera el límite" body:shorten?@"Prueba compartir el enlace completo o abre una sola canción.":@"Exporta el archivo .sonexo o abre la pestaña Canción para compartir hasta ocho conexiones."];
         return;
     }
     if (!shorten) { [self presentShare:link]; return; }
@@ -768,6 +1002,9 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
     [alert addAction:[UIAlertAction actionWithTitle:@"Abrir" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
         NSString *link=[weak.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         NSUInteger ticket=++self.request; self.caption.text=@"Abriendo mapa…";
+        if ([SXCall(@"options",nil)[@"offline"] boolValue] && ![link containsString:@"#g="]) {
+            self.caption.text=@"El enlace corto necesita conexión"; return;
+        }
         ODecode(link,YES,^(id payload){
             if (ticket!=self.request || !self.view.window) return;
             NSArray *catalog=SXTracks();
@@ -784,12 +1021,22 @@ static void OCurve(CGContextRef c, CGPoint a, CGPoint b, double f, UIColor *colo
                     !OString(tuple[0],120) || !OString(tuple[1],200) || ![tuple[1] length] ||
                     !OString(tuple[2],160) || ![tuple[2] length] || !OString(tuple[3],180)) continue;
                 NSString *albumID=OMatch(tuple[0],@"^[0-9]{1,15}$") ? tuple[0] : @"";
-                [extra addObject:@{@"title":tuple[1],@"artist":tuple[2],@"album":tuple[3],@"album_id":albumID,
-                                   @"id":[NSString stringWithFormat:@"candidate-%lu",(unsigned long)extra.count]}];
+                if (!OString(tuple[5],320) || !OInteger(tuple[6],9007199254740991ULL) ||
+                    ![tuple[7] isKindOfClass:NSArray.class] || [tuple[7] count]>4) continue;
+                NSString *image=[@"https://" stringByAppendingString:tuple[5]];
+                NSMutableDictionary *song=[OFileTrack(@{@"title":tuple[1],@"artist":tuple[2],@"album":tuple[3],
+                    @"album_id":albumID,@"year":tuple[4],@"cover":image,@"apple":tuple[6],@"genres":tuple[7]},NO) mutableCopy];
+                if (!song) continue;
+                song[@"id"]=[NSString stringWithFormat:@"candidate-%lu",(unsigned long)extra.count];
+                [extra addObject:song];
             }
             if (extra.count && OReadPayload(payload,[catalog arrayByAddingObjectsFromArray:extra])) {
                 NSMutableArray *entries=[NSMutableArray array];
-                for (NSDictionary *song in extra) [entries addObject:[song dictionaryWithValuesForKeys:@[@"title",@"artist",@"album",@"album_id"]]];
+                for (NSDictionary *song in extra) {
+                    NSMutableDictionary *entry=song.mutableCopy;
+                    [entry removeObjectForKey:@"id"];
+                    [entries addObject:entry];
+                }
                 SXImportTracks(entries);
                 catalog=SXTracks();
             }
@@ -819,6 +1066,28 @@ BOOL SXOrbitSelfTest(void) {
         if (!OValid(map) || ![map[@"tracks"] isEqual:@[@"a",@"b"]] || ![map[@"orbit"] isEqual:mode]) return NO;
         if (!mode.boolValue && [map[@"scores"][1] doubleValue]!=87.5) return NO;
     }
+    // The .sonexo/JSON path is independent of public links and signing.
+    NSArray *weights=@[@95,@90,@60,@20,@8,@30,@75,@18];
+    NSData *file=OFileEncode(@"Verano",NO,tracks,weights);
+    NSDictionary *snapshot=OFileDecode(file);
+    NSDictionary *imported=OFileResolve(snapshot,tracks);
+    if (![imported[@"tracks"] isEqual:@[@"a",@"b"]] || ![imported[@"weights"] isEqual:weights] ||
+        ![imported[@"name"] isEqual:@"Verano"] || ![imported[@"scores"] isEqual:@[@100,@87.5]] ||
+        ![snapshot[@"tracks"][0][@"album_id"] isEqual:@"123"]) return NO;
+    NSMutableDictionary *bad=[snapshot mutableCopy];
+    bad[@"scores"]=@[@100,@101];
+    if (OFileMap(bad,NO)) return NO;
+    bad[@"scores"]=@[@100,@0]; bad[@"weights"]=@[@100];
+    if (OFileMap(bad,NO)) return NO;
+    bad[@"weights"]=weights; bad[@"tracks"]=@[@{},NSNull.null];
+    if (OFileMap(bad,NO)) return NO;
+    NSDictionary *local=@{@"id":@"file:Music/private.mp3",@"artist":@"Cielo",@"title":@"Luna",
+        @"preview":@"file:///Music/private.mp3",@"cover":@"https://other.invalid/c.png",@"local":@YES,@"plays":@41};
+    NSData *safe=OFileEncode(@"Casa",YES,@[local],weights);
+    NSDictionary *clean=OFileDecode(safe);
+    if (!clean || clean[@"tracks"][0][@"id"] || clean[@"tracks"][0][@"preview"] ||
+        clean[@"tracks"][0][@"cover"] || clean[@"tracks"][0][@"plays"] ||
+        [[[NSString alloc] initWithData:safe encoding:NSUTF8StringEncoding] containsString:@"private.mp3"]) return NO;
     // Compact catalog tuples from Desktop use a score scaled by 240.
     NSArray *selection=@[@[@"123",@"Río"],@[@[@[@"456",@"Sol"],@19200,@NO,@NO,@[@"tempo"],@YES]]];
     NSDictionary *compact=OReadPayload(selection,tracks);

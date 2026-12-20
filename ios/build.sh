@@ -62,6 +62,20 @@ cp Info.plist "$plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
 plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"
 plutil -replace DTPlatformName -string "$sdk" "$plist"
+# Optional iOS OAuth client only. No desktop secrets belong in the app.
+python3 - "$plist" <<'PYGOOGLE'
+import os,sys,plistlib,re
+from pathlib import Path
+client=os.environ.get("GOOGLE_IOS_CLIENT_ID","").strip()
+if client:
+    assert re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+[.]apps[.]googleusercontent[.]com",client), "Invalid public iOS OAuth client"
+    path=Path(sys.argv[1])
+    info=plistlib.loads(path.read_bytes())
+    info["GIDClientID"]=client
+    info["SXGoogleBundleID"]=os.environ.get("GOOGLE_IOS_BUNDLE_ID","").strip() or info["CFBundleIdentifier"]
+    info.setdefault("CFBundleURLTypes",[]).append({"CFBundleTypeRole":"Editor","CFBundleURLSchemes":[".".join(reversed(client.split(".")))]})
+    path.write_bytes(plistlib.dumps(info))
+PYGOOGLE
 plutil -lint "$plist"
 
 # Reuse the same objects for the standalone IPA and optional xtool diagnostic.

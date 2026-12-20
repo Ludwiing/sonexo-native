@@ -109,9 +109,38 @@ static void OpenStore(UIViewController *host, NSURL *verifiedIPA) {
         }];
     }];
 }
+// A release can be staged on an unmetered connection. Never sign it here.
+static NSString *const SXManualOnly=@"iSonexo.noAutoDownload";
+static NSURL *Candidate(NSDictionary *item){
+    NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+    return [cache URLByAppendingPathComponent:[item[@"downloadURL"] lastPathComponent]];
+}
+static BOOL Verify(NSURL *url,NSDictionary *item){
+    NSNumber *length=nil;
+    if(![url getResourceValue:&length forKey:NSURLFileSizeKey error:nil] || ![length isEqual:item[@"size"]])return NO;
+    NSData *bytes=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:nil];
+    return bytes && [Digest(bytes) isEqualToString:item[@"sha256"]];
+}
+static void Stage(NSDictionary *v,void (^finish)(BOOL)){
+    NSURL *dest=Candidate(v);
+    if(Verify(dest,v)){finish(YES);return;}
+    NSMutableURLRequest *req=[NSMutableURLRequest requestWithURL:[NSURL URLWithString:v[@"downloadURL"]]];
+    req.allowsCellularAccess=NO;
+    req.allowsConstrainedNetworkAccess=NO;
+    req.allowsExpensiveNetworkAccess=NO;
+    [[ChannelSession() downloadTaskWithRequest:req completionHandler:^(NSURL *file,NSURLResponse *r,NSError *e){
+        BOOL ok=NO;
+        if(!e && ValidHTTP(r,v[@"downloadURL"]) && Verify(file,v)) {
+            NSData *bytes=[NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:nil];
+            ok=bytes && [bytes writeToURL:dest options:NSDataWritingAtomic error:nil];
+        }
+        dispatch_async(dispatch_get_main_queue(),^{finish(ok);});
+    }] resume];
+}
 static void Transfer(UIViewController *host, NSDictionary *v) {
     UIViewController *presenter = Presenter(host);
     if (downloading || !presenter) return;
+    if ([v[@"staged"] boolValue] && Verify(Candidate(v),v)) { OpenStore(presenter,Candidate(v));return; }
     downloading = YES;
     NSString *url = v[@"downloadURL"];
     UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"Comprobando el IPA…"
@@ -162,7 +191,8 @@ static void ShowResult(UIViewController *host, NSDictionary *v, BOOL manual) {
         title = [NSString stringWithFormat:@"iSonexo %@ disponible", v[@"version"]];
         NSString *notes = [v[@"localizedDescription"] isKindOfClass:NSString.class] ? v[@"localizedDescription"] : @"";
         if (notes.length > 360) notes = [[notes substringToIndex:360] stringByAppendingString:@"…"];
-        message = [NSString stringWithFormat:@"%@\n\nSe verificará el IPA (%.1f MB). Conecta la VPN local y confirma el cambio en BariStore con tu cuenta habitual. BariStore volverá a descargar el archivo.", notes, [v[@"size"] doubleValue]/1e6];
+        if([v[@"staged"] boolValue]) message=[NSString stringWithFormat:@"%@\n\nDescarga verificada. Conecta la VPN local y confirma en BariStore con tu cuenta habitual. BariStore descargará su propia copia.",notes];
+        else message = [NSString stringWithFormat:@"%@\n\nSe verificará el IPA (%.1f MB). Conecta la VPN local y confirma el cambio en BariStore con tu cuenta habitual. BariStore volverá a descargar el archivo.", notes, [v[@"size"] doubleValue]/1e6];
     }
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     if (update && compatible) {
@@ -173,6 +203,11 @@ static void ShowResult(UIViewController *host, NSDictionary *v, BOOL manual) {
         }]];
     }
     if (manual) {
+        BOOL manualFiles=[NSUserDefaults.standardUserDefaults boolForKey:SXManualOnly];
+        [a addAction:[UIAlertAction actionWithTitle:manualFiles ? @"Descargar por Wi-Fi" : @"Desactivar descarga automática"
+          style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+            [NSUserDefaults.standardUserDefaults setBool:!manualFiles forKey:SXManualOnly];
+        }]];
         BOOL disabled = [NSUserDefaults.standardUserDefaults boolForKey:SXOptOut];
         [a addAction:[UIAlertAction actionWithTitle:disabled ? @"Activar búsqueda automática" : @"Desactivar búsqueda automática"
             style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -209,7 +244,18 @@ void SXCheckUpdates(UIViewController *host, BOOL manual) {
             checking = NO;
             // Retry a failed lookup after 15 minutes on the next foreground event.
             [prefs setDouble:item ? now : now - 43200 + 900 forKey:SXLast];
-            ShowResult(weakHost, item, manual);
+            if(!manual && Newer(item[@"version"],Current()) &&
+               ![prefs boolForKey:SXManualOnly] && ![prefs boolForKey:SXOptOut] &&
+               ![SXCall(@"options",nil)[@"offline"] boolValue] &&
+               [UIDevice.currentDevice.systemVersion compare:item[@"minOSVersion"] options:NSNumericSearch]!=NSOrderedAscending){
+                checking=YES;
+                Stage(item,^(BOOL ok){
+                    checking=NO;
+                    NSMutableDictionary *choice=item.mutableCopy;
+                    choice[@"staged"]=@(ok);
+                    ShowResult(weakHost,choice,NO);
+                });
+            } else ShowResult(weakHost, item, manual);
         });
     }] resume];
 }
