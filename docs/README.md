@@ -1,4 +1,4 @@
-> **iSonexo** · [iPhone and iPad builds, shared data and lock-screen playback](../ios/README.md) · [Privacy](../ios/PRIVACY.md)
+> **iSonexo 0.6.0** · [iPhone and iPad builds, BariStore updates, private library sync and playback](../ios/README.md) · [Privacy](../ios/PRIVACY.md)
 
 > **Sonexo Native 0.5.16** · [GitHub and sonexo.app in My profile](../desktop/README.md#whats-new-in-0516) · [Optional session renewal](../desktop/SESSION_PROTOCOL.md)
 

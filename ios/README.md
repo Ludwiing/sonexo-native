@@ -1,47 +1,54 @@
-# iSonexo · iPhone and iPad
+# iSonexo 0.6.0 for iPhone and iPad
 
-iSonexo is the native iOS 16+ edition of Sonexo. Rust calls UIKit, Core Graphics, AVFoundation and MediaPlayer directly. Only the optional official YouTube player uses WebKit. The interface is in Spanish.
+The same IPA supports iOS and iPadOS 16 or later. iSonexo shares Sonexo Desktop’s Rust catalog, search and affinity engine. The mobile app has its own UIKit interface and release cycle.
 
-## Install on your device
+## Install or upgrade
 
-1. Download the **iSonexo** artifact from a successful [mobile workflow run](https://github.com/Ludwiing/sonexo-native/actions/workflows/ios.yml?query=branch%3Aios-native). Extract the zip and keep the IPA, SHA-256 sidecar and installer together.
-2. Install [xtool](https://github.com/xtool-org/xtool/releases) 1.25.1 or newer on a supported Mac or Linux computer. On Linux make sure usbmuxd is running. Connect one unlocked device by USB and trust the computer.
-3. In the extracted directory run `bash install.sh --login` for the first installation or `bash install.sh` for subsequent builds. The script checks the IPA hash, checks for a USB device and uses xtool to sign and install. If prompted, enable Developer Mode and trust your developer profile on your device. Repeat for your other device. Apple credentials stay in your local xtool session. Never send them to the project.
+**Coming from 0.5.16?** Install 0.6.0 manually on each device. Back up imported audio and leave the existing app in place. Reuse your signing account and app ID. The base ID is `app.sonexo.ludwiing.isonexo`. If prompted to revoke a certificate used by another device, cancel and check your signing setup.
 
-On Linux, an alternative is to save the matching IPA and `Instalar-iSonexo-Linux.sh` in one directory and run `bash Instalar-iSonexo-Linux.sh`. This checks the embedded IPA hash and uses xtool from PATH, or downloads the pinned official AppImage to a temporary directory and verifies it. Use `--sesion-activa` to keep an existing login.
+- **BariStore** on a supported device. Connect the loopback VPN. In BariStore, select the IPA from Files or add the [iSonexo source](https://raw.githubusercontent.com/Ludwiing/sonexo-native/ios-channel/apps.json) once the release is published. Confirm installation.
+- **USB** on macOS or Linux. Extract the **iSonexo** artifact from a successful [mobile build](https://github.com/Ludwiing/sonexo-native/actions/workflows/ios.yml?query=branch%3Aios-native). Keep the IPA, checksum and scripts together. Install [xtool](https://github.com/xtool-org/xtool/releases) 1.25.1 or later. Linux needs usbmuxd. Connect one unlocked device, trust the computer and run `bash install.sh --login` in the extracted folder. Later installations use `bash install.sh`. On Linux, `bash Instalar-iSonexo-Linux.sh` can fetch and verify xtool when absent.
 
-For a standalone IPA, run these commands from its directory. Skip login if already signed in. Substitute the filename of the build you downloaded.
+Your installer signs and provisions the IPA for your device. Enable Developer Mode and trust your own developer profile if prompted.
 
-```sh
-xtool auth login
-xtool devices --usb --no-wait
-xtool install --usb ./iSonexo-0.5.16.ipa
-```
+## Updates after 0.6.0
 
-The CI package has an ad hoc signature for structural verification. It needs Apple provisioning and a new signature for physical installation. It is not a TestFlight or App Store distribution. A development profile may need periodic renewal. Keep backups and use the same signing account for updates.
+When the app becomes active with online queries enabled, it checks the stable channel if 12 hours have elapsed since the last successful check. A failed check can retry on a later activation after 15 minutes. **Más → Actualizaciones** lets you check manually, disable automatic checks or copy the source URL.
 
-## Listening
+Choose **Actualizar con BariStore** to download the IPA and verify its size and SHA-256 against the feed. iSonexo opens the source in a-Shell mini or a-Shell. BariStore downloads its own copy and asks for confirmation. If neither app opens, choose **Guardar IPA** for manual installation. Renewing a signing profile leaves the installed version unchanged.
 
-- Tap the folder, then **Importar desde Archivos**. Import local MP3, M4A, WAV, AAC, FLAC, AIFF or CAF recordings that the device can decode. The app copies them to its Music folder. File names of the form `Artist - Title` also provide the artist. Select a track to play, lock the device and use the system player to pause, resume, seek or skip. The local queue stays local.
-- Search by song, artist or album. Select a planet to play its available Apple preview. Select **Afinidad** to change the recommendation preset. Tap the heart to save an item. A catalog entry is metadata and does not include a full recording.
-- The video button opens the official YouTube player after consent, where available. YouTube needs an active, visible player. Closing it or leaving the app stops its playback. YouTube Premium and private Sonexo or GitHub accounts are not linked in this build. See [Privacy](PRIVACY.md).
+## Listen and explore
 
-## Shared development
+Import your audio with **Mi música → Importar desde Archivos**. Use `Artist - Title` filenames to identify local artists. Imported tracks support locked playback and system media controls. Apple previews are samples. YouTube requires consent and a visible player. Leaving the app stops video. YouTube Music prefers an Art Track where available.
 
-The mobile crate compiles the same Rust affinity engine, search, track model, catalog and cover references as the desktop app. It reads validated video selections and newer stream reports from the web sources in this repository at build time. It never executes web code for the song map. The installer package version follows `desktop/Cargo.toml`.
+Tap **Más** (⋯) on the map.
 
-Every push to `ios-native` runs the mobile workflow. It will also run on `main` once merged there. Changes on a different branch or a separate upstream repository only become available after integration. New platform interfaces, login methods and provider-specific APIs still need native implementation and testing. Workflow artifacts do not modify installed apps. Install each new IPA with xtool.
+| Control | What to try |
+| --- | --- |
+| Mi órbita | Drag to rotate, pinch to zoom and tap a planet to play. Use ⋯ to save a galaxy or open a shared link. |
+| Explorar | Browse artists, albums and genres, check the Top 50, search iTunes or import text, CSV, M3U and public YouTube lists. |
+| Listas y cola | Build a playlist from saved songs or orbital connections and edit the queue. |
+| Conexiones | Adjust the eight affinity weights, review scores, filter by language or artist and customize the map. |
+| Reproducción | Choose a source, repeat a track, continue by affinity or use local audio. |
+| Letras | Allow LRCLIB lookups for this session. Tap a timed line to seek when the recording matches. |
+| Exportar | Share a PNG or silent six-second MP4, or present on an external display. |
 
-## Build and check
+### Más → Mi perfil
 
-Run the following from the repository root with Rust stable. Device and simulator packaging require macOS with Xcode 26 and an iOS simulator runtime for both device families.
+- **Vincular sonexo.app** requests read-only access. Compare the approval codes before signing in. Temporary access lasts up to 15 minutes. Remembering a device requires server support for rotating refresh tokens.
+- **Biblioteca en GitHub** uses a separate sign-in. For an existing encrypted Desktop Gist, choose **Introducir código de vinculación** and enter the private library code from your other device. To create a backup, confirm **Combinar y guardar en GitHub**. Automatic sync merges additions and preserves remote items. Preferences transfer separately. Read [Privacy](PRIVACY.md) before choosing a backup destination.
+
+## Build and verify
+
+Use stable Rust and Python 3 from the repository root. Packaging and simulator checks require macOS, Xcode 26 and iPhone and iPad simulator runtimes.
 
 ```sh
 cargo test --manifest-path ios/Cargo.toml --release --locked
+python3 ios/channel.py --self-test
 bash ios/build.sh
 bash ios/smoke.sh
 ```
 
-The build checks the device architecture, Mach-O platform, bundle and signature after extracting the IPA. It leaves the files under `ios/out/`. The smoke test creates disposable simulators, generates two local WAV files in the simulator only and switches to Settings and requires both AVPlayer end notifications while iSonexo is in the background. It checks that the original process returns to the foreground. It also captures the running app. No user audio, Apple account or signing key is needed for CI.
+The [workflow](../.github/workflows/ios.yml) uses the mobile version in `ios/Cargo.toml`. Publication to `ios-channel` requires both device-family jobs to pass on the official `ios-native` branch. Increment the release version for a new IPA.
 
-Before distributing a build test with an actual locked iPhone and iPad. Start two imported tracks, lock for longer than a track, confirm that the second plays, then test play/pause, seek, next, previous, headphone removal and a phone interruption. Reopen the app and verify saved tracks. Simulator checks do not validate physical lock-screen or Bluetooth behavior.
+Verify a signed upgrade on both physical devices. Check saved music, rotation, locked playback across tracks, Bluetooth, interruptions, account linking, backup recovery, external displays and the BariStore handoff.

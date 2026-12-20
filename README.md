@@ -1,6 +1,6 @@
 # Sonexo Native · Rust desktop app
 
-**iPhone and iPad** · [iSonexo build, installation with xtool and playback checks](ios/README.md) · [Privacy](ios/PRIVACY.md)
+**iSonexo 0.6.0 for iPhone and iPad** · [Installation, library sync, lyrics and playback checks](ios/README.md) · [Privacy](ios/PRIVACY.md)
 
 [**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 

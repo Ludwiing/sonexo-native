@@ -30,7 +30,7 @@ fn fits(frame: &Rect) -> bool {
 /// Returns a retained subview or nil. The caller must keep the player fully
 /// visible and call close before covering it or when the app resigns active.
 pub unsafe fn show(parent: Id, frame: Rect, id: &str) -> Id {
-    let Some(url) = embed_url(id) else {
+    let Some(_) = embed_url(id) else {
         return nil;
     };
     if parent.is_null() || !fits(&frame) {
@@ -48,15 +48,6 @@ pub unsafe fn show(parent: Id, frame: Rect, id: &str) -> Id {
     if identity.is_empty() {
         return nil;
     }
-    let destination: Id = send1(class("NSURL"), "URLWithString:", ns(&url));
-    let request: Id = send1(class("NSMutableURLRequest"), "requestWithURL:", destination);
-    send2::<(), _, _>(
-        request,
-        "setValue:forHTTPHeaderField:",
-        ns(&format!("https://{identity}")),
-        ns("Referer"),
-    );
-
     let config: Id = send0(class("WKWebViewConfiguration"), "new");
     let data: Id = send0(class("WKWebsiteDataStore"), "nonPersistentDataStore");
     send1::<(), _>(config, "setWebsiteDataStore:", data);
@@ -75,11 +66,8 @@ pub unsafe fn show(parent: Id, frame: Rect, id: &str) -> Id {
         return nil;
     }
     send1::<(), _>(parent, "addSubview:", view);
-    let navigation: Id = send1(view, "loadRequest:", request);
-    if navigation.is_null() {
-        close(view);
-        return nil;
-    }
+    extern "C" { fn SXVideoStart(view: Id, identifier: Id, origin: Id); }
+    SXVideoStart(view,ns(id),ns(&format!("https://{identity}")));
     view
 }
 
@@ -101,6 +89,8 @@ pub unsafe fn close(view: Id) {
     if view.is_null() {
         return;
     }
+    extern "C" { fn SXVideoClose(); }
+    SXVideoClose();
     send2::<(), _, _>(
         view,
         "setAllMediaPlaybackSuspended:completionHandler:",

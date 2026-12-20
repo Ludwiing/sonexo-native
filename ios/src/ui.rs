@@ -16,6 +16,10 @@ use std::{
 };
 use Rect as R;
 extern "C" {
+    fn SXPresent(host: Id, tag:isize);
+    fn SXCheckIn(host: Id);
+    fn SXSelfTests()->bool;
+    fn UIAccessibilityIsReduceMotionEnabled()->bool;
     static NSRunLoopCommonModes: Id;
     static NSFileProtectionKey: Id;
     static NSFileProtectionCompleteUntilFirstUserAuthentication: Id;
@@ -306,6 +310,8 @@ impl App {
         let w = self.size.w - s.left - s.right;
         let h = self.size.h - s.top - s.bottom;
         self.wrap = view(self.root, "UIView", R::new(s.left, s.top, w, h));
+        let theme=self.lib.visual().0;
+        bg(self.root,match theme{1=>0x050505,2=>0x1c102b,3=>0x032125,_=>BASE});
         // These are borrowed references into the old view hierarchy.
         self.play = nil;
         self.heart = nil;
@@ -330,14 +336,16 @@ impl App {
             label(
                 self.wrap,
                 R::new(50., 0., w - 100., 46.),
-                "YouTube",
+                if self.lib.video_choice().is_some_and(|v|v.1) {"YouTube Music"}else{"YouTube"},
                 17.,
                 true,
                 ICE,
                 1,
             );
-            let vh = (h - 54.).min((w * 0.5625).max(210.));
-            let r = R::new(0., 48. + (h - 48. - vh) * 0.5, w, vh);
+            button(self.wrap,self.me,R::new(w-48.,0.,46.,46.),18,"quote.bubble","Letras",MINT);
+            let vw=if w>h && w>=530.{w*0.56}else{w};
+            let vh = (h - 54.).min((vw * 0.5625).max(210.));
+            let r = R::new(0., 48., vw, vh);
             if vh < 200. || w < 200. {
                 self.close_web();
                 self.page = Page::Map;
@@ -345,7 +353,7 @@ impl App {
                 return;
             }
             if self.web.is_null() {
-                let id = &self.lib.tracks[self.lib.current].youtube;
+                let id = self.lib.video_choice().map(|p|p.0).unwrap_or("");
                 self.web = video::show(self.wrap, r, id);
                 if self.web.is_null() {
                     self.status = "Video no disponible".into();
@@ -367,9 +375,9 @@ impl App {
         rounded(logo, 9.);
         label(
             self.wrap,
-            R::new(53., 0., w - 199., 48.),
+            R::new(53., 0., w - 241., 48.),
             "iSonexo",
-            21.,
+            if w<330. {16.} else {20.},
             true,
             ICE,
             0,
@@ -378,6 +386,7 @@ impl App {
             ("magnifyingglass", "Buscar", 1),
             ("bookmark", "Guardados", 2),
             ("folder", "Mi música", 3),
+            ("ellipsis.circle", "Más", 17),
         ]
         .iter()
         .enumerate()
@@ -385,7 +394,7 @@ impl App {
             button(
                 self.wrap,
                 self.me,
-                R::new(w - 141. + 45. * i as f64, 1., 44., 46.),
+                R::new(w - 186. + 45. * i as f64, 1., 44., 46.),
                 *tag,
                 icon,
                 name,
@@ -480,11 +489,11 @@ impl App {
             self.me,
             R::new(mw / 2. + 4., mh + 50., half, 44.),
             9,
-            &format!("Afinidad · {}", PRESETS[self.lib.preset()]),
+            &format!("Afinidad · {}", if self.lib.custom(){"Manual"}else{PRESETS[self.lib.preset()]}),
             false,
         );
         let dock = view(self.wrap, "UIView", R::new(px, py, pw, ph));
-        bg(dock, PANEL);
+        bg(dock,match theme {1=>0x18181c,2=>0x302142,3=>0x10383d,_=>PANEL});
         rounded(dock, 25.);
         outline(dock, 0x2b3550, 1.);
         let tr = &self.lib.tracks[self.lib.current];
@@ -559,19 +568,19 @@ impl App {
             dock,
             self.me,
             R::new(pw - 58., cy - 22., 44., 44.),
-            11,
+            28,
             "play.rectangle.fill",
-            "Ver en YouTube",
+            "Fuente de reproducción",
             0xff637d,
         );
-        send1::<(), _>(self.source, "setHidden:", tr.youtube.is_empty());
+
         button(
             dock,
             self.me,
             R::new(10., cy - 22., 44., 44.),
-            3,
-            "plus.circle",
-            "Abrir archivos de música",
+            18,
+            "quote.bubble",
+            "Letras sincronizadas",
             MINT,
         );
         self.subtitle = label(
@@ -694,10 +703,11 @@ impl App {
                     R::new(18., y, w - 36., 49.),
                     30 + i as isize,
                     s,
-                    self.lib.preset() == i,
+                    !self.lib.custom() && self.lib.preset() == i,
                 );
                 y += 59.;
             }
+            row_button(body,self.me,R::new(18.,y,w-36.,49.),19,"Ajustar las ocho afinidades",self.lib.custom()); y+=59.;
         } else if self.page == Page::Privacy {
             let hint=label(body,R::new(20.,y,w-40.,210.),"iSonexo usa los servicios de la API de YouTube. Al continuar, aceptas las condiciones de YouTube. Google recibirá solicitudes del reproductor y podrá procesar datos como la dirección IP y el video elegido.\n\nEl video se detiene al salir o bloquear la pantalla. Tus archivos y guardados se mantienen en este dispositivo.",15.,false,ICE,0);
             send1::<(), _>(hint, "setNumberOfLines:", 0isize);
@@ -825,7 +835,7 @@ impl App {
             let key = &self.lib.tracks[i].cover;
             let mut img: Id = send1(self.cache, "objectForKey:", ns(key));
             if img == nil {
-                if !key.is_empty() {
+                if !key.is_empty() && !self.lib.offline() {
                     self.media.request_cover(key)
                 }
                 img = self.logo
@@ -842,7 +852,20 @@ impl App {
         let t = self
             .paused_at
             .unwrap_or_else(|| self.started.elapsed().as_secs_f64() - self.offset);
-        let mut sky = Sky::orbit(r.w, r.h, self.orbit.len(), t);
+        let (_,shape,still)=self.lib.visual();
+        let still=still || UIAccessibilityIsReduceMotionEnabled();
+        let mut sky = Sky::orbit(r.w, r.h, self.orbit.len(), if still{0.}else{t});
+        let radius=|d:f64|match shape{1=>d*0.16,2=>0.,_=>d*0.5};
+        if still {self.flight=None;}
+        if !still && self.flight.is_none() && self.ready && self.lib.continue_playing() && !self.lib.loop_one() {
+            let (p,d)=audio::progress();
+            if d>0. && p>0. && d-p<3.0 && sky.count>0 && self.lib.tracks[self.lib.current].file.is_none() {
+                let u=(1.-(d-p)/3.).clamp(0.,1.);
+                if let Some(i)=self.lib.upcoming().and_then(|n|self.orbit.iter().position(|i|*i==n)) {
+                    sky.fuse(i,u);
+                }
+            }
+        }
         let mut alpha = 1.;
         if let Some((start, time)) = self.flight {
             let u = time.elapsed().as_secs_f64() / 0.86;
@@ -855,7 +878,7 @@ impl App {
         for (i, bounds) in sky.nodes.iter().enumerate().take(sky.count) {
             let v = self.planets[i];
             frame(v, *bounds);
-            rounded(v, bounds.w / 2.);
+            rounded(v, radius(bounds.w));
             send1::<(), _>(v, "setAlpha:", alpha);
             let center = bounds.center();
             let width = (r.w * 0.225).clamp(62., 148.);
@@ -870,7 +893,7 @@ impl App {
             send1::<(), _>(cap, "setAlpha:", if r.h < 240. { 0. } else { alpha });
         }
         frame(self.planets[8], sky.focus);
-        rounded(self.planets[8], sky.focus.w / 2.);
+        rounded(self.planets[8], radius(sky.focus.w));
         self.last = sky;
         drawing::update(sky);
         send0::<()>(canvas, "setNeedsDisplay")
@@ -1004,7 +1027,7 @@ impl App {
             } else if tr.file.is_some() {
                 "Archivo local  ·  Audio con pantalla bloqueada"
             } else {
-                "Muestra de Apple  ·  Toca + para importar música"
+                "Muestra de Apple  ·  Carpeta para importar"
             },
         );
         self.timer()
@@ -1013,6 +1036,7 @@ impl App {
         let tr = &self.lib.tracks[self.lib.current];
         match audio::play(url, &tr.title, &tr.artist) {
             Ok(()) => {
+                self.lib.count_play();
                 self.ready = true;
                 self.status.clear()
             }
@@ -1031,6 +1055,13 @@ impl App {
         let tr = &self.lib.tracks[self.lib.current];
         if let Some(path) = &tr.file {
             self.start_url(file_url(path))
+        } else if self.lib.offline() {
+            audio::stop(); self.status="Sin conexión · Elige un archivo local".into(); self.refresh()
+        } else if self.lib.source()!=0 && self.lib.video_choice().is_some()
+            && self.consented && send0::<isize>(send0::<Id>(class("UIApplication"),"sharedApplication"),"applicationState")==0 {
+            audio::stop(); self.page=Page::Video;
+            if self.web.is_null(){self.rebuild()}
+
         } else {
             audio::stop();
             self.loading = true;
@@ -1083,10 +1114,9 @@ impl App {
                 } else {
                     None
                 };
+                self.close_web();
+                self.page=Page::Map;
                 self.start();
-                if tag >= 20 {
-                    self.page = Page::Map
-                }
             }
             7 => {
                 self.lib.toggle_saved();
@@ -1106,7 +1136,14 @@ impl App {
                 self.close_web();
                 self.page = Page::Map
             }
+            17 | 18 | 19 | 28 | 29 => {
+                SXPresent(self.controller,tag);
+                return;
+            }
             11 | 13 => {
+                if self.lib.offline() || self.lib.video_choice().is_none(){
+                    self.page=Page::Map; self.status="No se encontró el video. Elige otra fuente.".into(); self.rebuild();return;
+                }
                 if tag == 13 {
                     self.consented = true
                 }
@@ -1232,6 +1269,7 @@ unsafe extern "C" fn launch(me: Id, _: Sel, _: Id, _: Id) -> bool {
             "arguments",
         );
         if send1::<bool, _>(args, "containsObject:", ns("-iSonexoSmoke")) {
+            assert!(SXSelfTests(),"Native integration checks failed");
             with(|a| smoke::begin(a));
         }
     }
@@ -1254,7 +1292,8 @@ unsafe extern "C" fn inactive(_: Id, _: Sel, _: Id) {
 unsafe extern "C" fn active(_: Id, _: Sel, _: Id) {
     with(|app| {
         send1::<(), _>(app.link, "setPaused:", false);
-        app.refresh()
+        app.refresh();
+        SXCheckIn(app.controller);
     })
 }
 unsafe extern "C" fn animate(_: Id, _: Sel, _: Id) {
@@ -1368,7 +1407,8 @@ pub unsafe fn next() {
             smoke::ended(a);
             return;
         }
-        if a.lib.orbit().is_empty() {
+        if a.lib.loop_one() { a.start(); return; }
+        if !a.lib.continue_playing() || (a.lib.orbit().is_empty() && a.lib.upcoming().is_none()) {
             audio::stop();
             a.ready = false;
             a.refresh();
@@ -1483,4 +1523,44 @@ mod smoke {
             .unwrap();
         }
     }
+}
+
+// The native sheets run on the main queue after UIKit has returned from tap:.
+// Returning an autoreleased NSString keeps allocations on their owning side.
+#[no_mangle]
+pub unsafe extern "C" fn SXDispatch(command:Id, data:Id)->Id{
+    use serde_json::{Value,json};
+    let op=text(command);
+    let v:Value=serde_json::from_str(&text(data)).unwrap_or(Value::Null);
+    let mut out=Value::Null;
+    with(|a|{
+        match op.as_str(){
+            "canVideo"=>out=json!(a.lib.video_choice().is_some()),
+            "current"=>{
+                out=a.lib.project(a.lib.current);
+                let (p,d)=audio::progress();
+                if d>0.{out["duration"]=json!(d)}
+                out["position"]=json!(p);out["video"]=json!(a.page==Page::Video);
+                out["playing"]=json!(audio::playing());
+            },
+            "select"=>if let Some(i)=v.as_str().and_then(|id|a.lib.lookup(id)){a.action(100+i as isize);out=json!(true)},
+            "tap"=>if let Some(t @ (1..=13 | 17..=19 | 28..=29))=v.as_i64(){a.action(t as isize);out=json!(true)},
+            "seek"=>if let Some(t)=v.as_f64().filter(|t|t.is_finite() && *t>=0.){audio::seek(t);out=json!(true)},
+            "beginQueue"=>if let Some(i)=a.lib.dequeue(){a.action(100+i as isize);out=json!(true)},
+            "videoEnded"=>if a.page==Page::Video{
+                a.close_web();a.page=Page::Map;
+                if a.lib.loop_one(){a.action(11)}else if a.lib.continue_playing(){a.action(6)}else{a.rebuild()}
+                out=json!(true);
+            },
+            "usePreview"=>{a.close_web();a.page=Page::Map;a.start();a.rebuild();out=json!(true)},
+            _=>{
+                out=a.lib.call(&op,&v);
+                if matches!(op.as_str(),"setOptions"|"setWeights"|"web"|"savedIn"|"listsIn"|"tracksIn"){
+                    if op=="setWeights"{a.page=Page::Map}
+                    if a.page==Page::Map {a.rebuild()}
+                }else if op=="save"{a.refresh()}
+            }
+        }
+    });
+    ns(&out.to_string())
 }

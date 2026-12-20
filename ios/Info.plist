@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.5.16</string>
+    <string>0.6.0</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>4</string>
     <key>CFBundleSupportedPlatforms</key>
     <array>
         <string>iPhoneOS</string>
@@ -80,6 +80,8 @@
     <array>
         <string>audio</string>
     </array>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Guarda el póster o video de tu órbita cuando lo elijas en Compartir.</string>
     <key>UIFileSharingEnabled</key>
     <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key>

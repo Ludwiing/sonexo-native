@@ -44,11 +44,11 @@ IPHONEOS_DEPLOYMENT_TARGET="$(plutil -extract MinimumOSVersion raw -o - Info.pli
 export IPHONEOS_DEPLOYMENT_TARGET
 target="${arch}-apple-ios${IPHONEOS_DEPLOYMENT_TARGET}${suffix}"
 
-# Follow the desktop release version without compiling its dependency graph.
-version="$(cargo +stable metadata --manifest-path ../desktop/Cargo.toml --locked \
+# Version the mobile app independently. Keep the bundle identifier stable.
+version="$(cargo +stable metadata --manifest-path Cargo.toml --locked \
     --no-deps --format-version 1 | python3 -c '
 import json, sys
-print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "sonexo-native"))
+print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "sonexo-ios"))
 ')"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid version: $version"
 printf 'Building iSonexo %s for %s (SDK %s)\n' "$version" "$target" "$sdk_version"
@@ -64,13 +64,19 @@ plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"
 plutil -replace DTPlatformName -string "$sdk" "$plist"
 plutil -lint "$plist"
 
-# The archive exports the UIKit entry point. Keep it even with dead stripping.
-xcrun --sdk "$sdk" clang -arch "$arch" -target "$target" -isysroot "$sdk_root" \
-    -Wl,-u,_main -Wl,-dead_strip "$CARGO_TARGET_DIR/$rust_target/release/libsonexo_ios.a" \
-    -framework UIKit -framework Foundation -framework AVFoundation -framework AVFAudio \
-    -framework MediaPlayer -framework CoreMedia -framework AudioToolbox \
-    -framework CoreGraphics -framework CoreFoundation -framework QuartzCore \
-    -framework WebKit -framework Security -lobjc -lc++ -liconv -o "$app/iSonexo"
+# Reuse the same objects for the standalone IPA and optional xtool diagnostic.
+objs=()
+for file in native/*.m; do
+    obj="$stage/$(basename "$file").o"
+    xcrun --sdk "$sdk" clang -target "$target" -isysroot "$sdk_root" -O2 -fblocks -fobjc-arc -fmodules -c "$file" -o "$obj"
+    objs+=("$obj")
+done
+xcrun --sdk "$sdk" swiftc -swift-version 5 -parse-as-library -O -target "$target" -sdk "$sdk_root" -emit-object native/SXGitCrypto.swift -o "$stage/SXGitCrypto.o"
+objs+=("$stage/SXGitCrypto.o")
+rustlib="$CARGO_TARGET_DIR/$rust_target/release/libsonexo_ios.a"
+archive_path="$CARGO_TARGET_DIR/$rust_target/release/libisonexo_full.a"
+xcrun libtool -static -o "$archive_path" "$rustlib" "${objs[@]}"
+xcrun --sdk "$sdk" swiftc -target "$target" -sdk "$sdk_root" -O -o "$app/iSonexo" -Xlinker -u -Xlinker _main -Xlinker -dead_strip -Xlinker -rpath -Xlinker /usr/lib/swift "$archive_path" -framework UIKit -framework Foundation -framework AVFoundation -framework AVFAudio -framework MediaPlayer -framework CoreMedia -framework AudioToolbox -framework CoreGraphics -framework CoreFoundation -framework QuartzCore -framework WebKit -framework Security -framework SafariServices -framework CryptoKit -framework CoreVideo -framework ImageIO -framework UniformTypeIdentifiers -framework AuthenticationServices -framework CoreImage -framework Network -lobjc -lc++ -liconv -lz
 
 cp ../desktop/assets/sonexo-header-neon.png "$app/logo.png"
 cp ../LICENSE "$app/LICENSE.txt"

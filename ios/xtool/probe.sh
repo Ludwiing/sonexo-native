@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 # Reuse the Cargo build, bundle metadata and artwork from this exact checkout.
 ditto -x -k out/iSonexo-*.ipa "$work/original"
 reference="$work/original/Payload/iSonexo.app"
-cp target/aarch64-apple-ios/release/libsonexo_ios.a "$work/"
+cp target/aarch64-apple-ios/release/libisonexo_full.a "$work/libsonexo_ios.a"
 cp xtool/Package.swift "$reference/Info.plist" "$reference/"*.png "$reference/LICENSE.txt" "$work/"
 cd "$work"
 mkdir -p Sources/RustEntry/include

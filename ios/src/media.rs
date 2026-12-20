@@ -641,3 +641,4 @@ mod tests {
         }
     }
 }
+pub(crate) fn valid_art(s:&str)->bool{ Resource::Cover.accepts(s) }

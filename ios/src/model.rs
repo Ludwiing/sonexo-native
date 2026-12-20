@@ -46,13 +46,30 @@ impl Track {
     }
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Default, Clone, Deserialize, Serialize)]
 #[serde(default)]
 struct State {
     current: String,
     preset: usize,
     saved: Vec<String>,
     history: Vec<String>,
+    playlists: std::collections::BTreeMap<String,Vec<String>>,
+    imported: Vec<model::Track>,
+    counts: HashMap<String, u64>,
+    weights: Option<affinity::Weights>,
+    language: u8,
+    others: bool,
+    queue: Vec<String>,
+    stop_at_end: bool,
+    no_auto: bool,
+    shuffle: bool,
+    repeat_one: bool,
+    repeat_all: Vec<String>,
+    theme: u8,
+    shape: u8,
+    still: bool,
+    source: u8,
+    offline: bool,
 }
 
 pub struct Library {
@@ -218,7 +235,8 @@ impl Library {
         if state.preset >= PRESETS {
             state.preset = 0;
         }
-        let entries = load_catalog();
+        let mut entries = load_catalog();
+        entries.extend(state.imported.iter().filter(|e|e.id.starts_with("import:")).cloned());
         let mut library = Self {
             documents: documents.to_owned(),
             neighbors: vec![Default::default(); entries.len()],
@@ -252,7 +270,7 @@ impl Library {
         self.state.current.clone_from(&self.tracks[self.current].id);
     }
 
-    fn persist(&self) {
+    fn persist(&self) -> bool {
         // Replace only the app's state, leaving the last good copy intact on failure.
         let write = || -> io::Result<()> {
             let data = serde_json::to_vec(&self.state)?;
@@ -270,7 +288,8 @@ impl Library {
         };
         if let Err(error) = write() {
             eprintln!("Could not save Sonexo library: {error}");
-        }
+            false
+        } else { true }
     }
 
     pub fn local(&self) -> Vec<usize> {
@@ -282,8 +301,10 @@ impl Library {
     }
 
     pub fn set_preset(&mut self, i: usize) {
-        if i < PRESETS && i != self.preset() {
+        if i < PRESETS && (i != self.preset() || self.state.weights.is_some()) {
+            self.state.weights = None;
             self.state.preset = i;
+            self.invalidate();
             self.persist();
         }
     }
@@ -298,9 +319,9 @@ impl Library {
                     affinity::rank(
                         &self.entries[..self.neighbors.len()],
                         self.current,
-                        &affinity::PRESETS[preset],
-                        0,
-                        false,
+                        &self.weights(),
+                        self.state.language,
+                        self.state.others,
                         NEIGHBORS,
                     )
                     .into_iter()
@@ -329,6 +350,21 @@ impl Library {
     }
 
     pub fn advance(&mut self) {
+        if let Some(next) = self.dequeue() {
+            self.select(next);
+            return;
+        }
+        if self.state.shuffle {
+            let choices = if self.tracks[self.current].file.is_some() {
+                self.local()
+            } else { (0..self.neighbors.len()).collect() };
+            if choices.len()>1 {
+                let n=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().subsec_nanos() as usize;
+                let i=n%choices.len();
+                self.select(if choices[i]==self.current{choices[(i+1)%choices.len()]}else{choices[i]});
+                return;
+            }
+        }
         // Prefer the first unheard neighbor, then the least recently heard.
         // Different editions of a recording count as the same listen.
         let next = self.orbit().into_iter().min_by_key(|&i| {
@@ -406,6 +442,8 @@ impl Library {
     }
 }
 
+#[path = "exchange.rs"]
+mod exchange;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -635,5 +673,22 @@ mod tests {
             assert_eq!(library.preset(), 0);
             assert_eq!(library.orbit().len(), 8);
         }
+    }
+}
+
+include!(concat!(env!("OUT_DIR"),"/music.rs"));
+impl Library {
+    pub fn video_choice(&self) -> Option<(&str,bool)> {
+        let t=&self.tracks[self.current];
+        let normal=t.youtube.as_str();
+        let song=LOCAL_MUSIC.iter().find(|&&(a,b,topic,clip)|
+            (normal==topic || Some(normal)==clip || normal.is_empty())
+            && t.title.eq_ignore_ascii_case(b) && (t.artist.eq_ignore_ascii_case(a)
+               || (a=="The Goo Goo Dolls" && t.artist=="Goo Goo Dolls")));
+        if let Some(&(_,_,topic,clip))=song{
+            if self.source()==2 {return Some((topic,true))}
+            return Some((clip.unwrap_or(topic),false))
+        }
+        valid_video_id(normal).then_some((normal,false))
     }
 }

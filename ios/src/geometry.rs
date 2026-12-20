@@ -122,3 +122,17 @@ mod tests {
         assert!((test.focus.center().x - 180.).abs() < 1e-8);
     }
 }
+
+impl Sky {
+    pub fn fuse(&mut self,i:usize,phase:f64){
+        if i>=self.count {return}
+        let u=phase.clamp(0.,1.);
+        let k=u*u*(3.-2.*u);
+        let a=self.nodes[i].center(); let b=self.focus.center();
+        let (s,c)=(k*3.4).sin_cos();
+        let x=a.x-b.x;let y=a.y-b.y;
+        let center=Point{x:b.x+(1.-k)*(x*c-y*s),y:b.y+(1.-k)*(x*s+y*c)};
+        self.nodes[i]=center.square(self.nodes[i].w*(1.-0.65*k));
+        self.focus=b.square(self.focus.w*(1.+0.12*k));
+    }
+}

@@ -7,8 +7,8 @@ let archive = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("libsonexo_ios.a").path
 let frameworks = ["UIKit", "Foundation", "AVFoundation", "AVFAudio", "MediaPlayer",
                   "CoreMedia", "AudioToolbox", "CoreGraphics", "CoreFoundation",
-                  "QuartzCore", "WebKit", "Security"]
-let libraries = ["objc", "c++", "iconv"]
+                  "QuartzCore", "WebKit", "Security", "SafariServices", "CryptoKit", "CoreVideo", "ImageIO", "UniformTypeIdentifiers", "AuthenticationServices", "CoreImage", "Network"]
+let libraries = ["objc", "c++", "iconv", "z"]
 let link: [LinkerSetting] = [
     .unsafeFlags(["-Xlinker", "-u", "-Xlinker", "_main", "-Xlinker", archive])
 ] + frameworks.map { .linkedFramework($0) } + libraries.map { .linkedLibrary($0) }
