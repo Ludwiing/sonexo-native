@@ -22,6 +22,7 @@
 - **Important** Sonexo Native restores YouTube Music with Art Track preference, video, local recording and preview fallbacks.
 - **Important** Sonexo Native 0.5.16 supports resuming read-only orbit sync across restarts when sonexo.app enables rotating refresh tokens and the user opts in.
 - **Minor** Sonexo Native keeps GitHub sign-in and library sync available while sonexo.app is connected.
+- **Important** Build iSonexo for iPhone and iPad using the desktop Rust affinity engine and web music data, with local background playback and an xtool installer.
 
 ## 1.1.6 · 2026-12-18
 

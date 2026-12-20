@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Instala el IPA adjunto sin modificar paquetes ni pedir permisos de administrador.
+set -euo pipefail
+error() { printf 'iSonexo · %s\n' "$*" >&2; exit 1; }
+[[ "$(uname -s)" == Linux ]] || error "Usa este instalador en Linux."
+dir="$(cd -- "$(dirname -- "$0")" && pwd)"
+ipa="$dir/@IPA@"
+[[ -f "$ipa" ]] || error "Coloca @IPA@ en la misma carpeta que este archivo."
+digest=$(sha256sum < "$ipa")
+[[ "${digest%% *}" == "@IPA_HASH@" ]] || error "El IPA no coincide con esta compilación."
+printf 'iSonexo · Archivo verificado.\n'
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+if command -v xtool >/dev/null; then
+    tool="$(command -v xtool)"
+else
+    arch=$(uname -m)
+    case "$arch" in
+        x86_64) expected=3e9a9e4bbdf143928b3b65f93382ecd3e6c25030c7d2698b59fd268f3e4d596e ;;
+        aarch64) expected=8c1b40c97697ee8bba9c0470569b002829aa4103bd6a18cc9228d52270e2505b ;;
+        *) error "Falta xtool para $arch." ;;
+    esac
+    printf 'Descargando xtool 1.25.1 de su repositorio oficial…\n'
+    curl -fL --retry 2 --proto '=https' --proto-redir '=https' "https://github.com/xtool-org/xtool/releases/download/1.25.1/xtool-${arch}.AppImage" -o "$work/xtool"
+    digest=$(sha256sum < "$work/xtool")
+    [[ "${digest%% *}" == "$expected" ]] || error "El archivo de xtool no coincide con la versión oficial."
+    chmod 700 "$work/xtool"
+    (cd "$work" && ./xtool --appimage-extract >/dev/null)
+    tool="$work/squashfs-root/AppRun"
+fi
+"$tool" --version
+devices=$("$tool" devices --usb --no-wait)
+[[ -n "$devices" ]] || error "Conecta por USB un solo iPhone o iPad, desbloquéalo y acepta Confiar. Revisa que usbmuxd esté activo."
+printf 'Conecta un solo dispositivo. Inicia sesión únicamente en xtool.\n'
+if [[ "${1:-}" != "--sesion-activa" ]]; then
+    "$tool" auth login
+fi
+"$tool" install --usb "$ipa"

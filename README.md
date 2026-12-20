@@ -1,5 +1,7 @@
 # Sonexo Native · Rust desktop app
 
+**iPhone and iPad** · [iSonexo build, installation with xtool and playback checks](ios/README.md) · [Privacy](ios/PRIVACY.md)
+
 [**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 
 This fork adds a native music map, an orbit view and a player in [`desktop/`](desktop/). It builds as a Rust application for Windows and Linux, with a [macOS build for Apple silicon](desktop/packaging/macos/). On a Mac, install it without the Gatekeeper warning with `curl -fsSL https://github.com/Ludwiing/sonexo-native/releases/latest/download/install-macos.sh | bash` ([details](desktop/README.md#macos-development-build)). [Signed updates](desktop/PUBLICAR.md) for Windows, Linux and, from 0.5.6, macOS appear only after the publisher creates a signed stable release. Source commits and development builds are separate from releases. The release workflow compiles the signer on its own, away from app tests, and the publisher protects the signing environment.

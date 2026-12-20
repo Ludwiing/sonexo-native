@@ -485,6 +485,8 @@ mod tests {
         let mut library = Library::open(&docs.0);
         assert_eq!(library.index.len(), 582);
         assert_eq!(library.tracks[0].title, "Let It Happen");
+        assert_eq!(library.tracks[0].artist, "Tame Impala");
+        assert_eq!(library.tracks[0].album, "Currents");
         assert!(library.tracks[0]
             .cover
             .starts_with("https://is1-ssl.mzstatic.com/"));
@@ -583,6 +585,13 @@ mod tests {
         assert_eq!(library.saved(), [0]);
         library.toggle_saved();
         assert!(library.saved().is_empty());
+        fs::remove_file(moved.join("B.wav")).unwrap();
+        library.rescan();
+        let only = library.local()[0];
+        library.select(only);
+        assert!(library.orbit().is_empty());
+        library.advance();
+        assert_eq!(library.current, only);
     }
 
     #[test]

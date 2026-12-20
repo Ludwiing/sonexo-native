@@ -1,3 +1,5 @@
+> **iSonexo** · [iPhone and iPad builds, shared data and lock-screen playback](../ios/README.md) · [Privacy](../ios/PRIVACY.md)
+
 > **Sonexo Native 0.5.16** · [GitHub and sonexo.app in My profile](../desktop/README.md#whats-new-in-0516) · [Optional session renewal](../desktop/SESSION_PROTOCOL.md)
 
 > **Desktop edition** · [Rust source and features](../desktop/) · [Read-only orbit sync](../desktop/README.md#my-profile-and-private-orbit-sync) · [Use one GitHub account across computers](../desktop/README.md#sync-your-library-with-github) · [Linux video display and album artwork](../desktop/README.md#whats-new-in-0412) · [Windows and Linux updates](../desktop/PUBLICAR.md) · [Mac install without the Gatekeeper warning](../desktop/README.md#macos-development-build) · [Mac packaging](../desktop/packaging/macos/). The manual below covers the upstream web app.

@@ -115,3 +115,6 @@ mv -f "$stage/$archive" "$output/"
 cp install.sh "$output/"
 (cd "$output" && shasum -a 256 "$archive" > "$archive.sha256" && shasum -a 256 -c "$archive.sha256")
 printf 'Created %s\n' "$output/$archive"
+digest="$(awk 'NR==1 {print $1}' "$output/$archive.sha256")"
+sed -e "s/@IPA@/$archive/g" -e "s/@IPA_HASH@/$digest/g" instalar-linux.sh.in > "$output/Instalar-iSonexo-Linux.sh"
+bash -n "$output/Instalar-iSonexo-Linux.sh"

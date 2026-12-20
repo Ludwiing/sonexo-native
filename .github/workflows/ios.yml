@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.workflow }}-${{ github.ref }}
+  group: ios-background-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +56,7 @@ jobs:
             ios/out/*.ipa
             ios/out/*.ipa.sha256
             ios/out/install.sh
+            ios/out/Instalar-iSonexo-Linux.sh
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

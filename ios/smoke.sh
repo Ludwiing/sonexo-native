@@ -51,24 +51,50 @@ def smoke(family, preferred):
     screenshot = screenshots / f"{family}.png"
     log = screenshots / f"{family}.log"
     try:
-        simctl("bootstatus", udid, "-b", timeout=240)
+        simctl("boot", udid, timeout=100)
+        try:
+            simctl("bootstatus", udid, timeout=140)
+        except subprocess.TimeoutExpired:
+            print("Boot check timed out. Testing installation directly.", flush=True)
         simctl("install", udid, app)
         data = Path(simctl("get_app_container", udid, bundle, "data"))
         result = data / "Documents" / "SmokePassed.txt"
         launch = simctl("launch", f"--stderr={log}", udid, bundle, "-iSonexoSmoke")
         pid = int(launch.rsplit(":", 1)[1])
+        for _ in range(150):
+            os.kill(pid, 0)
+            if (data / "Documents" / "Playing.txt").is_file():
+                break
+            time.sleep(0.2)
+        else:
+            raise RuntimeError("iSonexo did not start the first audio item")
+        # Force a real app switch. The Swift-free Rust simulator build checks
+        # UIApplicationStateBackground at BOTH AVPlayer end notifications.
+        time.sleep(0.5)
+        simctl("launch", udid, "com.apple.Preferences")
         for _ in range(45):
             time.sleep(1)
             os.kill(pid, 0)  # Signal zero checks that this launch is still alive.
             if result.is_file():
                 break
-        time.sleep(2)
+        foreground = simctl("launch", udid, bundle)
+        if int(foreground.rsplit(":", 1)[1]) != pid:
+            raise RuntimeError("iSonexo was relaunched after background playback")
+        time.sleep(3)
         simctl("io", udid, "screenshot", screenshot)
         os.kill(pid, 0)
         if not result.is_file():
             raise RuntimeError("Timed out waiting for the playback check")
         print(f"{family} passed: {result.read_text().strip()}", flush=True)
     except Exception:
+        try:
+            simctl("io", udid, "screenshot", screenshots / f"{family}-failure.png", timeout=15)
+        except Exception:
+            pass
+        for report in sorted((Path.home()/"Library/Logs/DiagnosticReports").glob("iSonexo*.ips"))[-1:]:
+            snippet=report.read_text(errors="replace")
+            (screenshots/f"{family}-crash.ips").write_text(snippet)
+            print(snippet[:2300],file=sys.stderr)
         if log.exists():
             print(log.read_text(errors="replace")[-4000:], file=sys.stderr)
         raise

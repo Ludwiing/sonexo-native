@@ -1322,7 +1322,13 @@ pub unsafe fn next() {
             smoke::ended(a);
             return;
         }
-        a.action(6)
+        if a.lib.orbit().is_empty() {
+            audio::stop();
+            a.ready = false;
+            a.refresh();
+        } else {
+            a.action(6)
+        }
     })
 }
 pub unsafe fn previous() {
@@ -1348,7 +1354,7 @@ mod smoke {
     use super::*;
     fn wave(freq: f64) -> Vec<u8> {
         let mut wav = b"RIFF".to_vec();
-        let len = 44100u32;
+        let len = 88200u32 * 8;
         wav.extend((36 + len).to_le_bytes());
         wav.extend(b"WAVEfmt ");
         wav.extend(16u32.to_le_bytes());
@@ -1377,8 +1383,19 @@ mod smoke {
         a.smoke = 1;
         a.action(100 + first as isize);
         eprintln!("iSonexo: playing first generated WAV");
+        std::fs::write(a.docs.join("Playing.txt"), "Go to background").unwrap();
     }
     pub unsafe fn ended(a: &mut App) {
+        let shared: Id = send0(class("UIApplication"), "sharedApplication");
+        let state: isize = send0(shared, "applicationState");
+        if state != 2 {
+            eprintln!("Test expected background playback, state={state}");
+            return;
+        }
+        eprintln!(
+            "WAV {} completed while iSonexo was in the background",
+            a.smoke
+        );
         if a.smoke == 1 {
             a.smoke = 2;
             let id = a.lib.current;
@@ -1398,7 +1415,7 @@ mod smoke {
             a.rebuild();
             std::fs::write(
                 a.docs.join("SmokePassed.txt"),
-                "UIKit + AVPlayer: two local WAV items completed, automatic transition OK",
+                "AVPlayer: both WAV items ended in the background, automatic transition OK",
             )
             .unwrap();
         }
