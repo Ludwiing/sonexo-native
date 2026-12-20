@@ -358,7 +358,7 @@ impl Link {
                     tr("Sincronizar ahora", "Sync now"),
                     true,
                 ) {
-                    self.sync_now();
+                    self.sync_manually();
                 }
             });
             ui.add_space(4.);

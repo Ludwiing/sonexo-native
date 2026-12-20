@@ -551,35 +551,57 @@ impl Sonexo {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         ui.add_space(6.);
-        if self.github_account(ui) {
+        // Keep the web code and cancel button in view, even for a long
+        // GitHub library. A connected account retains its own identity.
+        if self.web_link.pending() {
+            self.private_profile(ui);
             return;
         }
-        // Web order: account first, then the library saved on this device.
-        ui.add_space(5.);
-        if action(
-            ui,
-            ic::GITHUB_LOGO,
-            tr("Biblioteca en GitHub", "GitHub library"),
-            false,
-        ) {
-            self.open(crate::Panel::GitHub);
+        // Keep the GitHub identity first without burying Sonexo consent
+        // below all saved songs and galaxies. A web-only user gets the
+        // same library cards without another login prompt.
+        let github = self.db.p.github.is_some();
+        let connected = self.web_link.linked();
+        if connected || !github {
+            self.private_profile(ui);
+            if self.panel != Some(crate::Panel::WebProfile) || self.web_link.pending() {
+                return;
+            }
+            ui.separator();
+        }
+        if (github || !connected) && self.github_account(ui) {
             return;
         }
-        if action(
-            ui,
-            ic::BOOKMARK_SIMPLE,
-            tr("Mis guardados en este dispositivo", "Saved on this device"),
-            false,
-        ) {
-            self.library_tab = 0;
-            self.open(crate::Panel::Shelf);
+        if github && !connected && !self.db.p.offline {
+            ui.separator();
+            self.private_profile(ui);
+            if self.panel != Some(crate::Panel::WebProfile) || self.web_link.pending() {
+                return;
+            }
+            ui.separator();
+        }
+        if (github || connected) && self.profile_cards(ui) {
             return;
         }
-        ui.add_space(7.);
-        ui.separator();
-        ui.add_space(6.);
-        ui.strong(tr("Órbita de sonexo.app", "sonexo.app orbit"));
-        self.private_profile(ui);
+        ui.horizontal_wrapped(|ui| {
+            if action(
+                ui,
+                ic::GITHUB_LOGO,
+                tr("Biblioteca en GitHub", "GitHub library"),
+                false,
+            ) {
+                self.open(crate::Panel::GitHub);
+            }
+            if action(
+                ui,
+                ic::BOOKMARK_SIMPLE,
+                tr("Mis guardados en este dispositivo", "Saved on this device"),
+                false,
+            ) {
+                self.library_tab = 0;
+                self.open(crate::Panel::Shelf);
+            }
+        });
         if self.panel != Some(crate::Panel::WebProfile) {
             return;
         }
@@ -592,7 +614,7 @@ impl Sonexo {
             ));
         }
         // The web profile links its privacy notice. It covers sonexo.app;
-        // GitHub sync keeps data only in the user's own repository.
+        // GitHub sync is managed separately.
         ui.add_space(5.);
         if ui
             .link(tr("Privacidad de sonexo.app", "sonexo.app privacy"))
@@ -603,14 +625,13 @@ impl Sonexo {
         }
     }
 
-    /// The account section of My profile, like the web's Google profile:
-    /// who is signed in, sync, My Orbit, music services, Clear counts and
-    /// Sign out. Returns true when the panel changed.
+    /// GitHub identity and sync controls, independent of web consent.
+    /// Returns true when the panel changed.
     fn github_account(&mut self, ui: &mut egui::Ui) -> bool {
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
         if self.db.p.github.is_none() {
-            ui.strong(tr("Iniciar sesión", "Sign in"));
+            ui.strong(tr("Biblioteca de GitHub", "GitHub library"));
             ui.label(tr(
                 "Guarda tus galaxias, playlists, Me gusta, guardados y ajustes de reproducción en tu cuenta de GitHub para abrirlos en otro equipo.",
                 "Keep your galaxies, playlists, likes, saved songs and playback settings in your GitHub account and open them on another computer.",
@@ -677,7 +698,7 @@ impl Sonexo {
         ui.horizontal_wrapped(|ui| {
             if self.github.signed_in() && !choosing {
                 if action(ui, ic::ARROWS_CLOCKWISE, tr("Sincronizar", "Sync"), false) {
-                    self.github.sync_now();
+                    self.github.sync_manually();
                 }
             } else if self.github.expired()
                 && action(
@@ -702,9 +723,7 @@ impl Sonexo {
             return true;
         }
         ui.add_space(8.);
-        // Same blocks as the web profile: Music services, My Orbit,
-        // saved songs and galaxies.
-        self.profile_cards(ui)
+        false
     }
 
     /// The secret gist is sealed end to end. A new computer asks for the link

@@ -15,7 +15,8 @@ impl Sonexo {
             Options => self.tr("Más opciones", "More options"),
             Shelf => self.tr("Mi biblioteca", "My library"),
             Compare => self.tr("Comparar", "Compare"),
-            Affinity => self.tr("Ajustar afinidad", "Adjust affinity"),
+            Affinity if self.is_orbit() => self.tr("Ajustar afinidad", "Adjust affinity"),
+            Affinity => self.tr("Conexiones", "Connections"),
             Settings => self.tr("Ajustes", "Settings"),
             GitHub => self.tr("Biblioteca en GitHub", "GitHub library"),
             WebProfile => self.tr("Mi perfil", "My profile"),
@@ -40,7 +41,7 @@ impl Sonexo {
         // scroll viewport from the window every frame, including after resize.
         let screen = ctx.screen_rect().size();
         let padding = if screen.y < 560. { 16 } else { 22 };
-        let drawer = p == Options;
+        let drawer = matches!(p, Options | Affinity);
         let width = if drawer {
             screen.x.min(440.) - 2. * padding as f32 - 2.
         } else {
@@ -89,7 +90,11 @@ impl Sonexo {
         let frame = if drawer {
             frame
                 .corner_radius(0)
-                .fill(egui::Color32::from_rgb(26, 25, 27))
+                .fill(if p == Affinity && self.db.p.neon {
+                    egui::Color32::from_rgb(24, 26, 48)
+                } else {
+                    egui::Color32::from_rgb(26, 25, 27)
+                })
         } else {
             frame
         };
@@ -109,6 +114,13 @@ impl Sonexo {
                         && glyph(ui, ic::CARET_LEFT, self.tr("Volver", "Back"), false)
                     {
                         self.back()
+                    }
+                    if p == Affinity {
+                        ui.label(
+                            R::new(ic::SLIDERS_HORIZONTAL)
+                                .size(21.)
+                                .color(self.accent()),
+                        );
                     }
                     ui.heading(title);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -141,7 +153,7 @@ impl Sonexo {
                             Help => self.guide_panel(ui),
                             Shelf => self.shelf(ui),
                             Compare => self.compare_panel(ui),
-                            Affinity => self.affinity_panel(ui),
+                            Affinity => self.affinity_panel(ui, entering),
                             Settings => self.settings(ui),
                             WebProfile => self.web_profile(ui),
                             GitHub => self.github_panel(ui),
@@ -1237,6 +1249,111 @@ mod dialog_tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn connections_drawer_keeps_the_map_visible_and_rolls_back_the_draft() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        for (size, en) in [(vec2(853., 480.), false), (vec2(1364., 960.), true)] {
+            app.en = en;
+            app.open(Affinity);
+            for _ in 0..3 {
+                frame(&ctx, &mut app, size, vec![]);
+            }
+            let labels = frame(&ctx, &mut app, size, vec![]);
+            let rect = ctx
+                .memory(|m| m.area_rect(Id::new(("pane", Affinity as u8))))
+                .unwrap();
+            assert!(
+                (rect.width() - 440.).abs() < 2. && (rect.right() - size.x).abs() < 2.,
+                "{rect:?}"
+            );
+            assert!((rect.height() - size.y).abs() < 2., "{rect:?}");
+            let expected = if en {
+                ["Connections", "Theme", "Covers", "Different artist"]
+            } else {
+                ["Conexiones", "Tema", "Portadas", "Otro artista"]
+            };
+            for label in expected {
+                assert!(
+                    labels.iter().any(|s| s == label),
+                    "{label} missing from {labels:?}"
+                );
+            }
+            app.weights = affinity::PRESETS[1];
+            app.lang = 3;
+            app.different = true;
+            app.close();
+            frame(&ctx, &mut app, size, vec![]);
+            app.open(Affinity);
+            assert_eq!(app.weights, affinity::PRESETS[0]);
+            assert_eq!(app.lang, 0);
+            assert!(!app.different);
+            app.close();
+            frame(&ctx, &mut app, size, vec![]);
+        }
+    }
+
+    #[test]
+    fn connections_applies_presets_only_on_confirmation() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = false;
+        app.open(Affinity);
+        let size = vec2(1440., 1150.);
+        let click = |app: &mut Sonexo, name: &str| {
+            for _ in 0..3 {
+                frame(&ctx, app, size, vec![]);
+            }
+            let screen = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                focused: true,
+                ..Default::default()
+            };
+            let out = ctx.run(screen, |ctx| app.dialog(ctx));
+            let pos = out
+                .shapes
+                .into_iter()
+                .find_map(|s| match s.shape {
+                    egui::Shape::Text(t) if t.galley.text().trim() == name => {
+                        Some(t.pos + t.galley.size() * 0.5)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("Missing {name}"));
+            frame(&ctx, app, size, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                frame(
+                    &ctx,
+                    app,
+                    size,
+                    vec![Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                );
+            }
+        };
+        click(&mut app, "Neón");
+        click(&mut app, "Cuadradas");
+        assert!(app.db.p.neon && !app.db.p.round_covers);
+        click(&mut app, "Ritmo");
+        click(&mut app, "Otro artista");
+        assert!(app.different && !app.db.p.different);
+        assert_eq!(app.weights, affinity::PRESETS[1]);
+        assert_eq!(app.db.p.weights, affinity::PRESETS[0]);
+        click(&mut app, "Manual");
+        assert_eq!(app.weights, affinity::PRESETS[1]);
+        click(&mut app, "Restablecer");
+        assert_eq!(app.weights, affinity::PRESETS[0]);
+        assert!(!app.different);
+        click(&mut app, "Armonía");
+        click(&mut app, "Aplicar al mapa");
+        assert!(app.panel.is_none());
+        assert_eq!(app.db.p.weights, affinity::PRESETS[2]);
     }
 
     #[test]

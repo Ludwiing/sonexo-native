@@ -1,6 +1,8 @@
-Sonexo Native 0.5.14
+Sonexo Native 0.5.15
 
-• Ahora sí: con la letra abierta, el video de YouTube sigue sonando y se ve.
-• Si empieza la siguiente canción con la letra abierta, la letra cambia a la nueva canción, como en Apple Music.
+• Vincula tu órbita mediante Google en sonexo.app. Confirma ambos códigos antes de permitir la lectura.
+• Usa GitHub para sincronizar tu biblioteca y las galaxias guardadas en la app nativa.
+• En Conexiones puedes ajustar tema, portadas, idioma de las canciones y afinidad.
+• YouTube Music prioriza la grabación con carátula. Si falta, intenta un video, el archivo vinculado y la muestra de Apple.
 
-En Mac con la 0.5.6 o posterior: ⋯ > Actualizaciones > Actualizar y reiniciar.
+El permiso de sonexo.app es de solo lectura y dura hasta 15 minutos. Las galaxias guardadas en la web siguen en la web. La música importada puede sincronizarse con GitHub si activaste esa opción.

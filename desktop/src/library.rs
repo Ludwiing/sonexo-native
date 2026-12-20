@@ -64,6 +64,10 @@ pub struct Profile {
     // Local account mix-up guard, never a credential.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub orbit_owner: Option<String>,
+    /// Last play totals raised by an absolute web snapshot. Local only.
+    /// The GitHub wire format still contains just a single total per song.
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
+    pub web_play_floor: HashMap<String, u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub google_account: Option<crate::google::Account>,
     /// Signed-in GitHub account for My profile and synchronization. The
@@ -109,6 +113,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             orbit_owner: None,
+            web_play_floor: HashMap::new(),
             google_account: None,
             github: None,
             youtube_player: None,
@@ -184,6 +189,7 @@ impl Profile {
         fs::rename(tmp, path)
     }
     pub fn clear_activity(&mut self) {
+        self.web_play_floor.clear();
         self.stats.retain(|_, a| {
             a.plays = 0;
             a.searches = 0;

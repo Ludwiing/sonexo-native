@@ -23,6 +23,7 @@ pub enum Event {
     Error(usize, String),
     External(String),
     VideoError(usize, String),
+    RecordingMissing(usize, String),
 }
 
 type Plan = Option<(usize, String)>;
@@ -240,8 +241,12 @@ impl Audio {
                     state,
                 };
                 if let Err(message) = embedded::play(&mut request, en, volume, remote, &out) {
-                    let _ =
-                        notices.send((Event::VideoError(request.index, message.to_owned()), 0.));
+                    let event = if request.use_backup() {
+                        Event::RecordingMissing(request.index, message.to_owned())
+                    } else {
+                        Event::VideoError(request.index, message.to_owned())
+                    };
+                    let _ = notices.send((event, 0.));
                 }
                 Ok(())
             });
@@ -421,6 +426,17 @@ impl Audio {
             position_ms: Default::default(),
             remote: None,
         });
+        tx
+    }
+
+    #[cfg(all(
+        test,
+        any(target_os = "linux", target_os = "macos", target_os = "windows")
+    ))]
+    pub fn test_file_player(&mut self, index: usize) -> Sender<(Event, f32)> {
+        let tx = self.test_player(index, crate::youtube::Source::Music);
+        self.youtube = None;
+        self.surface = None;
         tx
     }
 

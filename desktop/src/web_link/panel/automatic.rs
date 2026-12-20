@@ -279,7 +279,10 @@ impl Sonexo {
         };
         let en = self.en;
         let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
-        ui.strong(tr("Mi órbita de sonexo.app", "My sonexo.app orbit"));
+        ui.strong(tr(
+            "Google · Mi órbita de sonexo.app",
+            "Google · My sonexo.app orbit",
+        ));
         let now = Instant::now();
         let ttl = self.web_link.session.as_ref().map_or(0, |(g, _)| {
             g.expiry.saturating_duration_since(now).as_secs()
@@ -320,8 +323,8 @@ impl Sonexo {
                 );
             }
         } else {
-            muted(ui, tr("Revisamos tu música cada minuto hasta que termine el permiso. Tus cambios locales se quedan en este equipo.",
-                       "Music is checked every minute until permission expires. Local changes stay on this device."));
+            muted(ui, tr("Revisamos tu música cada minuto hasta que termine el permiso. No enviamos tus cambios a sonexo.app.",
+                       "Music is checked every minute until permission expires. No changes are sent to sonexo.app."));
         }
         if live.skipped != 0 {
             let n = live.skipped;
@@ -356,15 +359,9 @@ impl Sonexo {
             self.web_link.poll(&self.db);
         }
         if let Some(job) = &self.web_link.job {
-            let label = if en { job.status.1 } else { job.status.0 };
-            ui.horizontal_wrapped(|ui| {
-                ui.spinner();
-                ui.label(label);
-                if self.web_link.joining && action(ui, ic::X, tr("Cancelar", "Cancel"), false) {
-                    self.web_link.cancel();
-                }
-            });
-            ui.ctx().request_repaint_after(Duration::from_millis(100));
+            if job.render(ui, en, self.web_link.joining) {
+                self.web_link.cancel();
+            }
             return;
         }
         if let Some(error) = self.web_link.error {
@@ -384,11 +381,15 @@ impl Sonexo {
         };
         match available {
             Some(Ok(())) => {
-                ui.strong(tr("Sincronizar mi órbita", "Sync my orbit"));
+                ui.strong(tr("Mi órbita de sonexo.app", "My sonexo.app orbit"));
                 ui.label(tr("Al autorizar en sonexo.app, se añadirán a este perfil tus canciones, favoritos, álbumes y listas.",
                          "Approval on sonexo.app adds your songs, favorites, albums and playlists to this profile."));
                 muted(ui,tr("Solo lectura. Revisamos los cambios cada minuto durante el permiso, hasta 15 minutos. No borramos tu música local.",
                          "Read only. Checks every minute while authorized, up to 15 minutes. No local music is removed."));
+                if self.db.p.github.is_some() {
+                    muted(ui,tr("Mi órbita reúne las canciones de ambas cuentas. GitHub también puede sincronizar la música importada y tus galaxias nativas.",
+                                "My Orbit combines songs from both accounts. GitHub can also sync imported music and your native galaxies."));
+                }
                 ui.add_space(5.);
                 let (icon, text) = if connected {
                     (
@@ -467,6 +468,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         app.web_link.joining = true;
         app.web_link.job = Some(Job {
+            pairing: None,
             rx,
             stop: Arc::new(AtomicBool::new(false)),
             status: ("", ""),
@@ -501,6 +503,7 @@ mod tests {
         receive_initial(&mut app, grant.clone(), first);
         assert!(app.db.orbit().is_empty());
         app.tick_web_music(&ctx);
+        assert!(app.web_link.linked());
         assert_eq!(app.view, Orbit);
         assert!(app.panel.is_none());
         assert!(app.web_link.preview.is_none());
@@ -530,6 +533,7 @@ mod tests {
         revoke(&site, &grant).unwrap();
         deliver(&mut app, fetch(&site, &grant));
         app.tick_web_music(&ctx);
+        assert!(!app.web_link.linked());
         assert!(app.web_link.live.is_none() && app.web_link.session.is_none());
         assert_eq!(app.web_link.error, Some(Error::Rejected));
         assert_eq!(app.db.stat(i).plays, 30);
@@ -614,6 +618,63 @@ mod tests {
                 "{scenario}"
             );
         }
+    }
+
+    #[test]
+    fn profile_keeps_web_consent_above_github_library_cards() {
+        let (ctx, mut app) = fixture();
+        app.en = false;
+        app.db.p.github = Some(crate::github::Remembered {
+            id: 7,
+            login: "demo".into(),
+            ..Default::default()
+        });
+        app.web_link.discovery.cache(Ok(()));
+        let labels = profile_text(&ctx, &mut app);
+        let y = |label: &str| {
+            labels
+                .iter()
+                .find(|(_, s)| s.ends_with(label))
+                .unwrap_or_else(|| panic!("Missing {label} in {labels:?}"))
+                .0
+        };
+        assert!(y("@demo · GitHub") < y("Continuar con Google"));
+        assert!(y("Continuar con Google") < y("Canciones guardadas"));
+    }
+
+    fn profile_text(ctx: &egui::Context, app: &mut Sonexo) -> Vec<(f32, String)> {
+        ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.set_width(640.);
+                app.web_profile(ui);
+            });
+        })
+        .shapes
+        .into_iter()
+        .filter_map(|shape| match shape.shape {
+            egui::Shape::Text(t) => Some((t.pos.y, t.galley.text().to_owned())),
+            _ => None,
+        })
+        .collect()
+    }
+
+    #[test]
+    fn web_consent_alone_shows_library_and_disconnect_without_another_login() {
+        let (ctx, mut app) = active();
+        app.open(WebProfile);
+        app.en = false;
+        let labels = profile_text(&ctx, &mut app);
+        let has = |name: &str| labels.iter().any(|(_, text)| text.ends_with(name));
+        for text in [
+            "Desconectar",
+            "Servicios de música",
+            "Canciones guardadas",
+            "Mis galaxias",
+        ] {
+            assert!(has(text), "{labels:?}");
+        }
+        assert!(!has("Continuar con Google") && !has("Continuar con GitHub"));
+        assert!(has("Biblioteca en GitHub"));
     }
 
     #[test]

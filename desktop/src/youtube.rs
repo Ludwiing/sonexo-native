@@ -241,7 +241,7 @@ mod selection_tests {
         app.db.t[i].preview.clear();
         assert!(app.preview_blocked(i));
         app.choose_video(Source::Music);
-        assert_eq!(app.video_service(), Some(Source::YouTube));
+        assert_eq!(app.video_service(), Some(Source::Music));
         assert!(!app.preview_blocked(i));
         let disk = serde_json::to_string(&app.db.snapshot()).unwrap();
         let saved: crate::Profile = serde_json::from_str(&disk).unwrap();

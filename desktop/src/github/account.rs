@@ -80,6 +80,8 @@ fn automatic(repos: &[Repo]) -> Option<Repo> {
 #[derive(Default)]
 pub(super) struct State {
     resumed: bool,
+    /// One explicit request for the current account and repository only.
+    manual_once: bool,
     due: Option<Instant>,
     pulled: Option<Instant>,
     looked: Option<Instant>,
@@ -159,6 +161,7 @@ impl Link {
         }
         self.session = None;
         self.sync.resumed = false;
+        self.sync.manual_once = false;
         self.sync.due = None;
         self.sync.searched = false;
         self.sync.search_after = None;
@@ -186,7 +189,7 @@ impl Link {
         self.session.is_some()
     }
 
-    /// Ask for an immediate synchronization, for example after Clear counts.
+    /// Schedule background work, still subject to the automatic preference.
     pub(crate) fn sync_now(&mut self) {
         if self.sync.stopped {
             self.notice = None;
@@ -196,24 +199,50 @@ impl Link {
         self.sync.due = Some(Instant::now());
     }
 
-    fn adopt(&mut self, db: &mut Library, session: Session, slot: Option<String>) {
+    /// Only the explicit Sync buttons may override automatic sync for one pull.
+    pub(crate) fn sync_manually(&mut self) {
+        if self.selected.is_some() {
+            self.sync_now();
+            self.sync.manual_once = true;
+        }
+    }
+
+    fn sync_requested(&mut self, automatic: bool) -> bool {
+        if self.sync.stopped {
+            self.sync.manual_once = false;
+            return false;
+        }
+        if std::mem::take(&mut self.sync.manual_once) {
+            self.sync.due = Some(Instant::now());
+            return true;
+        }
+        automatic
+    }
+
+    fn account_for_session(db: &mut Library, id: u64, slot: Option<&str>) -> Remembered {
         let previous = db.p.github.take();
-        let same = previous.as_ref().is_some_and(|r| r.id == session.id);
-        let mut account = if same {
-            previous.unwrap_or_default()
-        } else {
-            // A different GitHub account starts without a shared ancestor.
-            if let Some(old) = previous.filter(|r| keychain::valid_slot(&r.slot)) {
-                if slot.as_deref() != Some(old.slot.as_str()) {
-                    let _ = keychain::forget(&old.slot);
-                }
+        if let Some(old) = previous {
+            if old.id == id {
+                return old;
             }
-            Remembered::default()
-        };
+            if keychain::valid_slot(&old.slot) && slot != Some(old.slot.as_str()) {
+                let _ = keychain::forget(&old.slot);
+            }
+        }
+        // Reading a private Sonexo orbit never grants a new GitHub account
+        // automatic access to its contents.
+        Remembered {
+            id,
+            automatic: db.p.orbit_owner.is_none(),
+            ..Default::default()
+        }
+    }
+
+    fn adopt(&mut self, db: &mut Library, session: Session, slot: Option<String>) {
+        let mut account = Self::account_for_session(db, session.id, slot.as_deref());
         if let Some(slot) = slot {
             account.slot = slot;
         }
-        account.id = session.id;
         account.login = session.login.clone();
         account.name = session.name.clone();
         // Keep a remembered repository only while the session can still
@@ -227,12 +256,13 @@ impl Link {
             account.settings = None;
         }
         self.selected = account.repo.clone();
+        self.sync.manual_once = false;
+        self.sync.due = account.automatic.then(Instant::now);
         db.p.github = Some(account);
         self.session = Some(session);
         self.sync.expired = false;
         self.sync.stopped = false;
         self.sync.retries = 0;
-        self.sync.due = Some(Instant::now());
         self.sync.avatar_tried = false;
         self.sync.searched = false;
         self.sync.search_after = None;
@@ -249,6 +279,7 @@ impl Link {
         }
         self.selected = Some(repo);
         self.notice = None;
+        self.sync.manual_once = false;
         self.sync_now();
     }
 
@@ -617,7 +648,7 @@ impl Link {
             }
             return;
         }
-        if !account.automatic || self.sync.stopped {
+        if !self.sync_requested(account.automatic) {
             return;
         }
         let now = Instant::now();
@@ -730,6 +761,11 @@ impl Link {
             )
         } else if self.syncing() || self.sync.pending.is_some() {
             tr("Sincronizando…", "Syncing…")
+        } else if !account.automatic && db.p.orbit_owner.is_some() {
+            tr(
+                "La sincronización automática está desactivada. Actívala en «Biblioteca en GitHub» o pulsa «Sincronizar» para incluir tu música de sonexo.app una sola vez.",
+                "Automatic sync is off. Enable it in GitHub library or press Sync to include your sonexo.app music just once.",
+            )
         } else if !account.automatic {
             tr(
                 "Sincronización automática desactivada",
@@ -778,6 +814,50 @@ impl crate::Sonexo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_orbit_needs_consent_for_each_new_github_account() {
+        let mut db = Library::new(Default::default());
+        assert!(Link::account_for_session(&mut db, 7, None).automatic);
+        db.p.orbit_owner = Some("web-user".into());
+        let new = Link::account_for_session(&mut db, 7, None);
+        assert!(!new.automatic);
+        db.p.github = Some(new);
+        let mut resumed = Link::account_for_session(&mut db, 7, None);
+        assert!(!resumed.automatic);
+        resumed.automatic = true;
+        resumed.base = Some("previous".into());
+        db.p.github = Some(resumed);
+        let opted_in = Link::account_for_session(&mut db, 7, None);
+        assert!(opted_in.automatic);
+        assert_eq!(opted_in.base.as_deref(), Some("previous"));
+        db.p.github = Some(opted_in);
+        let other = Link::account_for_session(&mut db, 8, None);
+        assert!(!other.automatic && other.base.is_none());
+    }
+
+    #[test]
+    fn explicit_sync_is_consumed_once_and_never_follows_repository_changes() {
+        let mut db = Library::new(Default::default());
+        let mut link = Link::default();
+        let repo = |id| Repo {
+            full_name: format!("me/music{id}"),
+            id,
+            gist: None,
+        };
+        link.choose(&mut db, repo(1));
+        assert!(!link.sync_requested(false));
+        link.sync_now(); // Local edits, e.g. clearing counts.
+        assert!(!link.sync_requested(false));
+        link.sync_manually();
+        assert!(link.sync_requested(false));
+        assert!(link.sync.due.is_some_and(|d| d <= Instant::now()));
+        assert!(!link.sync_requested(false));
+        link.sync_manually();
+        link.choose(&mut db, repo(2));
+        assert!(!link.sync_requested(false));
+        assert!(link.sync_requested(true));
+    }
 
     #[test]
     fn remembered_accounts_never_contain_credentials() {

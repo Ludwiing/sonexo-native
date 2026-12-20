@@ -175,12 +175,13 @@ impl Sonexo {
         let item = |ui: &mut Ui, icon, label| row(ui, icon, label, accent, None);
         ui.spacing_mut().item_spacing.y = 1.;
         // Like the web, the profile entry shows the signed-in account.
-        let account = self
-            .db
-            .p
-            .github
-            .as_ref()
-            .map(|a| format!("@{} · GitHub", a.login));
+        let account = self.db.p.github.as_ref().map(|a| {
+            if self.web_link.linked() {
+                format!("@{} · GitHub + sonexo.app", a.login)
+            } else {
+                format!("@{} · GitHub", a.login)
+            }
+        });
         if picture_row(
             ui,
             ic::USER_CIRCLE,
@@ -189,11 +190,17 @@ impl Sonexo {
             accent,
             Some(match &account {
                 Some(name) => name.as_str(),
+                None if self.web_link.linked() => {
+                    tr("sonexo.app · Solo lectura", "sonexo.app · Read only")
+                }
                 None if self.db.p.google_account.is_some() => tr(
                     "Canciones, galaxias y playlists",
                     "Songs, galaxies and playlists",
                 ),
-                None => tr("Iniciar sesión con GitHub", "Sign in with GitHub"),
+                None => tr(
+                    "Google en sonexo.app o GitHub",
+                    "Google on sonexo.app or GitHub",
+                ),
             }),
         ) {
             self.open(WebProfile);
@@ -421,7 +428,7 @@ mod tests {
                 labels.starts_with(&[
                     "Más opciones",
                     "Mi perfil",
-                    "Iniciar sesión con GitHub",
+                    "Google en sonexo.app o GitHub",
                     "Tu música",
                     "Guardados",
                     "Ajustar afinidad",

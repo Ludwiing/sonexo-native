@@ -612,7 +612,19 @@ pub fn reconcile(
             .map(|b| b.marks.get(k).copied().unwrap_or_default());
         let liked = flag(mine.liked, theirs.0, old.map(|o| o.0));
         let saved = flag(mine.saved, theirs.1, old.map(|o| o.1));
-        let count = plays(mine.plays, theirs.2, old.map(|o| o.2));
+        // Two devices may read the very same absolute Sonexo total before
+        // either syncs with GitHub. Only increments above that shared floor
+        // are additive. Preserve the existing clear-counts semantics.
+        let floor = at
+            .and_then(|i| db.p.web_play_floor.get(&db.t[i].id))
+            .copied()
+            .unwrap_or_default();
+        let count = match old {
+            Some((_, _, base)) if floor > base && mine.plays >= floor && theirs.2 >= base => {
+                mine.plays.saturating_add(theirs.2.saturating_sub(floor))
+            }
+            _ => plays(mine.plays, theirs.2, old.map(|o| o.2)),
+        };
         if (liked, saved, count) == (mine.liked, mine.saved, mine.plays) {
             continue;
         }
@@ -624,6 +636,9 @@ pub fn reconcile(
             },
             None => continue,
         };
+        if count < floor {
+            db.p.web_play_floor.remove(&db.t[i].id);
+        }
         let a = db.stat_mut(i);
         a.liked = liked;
         a.saved = saved;
@@ -777,6 +792,79 @@ mod tests {
 
     fn sync(db: &mut Library, remote: &[u8], base: Option<&[u8]>) -> Synced {
         reconcile(db, Some(remote), base, OWNER).unwrap()
+    }
+
+    fn import_web(db: &mut Library, plays: u32) {
+        let song = json!(["1122775993", "The Scientist"]);
+        let snapshot = json!({
+            "version":1,
+            "orbit":[{"track":song,"plays":plays,"searches":7,"liked":true}],
+            "saved":[["1440838039","Let It Happen"]],
+            "albums":[["1122775993",""]],
+            "playlists":[{"title":"🎧".repeat(120),"tracks":[song]}]
+        });
+        let data = serde_json::to_vec(&snapshot).unwrap();
+        crate::sync_model::parse(&data, db).unwrap().apply(db);
+    }
+
+    #[test]
+    fn sonexo_and_github_share_music_but_never_web_identity_or_searches() {
+        let mut github = fixture();
+        github.p.maps[0].orbit = true;
+        let source = encode(&github, OWNER).unwrap();
+        for web_first in [true, false] {
+            let mut db = Library::new(Profile::default());
+            db.p.orbit_owner = Some("web-identity".into());
+            if web_first {
+                import_web(&mut db, 23);
+            }
+            sync(&mut db, &source, None);
+            import_web(&mut db, 23);
+            let combined = sync(&mut db, &source, Some(&source));
+            let text = String::from_utf8_lossy(&combined.bytes);
+            for excluded in ["web-identity", "web_play_floor", "searches", "orbit_owner"] {
+                assert!(!text.contains(excluded));
+            }
+            let mut second = Library::new(Profile::default());
+            sync(&mut second, &combined.bytes, None);
+            let i = second.search("The Scientist Coldplay")[0];
+            let j = second.search("Let It Happen Tame Impala")[0];
+            assert!(second.stat(i).liked && second.stat(j).saved);
+            assert_eq!(second.stat(i).plays, 23);
+            assert_eq!(second.stat(i).searches, 0);
+            assert!(second.p.orbit_owner.is_none());
+            assert!(second.p.maps[0].orbit);
+            assert_eq!(second.p.maps.len(), 1);
+            assert_eq!(second.p.lists.len(), 2);
+            import_web(&mut second, 23);
+            assert_eq!(second.p.lists.len(), 2);
+            assert_eq!(second.stat(i).searches, 7);
+            assert_eq!(second.orbit().len(), db.orbit().len());
+            assert_eq!(encode(&second, OWNER).unwrap(), combined.bytes);
+        }
+    }
+
+    #[test]
+    fn shared_web_play_count_is_not_added_twice_on_two_computers() {
+        let mut a = Library::new(Profile::default());
+        import_web(&mut a, 23);
+        let base = encode(&a, OWNER).unwrap();
+        let mut b = Library::new(a.snapshot());
+        import_web(&mut a, 24);
+        import_web(&mut b, 24);
+        let mut b = Library::new(b.snapshot());
+        let first = sync(&mut a, &base, Some(&base));
+        let second = sync(&mut b, &first.bytes, Some(&base));
+        let i = b.search("The Scientist Coldplay")[0];
+        assert_eq!(b.stat(i).plays, 24);
+        assert_eq!(first.bytes, second.bytes);
+        // Subsequent local plays on both devices still count individually.
+        a.stat_mut(i).plays += 1;
+        b.stat_mut(i).plays += 1;
+        sync(&mut b, &encode(&a, OWNER).unwrap(), Some(&second.bytes));
+        assert_eq!(b.stat(i).plays, 26);
+        b.p.clear_activity();
+        assert!(b.p.web_play_floor.is_empty());
     }
 
     #[test]

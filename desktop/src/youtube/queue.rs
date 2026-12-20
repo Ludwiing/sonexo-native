@@ -70,12 +70,17 @@ fn resolve(
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Failure {
     Missing,
+    Limited,
     Network,
 }
 impl Failure {
     pub fn message(self, en: bool) -> &'static str {
         match self {
             Self::Missing => missing(en),
+            Self::Limited if en => "Video search temporarily limited. Please try again later.",
+            Self::Limited => {
+                "Búsqueda de videos limitada temporalmente. Vuelve a intentarlo más tarde."
+            }
             Self::Network if en => {
                 "Could not search for the YouTube video. Check your connection and try again."
             }
@@ -83,6 +88,25 @@ impl Failure {
                 "No se pudo buscar el video de YouTube. Revisa tu conexión y vuelve a intentarlo."
             }
         }
+    }
+}
+
+fn failed_lookup(music: Option<&str>, video: Option<&str>) -> Failure {
+    if [music, video]
+        .into_iter()
+        .flatten()
+        .any(services::is_limited)
+    {
+        return Failure::Limited;
+    }
+    // A successful general search with no match is authoritative even if
+    // the separate artwork endpoint timed out or returned a browser challenge.
+    // An artwork miss alone cannot decide a failed general search.
+    match video.or(music) {
+        Some(e) if !e.starts_with("No se encontró") && !e.starts_with("Artista o título") => {
+            Failure::Network
+        }
+        _ => Failure::Missing,
     }
 }
 
@@ -94,22 +118,19 @@ fn lookup(
 ) -> Result<Recording, Failure> {
     for attempt in 0..2 {
         let mut error = None;
-        let found = resolve(track, source, services::youtube_music, |t| {
-            video(t).inspect_err(|e| error = Some(e.clone()))
-        });
+        let mut music_error = None;
+        let found = resolve(
+            track,
+            source,
+            |track| services::youtube_music(track).inspect_err(|e| music_error = Some(e.clone())),
+            |t| video(t).inspect_err(|e| error = Some(e.clone())),
+        );
         if let Some(recording) = found {
             return Ok(recording);
         }
-        let network = error.as_deref().is_some_and(|e| {
-            !(e.starts_with("No se encontró")
-                || e.starts_with("Artista o título")
-                || services::is_limited(e))
-        });
-        if !network {
-            return Err(Failure::Missing);
-        }
-        if attempt == 0 {
-            wait(std::time::Duration::from_secs(2));
+        match failed_lookup(music_error.as_deref(), error.as_deref()) {
+            Failure::Network if attempt == 0 => wait(std::time::Duration::from_secs(2)),
+            cause => return Err(cause),
         }
     }
     Err(Failure::Network)
@@ -133,7 +154,7 @@ impl Request {
         let failed = unavailable.clone();
         std::thread::spawn(move || {
             let result = lookup(&copy, source, services::youtube, std::thread::sleep);
-            failed.store(result.is_err(), Ordering::Relaxed);
+            failed.store(matches!(result, Err(Failure::Missing)), Ordering::Relaxed);
             let _ = tx.send(result);
         });
         Self {
@@ -146,6 +167,20 @@ impl Request {
     }
     pub fn unavailable(&self) -> bool {
         self.unavailable.load(Ordering::Relaxed)
+    }
+    pub fn record_rejection(&self, code: i64, started: bool) {
+        if !started && matches!(code, 100 | 101 | 150) {
+            self.unavailable.store(true, Ordering::Relaxed);
+        }
+    }
+    pub fn use_backup(&self) -> bool {
+        self.source == Source::Music
+            && self.unavailable()
+            && [&self.track.artist, &self.track.title].iter().all(|s| {
+                s.encode_utf16().count() <= 200
+                    && !s.chars().any(char::is_control)
+                    && s.chars().any(char::is_alphanumeric)
+            })
     }
     pub fn matches(&self, index: usize, track: &Track, source: Source) -> bool {
         self.index == index
@@ -222,6 +257,63 @@ mod tests {
             |_| panic!()
         )
         .is_none());
+    }
+
+    #[test]
+    fn music_uses_verified_topics_then_clips_then_only_preplay_rejections() {
+        for (artist, title, topic, clip) in [
+            ("Favorite Weapon", "Thorn", "_RQ5jS_Lr6E", "efuUry7MY0w"),
+            ("Thornhill", "Leather Wings", "B3JOUQ_vSEc", "pvW1_cgwgw0"),
+        ] {
+            let song = Track {
+                artist: artist.into(),
+                title: title.into(),
+                ..Default::default()
+            };
+            let req = Request::new(0, &song, Source::Music);
+            let mut recording = req.resolve(true).unwrap();
+            assert_eq!(recording.video, topic);
+            assert!(recording.art && recording.alternative(150));
+            assert_eq!(recording.video, clip);
+            assert!(!recording.art && !recording.alternative(101));
+            req.record_rejection(153, false);
+            req.record_rejection(100, true);
+            assert!(!req.use_backup());
+            req.record_rejection(101, false);
+            assert!(req.use_backup());
+            let video = Request::new(0, &song, Source::YouTube);
+            assert_eq!(video.resolve(true).unwrap().video, clip);
+            video.record_rejection(150, false);
+            assert!(!video.use_backup());
+        }
+    }
+
+    #[test]
+    fn a_confirmed_video_miss_allows_backup_after_an_artwork_service_failure() {
+        let unavailable = Some("No se pudo conectar con Sonexo.");
+        let missing = Some("No se encontró un video");
+        assert_eq!(failed_lookup(unavailable, missing), Failure::Missing);
+        assert_eq!(failed_lookup(missing, unavailable), Failure::Network);
+        assert_eq!(failed_lookup(unavailable, unavailable), Failure::Network);
+        let cooldown = services::limited_error("Sonexo", 60);
+        assert_eq!(failed_lookup(Some(&cooldown), missing), Failure::Limited);
+        assert_eq!(failed_lookup(missing, Some(&cooldown)), Failure::Limited);
+    }
+
+    #[test]
+    fn cooldown_is_not_a_missing_video() {
+        let song = Track {
+            title: "UnknownMusicTestId".into(),
+            artist: "SonexoTest".into(),
+            ..Default::default()
+        };
+        let result = lookup(
+            &song,
+            Source::YouTube,
+            |_| Err(services::limited_error("Sonexo", 60)),
+            |_| panic!("no retry during a cooldown"),
+        );
+        assert_eq!(result, Err(Failure::Limited));
     }
 
     #[test]

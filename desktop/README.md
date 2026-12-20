@@ -1,8 +1,16 @@
-# Sonexo Native 0.5.14
+# Sonexo Native 0.5.15
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
+
+## What's new in 0.5.15
+
+This build includes the browser pairing code, the Connections drawer and both embedded YouTube options. It keeps the existing profile and checks the original publisher's signed updates.
+
+- **More → My profile** shows your GitHub identity and the Sonexo permission controls above your library. When only Sonexo is connected, library cards are available without an additional sign-in. With both providers connected, My Orbit uses one local library. Sonexo exports music and activity with Google consent. The desktop API does not export web galaxy layouts. The independent GitHub sync supports saved native galaxies and can include the music you import from Sonexo.
+- **Connections** opens at the right. Select a theme, cover shape and affinity preset, or edit the eight weights manually. Apply your changes to refresh the map.
+- **Playback** remembers YouTube or YouTube Music. Music mode prefers an Art Track. If the video is unavailable it tries the linked file and then an Apple preview. Limits and transport failures remain distinct from a missing recording.
 
 ## What's new in 0.5.14
 
@@ -106,7 +114,7 @@ See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independen
 
 ## Playback changes in 0.4.10
 
-- **YouTube Music · Cover art** (up to 0.5.6; from 0.5.7 the embedded player always plays the YouTube video) looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **YT Music · Video**. Choose **YouTube · Video** to go straight to the video.
+- **YouTube Music · Cover art** looks for an Art Track on the artist’s Topic channel. When Sonexo finds a match, the official YouTube player appears in a square frame. Otherwise it shows the regular video in a wide frame and labels it **YT Music · Video**. Choose **YouTube · Video** to go straight to the video.
 - **Affinity Loop (∞)** starts by default when you play a single song from either YouTube source with an empty queue. Click ∞ to turn it off. Sonexo remembers your choice. Playlists keep their order and stop at the end.
 - Sonexo looks up the next track in advance and reuses the embedded player when the source stays the same. On the song map, a neighboring cover spirals toward the center as the current track ends. YouTube can still take time to load each track, so you may hear a pause.
 
@@ -129,7 +137,7 @@ Playback and [private orbit sync](#my-profile-and-private-orbit-sync) have separ
 ## Listening with YouTube
 
 1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → Playback**.
-2. Under **Play in Sonexo**, select **YouTube · Video**. From 0.5.7 this is the only embedded source; a saved YouTube Music choice plays the video. It uses the visible official YouTube player on Windows, Linux and macOS. If autoplay is blocked, press Play on the cover or video. Opening a dialog that covers the player pauses playback. Use Sonexo's controls to pause, seek, adjust volume and move through the queue.
+2. Under **Play in Sonexo** choose **YouTube · Video** for a clip or **YouTube Music · Cover art** for an Art Track when available. The official YouTube player stays visible. If autoplay is blocked, press Play on the player. If Music cannot find a playable video, a linked local recording and an Apple preview are fallback options. The next track returns to your selected service.
 3. For a different recording, paste its YouTube or YouTube Music URL under **YouTube video → Use video**, then choose **YouTube · Video**. Availability depends on regional and embedding restrictions.
 4. For your browser session, use **Open in another app → YouTube** or **YouTube Music**. **Browser account** lets you choose the account there. Select **Apple preview** or **Local file** and click **Play now** to switch back.
 
@@ -177,6 +185,8 @@ The app checks the Ed25519 signature of the release manifest. Only **Update** st
 
 ## Sync your library with GitHub
 
+After importing from sonexo.app, a newly connected GitHub account starts with automatic sync off. Verify your account and destination before clicking **Sync** once or enabling **GitHub library → Sync automatically**. Resuming the same account preserves the previous choice. If you already sync with GitHub, imported music may be included. When two devices receive the same absolute web play total, that total counts once. Increments above it can still be combined. The GitHub format stores a total without individual event IDs.
+
 After the one-time setup below, sign in once on each computer with **⋯ → My profile → Continue with GitHub**. My profile then shows your account, **Sync**, **My Orbit**, **Music services**, **My Orbit activity → Clear counts** and **Sign out**, like the web profile.
 
 - Without any repository, Sonexo keeps the library in a secret gist that it finds or creates on sign-in, sealed with AES-128-GCM. The key never leaves your computers: the first one creates it and shows it in **My profile → Link code**, and each new computer asks for that code once. Keep the code safe: without it and without your computers the gist cannot be opened.
@@ -216,16 +226,14 @@ The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and
 
 ### My profile and private orbit sync
 
-The [Rust service for the website operator](desktop-link/README.md) requires deployment at **www.sonexo.app**. Updating the desktop app or publishing the fork cannot activate it. Sonexo checks for support before offering sign-in. If you see **Open sonexo.app**, sign in on the website and use [manual import](#importing-a-song-list-manually). Signing in on the website alone leaves your session in the browser.
-
-When the service is available, you can sync directly without setting up a local Google client.
+Sonexo Native checks [the official discovery endpoint](https://www.sonexo.app/api/desktop/config) before starting a read-only session. No local Google client is required. If the service is unavailable, check your connection or use [manual import](#importing-a-song-list-manually). The [reference broker](desktop-link/README.md) is used for testing.
 
 1. While online with a writable profile, open **⋯ → My profile → Continue with Google**. Leave the profile panel open until the browser approval finishes.
-2. In your system browser, check that you are on **https://www.sonexo.app** and using the intended Sonexo account. If prompted, sign in there with Google and return to the consent page. Approve read-only access. The desktop app never asks for your Google password or browser cookies.
+2. In your system browser, check that you are on **https://www.sonexo.app** and using the intended Sonexo account. If prompted, sign in there with Google, return to the consent tab and refresh it. Within three minutes, compare all ten characters in the app and the browser. Only approve **Permitir lectura** if the codes match. Cancel on any mismatch. The desktop app never asks for your Google password or browser cookies.
 3. Return to Sonexo Native. It automatically imports your music and opens **My Orbit**. If sync is partial, **My profile** shows the number of unresolved references. While the app is running, it checks for changes every 60 seconds for up to 15 minutes. Network errors or service limits can delay the next check.
 4. To stop early, select **Disconnect** in **⋯ → My profile** or **⋯ → Settings → Sonexo.app orbit**. Imported music stays on this device.
 
-Sync runs from the website to the device. It adds songs, likes, saved tracks, album bookmarks and playlists. For each song it keeps the higher play and search counts, including activity below the 21-play threshold. Imported playlist names end in **· sonexo.app**. New tracks are appended without changing the existing order or removing local additions. Sonexo Native neither uploads local edits nor mirrors deletions.
+Sync runs from the website to the device. If you enabled independent GitHub sync, it can include your imported music. It adds songs, likes, saved tracks, album bookmarks and playlists. For each song it keeps the higher play and search counts, including activity below the 21-play threshold. Imported playlist names end in **· sonexo.app**. New tracks are appended without changing the existing order or removing local additions. Sonexo Native neither uploads local edits nor mirrors deletions.
 
 Checks stop on an account mismatch, sign-out, grant expiry or entering offline mode. Authorize again to resume. The local profile keeps a hash of the first synced Sonexo account's opaque identifier even after disconnecting. Use a separate local profile for another account.
 

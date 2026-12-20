@@ -16,7 +16,7 @@ use egui_phosphor::regular as ic;
 use std::sync::{mpsc, Arc};
 
 enum Event {
-    Browser,
+    Browser(String),
     Reading,
     Music(Arc<Grant>, Snapshot),
     Failed(Error),
@@ -24,6 +24,7 @@ enum Event {
 }
 
 struct Job {
+    pairing: Option<String>,
     rx: mpsc::Receiver<Event>,
     stop: Arc<AtomicBool>,
     status: (&'static str, &'static str),
@@ -45,6 +46,59 @@ pub(crate) struct Link {
     live: Option<automatic::Live>,
 }
 
+// Match the ten characters shown by Sonexo's approval page. The verifier,
+// the complete URL and the eventual authorization code stay out of the UI.
+pub(super) fn pairing_code(address: &str) -> Option<String> {
+    let url = Url::parse(address).ok()?;
+    let mut challenges = url.query_pairs().filter(|(key, _)| key == "code_challenge");
+    let (_, value) = challenges.next()?;
+    if challenges.next().is_some() || !opaque(&value) {
+        return None;
+    }
+    Some(value.get(..10)?.to_owned())
+}
+
+impl Job {
+    fn render(&self, ui: &mut Ui, en: bool, cancel: bool) -> bool {
+        let tr = |es, eng| if en { eng } else { es };
+        ui.horizontal_wrapped(|ui| {
+            ui.spinner();
+            ui.label(tr(self.status.0, self.status.1));
+        });
+        if let Some(code) = &self.pairing {
+            let accent = ui.visuals().widgets.active.bg_fill;
+            egui::Frame::new()
+                .fill(accent.gamma_multiply(0.10))
+                .stroke(egui::Stroke::new(1., accent.gamma_multiply(0.55)))
+                .inner_margin(12)
+                .corner_radius(12)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.vertical_centered(|ui| {
+                        muted(ui, tr("Código de sonexo.app", "Sonexo.app code"));
+                        ui.label(
+                            egui::RichText::new(code)
+                                .size(25.)
+                                .monospace()
+                                .extra_letter_spacing(2.)
+                                .color(ui::FG),
+                        );
+                    });
+                });
+            muted(ui, tr(
+                "Si la web te pide entrar con Google, inicia sesión y vuelve a cargar la pestaña de autorización. Tienes 3 minutos desde el inicio.",
+                "If the website asks you to sign in with Google, sign in and reload the approval tab. You have 3 minutes from the start.",
+            ));
+            muted(ui,tr(
+                "Si los códigos coinciden, pulsa «Permitir lectura» en sonexo.app. Si son diferentes, cancela.",
+                "If the codes match, choose “Permitir lectura” on sonexo.app. Otherwise, cancel.",
+            ));
+        }
+        ui.ctx().request_repaint_after(Duration::from_millis(80));
+        cancel && action(ui, ic::X, tr("Cancelar", "Cancel"), false)
+    }
+}
+
 fn download(
     http: &impl Transport,
     existing: Option<Arc<Grant>>,
@@ -57,7 +111,8 @@ fn download(
         Some(g) => g,
         None => {
             let browser = |url: &str| {
-                let _ = tx.send(Event::Browser);
+                let pairing = pairing_code(url).ok_or("Missing or invalid challenge")?;
+                tx.send(Event::Browser(pairing)).map_err(|_| "Cancelled")?;
                 browser::open_account(url)
             };
             Arc::new(if discovered {
@@ -92,6 +147,16 @@ fn discard(grant: Arc<Grant>) {
 }
 
 impl Link {
+    pub(crate) fn pending(&self) -> bool {
+        self.job.is_some()
+    }
+
+    pub(crate) fn linked(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|(grant, _)| grant.expiry > Instant::now())
+    }
+
     pub(crate) fn cancel(&mut self) {
         self.joining = false;
         self.job = None;
@@ -128,6 +193,7 @@ impl Link {
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         self.job = Some(Job {
+            pairing: None,
             rx,
             stop: stop.clone(),
             status: if disconnect {
@@ -184,14 +250,16 @@ impl Link {
         let Some(job) = &mut self.job else { return };
         match job.rx.try_recv() {
             Err(mpsc::TryRecvError::Empty) => return,
-            Ok(Event::Browser) => {
+            Ok(Event::Browser(pairing)) => {
+                job.pairing = Some(pairing);
                 job.status = (
-                    "Autoriza la conexión en tu navegador.",
-                    "Approve the connection in your browser.",
+                    "Compara el código con el de tu navegador.",
+                    "Compare the code with the one in your browser.",
                 );
                 return;
             }
             Ok(Event::Reading) => {
+                job.pairing = None;
                 job.status = ("Leyendo tu música…", "Reading your music…");
                 return;
             }
@@ -225,6 +293,7 @@ impl Error {
             Self::Limited(_)=>("Sonexo.app limitó las solicitudes temporalmente. Vuelve a intentarlo más tarde.","Sonexo.app is temporarily limiting requests. Try again later."),
             Self::Network=>("No se pudo contactar con sonexo.app. Comprueba tu conexión o prueba más tarde.","Could not reach sonexo.app. Check your connection or try later."),
             Self::Invalid=>("Respuesta de Sonexo no compatible. Tu biblioteca sigue intacta.","Unsupported Sonexo response. Your library is unchanged."),
+            Self::LibraryExport=>("Sonexo no pudo preparar tu biblioteca por su tamaño o formato. Se conservó la copia local.","Sonexo could not export your library because of its size or format. The local copy is unchanged."),
             Self::Rejected=>("El permiso caducó o fue rechazado. Vuelve a vincular tu cuenta.","Access expired or was refused. Link your account again."),
             Self::Browser=>("No se pudo abrir el navegador. Comprueba tu navegador predeterminado.","Could not open your browser. Check your default browser."),
             Self::Timeout=>("Se agotó el tiempo de autorización. Vuelve a empezar.","Authorization timed out. Please start again."),
@@ -315,15 +384,10 @@ impl Sonexo {
             });
         });
         ui.add_space(6.);
-        if let Some(status) = self.web_link.job.as_ref().map(|j| j.status) {
-            ui.horizontal_wrapped(|ui| {
-                ui.spinner();
-                ui.label(tr(status.0, status.1));
-                if action(ui, ic::X, tr("Cancelar", "Cancel"), false) {
-                    self.web_link.cancel();
-                }
-            });
-            ui.ctx().request_repaint_after(Duration::from_millis(80));
+        if let Some(job) = &self.web_link.job {
+            if job.render(ui, en, true) {
+                self.web_link.cancel();
+            }
             return;
         }
         if let Some(e) = self.web_link.error {
@@ -346,6 +410,15 @@ impl Sonexo {
             ui.label(if en{format!("{} tracks · {} in orbit · {} liked · {} saved\n{} albums · {} playlists · {} unresolved references",p.total,p.songs,p.likes,p.saved,p.albums,p.playlists,p.skipped)}
             else{format!("{} canciones · {} en órbita · {} favoritas · {} guardadas\n{} álbumes · {} listas · {} referencias sin identificar",p.total,p.songs,p.likes,p.saved,p.albums,p.playlists,p.skipped)});
             muted(ui,tr("Se conservarán tus canciones y los mayores contadores de escuchas y búsquedas. Este perfil quedará asociado a esta cuenta para próximas sincronizaciones.","Keeps local music and the higher play and search counts. Future syncs in this profile will require the same account."));
+            if self.db.p.github.is_some() {
+                muted(
+                    ui,
+                    tr(
+                        "La sincronización con GitHub también puede incluir la música importada.",
+                        "GitHub sync may also include imported music.",
+                    ),
+                );
+            }
             let useful = p.total + p.albums + p.playlists > 0;
             ui.horizontal_wrapped(|ui| {
                 if useful
@@ -460,6 +533,56 @@ mod tests {
         Snapshot{account:account.into(),music:br#"{"version":1,"orbit":[{"track":["1122775993","The Scientist"],"liked":true,"plays":24,"searches":3}],"saved":[],"albums":[],"playlists":[]}"#.to_vec()}
     }
     #[test]
+    fn pairing_is_the_case_sensitive_prefix_of_one_valid_challenge() {
+        let challenge = challenge("demonstration");
+        let url = format!("{ROOT}/authorize?state=other&code_challenge={challenge}");
+        assert_eq!(pairing_code(&url).as_deref(), Some(&challenge[..10]));
+        assert_eq!(
+            pairing_code(&format!("{url}&code_challenge={challenge}")),
+            None
+        );
+        for value in ["", "tooShort", "onlyTen123", "invalid+plus", "😄"] {
+            assert_eq!(
+                pairing_code(&format!("{ROOT}/authorize?code_challenge={value}")),
+                None
+            );
+        }
+        assert_eq!(pairing_code("https://www.sonexo.app/"), None);
+    }
+
+    #[test]
+    fn code_disappears_on_read_cancel_or_refusal() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        for event in [
+            Some(Event::Reading),
+            Some(Event::Failed(Error::Cancelled)),
+            None,
+        ] {
+            let (tx, rx) = mpsc::channel();
+            app.web_link.job = Some(Job {
+                pairing: None,
+                rx,
+                stop: Arc::new(AtomicBool::new(false)),
+                status: ("", ""),
+            });
+            assert!(tx.send(Event::Browser("Ab-7x_Y9Qa".into())).is_ok());
+            app.web_link.poll(&app.db);
+            let code = |link: &Link| link.job.as_ref().and_then(|j| j.pairing.clone());
+            assert_eq!(code(&app.web_link).as_deref(), Some("Ab-7x_Y9Qa"));
+            if let Some(event) = event {
+                assert!(tx.send(event).is_ok());
+                app.web_link.poll(&app.db);
+            } else {
+                app.web_link.cancel();
+            }
+            assert_eq!(code(&app.web_link), None);
+            assert!(!serde_json::to_string(&app.db.snapshot())
+                .unwrap()
+                .contains("Ab-7x_Y9Qa"));
+        }
+    }
+
+    #[test]
     fn only_confirmed_import_binds_a_profile_and_a_second_account_cannot_merge() {
         let mut app = Sonexo::new(&egui::Context::default());
         app.db.p.offline = false;
@@ -503,6 +626,7 @@ mod tests {
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         app.web_link.job = Some(Job {
+            pairing: None,
             rx,
             stop: stop.clone(),
             status: ("", ""),

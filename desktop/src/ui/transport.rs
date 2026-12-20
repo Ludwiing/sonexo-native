@@ -328,13 +328,15 @@ impl Sonexo {
         let p = ui.painter();
         let x = col.left();
         let end = col.right();
-        let local = self.db.p.files.contains_key(&self.db.t[i].id);
+        // A linked file may itself have failed, leaving an Apple preview.
+        let local = self.music_backup != Some(crate::events::Backup::Preview(i))
+            && self.db.p.files.contains_key(&self.db.t[i].id);
         let spotify = if self.audio.current.is_some() {
             self.audio.is_spotify()
         } else {
             self.spotify
         };
-        let video = if self.audio.current.is_some() {
+        let video = if self.audio.current.is_some() || self.music_backup.is_some() {
             self.audio.youtube
         } else {
             self.video_service()
@@ -736,6 +738,7 @@ impl Sonexo {
         }
         if hit.clicked() {
             if waiting {
+                self.music_backup = None;
                 self.candidate = None;
                 self.audio.stop();
                 self.auto = false;
@@ -884,6 +887,7 @@ impl Sonexo {
             false,
         ) {
             self.audio.stop();
+            self.music_backup = None;
             self.candidate = None;
             self.now = None;
             self.video_issue = None;

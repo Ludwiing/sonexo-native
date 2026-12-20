@@ -10,7 +10,9 @@ This fork adds a native music map, an orbit view and a player in [`desktop/`](de
 
 **GitHub account** · **More → My profile** shows your GitHub avatar and username once you continue with GitHub. Sonexo remembers the session in the system keychain and keeps galaxies, playlists, likes, My Orbit counts and playback preferences in sync with a dedicated personal private repository. Removals and Clear counts apply on every computer. Give [Sonexo Native Library](https://github.com/apps/sonexo-native-library) access to only that repository. Manual backups are separate from your sonexo.app profile. [Setup and privacy](desktop/README.md).
 
-**Profile** · [Read-only orbit sync](desktop/README.md#my-profile-and-private-orbit-sync) requires the website operator to enable desktop access. When available, **More → My profile → Continue with Google** opens approval in your browser and brings music into My Orbit for up to 15 minutes. Until then, use manual import in Settings. The optional local Google identity does not transfer your website session or YouTube Premium.
+**Profile** · [Read-only orbit sync](desktop/README.md#my-profile-and-private-orbit-sync) uses the official Sonexo website. Choose **More → My profile → Continue with Google** and compare the ten characters on both screens before approving. Imports run for up to 15 minutes. GitHub library sync is independent.
+
+**Sonexo Native 0.5.15** · The [desktop source](desktop/) also includes the Connections drawer and YouTube Music fallback to video, a linked file and an Apple preview.
 
 **Shared orbits** · [Open a shared orbit link](desktop/README.md#open-a-shared-orbit) to travel to your host’s Sun. Choose a planet and use **Best match** to fly to another song. Select **Skip** during a flight or **Back to My Orbit** to return to your own map.
 

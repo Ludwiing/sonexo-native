@@ -90,10 +90,17 @@ impl Sonexo {
             ic::PLANET,
             tr("Mi Órbita", "My Orbit"),
             GOLD,
-            Some(tr(
-                "Tus Me gusta, guardados y canciones frecuentes",
-                "Liked, saved and frequently played songs",
-            )),
+            Some(if self.web_link.linked() && self.db.p.github.is_some() {
+                tr(
+                    "Tu música de sonexo.app y tu biblioteca de GitHub",
+                    "Your sonexo.app music and GitHub library",
+                )
+            } else {
+                tr(
+                    "Tus Me gusta, guardados y canciones frecuentes",
+                    "Liked, saved and frequently played songs",
+                )
+            }),
         ) {
             self.close();
             if !self.is_orbit() {

@@ -1,6 +1,7 @@
 //! The editor owns drafts. Applying weights changes the map and next track,
 //! while manual lyric comparisons never change a recommendation.
 use super::*;
+use egui::{vec2, Color32 as C, Frame, Stroke};
 use egui_phosphor::regular as ic;
 
 #[derive(Clone, Default)]
@@ -33,6 +34,170 @@ fn accent(side: usize) -> egui::Color32 {
     } else {
         ui::LILAC
     }
+}
+
+// Match the soft outlines of the native menu on both dark themes.
+const OUTLINE: C = C::from_rgba_premultiplied(26, 26, 30, 30);
+const TILE: C = C::from_rgba_premultiplied(6, 6, 8, 8);
+
+fn left_label(ui: &mut Ui, width: f32, height: f32, text: R) -> egui::Response {
+    ui.allocate_ui_with_layout(
+        vec2(width, height),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_width(width);
+            ui.add(egui::Label::new(text).truncate())
+        },
+    )
+    .inner
+}
+
+// The two appearance choices update the map immediately. Musical preferences
+// remain an independent draft until the listener presses Apply.
+fn appearance(ui: &mut Ui, name: &str, choices: [&str; 2], value: &mut bool, theme: bool) -> bool {
+    let before = *value;
+    ui.horizontal(|ui| {
+        let width = ui.available_width();
+        left_label(ui, width * 0.27, 38., R::new(name).font(ui::bold(14.)));
+        Frame::new()
+            .inner_margin(3)
+            .corner_radius(12)
+            .fill(C::from_black_alpha(65))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = 3.;
+                let w = (ui.available_width() - 3.) / 2.;
+                for (i, label) in choices.into_iter().enumerate() {
+                    let on = *value == (i == 1);
+                    let b =
+                        egui::Button::new(R::new(format!("     {label}")).size(13.).color(if on {
+                            ui::FG
+                        } else {
+                            SOFT
+                        }))
+                        .fill(if on {
+                            C::from_rgba_premultiplied(18, 18, 22, 22)
+                        } else {
+                            C::TRANSPARENT
+                        })
+                        .stroke(Stroke::new(1., if on { OUTLINE } else { C::TRANSPARENT }))
+                        .corner_radius(10);
+                    let r = ui.add_sized([w, 34.], b);
+                    let marker = r.rect.left_center() + vec2(14., 0.);
+                    if theme {
+                        ui.painter().circle_filled(
+                            marker,
+                            5.5,
+                            if i == 0 {
+                                AQUA
+                            } else {
+                                C::from_rgb(91, 220, 228)
+                            },
+                        );
+                    } else if i == 0 {
+                        ui.painter()
+                            .circle_stroke(marker, 5., Stroke::new(1.2, SOFT));
+                    } else {
+                        ui.painter().rect_stroke(
+                            egui::Rect::from_center_size(marker, vec2(10., 10.)),
+                            2,
+                            Stroke::new(1.2, SOFT),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    if r.clicked() {
+                        *value = i == 1;
+                    }
+                }
+            });
+    });
+    before != *value
+}
+
+fn artist_toggle(ui: &mut Ui, label: &str, hint: &str, state: &mut bool, accent: C) {
+    Frame::new()
+        .inner_margin(12)
+        .corner_radius(14)
+        .stroke(Stroke::new(1., OUTLINE))
+        .fill(TILE)
+        .show(ui, |ui| {
+            let (r, mut hit) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 26.), egui::Sense::click());
+            if hit.clicked() {
+                *state = !*state;
+                hit.mark_changed();
+            }
+            hit.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *state, label)
+            });
+            let switch =
+                egui::Rect::from_center_size(r.right_center() - vec2(21., 0.), vec2(42., 24.));
+            let p = ui.painter();
+            p.text(
+                r.left_center(),
+                egui::Align2::LEFT_CENTER,
+                label,
+                ui::bold(15.),
+                ui::FG,
+            );
+            p.rect_filled(
+                switch,
+                12,
+                if *state {
+                    accent
+                } else {
+                    C::from_white_alpha(44)
+                },
+            );
+            p.circle_filled(
+                switch.center() + vec2(if *state { 9. } else { -9. }, 0.),
+                9.,
+                ui::FG,
+            );
+            if hit.hovered() || hit.has_focus() {
+                p.rect_stroke(
+                    switch,
+                    12,
+                    Stroke::new(1., ui::FG),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            hit.on_hover_cursor(egui::CursorIcon::PointingHand);
+            muted(ui, hint);
+        });
+}
+
+fn weight_slider(ui: &mut Ui, label: &str, value: &mut u8, accent: C) -> bool {
+    let old = *value;
+    ui.spacing_mut().item_spacing.y = 1.;
+    ui.spacing_mut().interact_size.y = 22.;
+    ui.spacing_mut().button_padding = vec2(4., 1.);
+    ui.horizontal(|ui| {
+        left_label(
+            ui,
+            (ui.available_width() - 44.).max(60.),
+            22.,
+            R::new(label).size(13.),
+        )
+        .on_hover_text(label);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.visuals_mut().override_text_color = Some(accent);
+            ui.add(egui::DragValue::new(value).range(0..=100).speed(1.))
+                .on_hover_text(label);
+        });
+    });
+    ui.spacing_mut().slider_width = ui.available_width();
+    ui.spacing_mut().slider_rail_height = 5.;
+    ui.visuals_mut().selection.bg_fill = accent;
+    ui.visuals_mut().widgets.inactive.bg_fill = C::from_rgb(86, 89, 108);
+    let slider = ui.add(
+        egui::Slider::new(value, 0..=100)
+            .step_by(1.)
+            .show_value(false)
+            .trailing_fill(true),
+    );
+    slider.widget_info(|| egui::WidgetInfo::slider(true, *value as f64, label));
+    slider.on_hover_text(label);
+    *value != old
 }
 
 impl Sonexo {
@@ -341,100 +506,202 @@ impl Sonexo {
         ui.ctx().data_mut(|d| d.insert_temp(manual_id, manual));
     }
 
-    pub(super) fn affinity_panel(&mut self, ui: &mut egui::Ui) {
-        let presets = preset_names(self.en);
-        ui::section(ui, self.tr("Perfil musical", "Music profile"));
-        ui.horizontal_wrapped(|ui| {
-            for (i, weights) in affinity::PRESETS.iter().enumerate() {
-                if ui
-                    .selectable_label(self.weights == *weights, presets[i])
-                    .clicked()
-                {
-                    self.weights = *weights
-                }
-            }
-        });
+    pub(super) fn affinity_panel(&mut self, ui: &mut Ui, entering: bool) {
+        let en = self.en;
+        let tr = |es: &'static str, eng: &'static str| if en { eng } else { es };
+        let orbit = self.is_orbit();
+        let accent = self.accent();
         ui.add_space(8.);
-        let manual = !affinity::PRESETS.contains(&self.weights);
-        ui::section(
+        self.dirty |= appearance(
             ui,
-            if manual {
-                self.tr("Pesos · Manual", "Weights · Manual")
+            tr("Tema", "Theme"),
+            [tr("Clásico", "Classic"), tr("Neón", "Neon")],
+            &mut self.db.p.neon,
+            true,
+        );
+        // The first position means round, whereas the theme starts at Classic.
+        let mut square = !self.db.p.round_covers;
+        if appearance(
+            ui,
+            tr("Portadas", "Covers"),
+            [tr("Circulares", "Round"), tr("Cuadradas", "Square")],
+            &mut square,
+            false,
+        ) {
+            self.db.p.round_covers = !square;
+            self.dirty = true;
+        }
+        ui.add_space(4.);
+        ui.separator();
+        ui.add_space(6.);
+        ui.label(R::new(tr("Afinidad musical", "Musical affinity")).font(ui::bold(18.)));
+        muted(
+            ui,
+            if orbit {
+                tr(
+                    "El bucle usará estos ajustes en el próximo salto de tu órbita.",
+                    "The loop uses these settings for the next song in your orbit.",
+                )
             } else {
-                self.tr("Pesos", "Weights")
+                tr(
+                    "Elige qué pesa más al ordenar las canciones.",
+                    "Choose what matters most when ranking songs.",
+                )
             },
         );
-        for (k, name) in labels(self.en).into_iter().enumerate() {
-            ui.push_id(k, |ui| {
-                ui.horizontal(|ui| {
-                    let size = ui.available_width();
-                    let width = (size * 0.42).min(185.);
-                    ui.add_sized(
-                        [width, 22.],
-                        egui::Label::new(egui::RichText::new(name).size(13.))
-                            .truncate()
-                            .halign(egui::Align::LEFT),
-                    );
-                    ui.spacing_mut().slider_width = (size - width - 68.).max(80.);
-                    ui.add(egui::Slider::new(&mut self.weights[k], 0..=100).trailing_fill(true))
-                        .on_hover_text(name);
-                });
+        ui.add_space(4.);
+        artist_toggle(
+            ui,
+            tr("Otro artista", "Different artist"),
+            tr(
+                "El bucle elegirá la canción más afín de otro artista.",
+                "The loop will choose the closest match by a different artist.",
+            ),
+            &mut self.different,
+            accent,
+        );
+        ui.add_space(4.);
+
+        // Manual can also start from an unmodified preset. Remember this
+        // choice through repaints and discard it with the draft on close.
+        let manual_id = ui.make_persistent_id("manual_weights");
+        let mut manual = !entering && ui.data(|d| d.get_temp::<bool>(manual_id).unwrap_or(false));
+        let active = affinity::PRESETS.iter().position(|w| *w == self.weights);
+        let names = preset_names(en);
+        let mut selected = if manual { 5 } else { active.unwrap_or(5) };
+        for row in 0..2 {
+            ui.horizontal(|ui| {
+                let width = (ui.available_width() - 2. * ui.spacing().item_spacing.x) / 3.;
+                for k in row * 3..row * 3 + 3 {
+                    let label = names.get(k).copied().unwrap_or("Manual");
+                    let on = selected == k;
+                    let choice =
+                        egui::Button::new(R::new(label).font(ui::bold(14.)).color(if on {
+                            accent
+                        } else {
+                            ui::FG
+                        }))
+                        .corner_radius(12)
+                        .stroke(Stroke::new(1., if on { accent } else { OUTLINE }))
+                        .fill(if on {
+                            accent.gamma_multiply(0.1)
+                        } else {
+                            TILE
+                        });
+                    if ui.add_sized([width, 42.], choice).clicked() {
+                        manual = k == 5;
+                        selected = k;
+                        if let Some(weights) = affinity::PRESETS.get(k) {
+                            self.weights = *weights;
+                        }
+                    }
+                }
             });
         }
-        ui::muted(
-            ui,
-            self.tr(
-                "Un peso de cero desactiva el criterio. Los demás pesos se comparan entre sí.",
-                "Set a weight to zero to disable it. All other weights are relative.",
+        let hint = match selected {
+            0 => tr(
+                "Combina estilo, género, ritmo y progresión armónica.",
+                "Balances style, genre, rhythm and chord progression.",
             ),
-        );
-        ui.add_space(10.);
-        ui::section(ui, self.tr("Idioma de las canciones", "Song language"));
-        let options = if self.en {
-            ["Any", "Same", "Spanish", "English", "ES or EN"]
-        } else {
-            ["Todos", "Mismo", "Español", "Inglés", "ES o EN"]
+            1 => tr(
+                "Prioriza canciones con un tempo parecido.",
+                "Favors songs with a similar tempo.",
+            ),
+            2 => tr(
+                "Prioriza progresiones, acordes y estructura.",
+                "Favors chord progressions, chords and structure.",
+            ),
+            3 => tr(
+                "Compara las letras disponibles y los temas del catálogo.",
+                "Compares available lyrics and catalog themes.",
+            ),
+            4 => tr(
+                "Destaca los instrumentos, el estilo y el género.",
+                "Highlights instruments, style and genre.",
+            ),
+            _ => tr(
+                "Ajusta cada criterio de 0 a 100. El 0 lo desactiva.",
+                "Set each weight from 0 to 100. Zero turns it off.",
+            ),
         };
-        ui.horizontal_wrapped(|ui| {
-            for (i, name) in options.into_iter().enumerate() {
-                ui.selectable_value(&mut self.lang, i as u8, name);
-            }
+        muted(ui, hint);
+        ui.add_space(14.);
+        ui.label(
+            R::new(tr(
+                "Idioma de las canciones afines",
+                "Language of similar songs",
+            ))
+            .font(ui::bold(14.)),
+        );
+        let languages = if en {
+            [
+                "General · any language",
+                "Same language as the song",
+                "Spanish",
+                "English",
+                "Spanish or English",
+            ]
+        } else {
+            [
+                "General · cualquier idioma",
+                "Mismo idioma que la canción",
+                "Español",
+                "Inglés",
+                "Español o inglés",
+            ]
+        };
+        ui.scope(|ui| {
+            ui.spacing_mut().interact_size.y = 40.;
+            egui::ComboBox::from_id_salt("affinity_language")
+                .width(ui.available_width())
+                .selected_text(R::new(languages[self.lang as usize]).font(ui::bold(14.)))
+                .show_ui(ui, |ui| {
+                    for (k, label) in languages.into_iter().enumerate() {
+                        ui.selectable_value(&mut self.lang, k as u8, label);
+                    }
+                });
         });
         if self.lang != 0 {
-            ui::muted(
+            muted(
                 ui,
-                self.tr(
+                tr(
                     "Se excluyen temas instrumentales y de idioma desconocido.",
                     "Instrumental and unidentified languages are excluded.",
                 ),
             );
         }
-        ui.add_space(8.);
-        let label = self.tr("Artista diferente", "Different artist");
-        ui.checkbox(&mut self.different, label);
-        ui::muted(
-            ui,
-            self.tr(
-                "El bucle evita al intérprete actual. La cola manual tiene prioridad.",
-                "The loop skips the current artist. The manual queue has priority.",
-            ),
-        );
-        ui.add_space(12.);
+
+        let titles = labels(en);
+        // The web puts Lyrics before Rhythm. The saved array uses the
+        // opposite order, so order only the presentation.
+        for pair in [[0, 1], [3, 2], [4, 5], [6, 7]] {
+            ui.columns(2, |columns| {
+                for (column, k) in columns.iter_mut().zip(pair) {
+                    if weight_slider(column, titles[k], &mut self.weights[k], accent) {
+                        manual = true;
+                    }
+                }
+            });
+        }
+        ui.add_space(7.);
         let valid = self.weights.iter().any(|&n| n > 0);
         if !valid {
             ui.colored_label(
                 ui::GOLD,
-                self.tr(
+                tr(
                     "Activa al menos un criterio.",
                     "Enable at least one criterion.",
                 ),
             );
         }
         ui.horizontal_wrapped(|ui| {
+            let apply = if orbit {
+                tr("Aplicar", "Apply")
+            } else {
+                tr("Aplicar al mapa", "Apply to map")
+            };
             if ui
-                .add_enabled_ui(valid, |ui| {
-                    ui::action(ui, ic::CHECK, self.tr("Aplicar", "Apply"), true)
-                })
+                .add_enabled_ui(valid, |ui| action(ui, "", apply, true))
                 .inner
             {
                 self.db.p.weights = self.weights;
@@ -442,17 +709,36 @@ impl Sonexo {
                 self.db.p.different = self.different;
                 self.commit_scoring();
             }
-            if ui::action(
-                ui,
-                ic::ARROW_COUNTER_CLOCKWISE,
-                self.tr("Restablecer", "Reset"),
-                false,
-            ) {
+            if ui
+                .add(egui::Button::new(tr("Restablecer", "Reset")).frame(false))
+                .clicked()
+            {
                 self.weights = affinity::PRESETS[0];
                 self.lang = 0;
                 self.different = false;
+                manual = false;
             }
         });
+        ui.data_mut(|d| d.insert_temp(manual_id, manual));
+        ui.add_space(6.);
+        let mut motion = !self.db.p.reduced;
+        if ui
+            .checkbox(
+                &mut motion,
+                tr(
+                    "Animar el fondo y las conexiones",
+                    "Animate the background and connections",
+                ),
+            )
+            .changed()
+        {
+            self.db.p.reduced = !motion;
+            self.dirty = true;
+        }
+        if !orbit {
+            ui.add_space(5.);
+            muted(ui,tr("La estrella llena requiere un mínimo del 50 % y al menos dos criterios musicales. La época solo ayuda a ordenar.","A solid star requires at least 50% affinity and two musical criteria. Era only affects the ranking."));
+        }
     }
 
     fn commit_scoring(&mut self) {
@@ -575,7 +861,7 @@ fn scoring_panels_fit_english_and_spanish() {
                     let width = ui.available_width();
                     match which {
                         Compare => app.compare_panel(ui),
-                        Affinity => app.affinity_panel(ui),
+                        Affinity => app.affinity_panel(ui, true),
                         Edit => app.edit_panel(ui),
                         _ => {}
                     }

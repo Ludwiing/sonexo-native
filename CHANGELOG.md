@@ -16,6 +16,10 @@
 - **Important** Sonexo Native shows synced lyrics like Apple Music, highlighting and following the sung line and seeking when a line is clicked
 - **Minor** Sonexo Native keeps the YouTube video playing beside the lyrics and lets Space play and pause with them open
 - **Minor** Sonexo Native keeps the embedded video shown and playing with the lyrics open and switches open lyrics to the next song
+- **Important** Sonexo Native 0.5.15 pairs with sonexo.app through Google, checks matching codes and imports music into My Orbit alongside the GitHub library.
+- **Minor** Sonexo Native confirms sync for new GitHub accounts with imported music, handles long playlist titles and avoids counting a shared web total twice.
+- **Important** Sonexo Native adds the Connections drawer with theme, artwork, language and affinity controls.
+- **Important** Sonexo Native restores YouTube Music with Art Track preference, video, local recording and preview fallbacks.
 
 ## 1.1.6 · 2026-12-18
 

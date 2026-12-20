@@ -1,8 +1,12 @@
-## Sonexo Native 0.5.14
+## Sonexo Native 0.5.15
 
-Windows and Linux x64 update with **⋯ → Updates**. On a Mac with Apple silicon running 0.5.6 or later, **⋯ → Updates → Update and restart** installs it by itself.
+Update from **More → Updates → Check for updates** on Linux and Windows x64 or macOS with Apple silicon. Your existing library is preserved.
 
-- **The video really keeps playing with the lyrics open.** 0.5.13 left the player uncovered, but the frame update still hid the embedded video whenever a panel was open, so YouTube paused it. With the lyrics open it now stays shown and playing.
-- **Open lyrics follow the music** to the next song, as in Apple Music.
+- Pair with sonexo.app in My profile. Sign in through Google on the website and compare both ten-character codes. Read-only imports run every minute during a grant of up to 15 minutes.
+- GitHub library sync works alongside the web connection. My Orbit combines the music in the current profile. GitHub also syncs native saved galaxies. The desktop web API omits web galaxy layouts.
+- Change your theme, covers, language and affinity weights in the Connections drawer.
+- YouTube Music prefers Art Tracks. If necessary, it tries video, a linked recording and then an Apple preview with artwork. The next song uses the selected service again.
 
-The macOS build uses an ad hoc signature without Apple notarization.
+If you already installed a 0.5.15 preview, use the package below to switch to the official build. The in-app updater only offers higher version numbers.
+
+The updater verifies signed manifests. The macOS app has an ad hoc signature and is not notarized by Apple.

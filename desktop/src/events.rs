@@ -1,6 +1,13 @@
 //! Background work posts values only. Navigation and audio commits happen on the UI thread.
 use super::*;
 
+/// Fallback state belongs to one selection, never to the preferred source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Backup {
+    Local(usize),
+    Preview(usize),
+}
+
 /// Affinity Loop moves past a song that Spotify cannot match exactly.
 fn skips_on_spotify(spotify: bool, auto: bool, error: &str) -> bool {
     spotify && auto && error == connect::UNMATCHED
@@ -216,17 +223,12 @@ impl Sonexo {
             self.job(move || Reply::Preview(i, services::preview(&t)))
         }
     }
-    // A hold on a lookup must not block Spotify, a newly linked file or
-    // an Apple URL supplied by a different lookup while we were waiting.
-    /// The embedded player always plays the YouTube video. A saved YouTube
-    /// Music choice from 0.5.6 or earlier now plays the video too, so the
-    /// player never swaps the video for a cover.
+    /// The chosen service persists across temporary per-song fallbacks.
     pub(crate) fn video_service(&self) -> Option<youtube::Source> {
         self.db
             .p
             .youtube_player
             .filter(|_| !self.db.p.offline && !self.spotify)
-            .map(|_| youtube::Source::YouTube)
     }
 
     pub(crate) fn choose_video(&mut self, source: youtube::Source) {
@@ -292,6 +294,7 @@ impl Sonexo {
             return;
         }
         self.clear_preview_hold();
+        self.music_backup = None;
         self.video_issue = None;
         self.video_follow = None;
         self.candidate = Some(i);
@@ -319,7 +322,9 @@ impl Sonexo {
         if self.audio.current == Some(i)
             && (self.candidate.is_none() || self.audio.embedded())
             && self.audio.is_spotify() == self.spotify
-            && self.audio.youtube == self.video_service()
+            && (self.audio.youtube == self.video_service()
+                || (self.music_backup.is_some()
+                    && self.video_service() == Some(youtube::Source::Music)))
         {
             if self.audio.paused && !self.audio.loading {
                 self.target_visit(i);
@@ -519,6 +524,8 @@ impl Sonexo {
     }
 
     fn failure(&mut self, i: usize, e: String) {
+        self.music_backup = None;
+        self.song_ended = false;
         self.candidate = None;
         if services::preview_terminal(&e) || services::is_limited(&e) {
             self.hold_preview(i, &e);
@@ -579,6 +586,21 @@ impl Sonexo {
         }
     }
 
+    fn start_backup(&mut self, i: usize) {
+        if let Some(path) = self.db.p.files.get(&self.db.t[i].id).cloned() {
+            self.music_backup = Some(Backup::Local(i));
+            self.audio.play(i, path);
+        } else {
+            self.backup_preview(i);
+        }
+    }
+
+    fn backup_preview(&mut self, i: usize) {
+        // Always use the normal resolver, including its URL checks and cooldowns.
+        self.music_backup = Some(Backup::Preview(i));
+        self.resolve(i);
+    }
+
     fn tick_audio(&mut self) {
         for event in self.audio.tick() {
             match event {
@@ -591,7 +613,13 @@ impl Sonexo {
                     }
                     self.visit_started(i);
                     self.clear_preview_hold();
-                    let follow = if self.audio.embedded() {
+                    if self.music_backup == Some(Backup::Preview(i)) {
+                        self.note(self.tr(
+                            "Sin video disponible. Reproduciendo una muestra de Apple.",
+                            "No video available. Playing an Apple preview.",
+                        ));
+                    }
+                    let follow = if self.audio.embedded() || self.music_backup.is_some() {
                         // Never return to an old map after the listener navigated away.
                         self.video_follow.take() == Some((i, self.view))
                             || (self.auto
@@ -637,6 +665,7 @@ impl Sonexo {
                     self.plan()
                 }
                 audio::Event::Ended(_) => {
+                    self.music_backup = None;
                     if self.candidate.is_none() && self.successor.is_some() {
                         // The song is over: the merge stays complete while the
                         // queued video loads, as on sonexo.app.
@@ -651,7 +680,13 @@ impl Sonexo {
                         }
                     }
                 }
-                audio::Event::VideoError(i, e) => {
+                audio::Event::RecordingMissing(i, _)
+                    if self.candidate == Some(i)
+                        && self.video_service() == Some(youtube::Source::Music) =>
+                {
+                    self.start_backup(i);
+                }
+                audio::Event::RecordingMissing(i, e) | audio::Event::VideoError(i, e) => {
                     self.song_ended = false;
                     // Keep the failed recording selected. Never skip it, mark
                     // it played, launch a browser or advance the queue here.
@@ -682,6 +717,13 @@ impl Sonexo {
                     self.candidate = None;
                     self.note(provider_error(e, self.en))
                 }
+                audio::Event::Error(i, _)
+                    if self.music_backup == Some(Backup::Local(i))
+                        && self.candidate == Some(i)
+                        && self.video_service() == Some(youtube::Source::Music) =>
+                {
+                    self.backup_preview(i);
+                }
                 audio::Event::Error(i, e) => self.failure(i, e),
             }
         }
@@ -696,7 +738,11 @@ impl Sonexo {
             if let (Some(next), Some(source)) = (self.successor, self.video_service()) {
                 let song = self.video_track(next, source).into_owned();
                 self.audio.prepare_video(next, &song, source);
-                if self.audio.video_unavailable() && self.audio.duration - self.audio.elapsed > 3. {
+                // Music still has a file/preview path even when no video was found.
+                if source == youtube::Source::YouTube
+                    && self.audio.video_unavailable()
+                    && self.audio.duration - self.audio.elapsed > 3.
+                {
                     self.replace_missing_suggestion(next);
                 }
             }
@@ -885,8 +931,14 @@ impl Sonexo {
                     // Do not restart an audio session that has already taken
                     // over this request (e.g. a newly attached local file).
                     let waiting = self.candidate == Some(i) && self.audio.current.is_none();
-                    let remote = self.spotify || self.video_service().is_some();
+                    let backup = self.music_backup == Some(Backup::Preview(i));
+                    let remote = if backup {
+                        self.video_service() != Some(youtube::Source::Music)
+                    } else {
+                        self.spotify || self.video_service().is_some()
+                    };
                     if waiting && remote {
+                        self.music_backup = None;
                         self.candidate = None;
                     }
                     match r {
@@ -1072,16 +1124,15 @@ mod tests {
             app.open_media(i);
             app.listen_video(i, source);
             assert_eq!(app.panel, None);
-            // A saved YouTube Music choice plays the video too.
-            assert_eq!(app.video_service(), Some(youtube::Source::YouTube));
+            assert_eq!(app.video_service(), Some(source));
             assert!(app.auto);
-            assert_eq!(app.audio.youtube, Some(youtube::Source::YouTube));
+            assert_eq!(app.audio.youtube, Some(source));
             assert!(app.audio.embedded());
             // Without a visible slot, the worker cannot open the widget.
             // Dropping each session also cancels its pending request.
             app.audio.stop();
             app.manual(i);
-            assert_eq!(app.audio.youtube, Some(youtube::Source::YouTube));
+            assert_eq!(app.audio.youtube, Some(source));
             assert!(app.audio.embedded());
             app.audio.stop();
         }
@@ -1194,6 +1245,87 @@ mod tests {
         app.manual(app.current());
         assert_eq!(app.audio.current, Some(track));
         assert!(app.audio.embedded() && app.video_issue.is_none());
+        app.audio.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn music_fallback_keeps_order_and_returns_to_the_preferred_service() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        app.en = false;
+        let i = app.center();
+        let next = app.graph[1].track.unwrap();
+        let source = youtube::Source::Music;
+        app.choose_video(source);
+        app.db.t[next].artist = "Thornhill".into();
+        app.db.t[next].title = "Arkangel".into();
+        app.db.t[next].youtube = "87DbU_dHJTg".into();
+        app.queue = VecDeque::from([i, next]);
+        app.candidate = Some(i);
+        app.db
+            .p
+            .files
+            .insert(app.db.t[i].id.clone(), "nonexistent-sonexo-test.mp3".into());
+        app.fetching.insert(i); // simulate an in-flight preview lookup without network
+        let yt = app.audio.test_player(i, source);
+        yt.send((audio::Event::RecordingMissing(i, "missing".into()), 0.))
+            .unwrap();
+        app.tick_audio();
+        assert_eq!(app.music_backup, Some(Backup::Local(i)));
+        let file = app.audio.test_file_player(i);
+        file.send((audio::Event::Error(i, "file missing".into()), 0.))
+            .unwrap();
+        app.tick_audio();
+        assert_eq!(app.music_backup, Some(Backup::Preview(i)));
+        assert_eq!(app.queue, [i, next]);
+        assert!(app.db.p.history.is_empty());
+        let preview = app.audio.test_file_player(i);
+        preview.send((audio::Event::Started(i), 30.)).unwrap();
+        app.tick_audio();
+        assert!(app.toast.as_ref().unwrap().0.contains("muestra de Apple"));
+        assert_eq!(app.queue, [next]);
+        assert_eq!(app.db.p.history.len(), 1);
+        app.manual(i);
+        assert!(app.audio.paused);
+        app.manual(i);
+        preview.send((audio::Event::Ended(i), 0.)).unwrap();
+        app.tick_audio();
+        assert_eq!(app.candidate, Some(next));
+        assert_eq!(app.audio.youtube, Some(source));
+        assert_eq!(app.video_service(), Some(source));
+        assert!(app.music_backup.is_none());
+        app.audio.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn missing_music_and_preview_advance_without_credit() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        let i = app.center();
+        let next = app.graph[1].track.unwrap();
+        app.choose_video(youtube::Source::Music);
+        app.db.t[next].artist = "Thornhill".into();
+        app.db.t[next].title = "Arkangel".into();
+        app.db.t[next].youtube = "87DbU_dHJTg".into();
+        app.queue = VecDeque::from([i, next]);
+        app.candidate = Some(i);
+        app.fetching.insert(i);
+        app.start_backup(i);
+        assert_eq!(app.music_backup, Some(Backup::Preview(i)));
+        app.tx
+            .send(Reply::Preview(i, Err("no preview".into())))
+            .unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.candidate, Some(next));
+        assert_eq!(app.queue, [next]);
+        assert!(app.db.p.history.is_empty());
+        assert_eq!(app.audio.youtube, Some(youtube::Source::Music));
+        assert!(app.music_backup.is_none());
         app.audio.stop();
     }
 

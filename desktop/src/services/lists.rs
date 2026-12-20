@@ -696,6 +696,18 @@ fn topic_candidate(track: &Track, data: &Value) -> Option<String> {
 // for Arkangel and Last Christmas. Alternative order alone proves nothing.
 const LOCAL_MUSIC: &[(&str, &str, &str, Option<&str>)] = &[
     // YouTube oEmbed title and author_name checked for each Topic ID.
+    (
+        "Favorite Weapon",
+        "Thorn",
+        "_RQ5jS_Lr6E",
+        Some("efuUry7MY0w"),
+    ),
+    (
+        "Thornhill",
+        "Leather Wings",
+        "B3JOUQ_vSEc",
+        Some("pvW1_cgwgw0"),
+    ),
     // Over and Over / Iris: The Goo Goo Dolls - Topic, official clips
     // under Goo Goo Dolls. Treat You Better: Shawn Mendes - Topic / VEVO.
     (

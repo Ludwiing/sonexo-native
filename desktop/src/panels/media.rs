@@ -60,7 +60,13 @@ impl Sonexo {
         ui::section(ui, self.tr("Reproducir en Sonexo", "Play in Sonexo"));
         ui.add_enabled_ui(online, |ui| {
             ui.horizontal_wrapped(|ui| {
-                for (source, label) in [(youtube::Source::YouTube, "YouTube · Video")] {
+                for (source, label) in [
+                    (youtube::Source::YouTube, "YouTube · Video"),
+                    (
+                        youtube::Source::Music,
+                        self.tr("YouTube Music · Carátula", "YouTube Music · Cover art"),
+                    ),
+                ] {
                     if ui::action(
                         ui,
                         ic::YOUTUBE_LOGO,
@@ -85,8 +91,8 @@ impl Sonexo {
             );
         } else {
             ui::muted(ui, self.tr(
-                "YouTube Music busca una grabación con imagen fija. Si falta, usa el video. La portada del catálogo se muestra junto al título.",
-                "YouTube Music looks for a recording with still artwork, then falls back to video. Catalog artwork appears next to the title.",
+                "YouTube Music busca una grabación con carátula. Si falta, prueba el video, tu archivo vinculado y, por último, una muestra de Apple.",
+                "YouTube Music looks for a recording with cover art, then tries the video, your linked file and finally an Apple preview.",
             ));
         }
         ui::muted(
@@ -345,6 +351,7 @@ impl Sonexo {
                         self.clear_preview_hold();
                         self.video_issue = None;
                         self.candidate = Some(i);
+                        self.music_backup = None;
                         self.audio.play_browser(i, &self.db.t[i], source, self.en);
                         return;
                     }

@@ -647,6 +647,14 @@ pub(crate) fn play(
                     change = true;
                     continue;
                 }
+                // Only a terminal recording rejection before first playback can
+                // leave the embedded player. The alternative above has priority.
+                if msg["event"] == "error" {
+                    request.record_rejection(
+                        msg["code"].as_i64().unwrap_or_default(),
+                        playback.started,
+                    );
+                }
                 if playback.event(&msg, &surface, out, request.index, en, slot.is_some())? {
                     continue;
                 }

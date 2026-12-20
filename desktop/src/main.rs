@@ -172,6 +172,7 @@ struct Sonexo {
     lyric_targets: VecDeque<usize>,
     audio: audio::Audio,
     candidate: Option<usize>,
+    music_backup: Option<events::Backup>,
     video_issue: Option<(usize, String)>,
     video_follow: Option<(usize, View)>,
     /// The YouTube song ended and the queued one is loading: the merge is
@@ -310,6 +311,7 @@ impl Sonexo {
             lyric_targets: VecDeque::new(),
             audio,
             candidate: None,
+            music_backup: None,
             video_issue: None,
             video_follow: None,
             song_ended: false,

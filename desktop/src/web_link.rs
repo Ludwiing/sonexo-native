@@ -24,6 +24,7 @@ const SCOPE: &str = "orbit.read";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Error {
     Unsupported,
+    LibraryExport,
     Network,
     Limited(u64),
     Rejected,
@@ -77,7 +78,8 @@ impl Transport for Official {
     fn send(&self, request: Request) -> Result<Vec<u8>, Error> {
         let config = matches!(request, Request::Config);
         let revoke = matches!(request, Request::Revoke(_));
-        let limit = if matches!(request, Request::Orbit(_)) {
+        let reading_orbit = matches!(request, Request::Orbit(_));
+        let limit = if reading_orbit {
             1_048_576 + 4096
         } else {
             16384
@@ -101,6 +103,9 @@ impl Transport for Official {
         }
         if revoke && r.status().as_u16() == 204 {
             return Ok(vec![]);
+        }
+        if reading_orbit && r.status().as_u16() == 422 {
+            return Err(Error::LibraryExport);
         }
         let json = r
             .headers()

@@ -1,5 +1,31 @@
-SONEXO NATIVE 0.5.14
-Guía de inicio · Windows y Linux de 64 bits · macOS con Apple silicon · 18 de diciembre de 2026
+SONEXO NATIVE 0.5.15
+Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.15
+Esta versión incorpora la vinculación de tu órbita de sonexo.app, el panel
+Conexiones y el selector YouTube Music. Si ya usas la 0.5.14, entra en
+⋯ → Actualizaciones → Buscar actualizaciones para instalar la nueva versión.
+Tu biblioteca se conserva.
+
+Para sincronizar, abre ⋯ → Mi perfil → Continuar con Google. Deja el panel
+abierto y comprueba los diez caracteres de la app y de www.sonexo.app.
+El permiso es de lectura y dura como máximo 15 minutos. Si activaste
+la sincronización de GitHub, puede incluir la música que importes.
+En Mi órbita verás una sola biblioteca. Las galaxias guardadas en la app
+nativa se sincronizan con GitHub. Sonexo web comparte música y actividad,
+pero su servicio de escritorio aún omite los mapas de galaxias.
+Si la web te pide iniciar sesión, vuelve a la pestaña de autorización y
+recárgala. Pulsa Permitir lectura solo si ambos códigos coinciden.
+
+Si conectas una cuenta nueva de GitHub después de importar desde Sonexo,
+comprueba tu usuario y el destino. Pulsa Sincronizar una vez o activa
+Sincronizar automáticamente en Biblioteca en GitHub. Las cuentas que ya
+estaban vinculadas conservan su preferencia.
+
+En Conexiones puedes elegir el tema, la forma de la portada y el perfil de
+afinidad. Pulsa Aplicar al mapa para confirmar los ajustes musicales.
+
+HISTORIAL DE CAMBIOS
 
 NOVEDADES DE LA 0.5.14
 Ahora sí, con la letra abierta el video de YouTube sigue sonando y se ve. Si
@@ -279,7 +305,9 @@ ESCUCHAR CON YOUTUBE
    • YouTube · Video muestra el videoclip en formato panorámico.
    • YouTube Music · Carátula busca un Art Track del canal Topic del
      artista y lo muestra en un recuadro cuadrado. Si no encuentra una
-     coincidencia, verás el videoclip y el aviso «YT Music · Video».
+     coincidencia, prueba el videoclip. Cuando falta el video, intenta
+     el archivo local vinculado y después una muestra de Apple. La app
+     conserva la fuente elegida para la canción siguiente.
    Ambas opciones usan el reproductor oficial de YouTube. Debe permanecer
    visible. Al taparlo con un diálogo, se pausa. Si no comienza a sonar,
    pulsa ▶ sobre la carátula o el video. La barra de Sonexo permite
@@ -377,20 +405,17 @@ Abre ⋯ → Mi perfil con conexión y un perfil que permita guardar cambios.
 La app comprueba si sonexo.app admite la vinculación de escritorio. Para
 sincronizar tu órbita no necesitas un archivo JSON ni un cliente de Google.
 
-Si ves Abrir sonexo.app, puedes iniciar sesión en la web y usar la
-importación manual que se explica más abajo. La sesión del navegador
-por sí sola no da acceso a tu biblioteca. Instalar la actualización no
-activa el servicio. Para ello debe habilitarlo el equipo de sonexo.app.
-
-Si la comprobación confirma que el servicio es compatible, sigue estos
-pasos para autorizar la sincronización.
+Si aparece Abrir sonexo.app, revisa tu conexión e inténtalo más tarde.
+También puedes usar la importación manual.
 
 1. En ⋯ → Mi perfil, pulsa Continuar con Google. Deja el panel abierto
    hasta que termine la autorización en el navegador.
 2. Comprueba que el navegador te lleva a https://www.sonexo.app y que
    estás en la cuenta correcta. Si hace falta, inicia sesión con Google
-   en la web y vuelve a la página de autorización. Acepta el permiso de
-   solo lectura. La app no te pide contraseñas ni cookies.
+   en la web. Vuelve a la pestaña de autorización y recárgala. Tienes
+   tres minutos para completar el proceso. Compara los diez caracteres
+   con la app. Elige Permitir lectura solo si coinciden. Ante cualquier
+   diferencia, cancela. El código de la biblioteca GitHub es independiente.
 3. Vuelve a Sonexo Native. La app importa tu música y abre Mi órbita
    automáticamente. Si la sincronización es parcial, revisa Mi perfil.
    La app comprueba si hay cambios cada 60 segundos durante un máximo

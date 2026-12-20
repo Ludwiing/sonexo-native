@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 const INVALID: &str = "Datos de música no válidos / Invalid music data";
 const TOO_BIG: &str = "La biblioteca supera el límite / Library is too large";
+const PLAYLIST_NAME_LIMIT: usize = 240;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,6 +65,27 @@ pub(crate) struct Baseline {
 
 fn valid_text(text: &str, limit: usize) -> bool {
     text.encode_utf16().count() <= limit && !text.chars().any(char::is_control)
+}
+
+// GitHub validates the complete imported name, including the source and
+// duplicate number. Keep the longest prefix that fits without splitting a char.
+fn playlist_name(title: &str, n: usize) -> String {
+    let mut name = String::new();
+    let suffix = if n == 1 {
+        " · sonexo.app".to_owned()
+    } else {
+        format!(" ({n}) · sonexo.app")
+    };
+    let mut units = suffix.encode_utf16().count();
+    for ch in title.chars() {
+        units += ch.len_utf16();
+        if units > PLAYLIST_NAME_LIMIT {
+            break;
+        }
+        name.push(ch);
+    }
+    name.push_str(&suffix);
+    name
 }
 
 // A saved song can supply metadata missing from an earlier orbit event
@@ -237,14 +259,14 @@ pub(crate) fn parse(bytes: &[u8], db: &Library) -> Result<Preview, String> {
     let mut names = HashSet::new();
     for list in data.playlists {
         let title = list.title.trim();
-        if title.is_empty() || !valid_text(&list.title, 240) {
+        if title.is_empty() || !valid_text(&list.title, PLAYLIST_NAME_LIMIT) {
             return Err(INVALID.into());
         }
-        let mut name = format!("{title} · sonexo.app");
         let mut n = 1;
+        let mut name = playlist_name(title, n);
         while !names.insert(name.clone()) {
             n += 1;
-            name = format!("{title} ({n}) · sonexo.app");
+            name = playlist_name(title, n);
         }
         let mut rows = Vec::new();
         let mut tracks = HashSet::new();
@@ -356,6 +378,9 @@ impl Preview {
                 },
             };
             merge(next.activity.entry(id.clone()).or_default(), a);
+            if delta.plays > 0 {
+                db.p.web_play_floor.insert(id.clone(), delta.plays);
+            }
             if delta.liked || delta.saved || delta.plays > 0 || delta.searches > 0 {
                 merge(db.stat_mut(i), delta);
                 changed = true;
@@ -640,6 +665,39 @@ mod tests {
         assert_eq!(db.p.lists[1].ids, db.ids_of(&[0, 1, song]));
         assert_eq!(db.p.lists[2].ids, db.ids_of(&[song]));
         assert!(db.p.stats.is_empty());
+    }
+
+    #[test]
+    fn long_playlist_names_fit_github_even_with_emoji_and_duplicate_numbers() {
+        let mut db = Library::new(Default::default());
+        let mut body = snapshot();
+        let title = "🚀".repeat(120);
+        let similar = format!("{}🌍", "🚀".repeat(119));
+        let exact = "a".repeat(227);
+        body["playlists"] = json!([
+            {"title":title, "tracks":[song()]},
+            {"title":title, "tracks":[song()]},
+            {"title":similar, "tracks":[song()]},
+            {"title":exact, "tracks":[song()]}
+        ]);
+        for _ in 0..2 {
+            preview(&body, &db).apply(&mut db);
+        }
+        let lists = &db.p.lists;
+        assert_eq!(lists.len(), 4);
+        assert!(lists.iter().all(|l| l.name.encode_utf16().count() <= 240));
+        assert_eq!(lists[0].name, format!("{} · sonexo.app", "🚀".repeat(113)));
+        assert_eq!(
+            lists[1].name,
+            format!("{} (2) · sonexo.app", "🚀".repeat(111))
+        );
+        assert_eq!(
+            lists[2].name,
+            format!("{} (3) · sonexo.app", "🚀".repeat(111))
+        );
+        assert_eq!(lists[3].name, format!("{exact} · sonexo.app"));
+        body["playlists"][0]["title"] = json!(format!("{title}a"));
+        assert!(parse(&serde_json::to_vec(&body).unwrap(), &db).is_err());
     }
 
     #[test]
