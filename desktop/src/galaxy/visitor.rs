@@ -511,16 +511,15 @@ mod tests {
         let moved = frame(&mut scene, false);
         assert!(moved.0 > start.0 && moved.1 > start.1 && moved.2 > start.2);
         assert_eq!(frame(&mut scene, true), moved);
-        scene.frozen = true;
-        assert_eq!(frame(&mut scene, false), moved);
-        scene.frozen = false;
+        scene.input_blocked = true;
+        let covered = frame(&mut scene, false);
+        assert!(covered.0 > moved.0);
+        scene.input_blocked = false;
         scene.orbit_paused = true;
-        assert_eq!(frame(&mut scene, false), moved);
+        assert_eq!(frame(&mut scene, false), covered);
         scene.orbit_paused = false;
         scene.embedded_visible = false;
-        assert_eq!(frame(&mut scene, false), moved);
-        scene.embedded_visible = true;
-        assert!(frame(&mut scene, false).1 > moved.1);
+        assert!(frame(&mut scene, false).1 > covered.1);
     }
 
     #[test]

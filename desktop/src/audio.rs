@@ -161,6 +161,7 @@ impl Audio {
         index: usize,
         track: &crate::model::Track,
         source: crate::youtube::Source,
+        pinned: bool,
     ) {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if self.embedded()
@@ -168,9 +169,11 @@ impl Audio {
             && !self
                 .video_plan
                 .as_ref()
-                .is_some_and(|r| r.matches(index, track, source))
+                .is_some_and(|r| r.matches(index, track, source, pinned))
         {
-            self.video_plan = Some(crate::youtube::queue::Request::new(index, track, source));
+            self.video_plan = Some(crate::youtube::queue::Request::new(
+                index, track, source, pinned,
+            ));
         }
     }
 
@@ -194,6 +197,7 @@ impl Audio {
         id: usize,
         track: &crate::model::Track,
         source: crate::youtube::Source,
+        pinned: bool,
         en: bool,
         #[cfg(target_os = "linux")] renderer: crate::youtube::embedded::Renderer,
     ) {
@@ -203,8 +207,8 @@ impl Audio {
             let mut request = self
                 .video_plan
                 .take()
-                .filter(|r| r.matches(id, track, source))
-                .unwrap_or_else(|| Request::new(id, track, source));
+                .filter(|r| r.matches(id, track, source, pinned))
+                .unwrap_or_else(|| Request::new(id, track, source, pinned));
             #[cfg(target_os = "linux")]
             let same_mode = self
                 .surface

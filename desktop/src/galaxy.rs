@@ -59,6 +59,13 @@ pub struct Event {
     pub pressed_action: Option<usize>,
 }
 
+// A late BPM, title correction or language change is not a new recording.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Root {
+    Song(usize),
+    Map(u32, bool),
+}
+
 pub struct Galaxy {
     pub playing: Option<usize>,
     pub playing_id: Option<usize>,
@@ -67,7 +74,8 @@ pub struct Galaxy {
     pub three_d: bool,
     pub rotate: bool,
     pub reduced: bool,
-    pub frozen: bool,
+    /// A dialog blocks map input but not its animation.
+    pub input_blocked: bool,
     /// A visible native video child can own focus instead of the egui canvas.
     pub embedded_visible: bool,
     pub neon: bool,
@@ -86,7 +94,9 @@ pub struct Galaxy {
     smooth: orbits::Smooth,
     jump: jump::Jump,
     /// Covers seen in the last frame, which a flight carries into the hole.
-    seen: Vec<(Node, Rect)>,
+    seen: Vec<(usize, Node, Rect)>,
+    /// The last visible covers, at most 48, during a song handoff.
+    outgoing: Vec<(usize, Node, Rect)>,
     seen_center: Option<Rect>,
     motion: follow::Motion,
     clock: orbits::Clock,
@@ -101,6 +111,7 @@ pub struct Galaxy {
     pitch: f32,
     velocity: Vec2,
     drag_rotate: bool,
+    /// Delay automatic zoom after a gesture, independently of rotation.
     idle: f32,
     phase: f32,
     expansion: f32,
@@ -116,7 +127,7 @@ pub struct Galaxy {
     /// map (a song change) rather than opening fresh.
     entry: f32,
     entry_song: bool,
-    root: Option<(u32, bool)>,
+    root: Option<Root>,
     /// The map on screen is a song map centered on a song.
     song_center: bool,
     keyboard: Option<usize>,
@@ -138,7 +149,7 @@ impl Default for Galaxy {
             three_d: true,
             rotate: true,
             reduced: false,
-            frozen: false,
+            input_blocked: false,
             embedded_visible: false,
             neon: false,
             en: false,
@@ -159,6 +170,7 @@ impl Default for Galaxy {
             smooth: Default::default(),
             jump: Default::default(),
             seen: Vec::new(),
+            outgoing: Vec::new(),
             seen_center: None,
             pressed_orbit: None,
             flow: 0.,
@@ -208,12 +220,6 @@ fn expansion(p: f32, duration: f32) -> f32 {
 fn map_expansion(progress: f32) -> f32 {
     0.5 - 0.5 * (TAU * progress.clamp(0., 1.)).cos()
 }
-/// The song map waits five idle seconds, then glides into its drift with a
-/// 2.4 s smoothstep, like sonexo.app's idle orbit.
-fn ramp(idle: f32) -> f32 {
-    let r = ((idle - 5.) / 2.4).clamp(0., 1.);
-    r * r * (3. - 2. * r)
-}
 fn tint(c: C, alpha: f32) -> C {
     c.gamma_multiply(alpha.clamp(0., 1.))
 }
@@ -237,7 +243,11 @@ impl Galaxy {
     /// picked in search, or back to My Orbit when `returning`.
     pub fn jump(&mut self, trip: Trip) {
         if !self.reduced {
-            self.jump.start(self.seen.clone(), self.seen_center, trip);
+            self.jump.start(
+                self.seen.iter().map(|(_, n, r)| (n.clone(), *r)).collect(),
+                self.seen_center,
+                trip,
+            );
         }
     }
 
@@ -296,13 +306,14 @@ impl Galaxy {
         self.seen.clear();
         for &i in visible.iter().rev().take(48) {
             if i > 0 {
-                self.seen.push((nodes[i].clone(), bodies[i].rect));
+                self.seen.push((i, nodes[i].clone(), bodies[i].rect));
             }
         }
     }
 
     pub fn recenter(&mut self) {
         self.frame_view();
+        self.zoom = 1.;
         self.spin = 0.;
         self.pitch = PITCH;
         self.orbit_auto = Default::default();
@@ -311,11 +322,10 @@ impl Galaxy {
         self.expansion = 0.;
         self.breath_blend = 1.;
     }
-    /// Pan, zoom and camera-follow state, without the orbit clock.
+    /// Clear tracking, keeping the manual zoom and orbital phase between songs.
     fn frame_view(&mut self) {
         self.interrupt_motion();
         self.pan = Vec2::ZERO;
-        self.zoom = 1.;
         self.velocity = Vec2::ZERO;
         self.keyboard = None;
         // The next song's zoom-out starts from the zoom on screen.
@@ -360,16 +370,8 @@ impl Galaxy {
             self.recenter();
         }
     }
-    /// sonexo.app's carryOrbit: an animated song-to-song change keeps the
-    /// turning orbit, its tilt, angle and time when the drift is running
-    /// in the same 2D or 3D mode. New planets appear where the orbit is.
     fn carries_orbit(&self, nodes: &[Node], orbit: bool) -> bool {
-        !orbit
-            && self.song_center
-            && nodes.first().is_some_and(|n| n.quick_action)
-            && !self.reduced
-            && self.idle > 5.
-            && self.three_d == self.last_3d
+        !orbit && self.song_center && nodes.first().is_some_and(|n| n.quick_action)
     }
     pub fn zoom_by(&mut self, ratio: f32) {
         self.zoom_at(ratio, Vec2::ZERO)
@@ -524,7 +526,7 @@ impl Galaxy {
         }
         if self.reduced || self.start_rects.len() != bodies.len() {
             self.projection_t = 1.;
-        } else if !self.frozen {
+        } else {
             self.projection_t = (self.projection_t + dt / 1.18).min(1.);
         }
         self.last_rects.clear();
@@ -562,9 +564,11 @@ impl Galaxy {
                 i.viewport().minimized.unwrap_or(false),
             )
         });
-        let visible = !self.frozen && !minimized;
-        let interactive = visible && focused;
-        let animate = visible && (focused || self.embedded_visible);
+        // Input ownership is separate from the clock. A WebView, a dialog or
+        // a second window can have focus while this map is still visible.
+        let animate = !minimized;
+        let interactive = animate && focused && !self.input_blocked;
+        let background = !focused && !self.embedded_visible;
         let active_dt = if animate { dt } else { 0. };
         let height = self
             .visitor
@@ -584,7 +588,10 @@ impl Galaxy {
         }
         let center = stage.center();
         let p = ui.painter_at(stage);
-        let key = nodes.first().map(|n| (art::seed(n), orbit));
+        let key = nodes.first().map(|n| match n.track_id {
+            Some(id) if !orbit && n.quick_action => Root::Song(id),
+            _ => Root::Map(art::seed(n), orbit),
+        });
         if self.root.is_some() && self.root != key {
             self.begin_map(nodes, orbit);
             self.transition = 0.;
@@ -603,9 +610,14 @@ impl Galaxy {
         }
         let song_center = !orbit && nodes.first().is_some_and(|n| n.quick_action);
         if self.root != key {
-            // A song change fades the new planets in where they orbit; any
-            // other song map floats them in. My Orbit has its own entries.
+            // Keep the disk lit across a handoff. Only the artwork changes.
             self.entry_song = self.song_center && song_center;
+            self.outgoing.clear();
+            if self.entry_song && !self.reduced && !self.jump.active() {
+                std::mem::swap(&mut self.seen, &mut self.outgoing);
+                self.outgoing
+                    .retain(|(_, n, _)| n.track_id != nodes[0].track_id);
+            }
             self.entry = if orbit || self.reduced {
                 entry::SPAN
             } else {
@@ -621,7 +633,7 @@ impl Galaxy {
         self.root = key;
         self.song_center = song_center;
 
-        if !focused || minimized {
+        if !interactive {
             // A stale hover, keyboard selection or drag must not hold the
             // planets in place after input moves to the native video.
             self.pointer_node = None;
@@ -633,70 +645,43 @@ impl Galaxy {
             self.interact(ui, &res, center, dt);
         }
         if animate {
-            let stationary = paused && self.motion.following();
+            let pace = if self.bpm > 0. {
+                (self.bpm / 108.).powf(0.23).clamp(0.9, 1.1)
+            } else {
+                1.
+            };
             if orbit {
-                let down = interactive && res.is_pointer_button_down_on();
-                let hold = interactive
-                    && (self.pointer_node.is_some_and(|i| i > 0)
-                        || self.keyboard.is_some()
-                        || res.dragged()
-                        || self.velocity.length() > 8.);
-                self.clock.step(
-                    dt,
-                    self.orbit_speed,
-                    self.reduced || self.orbit_paused || down || stationary,
-                    hold,
-                );
+                let stopped = self.reduced || self.orbit_paused;
+                self.clock.step(dt, self.orbit_speed, stopped);
                 self.flow = self.clock.time();
-                let moving = !stationary
-                    && !self.orbit_paused
-                    && !self.reduced
-                    && !down
-                    && self.clock.running(hold);
-                if moving {
+                if !stopped {
                     self.lights += dt;
-                }
-                // While a song plays the 3D camera turns, shears and rocks,
-                // as sonexo.app's personal orbit camera does.
-                if moving
-                    && self.three_d
-                    && (self.playing.is_some() || progress.is_some())
-                    && !paused
-                {
-                    let pace = if self.bpm > 0. {
-                        (self.bpm / 108.).powf(0.23).clamp(0.9, 1.1)
-                    } else {
-                        1.
-                    };
-                    let inclination = self.orbit_inclination(stage);
-                    self.orbit_auto.advance(dt * 0.36 * pace, inclination);
+                    if self.three_d && (self.playing.is_some() || progress.is_some()) && !paused {
+                        let inclination = self.orbit_inclination(stage);
+                        self.orbit_auto.advance(dt * 0.36 * pace, inclination);
+                    }
                 }
                 let turning = self.clock.orient(dt, self.three_d, self.reduced);
-                if turning
-                    || (!stationary
-                        && !self.orbit_paused
-                        && !self.reduced
-                        && self.clock.running(hold))
-                {
-                    ui.ctx().request_repaint();
+                if turning || !stopped {
+                    ui.ctx()
+                        .request_repaint_after(Duration::from_millis(if background {
+                            33
+                        } else {
+                            0
+                        }));
                 }
             } else if !self.reduced {
                 self.idle += dt;
                 self.flow += dt;
                 self.transition = (self.transition + dt / 1.10).min(1.);
                 self.entry = (self.entry + dt).min(entry::SPAN);
-                if self.idle > 5. && !stationary {
-                    let pace = if self.bpm > 0. {
-                        (self.bpm / 108.).powf(0.23).clamp(0.9, 1.1)
-                    } else {
-                        1.
-                    };
-                    self.phase += dt * 0.36 * pace * ramp(self.idle);
-                    if !paused || progress.is_none() {
-                        self.breathe(progress.map(map_expansion).unwrap_or(0.), dt);
-                    }
+                self.phase += dt * 0.36 * pace;
+                if self.idle > 5. && (!paused || progress.is_none()) {
+                    self.breathe(progress.map(map_expansion).unwrap_or(0.), dt);
                 }
-                let delay = if self.transition < 1. || self.entry < entry::SPAN {
+                let delay = if background {
+                    33
+                } else if self.transition < 1. || self.entry < entry::SPAN {
                     0
                 } else {
                     16
@@ -710,8 +695,11 @@ impl Galaxy {
                 self.entry = entry::SPAN;
             }
         }
+        if self.entry >= entry::SPAN || self.reduced {
+            self.outgoing.clear();
+        }
         let tracking = self.track_playing(nodes, stage, orbit, active_dt, paused);
-        if tracking.is_some() || (active_dt > 0. && self.motion.arrival.is_some()) {
+        if active_dt > 0. && !background && (tracking.is_some() || self.motion.arrival.is_some()) {
             ui.ctx().request_repaint();
         }
         let mut cam = if orbit {
@@ -1040,7 +1028,7 @@ mod tests {
         let phase = scene.phase;
         scene.embedded_visible = false;
         frame_with_focus(&ctx, &mut scene, vec![], false);
-        assert_eq!(phase, scene.phase);
+        assert!(scene.phase > phase);
     }
     #[test]
     fn keyboard_targets_neighbor_and_enqueues_without_recentering() {
@@ -1102,7 +1090,7 @@ mod tests {
         assert_eq!(last[1].rect, goal[1].rect);
     }
     #[test]
-    fn reduced_motion_and_dialog_freeze_camera() {
+    fn dialogs_keep_turning_but_reduced_motion_freezes_camera() {
         let ctx = egui::Context::default();
         let mut scene = Galaxy {
             idle: 6.,
@@ -1111,11 +1099,12 @@ mod tests {
         frame(&ctx, &mut scene, vec![]);
         let phase = scene.phase;
         assert!(phase > 0. && scene.expansion > 0.);
-        scene.frozen = true;
+        scene.input_blocked = true;
         frame(&ctx, &mut scene, vec![]);
-        assert_eq!(scene.phase, phase);
+        assert!(scene.phase > phase);
+        let phase = scene.phase;
         scene.reduced = true;
-        scene.frozen = false;
+        scene.input_blocked = false;
         frame(&ctx, &mut scene, vec![]);
         assert_eq!(scene.phase, phase);
         assert_eq!(scene.expansion, 0.);
@@ -1250,7 +1239,11 @@ mod tests {
                 } else {
                     format!("{center} {i}")
                 },
-                track_id: Some(i),
+                track_id: Some(if i == 0 {
+                    center.bytes().fold(100, |sum, b| sum + b as usize)
+                } else {
+                    i
+                }),
                 score: (i > 0).then_some(90. - i as f32 * 5.),
                 quick_action: true,
                 ..Default::default()
@@ -1283,39 +1276,53 @@ mod tests {
         assert_eq!(scene.pan, Vec2::ZERO);
     }
     #[test]
-    fn song_changes_fade_planets_in_and_fresh_maps_float_them() {
+    fn fresh_maps_float_but_consecutive_songs_never_blank_the_ring() {
         let ctx = egui::Context::default();
         let mut scene = Galaxy::default();
         let mut album = song_map("Album");
         album[0].quick_action = false;
         show_map(&ctx, &mut scene, vec![], true, &album);
-        show_map(&ctx, &mut scene, vec![], true, &song_map("First"));
-        // From an album the song map opens fresh.
+        let mut songs = song_map("First");
+        show_map(&ctx, &mut scene, vec![], true, &songs);
         assert!(!scene.entry_song && scene.entry < entry::SPAN);
-        for _ in 0..80 {
-            show_map(&ctx, &mut scene, vec![], true, &song_map("First"));
+        for _ in 0..65 {
+            show_map(&ctx, &mut scene, vec![], true, &songs);
         }
         assert_eq!(scene.entry, entry::SPAN);
-        show_map(&ctx, &mut scene, vec![], true, &song_map("Second"));
-        assert!(scene.entry_song && scene.entry < 0.1);
-        assert!(scene.entry_alpha(1) < 0.2 && scene.entry_wires() < 0.2);
-        assert_eq!(scene.entry_alpha(0), 1.);
-        // Reduced motion shows the next map at once.
+        songs[0].subtitle = "Late metadata · 134 BPM".into();
+        show_map(&ctx, &mut scene, vec![], true, &songs);
+        assert_eq!(scene.entry, entry::SPAN);
+        scene.playing = Some(0);
+        scene.playing_duration = 181.;
+        scene.playing_elapsed = 180.99;
+        songs[1].queued = true;
+        show_map(&ctx, &mut scene, vec![], true, &songs);
+        scene.playing_elapsed = 0.;
+        for (n, id) in [1, 71, 72, 73].into_iter().enumerate() {
+            let phase = scene.phase;
+            let mut next = song_map("Different");
+            next[0].track_id = Some(id);
+            next[1].track_id = Some(80 + id);
+            scene.navigate();
+            show_map(&ctx, &mut scene, vec![], n != 2, &next);
+            assert!(scene.entry_song && scene.entry < 0.10);
+            assert!(scene.phase > phase);
+            assert_eq!(scene.entry_wires(), 1.);
+            assert!(!scene.outgoing.is_empty());
+            assert!(scene
+                .outgoing
+                .iter()
+                .all(|(_, old, _)| old.track_id != Some(id)));
+            for i in 1..next.len() {
+                assert_eq!(scene.entry_alpha(i), 1.);
+                assert!(scene.last_rects[i].width() > 0.);
+            }
+        }
         scene.reduced = true;
         show_map(&ctx, &mut scene, vec![], true, &song_map("Third"));
+        assert!(scene.outgoing.is_empty());
         assert_eq!(scene.entry_alpha(1), 1.);
         assert_eq!(scene.entry_title(), 1.);
-        // A song that changes while the window is in the background, as in
-        // Affinity Loop, shows its planets instead of a frozen, empty fade.
-        scene.reduced = false;
-        show_map(&ctx, &mut scene, vec![], false, &song_map("Fourth"));
-        assert_eq!(scene.entry_alpha(1), 1.);
-        assert_eq!(scene.entry_wires(), 1.);
-        // Losing focus mid-entry finishes it as well.
-        show_map(&ctx, &mut scene, vec![], true, &song_map("Fifth"));
-        assert!(scene.entry_alpha(1) < 1.);
-        show_map(&ctx, &mut scene, vec![], false, &song_map("Fifth"));
-        assert_eq!(scene.entry_alpha(1), 1.);
     }
     #[test]
     fn the_song_zoom_out_keeps_the_center_buttons() {
@@ -1353,28 +1360,10 @@ mod tests {
             phase: 40.,
             spin: 0.3,
             song_center: true,
-            root: Some((1, false)),
+            root: Some(Root::Song(1)),
             ..Default::default()
         };
-        let cases: [(&str, Galaxy, &[Node], bool); 5] = [
-            (
-                "waiting",
-                Galaxy {
-                    idle: 3.,
-                    ..turning()
-                },
-                &songs,
-                false,
-            ),
-            (
-                "reduced",
-                Galaxy {
-                    reduced: true,
-                    ..turning()
-                },
-                &songs,
-                false,
-            ),
+        let cases: [(&str, Galaxy, &[Node], bool); 3] = [
             ("album map", turning(), &album, false),
             ("to My Orbit", turning(), &songs, true),
             (
@@ -1395,13 +1384,13 @@ mod tests {
                 "{name}"
             );
         }
-        // A changed 2D/3D mode restarts it too.
+        // A simultaneous projection change still carries the song phase.
         let mut scene = Galaxy {
             three_d: false,
             ..turning()
         };
         scene.begin_map(&songs, false);
-        assert_eq!(scene.phase, 0.);
+        assert_eq!(scene.phase, 40.);
         // Leaving My Orbit or an album map still restarts on navigation.
         let mut scene = Galaxy {
             song_center: false,
@@ -1435,20 +1424,27 @@ mod tests {
         }
     }
     #[test]
-    fn drift_waits_then_eases_in_over_two_point_four_seconds() {
-        assert_eq!(ramp(0.), 0.);
-        assert_eq!(ramp(5.), 0.);
-        assert!((ramp(6.2) - 0.5).abs() < 1e-6);
-        assert_eq!(ramp(7.4), 1.);
-        assert_eq!(ramp(60.), 1.);
-        // Zero slope at both ends: no jolt when the drift starts or settles.
-        assert!(ramp(5.05) < 0.002);
-        assert!(1. - ramp(7.35) < 0.002);
-        let mut last = 0.;
-        for i in 0..=240 {
-            let r = ramp(5. + i as f32 * 0.01);
-            assert!(r >= last);
-            last = r;
+    fn gestures_and_off_ring_song_changes_never_reset_rotation_or_zoom() {
+        let ctx = egui::Context::default();
+        let mut scene = Galaxy::default();
+        let songs = song_map("First");
+        show_map(&ctx, &mut scene, vec![], true, &songs);
+        let mut phase = scene.phase;
+        assert!(phase > 0.);
+        for _ in 0..8 {
+            scene.drag(vec2(0.5, 0.));
+            scene.zoom_by(0.98);
+            show_map(&ctx, &mut scene, vec![], true, &songs);
+            assert!(scene.phase > phase);
+            phase = scene.phase;
+        }
+        for zoom in [0.33, 0.16, 0.73_f32.powi(13)] {
+            scene.zoom = zoom;
+            scene.navigate();
+            show_map(&ctx, &mut scene, vec![], true, &song_map(&zoom.to_string()));
+            assert_eq!(scene.zoom, zoom);
+            assert!(scene.phase > phase);
+            phase = scene.phase;
         }
     }
     #[test]

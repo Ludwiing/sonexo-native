@@ -22,6 +22,8 @@ const LABELS: &[&str] = &[
     "official music video",
     "official video",
     "official audio",
+    "official audio only",
+    "audio only",
     "official lyric video",
     "official lyrics video",
     "official visualizer",

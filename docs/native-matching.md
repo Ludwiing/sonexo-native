@@ -1,12 +1,14 @@
 # Recording identity and affinity in the Rust clients
 
-This guide covers Sonexo Native 0.5.17. The upstream comparison uses [the web app at 3b022ac](https://github.com/sr3m/sonexo/tree/3b022acc54d4b077f9185775441b8ddc334913b8) and the [original desktop snapshot](https://github.com/Ludwiing/sonexo-native/tree/11cab49b37f8a8c5c349b25e0a26a3347f179fa4/desktop). No renderer or animation update is required.
+This guide covers song matching in Sonexo Native 0.5.17 and playback recovery in 0.5.19. The upstream comparison uses [the web app at 3b022ac](https://github.com/sr3m/sonexo/tree/3b022acc54d4b077f9185775441b8ddc334913b8) and the [original desktop snapshot](https://github.com/Ludwiing/sonexo-native/tree/11cab49b37f8a8c5c349b25e0a26a3347f179fa4/desktop).
 
 ## Find the right recording
 
 Use the song and artist together when searching. Guest credits can appear in either field. A studio recording and a concert version are different results. Desktop recomputes the order when online results arrive. An incomplete local match cannot automatically win against an exact provider response. A richer result can fill gaps in an existing track when it has compatible identifiers. Different Apple editions, Spotify IDs and ambiguous album tracks remain separate.
 
-Desktop checks known videos and the [curated video catalog](../desktop/assets/SOURCES.md) before searching. A manually selected video has priority. Pre-playback YouTube errors 100, 101 and 150 can advance through compatible alternatives for the same recording. An interruption after playback has started or error 153 does not trigger that substitution. A video ID alone cannot guarantee regional availability, embedding or playback.
+Desktop checks known videos and the [curated video catalog](../desktop/assets/SOURCES.md) before searching. A manually selected video has priority and its link stays saved even if YouTube rejects it.
+
+If a video is missing or YouTube returns error 100, 101 or 150 before playback, Sonexo can try other uploads of the same recording. When it runs out of matches, both YouTube modes can use a linked local recording and then a labeled Apple preview if available. The next song returns to the selected service. Network failures, player identification errors such as 153 and interruptions after playback starts follow separate error paths.
 
 ## Understand the star
 

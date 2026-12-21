@@ -469,7 +469,7 @@ fn ranked<'a>(
                 .any(|s| matches!(s, "lyric" | "lyrics" | "letra" | "letras"));
             if owned
                 && (text == wanted
-                    || (!lyrics && extra.contains("official"))
+                    || (!lyrics && (extra.contains("official") || extra.contains("audio only")))
                     || extra.trim() == "remastered")
             {
                 0
@@ -502,6 +502,10 @@ fn ranked<'a>(
 
 // Only use metadata for declared IDs, never undeclared suggestions.
 fn search_results(track: &Track, data: &Value) -> Vec<String> {
+    candidates(track, data, false)
+}
+
+fn candidates(track: &Track, data: &Value, exact_only: bool) -> Vec<String> {
     let Some(primary) = result_id(&data["id"]) else {
         return vec![];
     };
@@ -518,6 +522,9 @@ fn search_results(track: &Track, data: &Value) -> Vec<String> {
                 .iter()
                 .take(20)
                 .find(|row| result_id(&row["id"]) == Some(id))?;
+            if exact_only && !exact_video(track, &row["title"], &row["channel"]) {
+                return None;
+            }
             Some((id, &row["title"], &row["channel"]))
         }),
     )
@@ -583,6 +590,14 @@ fn search_page(page: &Value) -> Value {
         "alternatives": ids.iter().skip(1).cloned().cloned().collect::<Vec<_>>(),
         "candidates": candidates,
     })
+}
+
+/// One final lookup when a bundled video or Art Track was rejected. Do
+/// not repeat the original search, request a user's credentials, or swap
+/// a rejected studio recording for a live or loosely related title.
+pub(crate) fn replacement_videos(track: &Track) -> Response<Vec<String>> {
+    let page = initial_data(public_search_request(track)?)?;
+    Ok(candidates(track, &search_page(&page), true))
 }
 
 fn public_video_request(track: &Track) -> Response<RequestBuilder> {
@@ -1620,6 +1635,26 @@ mod tests {
         );
         assert_eq!(search_page(&serde_json::json!({}))["id"], Value::Null);
     }
+    #[test]
+    fn rejected_video_can_find_official_audio_but_not_a_live_take_or_cover() {
+        let t = Track {
+            artist: "Morgan Wallen".into(),
+            title: "Everything I Love".into(),
+            ..Default::default()
+        };
+        let data = serde_json::json!({
+            "id":"MEv4Hzf8Hhw",
+            "alternatives":["IVdNtA0M2tM", "Q8RUBHlK4-A", "aaaaaaaaaaa"],
+            "candidates":[
+                {"id":"MEv4Hzf8Hhw","title":"Morgan Wallen - Everything I Love (Lyric Video)","channel":"Morgan Wallen"},
+                {"id":"IVdNtA0M2tM","title":"Morgan Wallen - Everything I Love (Live)","channel":"Morgan Wallen"},
+                {"id":"Q8RUBHlK4-A","title":"Morgan Wallen - Everything I Love (Audio Only)","channel":"Morgan Wallen"},
+                {"id":"aaaaaaaaaaa","title":"Morgan Wallen - Everything I Love (Cover)","channel":"Someone else"}
+            ]
+        });
+        assert_eq!(candidates(&t, &data, true), ["Q8RUBHlK4-A", "MEv4Hzf8Hhw"]);
+    }
+
     #[test]
     fn rank_before_truncating_and_accept_single_column_search() {
         let track = Track {

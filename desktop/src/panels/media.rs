@@ -91,8 +91,8 @@ impl Sonexo {
             );
         } else {
             ui::muted(ui, self.tr(
-                "YouTube Music busca una grabación con carátula. Si falta, prueba el video, tu archivo vinculado y, por último, una muestra de Apple.",
-                "YouTube Music looks for a recording with cover art, then tries the video, your linked file and finally an Apple preview.",
+                "YouTube Music prefiere una grabación con carátula. Si ningún video está disponible, ambos modos prueban tu archivo vinculado y luego una muestra de Apple.",
+                "YouTube Music prefers a recording with cover art. If no video is available, both modes try your linked file and then an Apple preview.",
             ));
         }
         ui::muted(

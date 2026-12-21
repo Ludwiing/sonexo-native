@@ -96,10 +96,6 @@ impl Clock {
     pub fn time(&self) -> f32 {
         self.seconds as f32
     }
-    pub fn running(&self, hold: bool) -> bool {
-        !hold || self.rate > 0.0001
-    }
-
     // Ease the orientation itself, keeping projected guides and the hit
     // surface in sync even if the user reverses a 2D / 3D switch mid-turn.
     pub fn orient(&mut self, dt: f32, depth: bool, reduced: bool) -> bool {
@@ -114,18 +110,14 @@ impl Clock {
 
     // Exact integral of d(rate)/dt = (target-rate)/tau. At equal wall
     // times 30, 60 and 120 Hz yield the same position, also during ramps.
-    pub fn step(&mut self, dt: f32, speed: f32, paused: bool, hold: bool) {
+    pub fn step(&mut self, dt: f32, speed: f32, paused: bool) {
         if paused {
             self.rate = 0.;
             return;
         }
         let dt = f64::from(dt);
-        let target = if hold {
-            0.
-        } else {
-            f64::from(speed.clamp(0.35, 2.0))
-        };
-        let tau = if hold { 0.047 } else { 0.28 };
+        let target = f64::from(speed.clamp(0.35, 2.0));
+        let tau = 0.28;
         let mix = -(-dt / tau).exp_m1();
         self.seconds += target * dt + (self.rate - target) * tau * mix;
         self.rate += (target - self.rate) * mix;
@@ -1427,10 +1419,10 @@ mod tests {
         for hz in [30, 60, 120] {
             let mut clock = Clock::default();
             let dt = 1. / hz as f32;
-            clock.step(dt, 1., false, false);
+            clock.step(dt, 1., false);
             assert!(clock.time() > 0.);
             for _ in 1..10 * hz {
-                clock.step(dt, 1., false, false)
+                clock.step(dt, 1., false)
             }
             let a = System::new(camera(), &[0.; 8]).planet(0);
             let b = System::new(
@@ -1442,17 +1434,13 @@ mod tests {
             )
             .planet(0);
             assert!((0.17..0.24).contains(&((a.angle - b.angle) / TAU)));
-            for _ in 0..hz {
-                clock.step(dt, 1., false, true);
-            }
-            assert!(!clock.running(true));
             let before_pause = clock.time();
             for _ in 0..hz {
-                clock.step(dt, 1., true, false);
+                clock.step(dt, 1., true);
             }
             assert_eq!(before_pause, clock.time());
             for _ in 0..hz {
-                clock.step(dt, 2., false, false);
+                clock.step(dt, 2., false);
             }
             results.push(clock.time());
         }
@@ -1655,10 +1643,13 @@ mod tests {
         let t = view.flow;
         assert!(t > 0.);
         frame(&mut view, false, vec![]);
-        assert_eq!(view.flow, t);
-        view.frozen = true;
+        assert!(view.flow > t);
+        let t = view.flow;
+        view.input_blocked = true;
         frame(&mut view, true, vec![]);
-        view.frozen = false;
+        assert!(view.flow > t);
+        let t = view.flow;
+        view.input_blocked = false;
         view.reduced = true;
         frame(&mut view, true, vec![]);
         view.reduced = false;
@@ -1682,6 +1673,12 @@ mod tests {
             vec![egui::Event::PointerMoved(target), input(true)],
         );
         assert_eq!(hit.hovered, Some(9));
+        let before = view.flow;
+        for _ in 0..45 {
+            view.keyboard = Some(9);
+            frame(&mut view, true, vec![]);
+        }
+        assert!(view.flow - before > 0.5);
         let hit = frame(&mut view, true, vec![input(false)]);
         assert_eq!(hit.clicked, Some(9));
         assert!(hit.action_center.is_none());

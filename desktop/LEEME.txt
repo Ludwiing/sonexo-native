@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.18
+SONEXO NATIVE 0.5.19
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.19
+• Al cambiar de canción, las demás portadas y sus conexiones permanecen visibles.
+• Canciones y Mi Órbita siguen girando al pasar el cursor, cambiar el zoom o pausar la música. Puedes pausar el giro desde Mi Órbita o activar Reducir movimiento en Ajustes.
+• Si YouTube bloquea un video antes de que empiece a sonar, Sonexo puede probar otro de la misma grabación. Si no hay uno disponible, intenta reproducir el archivo local vinculado o una muestra de Apple. El reproductor identifica la muestra y conserva tu enlace guardado.
 
 NOVEDADES DE LA 0.5.18
 • En Mi Órbita → Canciones, aleja el mapa al 33 % para ver la galaxia con sus brazos y satélites. Aparecen hasta cinco capas de sugerencias sin cambiar tus guardados.
@@ -267,9 +272,9 @@ por Internet cuando están disponibles.
 
 El Sol representa tu perfil. Cada planeta es una canción y sus lunas son
 recomendaciones. Los arcos azules indican afinidad musical entre canciones.
-Las órbitas elípticas siguen un modelo de Kepler adaptado al mapa.
-Los planetas aceleran al acercarse al Sol y frenan al alejarse. Los más
-próximos completan la vuelta antes. La cámara se ajusta a la ventana.
+Los planetas giran juntos, cada uno a su distancia del Sol y con un leve
+balanceo propio. Si pausas la música, siguen girando. La cámara se ajusta
+a la ventana.
 Al reproducir una canción visible, la cámara se acerca más despacio y
 sigue una curva suave. Puedes retomar el control al arrastrar o usar la
 rueda. Cuando abres el mapa de una canción, la portada viaja desde donde
@@ -292,7 +297,7 @@ botón de lista para pasar de página.
 • El botón de pausa de la barra superior detiene el movimiento. El botón
   inferior controla el audio. Pulsa la velocidad para cambiar entre 0.5×,
   1×, 1.5× y 2×. Si activaste movimiento reducido, revisa Ajustes.
-• Deja el puntero en una portada para frenar el movimiento. Un clic
+• El giro continúa al pasar el puntero sobre una portada. Un clic
   selecciona la canción y otro abre su mapa. Pulsa el Sol para recentrar.
 • El cubo alterna entre 2D y 3D. En modo Girar, arrastra el fondo para
   inclinar el sistema. La rueda permite acercarte a las lunas pequeñas.
@@ -318,9 +323,12 @@ ESCUCHAR CON YOUTUBE
    • YouTube · Video muestra el videoclip en formato panorámico.
    • YouTube Music · Carátula busca un Art Track del canal Topic del
      artista y lo muestra en un recuadro cuadrado. Si no encuentra una
-     coincidencia, prueba el videoclip. Cuando falta el video, intenta
-     el archivo local vinculado y después una muestra de Apple. La app
-     conserva la fuente elegida para la canción siguiente.
+     coincidencia, prueba el videoclip.
+   Si falta el video o YouTube lo bloquea antes de que empiece a sonar,
+   Sonexo puede probar otro de la misma grabación. Si no logra reproducir
+   ninguno, prueba el archivo local vinculado y después una muestra de
+   Apple, si están disponibles. La app conserva tu enlace guardado y usa
+   la fuente elegida para la canción siguiente.
    Ambas opciones usan el reproductor oficial de YouTube. Debe permanecer
    visible. Al taparlo con un diálogo, se pausa. Si no comienza a sonar,
    pulsa ▶ sobre la carátula o el video. La barra de Sonexo permite

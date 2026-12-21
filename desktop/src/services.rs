@@ -32,6 +32,7 @@ mod credited;
 mod lists;
 mod transfer;
 pub use discovery::{chart, related};
+pub(crate) use lists::replacement_videos;
 pub use lists::{local_video, playlist, video_id, youtube, youtube_candidates, youtube_music};
 pub use transfer::{spotify_id, transfer};
 

@@ -714,6 +714,9 @@ impl Galaxy {
                 );
             }
             art::draw_cover(&p, r, n, corner);
+            if !orbit && !active && !incoming {
+                self.blend_cover(&p, i, n, r, corner);
+            }
             if overview && b.ring.is_none() && !playing {
                 let col = if n.liked {
                     C::from_rgb(254, 106, 143)

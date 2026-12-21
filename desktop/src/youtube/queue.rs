@@ -7,16 +7,25 @@ use std::sync::{
     Arc,
 };
 
+const MAX_VIDEOS: usize = 10;
+
+fn rejected(code: i64) -> bool {
+    matches!(code, 100 | 101 | 150)
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) struct Recording {
     pub video: String,
     pub art: bool,
     fallback: VecDeque<String>,
+    // Only locally resolved videos and Art Tracks may need a first general
+    // search. All these IDs must be excluded if the fixed list runs out.
+    search_excluding: Option<Vec<String>>,
 }
 
 impl Recording {
     pub fn alternative(&mut self, code: i64) -> bool {
-        if !matches!(code, 100 | 101 | 150) {
+        if !rejected(code) {
             return false;
         }
         let Some(id) = self.fallback.pop_front() else {
@@ -37,11 +46,17 @@ fn resolve(
     let saved = services::video_id(&track.youtube)
         .or_else(|| services::local_video(track).map(str::to_owned));
     let mut art = None;
+    let mut limited = false;
     if source == Source::Music {
         match music(track) {
             Ok(value) => art = services::video_id(&value),
             // Never repeat a rate-limited request for the normal video.
-            Err(e) if services::is_limited(&e) && saved.is_none() => return None,
+            Err(e) if services::is_limited(&e) => {
+                if saved.is_none() {
+                    return None;
+                }
+                limited = true;
+            }
             Err(_) => {}
         }
     }
@@ -61,10 +76,15 @@ fn resolve(
     }
     let mut seen = std::collections::HashSet::new();
     ids.retain(|id| seen.insert(id.clone()));
+    ids.truncate(MAX_VIDEOS);
+    let search_excluding =
+        (!limited && (saved.is_some() || art.is_some()) && ids.len() < MAX_VIDEOS)
+            .then(|| ids.iter().cloned().collect());
     Some(Recording {
         video: ids.pop_front()?,
         art: art.is_some(),
         fallback: ids,
+        search_excluding,
     })
 }
 
@@ -145,13 +165,14 @@ fn lookup(
 pub(crate) struct Request {
     pub index: usize,
     source: Source,
+    pinned: bool,
     track: Track,
     result: Receiver<Result<Recording, Failure>>,
     unavailable: Arc<AtomicBool>,
 }
 
 impl Request {
-    pub fn new(index: usize, track: &Track, source: Source) -> Self {
+    pub fn new(index: usize, track: &Track, source: Source, pinned: bool) -> Self {
         let (tx, result) = mpsc::sync_channel(1);
         let copy = track.clone();
         let unavailable = Arc::new(AtomicBool::new(false));
@@ -163,12 +184,23 @@ impl Request {
                 services::youtube_candidates,
                 std::thread::sleep,
             );
+            let result = result.map(|mut rec| {
+                // A manual choice or a playlist is tied to this video. In
+                // Music mode a verified Art Track can still precede it.
+                if pinned {
+                    rec.search_excluding = None;
+                    let pinned_id = services::video_id(&copy.youtube);
+                    rec.fallback.retain(|id| Some(id) == pinned_id.as_ref());
+                }
+                rec
+            });
             failed.store(matches!(result, Err(Failure::Missing)), Ordering::Relaxed);
             let _ = tx.send(result);
         });
         Self {
             index,
             source,
+            pinned,
             track: track.clone(),
             result,
             unavailable,
@@ -178,21 +210,69 @@ impl Request {
         self.unavailable.load(Ordering::Relaxed)
     }
     pub fn record_rejection(&self, code: i64, started: bool) {
-        if !started && matches!(code, 100 | 101 | 150) {
+        if !started && rejected(code) {
             self.unavailable.store(true, Ordering::Relaxed);
         }
     }
-    pub fn use_backup(&self) -> bool {
-        self.source == Source::Music
-            && self.unavailable()
-            && [&self.track.artist, &self.track.title].iter().all(|s| {
-                s.encode_utf16().count() <= 200
-                    && !s.chars().any(char::is_control)
-                    && s.chars().any(char::is_alphanumeric)
-            })
+    fn identified(&self) -> bool {
+        [&self.track.artist, &self.track.title].iter().all(|s| {
+            s.encode_utf16().count() <= 200
+                && !s.chars().any(char::is_control)
+                && s.chars().any(char::is_alphanumeric)
+        })
     }
-    pub fn matches(&self, index: usize, track: &Track, source: Source) -> bool {
+    pub fn use_backup(&self) -> bool {
+        self.unavailable() && self.identified()
+    }
+
+    /// Keep the player responsive and reuse its existing nonblocking poll
+    /// path. Only an actual rejection before playback reaches this method.
+    /// A failed supplemental search cannot undo that confirmed rejection.
+    pub fn find_replacement(
+        &mut self,
+        rec: &mut Recording,
+        code: i64,
+        search: impl FnOnce(&Track) -> Result<Vec<String>, String> + Send + 'static,
+    ) -> bool {
+        if !rejected(code) || self.pinned || !self.identified() || !rec.fallback.is_empty() {
+            return false;
+        }
+        let Some(mut tried) = rec.search_excluding.take() else {
+            return false;
+        };
+        let (tx, result) = mpsc::sync_channel(1);
+        self.result = result;
+        let track = self.track.clone();
+        let failed = self.unavailable.clone();
+        std::thread::spawn(move || {
+            let left = MAX_VIDEOS.saturating_sub(tried.len());
+            let mut ids: VecDeque<_> = search(&track)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|id| {
+                    if tried.contains(id) {
+                        return false;
+                    }
+                    tried.push(id.clone());
+                    true
+                })
+                .take(left)
+                .collect();
+            let result = ids.pop_front().map(|video| Recording {
+                video,
+                art: false,
+                fallback: ids,
+                search_excluding: None,
+            });
+            failed.store(result.is_none(), Ordering::Relaxed);
+            let _ = tx.send(result.ok_or(Failure::Missing));
+        });
+        true
+    }
+
+    pub fn matches(&self, index: usize, track: &Track, source: Source, pinned: bool) -> bool {
         self.index == index
+            && self.pinned == pinned
             && self.source == source
             && self.track.id == track.id
             && self.track.artist == track.artist
@@ -247,17 +327,19 @@ mod tests {
         assert_ne!(art.video, plain.video);
         assert!(!art.alternative(153));
         assert!(art.alternative(150));
-        assert_eq!(art, plain);
+        assert_eq!(art.video, plain.video);
+        assert!(!art.art);
         assert!(!art.alternative(100));
         for v in [
             Ok("https://example.com/".into()),
             Err("unknown".into()),
             Err(services::limited_error("Sonexo", 40)),
         ] {
-            assert_eq!(
-                resolve(&t, Source::Music, |_| v, |_| panic!()).unwrap(),
-                plain
-            );
+            let limited = v.as_ref().is_err_and(|e| services::is_limited(e));
+            let rec = resolve(&t, Source::Music, |_| v, |_| panic!()).unwrap();
+            assert_eq!(rec.video, plain.video);
+            assert!(!rec.art);
+            assert_eq!(rec.search_excluding.is_none(), limited);
         }
         assert!(resolve(
             &Track::default(),
@@ -325,7 +407,7 @@ mod tests {
                 title: title.into(),
                 ..Default::default()
             };
-            let req = Request::new(0, &song, Source::Music);
+            let req = Request::new(0, &song, Source::Music, false);
             let mut recording = req.resolve(true).unwrap();
             assert_eq!(recording.video, topic);
             assert!(recording.art && recording.alternative(150));
@@ -336,11 +418,78 @@ mod tests {
             assert!(!req.use_backup());
             req.record_rejection(101, false);
             assert!(req.use_backup());
-            let video = Request::new(0, &song, Source::YouTube);
+            let video = Request::new(0, &song, Source::YouTube, false);
             assert_eq!(video.resolve(true).unwrap().video, clip);
-            video.record_rejection(150, false);
+            video.record_rejection(150, true);
             assert!(!video.use_backup());
+            video.record_rejection(153, false);
+            assert!(!video.use_backup());
+            video.record_rejection(150, false);
+            assert!(video.use_backup());
         }
+    }
+
+    #[test]
+    fn pinned_video_survives_embed_rejection_and_can_be_retried() {
+        let t = Track {
+            artist: "Morgan Wallen".into(),
+            title: "Everything I Love".into(),
+            youtube: "MEv4Hzf8Hhw".into(),
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            let mut req = Request::new(7, &t, Source::YouTube, true);
+            let mut rec = req.resolve(true).unwrap();
+            assert_eq!(rec.video, t.youtube);
+            assert!(!rec.alternative(101));
+            assert!(!req.find_replacement(&mut rec, 101, |_| panic!("pinned")));
+            req.record_rejection(101, false);
+            assert!(req.use_backup());
+        }
+    }
+
+    #[test]
+    fn official_video_rejection_tries_official_audio_then_one_distinct_search() {
+        let songs = crate::catalog::load();
+        let t = songs
+            .iter()
+            .find(|t| t.title == "Everything I Love")
+            .unwrap();
+        let mut req = Request::new(7, t, Source::YouTube, false);
+        let mut rec = req.resolve(true).unwrap();
+        assert_eq!(rec.video, "MEv4Hzf8Hhw");
+        assert!(rec.alternative(150));
+        assert_eq!(rec.video, "Q8RUBHlK4-A");
+        assert!(!rec.alternative(101));
+        assert!(!req.find_replacement(&mut rec, 153, |_| panic!("player error")));
+        assert!(req.find_replacement(&mut rec, 101, |track| {
+            assert_eq!(track.artist, "Morgan Wallen");
+            Ok(["MEv4Hzf8Hhw", "Q8RUBHlK4-A", "abcdefghijk", "abcdefghijk"]
+                .map(String::from)
+                .into())
+        }));
+        let mut extra = req.resolve(true).unwrap();
+        assert_eq!(extra.video, "abcdefghijk");
+        assert!(!extra.alternative(100));
+        assert!(!req.find_replacement(&mut extra, 100, |_| panic!("second search")));
+        req.record_rejection(100, false);
+        assert!(req.use_backup());
+    }
+
+    #[test]
+    fn no_new_video_after_rejection_permits_file_or_preview() {
+        let t = Track {
+            artist: "Coldplay".into(),
+            title: "The Scientist".into(),
+            youtube: "RB-RcX5DS5A".into(),
+            ..Default::default()
+        };
+        let mut req = Request::new(7, &t, Source::YouTube, false);
+        let mut rec = req.resolve(true).unwrap();
+        while rec.alternative(150) {}
+        assert!(req.find_replacement(&mut rec, 150, |_| Ok(vec!["RB-RcX5DS5A".into()])));
+        assert!(req.resolve(true).is_err());
+        assert!(req.use_backup());
     }
 
     #[test]
@@ -480,12 +629,13 @@ mod tests {
     #[test]
     fn queued_metadata_cannot_replace_an_edited_link_or_a_different_source() {
         let mut t = track();
-        let req = Request::new(9, &t, Source::YouTube);
-        assert!(req.matches(9, &t, Source::YouTube));
-        assert!(!req.matches(10, &t, Source::YouTube));
-        assert!(!req.matches(9, &t, Source::Music));
+        let req = Request::new(9, &t, Source::YouTube, false);
+        assert!(req.matches(9, &t, Source::YouTube, false));
+        assert!(!req.matches(9, &t, Source::YouTube, true));
+        assert!(!req.matches(10, &t, Source::YouTube, false));
+        assert!(!req.matches(9, &t, Source::Music, false));
         t.youtube = "87DbU_dHJTg".into();
-        assert!(!req.matches(9, &t, Source::YouTube));
+        assert!(!req.matches(9, &t, Source::YouTube, false));
         assert_eq!(req.resolve(true).unwrap().video, "Abc-123_456");
     }
 }

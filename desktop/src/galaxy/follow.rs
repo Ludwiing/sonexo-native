@@ -113,7 +113,8 @@ impl Galaxy {
         self.motion.arrival = None;
     }
     pub(super) fn begin_map(&mut self, nodes: &[Node], orbit: bool) {
-        if self.carries_orbit(nodes, orbit) {
+        let carry = self.carries_orbit(nodes, orbit);
+        if carry {
             self.frame_view();
         } else {
             self.recenter();
@@ -127,7 +128,7 @@ impl Galaxy {
         };
         let Some(id) = first.track_id else { return };
         if let Some(&(_, r)) = self.motion.previous.iter().find(|(i, _)| *i == id) {
-            if self.root.is_some_and(|(_, was_orbit)| !was_orbit) {
+            if !carry && matches!(self.root, Some(Root::Map(_, false))) {
                 self.zoom = self.motion.previous_zoom.clamp(0.73_f32.powi(13), 4.);
             }
             if !self.reduced {
@@ -152,7 +153,25 @@ impl Galaxy {
             return None;
         }
         let selected = if orbit { self.visitor_target() } else { None };
-        if dt <= 0. || (paused && selected.is_none()) || (orbit && self.orbit_paused) {
+        if dt <= 0. || (orbit && self.orbit_paused) {
+            return None;
+        }
+        // Stay attached to a moving planet while its audio is paused. Hold
+        // the lens and the progress of an unfinished flight, not the disk.
+        if paused && selected.is_none() {
+            if orbit && self.motion.observed == self.playing_id {
+                if let Some(t) = self.motion.target.as_ref().filter(|t| {
+                    self.playing == Some(t.at)
+                        && nodes
+                            .get(t.at)
+                            .is_some_and(|n| n.track_id == self.playing_id)
+                }) {
+                    return Some(Tracking {
+                        at: t.at,
+                        blend: t.flight.map_or(0., |f| ease(t.elapsed / f.seconds)),
+                    });
+                }
+            }
             return None;
         }
         let Some(id) = selected.or(self.playing_id) else {
@@ -350,7 +369,7 @@ mod tests {
         Rect::from_min_size(Pos2::ZERO, vec2(1160., 668.))
     }
     fn step(scene: &mut Galaxy, nodes: &[Node], dt: f32, paused: bool) -> Vec<Body> {
-        scene.clock.step(dt, 1., paused, false);
+        scene.clock.step(dt, 1., false);
         let track = scene.track_playing(nodes, rect(), true, dt, paused);
         let mut cam = scene.orbit_camera(rect());
         let mut bodies = layout(cam, nodes, true);
@@ -403,7 +422,11 @@ mod tests {
         for _ in 0..20 {
             step(&mut view, &nodes, 1. / 60., true);
         }
-        assert_eq!(x, (view.pan, view.zoom));
+        assert_eq!(x.1, view.zoom);
+        // The approach stays paused while the underlying disk keeps moving.
+        let paused = step(&mut view, &nodes, 1. / 60., true);
+        let resumed = step(&mut view, &nodes, 1. / 60., false);
+        assert!(paused[1].rect.center().distance(resumed[1].rect.center()) < 0.1);
         view.drag(vec2(17., 10.));
         let y = (view.pan, view.zoom);
         step(&mut view, &nodes, 1. / 60., false);
@@ -421,7 +444,7 @@ mod tests {
     fn selected_art_moves_from_last_projection_with_manual_zoom_preserved() {
         let mut view = Galaxy {
             zoom: 0.85,
-            root: Some((3, false)),
+            root: Some(Root::Map(3, false)),
             ..Default::default()
         };
         let mut nodes = songs();

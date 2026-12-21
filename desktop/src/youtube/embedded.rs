@@ -638,22 +638,24 @@ pub(crate) fn play(
                 if !playback.accepts(&msg) {
                     continue;
                 }
-                if msg["event"] == "error"
-                    && !playback.started
-                    && recording.alternative(msg["code"].as_i64().unwrap_or_default())
-                {
-                    surface.presentation(false);
-                    playback.ended = true;
-                    change = true;
-                    continue;
-                }
-                // Only a terminal recording rejection before first playback can
-                // leave the embedded player. The alternative above has priority.
-                if msg["event"] == "error" {
-                    request.record_rejection(
-                        msg["code"].as_i64().unwrap_or_default(),
-                        playback.started,
-                    );
+                if msg["event"] == "error" && !playback.started {
+                    let code = msg["code"].as_i64().unwrap_or_default();
+                    if recording.alternative(code) {
+                        surface.presentation(false);
+                        playback.ended = true;
+                        change = true;
+                        continue;
+                    }
+                    if request.find_replacement(
+                        &mut recording,
+                        code,
+                        crate::services::replacement_videos,
+                    ) {
+                        playback.ended = true;
+                        resolving = true;
+                        continue;
+                    }
+                    request.record_rejection(code, playback.started);
                 }
                 if playback.event(&msg, &surface, out, request.index, en, slot.is_some())? {
                     continue;

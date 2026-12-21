@@ -1,6 +1,8 @@
+> **Sonexo Native 0.5.19** · [Continuous rotation, song transitions and YouTube playback](../desktop/README.md#whats-new-in-0519) · [Release notes](../desktop/RELEASE_NOTES.md)
+
 > **Sonexo Native 0.5.18** · [Discovery layers and branch comparisons](../desktop/README.md#whats-new-in-0518)
 
-> **Sonexo Native 0.5.17** · [Song recognition and Affinity Loop](native-matching.md) · [Release notes](../desktop/RELEASE_NOTES.md)
+> **Sonexo Native 0.5.17** · [Song recognition and Affinity Loop](native-matching.md) · [Release notes](https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.17)
 
 > **Sonexo Native 0.5.16** · [GitHub and sonexo.app in My profile](../desktop/README.md#whats-new-in-0516) · [Optional session renewal](../desktop/SESSION_PROTOCOL.md)
 

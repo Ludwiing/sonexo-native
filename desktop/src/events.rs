@@ -342,12 +342,13 @@ impl Sonexo {
     }
     // Embedded YouTube may have a dedicated clip for the catalog's Topic
     // ID. An explicit link supplied by the listener always takes precedence.
+    fn pinned_video(&self, i: usize) -> bool {
+        let t = &self.db.t[i];
+        self.db.p.videos.contains_key(&t.id) || t.id.starts_with("yt:")
+    }
     fn video_track(&self, i: usize, source: youtube::Source) -> std::borrow::Cow<'_, Track> {
         let t = &self.db.t[i];
-        if source == youtube::Source::YouTube
-            && !t.youtube.is_empty()
-            && !self.db.p.videos.contains_key(&t.id)
-        {
+        if source == youtube::Source::YouTube && !t.youtube.is_empty() && !self.pinned_video(i) {
             if let Some(clip) = services::local_video(t).filter(|&v| v != t.youtube) {
                 let mut copy = t.clone();
                 copy.youtube = clip.to_owned();
@@ -382,6 +383,7 @@ impl Sonexo {
                 i,
                 &song,
                 source,
+                self.pinned_video(i),
                 self.en,
                 #[cfg(target_os = "linux")]
                 self.db.p.video_renderer,
@@ -399,8 +401,7 @@ impl Sonexo {
             && (self.candidate.is_none() || self.audio.embedded())
             && self.audio.is_spotify() == self.spotify
             && (self.audio.youtube == self.video_service()
-                || (self.music_backup.is_some()
-                    && self.video_service() == Some(youtube::Source::Music)))
+                || (self.music_backup.is_some() && self.video_service().is_some()))
         {
             if self.audio.paused && !self.audio.loading {
                 self.target_visit(i);
@@ -462,7 +463,11 @@ impl Sonexo {
             if self.visiting_map().is_some() {
                 let i = self.galaxy.visitor_target().unwrap_or_else(|| {
                     let current = self.current();
-                    if self.playback_graph().iter().any(|n| n.track == Some(current)) {
+                    if self
+                        .playback_graph()
+                        .iter()
+                        .any(|n| n.track == Some(current))
+                    {
                         current
                     } else {
                         self.center()
@@ -648,7 +653,10 @@ impl Sonexo {
                             || (self.auto
                                 && matches!(self.view, Song(_))
                                 && self.view != Song(i)
-                                && self.playback_graph().iter().any(|node| node.track == Some(i)))
+                                && self
+                                    .playback_graph()
+                                    .iter()
+                                    .any(|node| node.track == Some(i)))
                     } else {
                         self.successor == Some(i) && self.auto && !self.is_orbit()
                     };
@@ -703,8 +711,7 @@ impl Sonexo {
                     }
                 }
                 audio::Event::RecordingMissing(i, _)
-                    if self.candidate == Some(i)
-                        && self.video_service() == Some(youtube::Source::Music) =>
+                    if self.candidate == Some(i) && self.video_service().is_some() =>
                 {
                     self.start_backup(i);
                 }
@@ -742,7 +749,7 @@ impl Sonexo {
                 audio::Event::Error(i, _)
                     if self.music_backup == Some(Backup::Local(i))
                         && self.candidate == Some(i)
-                        && self.video_service() == Some(youtube::Source::Music) =>
+                        && self.video_service().is_some() =>
                 {
                     self.backup_preview(i);
                 }
@@ -759,9 +766,12 @@ impl Sonexo {
         {
             if let (Some(next), Some(source)) = (self.successor, self.video_service()) {
                 let song = self.video_track(next, source).into_owned();
-                self.audio.prepare_video(next, &song, source);
-                // Music still has a file/preview path even when no video was found.
+                self.audio
+                    .prepare_video(next, &song, source, self.pinned_video(next));
+                // Prefer a known playable video when the loop is exploring.
+                // A linked file or an explicit queue keeps its place.
                 if source == youtube::Source::YouTube
+                    && !self.db.p.files.contains_key(&self.db.t[next].id)
                     && self.audio.video_unavailable()
                     && self.audio.duration - self.audio.elapsed > 3.
                 {
@@ -953,7 +963,7 @@ impl Sonexo {
                     let waiting = self.candidate == Some(i) && self.audio.current.is_none();
                     let backup = self.music_backup == Some(Backup::Preview(i));
                     let remote = if backup {
-                        self.video_service() != Some(youtube::Source::Music)
+                        self.video_service().is_none()
                     } else {
                         self.spotify || self.video_service().is_some()
                     };
@@ -1302,14 +1312,20 @@ mod tests {
 
     #[test]
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-    fn music_fallback_keeps_order_and_returns_to_the_preferred_service() {
+    fn both_youtube_modes_preserve_the_queue_and_return_to_the_preferred_service() {
+        for source in [youtube::Source::YouTube, youtube::Source::Music] {
+            check_video_backup(source);
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn check_video_backup(source: youtube::Source) {
         let mut app = Sonexo::new(&egui::Context::default());
         app.db.p.offline = false;
         app.db.p.saver = true;
         app.en = false;
         let i = app.center();
         let next = app.graph[1].track.unwrap();
-        let source = youtube::Source::Music;
         app.choose_video(source);
         app.db.t[next].artist = "Thornhill".into();
         app.db.t[next].title = "Arkangel".into();
@@ -1348,6 +1364,43 @@ mod tests {
         assert_eq!(app.audio.youtube, Some(source));
         assert_eq!(app.video_service(), Some(source));
         assert!(app.music_backup.is_none());
+        app.audio.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn late_preview_cannot_interrupt_a_pinned_video_retry() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        let i = app.center();
+        let id = app.db.t[i].id.clone();
+        let pinned = "Abc-123_456";
+        app.db.t[i].youtube = pinned.into();
+        app.db.p.videos.insert(id.clone(), pinned.into());
+        app.choose_video(youtube::Source::YouTube);
+        app.fetching.insert(i);
+        app.candidate = Some(i);
+        let yt = app.audio.test_player(i, youtube::Source::YouTube);
+        yt.send((audio::Event::RecordingMissing(i, "blocked".into()), 0.))
+            .unwrap();
+        app.tick_audio();
+        assert_eq!(app.music_backup, Some(Backup::Preview(i)));
+        app.listen_video(i, youtube::Source::YouTube);
+        assert!(app.pinned_video(i) && app.music_backup.is_none());
+        app.tx
+            .send(Reply::Preview(
+                i,
+                Ok("https://example.invalid/stale".into()),
+            ))
+            .unwrap();
+        app.tick(&ctx);
+        assert!(app.audio.embedded() && app.audio.loading);
+        assert_eq!(app.candidate, Some(i));
+        assert_eq!(app.db.p.videos[&id], pinned);
+        assert_eq!(app.db.t[i].youtube, pinned);
+        assert!(app.db.p.history.is_empty());
         app.audio.stop();
     }
 

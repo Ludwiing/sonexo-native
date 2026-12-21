@@ -1,7 +1,5 @@
-//! How a new song map's planets appear, after sonexo.app: a song-to-song
-//! change fades each cover and title in where it already orbits
-//! (`loop-caption`), and a fresh map floats them in (`floatin`). The ring
-//! itself never twists or shrinks, and the center cover stays put.
+//! Fresh maps float into place. On song changes the live ring and its
+//! connections stay opaque. Only the artwork in a replaced slot dissolves.
 use super::*;
 
 /// The seconds an entry takes at most, with its stagger.
@@ -44,29 +42,14 @@ fn delay(index: usize) -> f32 {
     (index % 9) as f32 * 0.023
 }
 
-/// How far a planet's cover and title have faded in.
-pub(super) fn alpha(elapsed: f32, index: usize, song: bool) -> f32 {
-    let span = if song { 0.72 } else { 0.44 };
-    let t = (elapsed - delay(index)) / span;
-    if song {
-        ease_in_out(t)
-    } else {
-        web_ease(t)
-    }
+fn alpha(elapsed: f32, index: usize) -> f32 {
+    web_ease((elapsed - delay(index)) / 0.44)
 }
+
 /// A fresh map's cover rises 9 px while it grows from 91%.
 pub(super) fn float(elapsed: f32, index: usize) -> (f32, f32) {
     let f = web_ease((elapsed - delay(index)) / 0.44);
     (0.91 + 0.09 * f, 9. * (1. - f))
-}
-/// The links fade in over 0.8 s on a song change; a fresh map draws its
-/// routes over 0.6 s.
-pub(super) fn wires(elapsed: f32, song: bool) -> f32 {
-    if song {
-        ease_in_out(elapsed / 0.8)
-    } else {
-        web_ease(elapsed / 0.6)
-    }
 }
 /// The center title fades in with the planets on a song change.
 pub(super) fn center_title(elapsed: f32, song: bool) -> f32 {
@@ -80,18 +63,43 @@ pub(super) fn center_title(elapsed: f32, song: bool) -> f32 {
 impl Galaxy {
     /// The entry fade of record `i` on the song map.
     pub(super) fn entry_alpha(&self, i: usize) -> f32 {
-        if i == 0 || self.entry >= SPAN {
+        if self.entry_song || i == 0 || self.entry >= SPAN {
             1.
         } else {
-            alpha(self.entry, i, self.entry_song)
+            alpha(self.entry, i)
         }
     }
     pub(super) fn entry_wires(&self) -> f32 {
-        if self.entry >= SPAN {
+        if self.entry_song || self.entry >= SPAN {
             1.
         } else {
-            wires(self.entry, self.entry_song)
+            web_ease(self.entry / 0.6)
         }
+    }
+
+    // The new cover is painted first at normal opacity. Draw the old one
+    // over it in the same moving slot, never fading both through black.
+    pub(super) fn blend_cover(&self, p: &Painter, i: usize, node: &Node, r: Rect, corner: u8) {
+        if self.outgoing.is_empty() || self.entry >= 0.42 || i == 0 {
+            return;
+        }
+        let Some((_, old, _)) = self.outgoing.iter().find(|(slot, old, from)| {
+            *slot == i
+                && old.track_id != node.track_id
+                && from.center().distance(r.center()) < r.width().max(24.)
+        }) else {
+            return;
+        };
+        // Cover requests can evict a texture while the next map loads.
+        if old
+            .texture
+            .is_some_and(|id| p.ctx().tex_manager().read().meta(id).is_none())
+        {
+            return;
+        }
+        let mut overlay = p.clone();
+        overlay.multiply_opacity(1. - follow::ease(self.entry / 0.42));
+        art::draw_cover(&overlay, r, old, corner);
     }
     pub(super) fn entry_title(&self) -> f32 {
         if self.entry >= SPAN {
@@ -132,25 +140,23 @@ mod tests {
         assert!((web_ease(2.) - 1.).abs() < 1e-6);
     }
     #[test]
-    fn song_change_fades_planets_in_one_after_another() {
-        // Record j waits ((j + 1) % 9) × 23 ms, then fades over 0.72 s.
-        assert_eq!(alpha(0.022, 1, true), 0.);
-        assert!(alpha(0.03, 1, true) > 0.);
-        assert_eq!(alpha(0.18, 8, true), 0.);
-        assert_eq!(alpha(0.01, 9, true), alpha(0.01, 18, true));
-        assert!((alpha(0.023 + 0.36, 1, true) - 0.5).abs() < 1e-3);
-        assert!(alpha(0.2, 1, true) > alpha(0.2, 5, true));
-        for i in 1..30 {
-            assert!((alpha(SPAN, i, true) - 1.).abs() < 1e-5);
-            assert!((alpha(SPAN, i, false) - 1.).abs() < 1e-5);
+    fn song_changes_keep_all_rings_and_links_opaque() {
+        for frame in 0..60 {
+            let scene = Galaxy {
+                entry: frame as f32 / 60.,
+                entry_song: true,
+                ..Default::default()
+            };
+            assert_eq!(scene.entry_wires(), 1.);
+            for index in 0..256 {
+                assert_eq!(scene.entry_alpha(index), 1.);
+            }
         }
-        // Links fade in over 0.8 s on a song change, without a stagger.
-        assert_eq!(wires(0., true), 0.);
-        assert!((wires(0.4, true) - 0.5).abs() < 1e-3);
-        assert!((wires(0.8, true) - 1.).abs() < 1e-5);
-        // The center title fades on a song change only.
         assert_eq!(center_title(0., true), 0.);
         assert_eq!(center_title(0., false), 1.);
+        assert_eq!(alpha(0.022, 1), 0.);
+        assert!(alpha(0.03, 1) > 0.);
+        assert_eq!(alpha(0.18, 8), 0.);
     }
     #[test]
     fn fresh_maps_float_covers_up_without_twisting_the_ring() {
@@ -182,7 +188,7 @@ mod tests {
         };
         scene.float_in(&mut song);
         assert!(song.iter().zip(&rest).all(|(a, b)| a.rect == b.rect));
-        assert!(scene.entry_alpha(1) < 1. && scene.entry_alpha(0) == 1.);
+        assert!(scene.entry_alpha(1) == 1. && scene.entry_alpha(0) == 1.);
         let fresh = Galaxy {
             entry: 0.1,
             ..Default::default()

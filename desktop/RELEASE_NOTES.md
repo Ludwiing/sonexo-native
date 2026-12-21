@@ -1,8 +1,8 @@
-## Sonexo Native 0.5.18
+## Sonexo Native 0.5.19
 
-- Zoom out in My Orbit to see up to five turns of related songs, small satellite groups and a spiral background that moves with the map.
-- Explore the Songs map as far as N 13 when the catalog has enough matches. The gold shortcut stays near the center.
-- Hover over a song to compare it with both the center and its immediate parent. You can put it next in Affinity Loop. Exploring the map keeps your collection and automatic queue unchanged.
+- The surrounding covers and their connections stay visible as the next song reaches the center of the map.
+- **Songs** and **My Orbit** keep turning when you hover, zoom or pause the music. To stop the motion, use the pause button in My Orbit or turn on **Reduce motion** in Settings.
+- If YouTube blocks a video before playback, Sonexo tries other uploads of the same recording when available. Both YouTube modes can then use a linked local file or a labeled Apple preview. Your saved video link stays unchanged.
 
 ### Update in the app
 

@@ -778,7 +778,7 @@ impl Sonexo {
         self.galaxy.round = self.db.p.round_covers;
         self.galaxy.rotate = self.db.p.rotate;
         self.galaxy.reduced = self.db.p.reduced;
-        self.galaxy.frozen = self.panel.is_some();
+        self.galaxy.input_blocked = self.panel.is_some();
         self.galaxy.embedded_visible = self.audio.embedded()
             && !self.player_closed
             && (self.panel.is_none() || self.panel == Some(Lyrics))

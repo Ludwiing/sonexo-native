@@ -1,5 +1,5 @@
-Sonexo Native 0.5.18
+Sonexo Native 0.5.19
 
-• En Mi Órbita → Canciones, aleja el mapa al 33 % para ver la galaxia con sus brazos y satélites. Aparecen hasta cinco capas de sugerencias sin cambiar tus guardados.
-• En Canciones puedes alejarte hasta N 13 si hay suficientes coincidencias. La mejor coincidencia directa se mantiene cerca del centro.
-• Pasa el cursor sobre una canción para comparar su afinidad con el centro y con la canción anterior de la rama. Pulsa «Siguiente en Affinity Loop» para ponerla en la cola. Cambiar el zoom conserva el orden de reproducción.
+• Al cambiar de canción, las demás portadas y sus conexiones permanecen visibles.
+• Canciones y Mi Órbita siguen girando al pasar el cursor, cambiar el zoom o pausar la música. Puedes pausar el giro desde Mi Órbita o activar Reducir movimiento en Ajustes.
+• Si YouTube bloquea un video antes de que empiece a sonar, Sonexo puede probar otro de la misma grabación. Si no hay uno disponible, intenta reproducir el archivo local vinculado o una muestra de Apple. El reproductor identifica la muestra y conserva tu enlace guardado.

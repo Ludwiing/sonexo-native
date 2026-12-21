@@ -28,6 +28,9 @@
 - **Important** Share a reviewed public My Orbit snapshot with an optional display name and prepare temporary YouTube queues.
 - **Minor** Enable keyboard navigation and playback controls on a local mirrored TV view.
 - **Important** Expand My Orbit into connected discovery systems and show distant song branches with separate center and parent affinities in Sonexo Native 0.5.18.
+- **Minor** Keep neighboring covers and their connections visible when the center song changes in Sonexo Native 0.5.19.
+- **Minor** Keep the Songs map and My Orbit turning while listeners zoom, hover or pause playback in Sonexo Native 0.5.19.
+- **Minor** Try another matching video, linked audio or a labeled preview when YouTube blocks embedding in Sonexo Native 0.5.19.
 
 ## 1.1.6 · 2026-12-18
 

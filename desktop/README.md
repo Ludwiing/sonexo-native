@@ -1,10 +1,16 @@
-# Sonexo Native 0.5.18
+# Sonexo Native 0.5.19
 
 **Song recognition and affinity** · See the [matching guide](../docs/native-matching.md) for recording identity, limited data, temporary queues and shared orbits. Use `cargo run --locked --features isolated-preview` for a separate test library. Normal builds use the existing library.
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
+
+## What's new in 0.5.19
+
+- The surrounding covers and their connections stay visible as the next song reaches the center of the map.
+- **Songs** and **My Orbit** keep turning when you hover, zoom or pause the music. To stop the motion, use the pause button in My Orbit or turn on **Reduce motion** in Settings.
+- If YouTube blocks a video before playback, Sonexo tries other uploads of the same recording when available. Both YouTube modes can then use a linked local file or a labeled Apple preview. Your saved video link stays unchanged.
 
 ## What's new in 0.5.18
 
@@ -158,7 +164,7 @@ Playback and [private orbit sync](#my-profile-and-private-orbit-sync) have separ
 ## Listening with YouTube
 
 1. Select a song and click the source name in the bottom bar, such as **Apple preview**. Alternatively, open **⋯ → Playback**.
-2. Under **Play in Sonexo** choose **YouTube · Video** for a clip or **YouTube Music · Cover art** for an Art Track when available. The official YouTube player stays visible. If autoplay is blocked, press Play on the player. If Music cannot find a playable video, a linked local recording and an Apple preview are fallback options. The next track returns to your selected service.
+2. Under **Play in Sonexo** choose **YouTube · Video** for a clip or **YouTube Music · Cover art** for an Art Track when available. The official YouTube player stays visible. If autoplay is blocked, press Play on the player. If a video is missing or YouTube rejects it before playback, Sonexo can try other matching videos, then a linked local recording or an Apple preview when available. A rejected manual link stays saved for later attempts. The next track returns to your selected service.
 3. For a different recording, paste its YouTube or YouTube Music URL under **YouTube video → Use video**, then choose **YouTube · Video**. Availability depends on regional and embedding restrictions.
 4. For your browser session, use **Open in another app → YouTube** or **YouTube Music**. **Browser account** lets you choose the account there. Select **Apple preview** or **Local file** and click **Play now** to switch back.
 
@@ -170,7 +176,7 @@ For external playback on Linux, optional [MPRIS](https://specifications.freedesk
 
 ## Orbit and playback
 
-**My Orbit** uses stylized elliptical paths with Keplerian timing. Planets speed up near the sun and slow down as they move away. Inner orbits have shorter periods than outer ones. The camera adapts to the window and takes a slower, curved path to the playing track. Drag the map or zoom to take control. When you open a song's map, its cover travels from the position you selected to the center.
+In **My Orbit**, each song circles the sun at its own distance. The songs turn together, each with a slight sway. Pausing the music leaves the map in motion. The camera adapts to the window and takes a slower, curved path to the playing track. Drag the map or zoom to take control. When you open a song's map, its cover travels from the position you selected to the center.
 
 **Rocket flight** starts when you open a shared orbit. The small ring marks your selected song. The camera moves with the rocket as it leaves the old orbit, arcs toward the new planet and settles into a repeating ellipse. Dragging or zooming takes manual control of the camera. Use the map pause and speed buttons to control the flight independently of audio. **Settings → Reduce motion** skips the flight.
 
@@ -241,7 +247,7 @@ The JSON limit is **600 KiB (614,400 bytes)**, with up to 5,000 distinct tracks,
 
 ## Exploring My Orbit
 
-Use **⋯ → Settings → Sonexo.app orbit → Import my orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Hover a song to slow the scene, click to inspect it, then click again to explore. The cube switches projection. Large orbits use up to 24 planets per page.
+Use **⋯ → Settings → Sonexo.app orbit → Import my orbit → View demo orbit** for the eight-song example. Opening the demo keeps the library intact. In My Orbit the central sun represents the listener, planets are personal tracks, and moons are recommendations. The upper pause and speed controls affect motion independently of the audio transport. Click a song to inspect it, then click again to explore. Use the speed control to slow the scene. The cube switches projection. Large orbits use up to 24 planets per page.
 
 The motion study draws on [Anatomy](https://github.com/wheresryan22/anatomy) and Sonexo's own solar layout. Projection, hit testing and paths use the same evolving angles in Rust. An integrated clock eases the angular speed. The model includes inclined satellite planes, perspective scaling, depth ordering, directional edge lighting, a procedural solar texture, plasma and a reduced motion option. No external animation player or script is required.
 

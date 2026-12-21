@@ -26,7 +26,9 @@ The [Kworb daily global Spotify ranking](https://kworb.net/spotify/country/globa
 
 ## Art and playback
 
-[youtube.json](youtube.json) is adapted from [youtubePicks and catalogVideoInfo](https://github.com/sr3m/sonexo/blob/3b022acc54d4b077f9185775441b8ddc334913b8/src/data/youtube.js) © 2026 sr3m under the [MIT notice](../LICENSE). It contains 594 artist/title records, 692 distinct video IDs and optional public title and owner metadata. No media is stored. Availability and embedding permissions may change.
+[youtube.json](youtube.json) is adapted from [youtubePicks and catalogVideoInfo](https://github.com/sr3m/sonexo/blob/3b022acc54d4b077f9185775441b8ddc334913b8/src/data/youtube.js) © 2026 sr3m under the [MIT notice](../LICENSE). It contains 595 artist/title records, 694 distinct video IDs and optional public title and owner metadata. No media is stored. Availability and embedding permissions may change.
+
+For *Everything I Love*, the [desktop video list](youtube.json) adds the [lyric video](https://www.youtube.com/watch?v=MEv4Hzf8Hhw) and [audio version](https://www.youtube.com/watch?v=Q8RUBHlK4-A) from [Morgan Wallen’s channel](https://www.youtube.com/@morganwallen), as verified via YouTube oEmbed.
 
 The source rows contain public provider links, Apple Music edition IDs, Spotify IDs and YouTube references when available. [cover_sources.json](cover_sources.json) maps the 32 base releases to [Apple iTunes Lookup](https://itunes.apple.com/lookup) artwork references by collection ID and retains [Cover Art Archive](https://coverartarchive.org/) release-group alternatives when available. The album ID returned by Apple identified each thumbnail. The 100-pixel reference was adapted to the 400-pixel variant used by Sonexo. The app loads images and resolves temporary media links on demand.
 
