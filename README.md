@@ -1,6 +1,6 @@
 # Sonexo Native · Rust desktop app
 
-**Sonexo Native 0.5.17** · [Matching and Affinity Loop](docs/native-matching.md) explains limited recording data, alternate videos, public orbit links and testing with a separate library.
+**Sonexo Native 0.5.18** · [Explore My Orbit and song branches](desktop/README.md#whats-new-in-0518) · [Matching and Affinity Loop](docs/native-matching.md) explains limited recording data, alternate videos, public orbit links and testing with a separate library.
 
 [**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 

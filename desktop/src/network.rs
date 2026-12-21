@@ -1,4 +1,6 @@
 //! Navigation and the graph don't own playback. Changing maps never stops audio.
+mod depth;
+mod discovery;
 use crate::{
     affinity::{self, Match},
     library::{album_key, artist, Library},

@@ -1,7 +1,5 @@
-Sonexo Native 0.5.17
+Sonexo Native 0.5.18
 
-• La búsqueda distingue intérpretes, invitados y ediciones. YouTube puede probar otros videos de la misma grabación si el primero se rechaza antes de sonar.
-• La afinidad muestra «Datos limitados» cuando falta información independiente. Puedes ver el cálculo en Comparar. El bucle da prioridad a la cola manual y evita repeticiones.
-• Las invitaciones conservan tus ajustes. Revisa el contenido y tu nombre antes de compartir Mi órbita. También puedes preparar colas temporales de YouTube y controlar la segunda pantalla con el teclado.
-
-Se conservan tus perfiles y las animaciones actuales.
+• En Mi Órbita → Canciones, aleja el mapa al 33 % para ver la galaxia con sus brazos y satélites. Aparecen hasta cinco capas de sugerencias sin cambiar tus guardados.
+• En Canciones puedes alejarte hasta N 13 si hay suficientes coincidencias. La mejor coincidencia directa se mantiene cerca del centro.
+• Pasa el cursor sobre una canción para comparar su afinidad con el centro y con la canción anterior de la rama. Pulsa «Siguiente en Affinity Loop» para ponerla en la cola. Cambiar el zoom conserva el orden de reproducción.

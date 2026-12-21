@@ -219,6 +219,7 @@ enum Path {
         camera: Camera,
         axes: Vec2,
         lane: f32,
+        band: f32,
         bearing: f32,
         k: f32,
     },
@@ -302,6 +303,7 @@ impl Track {
                 camera,
                 axes,
                 lane,
+                band,
                 k,
                 ..
             } => {
@@ -316,6 +318,7 @@ impl Track {
                 }
                 let q = camera.on_disk(Slot {
                     theta: angle,
+                    band,
                     radius,
                     ..Default::default()
                 });
@@ -419,6 +422,7 @@ impl Track {
                     camera,
                     axes,
                     lane: 1.,
+                    band: 0.,
                     bearing,
                     k,
                 },
@@ -449,6 +453,7 @@ struct System {
     unit: f32,
     total: usize,
     compact: bool,
+    unfold: f32,
     time: f32,
 }
 impl System {
@@ -492,6 +497,7 @@ impl System {
             unit,
             total,
             compact,
+            unfold: 0.,
             time: cam.phase * WEB_TIME,
         }
     }
@@ -506,6 +512,7 @@ impl System {
                 camera: self.camera,
                 axes: self.axes,
                 lane: self.lanes[rank],
+                band: 0.,
                 bearing,
                 k: self.k,
             },
@@ -525,6 +532,14 @@ impl System {
         } else {
             31.
         };
+        let least = least
+            * (1.
+                - self.unfold
+                    * if self.camera.stage.width() < 600. {
+                        0.54
+                    } else {
+                        0.40
+                    });
         let edge = self.camera.edge() * self.k;
         let gain = (1. + 0.31 * depth) * (1. - 0.28 * edge);
         (self.unit * factor * self.camera.zoom * gain).clamp(least, 136.)
@@ -550,8 +565,18 @@ impl System {
         let tilt = 0.83 + 0.09 * (p + pitch).sin();
         let roll = 0.39 * (p + 0.8 + planet.angle + cam.spin).sin();
         let axis = Vec2::angled(roll);
-        let r = self.moon_ring_radius(size);
-        let turn = 0.8 + p - self.time * (0.39 + 0.04 * (parent % 4) as f32);
+        let outer = matches!(planet.path, Path::Disk {band, ..} if band > 0.);
+        let (r, turn) = if outer {
+            (
+                size * 1.2,
+                p - self.time * (0.34 + 0.035 * (parent % 5) as f32),
+            )
+        } else {
+            (
+                self.moon_ring_radius(size),
+                0.8 + p - self.time * (0.39 + 0.04 * (parent % 4) as f32),
+            )
+        };
         Track {
             angle: turn + index as f32 * TAU / count.max(1) as f32,
             moon: true,
@@ -724,7 +749,7 @@ impl Smooth {
         // Moons follow their planet.
         for i in 1..bodies.len().min(nodes.len()) {
             let parent = nodes[i].parent;
-            if bodies[i].primary || parent >= i {
+            if bodies[i].primary || nodes[i].layer > 0 || parent >= i {
                 continue;
             }
             if let Some(delta) = moved.get(parent).copied().flatten() {
@@ -792,6 +817,86 @@ impl Smooth {
     }
 }
 
+fn reveal(zoom: f32, start: f32, end: f32) -> f32 {
+    let t = ((start - zoom) / (start - end)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+fn outer_edge(zoom: f32) -> f32 {
+    3.54 + 0.55 * reveal(zoom, 0.76, 0.39)
+}
+
+/// Keep the dust attached to the same disk while panning, turning and zooming.
+pub(super) fn dust_plane(cam: Camera, total: usize) -> (Vec2, f32, f32) {
+    let model = System::new(cam, &vec![0.; total]);
+    let angle = model.phase - 0.21 * model.time + cam.spin * model.k;
+    let flatten = 1. - model.k * (1. - cam.pitch.cos().abs());
+    let size = model.axes * vec2(1., flatten) * (outer_edge(cam.zoom) / 0.43);
+    (size, angle, reveal(cam.zoom, 0.91, 0.36))
+}
+
+impl System {
+    // orbitArms in sonexo.app. Only centers take a slot in the next turn.
+    // Use their parents' unwrapped angles so rotation never reorders a band.
+    fn arms(&mut self, nodes: &[Node], ranks: &[usize]) -> Vec<Option<Track>> {
+        let depth = nodes.iter().map(|n| n.layer).max().unwrap_or(0);
+        if depth == 0 {
+            return vec![];
+        }
+        self.unfold = reveal(self.camera.zoom, 0.91, 0.74);
+        for lane in &mut self.lanes {
+            *lane *= 1. + 0.13 * self.unfold;
+        }
+        let inner = 2.04 + 0.5 * ((self.total as f32 - 8.) / 24.).clamp(0., 1.);
+        let step = (outer_edge(self.camera.zoom) - inner) / (depth - 1).max(1) as f32;
+        let mut angles = vec![0.; nodes.len()];
+        let mut arms = vec![None; nodes.len()];
+        let mut bands = vec![vec![]; depth as usize + 1];
+        for (i, n) in nodes.iter().enumerate().skip(1) {
+            if n.parent == 0 || n.parent >= i {
+                angles[i] = orbit_bearing(ranks[i], self.total);
+            } else if n.layer > 0 {
+                bands[n.layer as usize].push(i);
+            }
+        }
+        for (layer, band) in bands.iter_mut().enumerate().skip(1) {
+            if band.is_empty() {
+                continue;
+            }
+            band.sort_by(|&a, &b| angles[nodes[a].parent].total_cmp(&angles[nodes[b].parent]));
+            let pitch = TAU / band.len() as f32;
+            let start = band
+                .iter()
+                .enumerate()
+                .map(|(j, &i)| angles[nodes[i].parent] - pitch * j as f32)
+                .sum::<f32>()
+                / band.len() as f32;
+            for (j, &i) in band.iter().enumerate() {
+                let jitter = 0.12 * (2.4 * j as f32 + 2. * layer as f32).sin();
+                angles[i] = start + pitch * j as f32 + 0.39 + 0.42 * jitter;
+                let bearing = self.phase + angles[i];
+                let (turn, radial, _) =
+                    planet_motion(self.time, j + layer * 7, 0., band.len().max(12));
+                arms[i] = Some(Track {
+                    angle: bearing + turn,
+                    moon: false,
+                    leader: false,
+                    origin: self.origin,
+                    path: Path::Disk {
+                        camera: self.camera,
+                        axes: self.axes,
+                        lane: (inner + step * (layer as f32 - 1. + jitter)) * radial,
+                        band: layer as f32,
+                        bearing,
+                        k: self.k,
+                    },
+                });
+            }
+        }
+        arms
+    }
+}
+
 pub(super) fn system(
     cam: Camera,
     nodes: &[Node],
@@ -805,7 +910,8 @@ pub(super) fn system(
             weights[ranks[i]] = node.weight;
         }
     }
-    let model = System::new(cam, &weights);
+    let mut model = System::new(cam, &weights);
+    let arms = model.arms(nodes, ranks);
     let moon_least = if model.compact {
         10.
     } else if total > 8 {
@@ -813,6 +919,7 @@ pub(super) fn system(
     } else {
         14.
     };
+    let moon_least = moon_least * (1. - 0.2 * model.unfold);
     // Each planet's projected center, depth and size, for its moons.
     let mut planets = vec![
         (
@@ -855,10 +962,30 @@ pub(super) fn system(
                 }
             }
             (Some(t), q, size)
+        } else if let Some(t) = arms.get(i).copied().flatten() {
+            let band = node.layer as f32;
+            opacity = model
+                .unfold
+                .min(reveal(cam.zoom, 1.01 - 0.09 * band, 0.91 - 0.09 * band));
+            let q = t.point(t.angle);
+            let least = if model.compact {
+                9.
+            } else if cam.stage.width() < 600. {
+                12.
+            } else {
+                15.
+            };
+            let scale = (1. + 0.31 * q.depth) * (1. - 0.28 * model.camera.edge() * model.k);
+            let size = (model.unit * cam.zoom * (0.46 - 0.032 * band) * scale).max(least);
+            planets[i] = (q, size);
+            label_gap = 0.65 * size + 6.;
+            (Some(t), q, size)
         } else {
             let (seen, planet) = planets[parent];
             let home = result[parent].track.unwrap_or(model.planet(0));
-            let t = model.moon(&home, seen, planet, ranks[parent], ranks[i], counts[parent]);
+            let outer = nodes[parent].layer > 0;
+            let rank = if outer { parent } else { ranks[parent] };
+            let t = model.moon(&home, seen, planet, rank, ranks[i], counts[parent]);
             let q = t.point(t.angle);
             let lean = match t.path {
                 Path::Ring { lean, .. } => lean,
@@ -871,7 +998,12 @@ pub(super) fn system(
             // The cover fills 65% of the moon's slot (`--moon-scale`); hit-testing
             // widens it back to the slot.
             let slot = (planet * 0.46).clamp(moon_least, 52.) * best * (1. + 0.21 * z);
-            let size = slot * MOON_ART;
+            let size = if outer {
+                opacity *= result[parent].opacity;
+                (planet * 0.32).max(6.) * (1. + 0.21 * z)
+            } else {
+                slot * MOON_ART
+            };
             (Some(t), q, size)
         };
         result.push(Body {
@@ -911,6 +1043,56 @@ mod tests {
             Rect::from_min_size(Pos2::ZERO, vec2(1363., 936.)),
             218.,
         ))
+    }
+
+    #[test]
+    fn discovery_unfolds_across_the_stage_without_moving_home_moons_at_normal_zoom() {
+        let mut nodes = scene(8, 3);
+        let base = nodes.len();
+        let mut cam = camera();
+        let original = geometry::layout(cam, &nodes, true);
+        let mut parents: Vec<_> = (1..=8).collect();
+        for layer in 1..=5 {
+            for parent in &mut parents {
+                let i = nodes.len();
+                nodes.push(Node {
+                    parent: *parent,
+                    layer,
+                    ..Default::default()
+                });
+                nodes.push(Node {
+                    parent: i,
+                    ..Default::default()
+                });
+                *parent = i;
+            }
+        }
+        let near = geometry::layout(cam, &nodes, true);
+        for (a, b) in near.iter().zip(&original) {
+            assert_eq!(a.rect, b.rect);
+        }
+        assert!(near[base..].iter().all(|b| b.opacity == 0.));
+        cam.zoom = 0.65;
+        let opening = geometry::layout(cam, &nodes, true);
+        assert!(opening[base].opacity > 0.9 && opening[base + 1].opacity > 0.6);
+        assert!(opening.last().unwrap().opacity == 0.);
+        cam.zoom = 0.33;
+        for depth in [0., 1.] {
+            cam.orbit_depth = depth;
+            let far = geometry::layout(cam, &nodes, true);
+            let mut bounds = Rect::NOTHING;
+            for pair in far[base..].chunks_exact(2) {
+                let (planet, moon) = (pair[0], pair[1]);
+                bounds.extend_with(planet.rect.center());
+                assert!(!planet.primary && planet.ring.is_none() && moon.ring.is_some());
+                assert!(planet.opacity > 0.99 && moon.opacity > 0.6);
+                assert!(
+                    moon.rect.center().distance(planet.rect.center()) < 1.3 * planet.rect.width()
+                );
+            }
+            assert!(bounds.width() > cam.stage.width() * 0.65);
+            assert!(bounds.height() > cam.stage.height() * 0.61);
+        }
     }
 
     fn songs(ids: &[usize]) -> Vec<Node> {

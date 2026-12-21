@@ -2,6 +2,10 @@
 use super::*;
 mod affinity_loop;
 
+// Leave space for the player, search results and profile artwork.
+const COVER_LIMIT: usize = 150;
+const MAP_COVERS: usize = COVER_LIMIT - 25;
+
 /// Fallback state belongs to one selection, never to the preferred source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Backup {
@@ -191,6 +195,77 @@ impl Sonexo {
         self.note(self.tr("Importando…", "Importing…"));
         self.close()
     }
+    /// Exploratory branches can be played explicitly. Zooming out must not
+    /// change automatic handoffs, the starting song or the current route.
+    fn playback_graph(&self) -> &[Vertex] {
+        let base = self.layers.as_ref().map_or(self.graph.len(), |(n, _)| *n);
+        &self.graph[..base]
+    }
+
+    /// Request and retain exactly the same bounded set. Without this, deep
+    /// maps evict their own visible covers and fetch them again every frame.
+    pub(super) fn map_covers(&self) -> Vec<bool> {
+        let mut mask = vec![false; self.graph.len()];
+        let mut remaining = MAP_COVERS;
+        let mut include = |k: usize| {
+            if remaining > 0 && self.graph[k].track.is_some() {
+                mask[k] = true;
+                remaining -= 1;
+            }
+        };
+        let base = self.playback_graph();
+        for (k, v) in base.iter().enumerate() {
+            if v.parent == 0 {
+                include(k);
+            }
+        }
+        let orbit = self.is_orbit() || matches!(self.view, Tracks(_) | Top(_));
+        let mut zoom = self.galaxy.shown_zoom().min(self.galaxy.zoom);
+        if self.mirror {
+            zoom = zoom.min(self.second.shown_zoom()).min(self.second.zoom);
+        }
+        if (orbit && !self.db.p.saver) || (!orbit && zoom < 0.97) {
+            // At deep zoom the largest song covers are on the outer rings.
+            // In My Orbit protect every system's center before its moons.
+            if let Some((start, layers)) = &self.layers {
+                for (offset, &layer) in layers.iter().enumerate().rev() {
+                    let threshold = if orbit {
+                        0.91
+                    } else {
+                        0.73_f32.powi(i32::from(layer) - 1)
+                    };
+                    if layer > 0 && zoom < threshold {
+                        include(*start + offset);
+                    }
+                }
+            }
+            for (k, v) in base.iter().enumerate() {
+                if v.parent != 0 {
+                    include(k);
+                }
+            }
+        }
+        mask
+    }
+
+    fn evictable_cover(&self) -> Option<String> {
+        let keep: HashSet<_> = self
+            .graph
+            .iter()
+            .zip(self.map_covers())
+            .filter_map(|(v, visible)| if visible { v.track } else { None })
+            .chain(self.audio.current)
+            .chain(self.candidate)
+            .chain(self.now)
+            .chain(self.graph.get(self.picked).and_then(|v| v.track))
+            .map(|i| self.db.t[i].cover.as_str())
+            .collect();
+        self.textures
+            .keys()
+            .find(|url| !keep.contains(url.as_str()))
+            .cloned()
+    }
+
     pub(super) fn art(&mut self, i: usize) -> Option<egui::TextureId> {
         let url = &self.db.t[i].cover;
         if let Some(h) = self.textures.get(url) {
@@ -387,7 +462,7 @@ impl Sonexo {
             if self.visiting_map().is_some() {
                 let i = self.galaxy.visitor_target().unwrap_or_else(|| {
                     let current = self.current();
-                    if self.graph.iter().any(|n| n.track == Some(current)) {
+                    if self.playback_graph().iter().any(|n| n.track == Some(current)) {
                         current
                     } else {
                         self.center()
@@ -401,11 +476,11 @@ impl Sonexo {
             } else if self.audio.current.is_none() && self.candidate.is_none()
                 || self.is_orbit()
                     && !self
-                        .graph
+                        .playback_graph()
                         .iter()
                         .any(|n| n.track.is_some() && n.track == self.now)
             {
-                if self.is_orbit() && self.graph.len() == 1 {
+                if self.is_orbit() && self.playback_graph().len() == 1 {
                     self.auto = false;
                     return;
                 }
@@ -573,7 +648,7 @@ impl Sonexo {
                             || (self.auto
                                 && matches!(self.view, Song(_))
                                 && self.view != Song(i)
-                                && self.graph.iter().any(|node| node.track == Some(i)))
+                                && self.playback_graph().iter().any(|node| node.track == Some(i)))
                     } else {
                         self.successor == Some(i) && self.auto && !self.is_orbit()
                     };
@@ -790,20 +865,8 @@ impl Sonexo {
                 Reply::Cover(url, r) => {
                     self.loading.remove(&url);
                     if let Ok(image) = r {
-                        if self.textures.len() >= 150 {
-                            if let Some(key) = self
-                                .textures
-                                .keys()
-                                .find(|url| {
-                                    !self
-                                        .graph
-                                        .iter()
-                                        .take(if self.is_orbit() { 125 } else { 12 })
-                                        .filter_map(|n| n.track)
-                                        .any(|i| &self.db.t[i].cover == *url)
-                                })
-                                .cloned()
-                            {
+                        if self.textures.len() >= COVER_LIMIT {
+                            if let Some(key) = self.evictable_cover() {
                                 self.textures.remove(&key);
                                 self.pixels.remove(&key);
                             }
@@ -1067,6 +1130,38 @@ impl Sonexo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expanding_the_map_keeps_playback_and_artwork_bounded() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.view = Orbit;
+        app.db.p.saver = false;
+        app.galaxy.zoom = 0.33;
+        app.graph = vec![Vertex::new(&app.db, Orbit), Vertex::new(&app.db, Song(0))];
+        for i in 1..=COVER_LIMIT {
+            let mut v = Vertex::new(&app.db, Song(i));
+            v.parent = 1;
+            app.graph.push(v);
+        }
+        let base = app.graph.len();
+        let mut outer = Vertex::new(&app.db, Song(COVER_LIMIT + 1));
+        outer.parent = 1;
+        app.graph.push(outer);
+        app.layers = Some((base, vec![1]));
+        assert_eq!(app.playback_graph().len(), base);
+        let mask = app.map_covers();
+        assert!(mask[1] && mask[base]);
+        assert_eq!(mask.iter().filter(|&&show| show).count(), MAP_COVERS);
+        let pixel = egui::ColorImage::from_rgba_unmultiplied([1, 1], &[255; 4]);
+        let art = ctx.load_texture("test", pixel, egui::TextureOptions::LINEAR);
+        app.db.t[COVER_LIMIT + 1].cover = "outer".into();
+        app.textures.insert("outer".into(), art.clone());
+        app.textures.insert("old".into(), art);
+        assert_eq!(app.evictable_cover().as_deref(), Some("old"));
+        app.db.p.saver = true;
+        assert_eq!(app.map_covers().iter().filter(|&&show| show).count(), 1);
+    }
 
     #[test]
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]

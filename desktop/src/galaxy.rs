@@ -27,6 +27,9 @@ const AQUA: C = C::from_rgb(68, 217, 255);
 const DARK: C = C::from_rgb(8, 9, 13);
 #[derive(Clone, Default, Debug)]
 pub struct Node {
+    /// Positive for discovery centers or deep song rings. Local moons use zero.
+    pub layer: u8,
+    pub liked: bool,
     pub track_id: Option<usize>,
     pub title: String,
     pub release: String,
@@ -44,6 +47,7 @@ pub struct Node {
 
 #[derive(Default, Debug)]
 pub struct Event {
+    pub song_tip: Option<(usize, Rect, Rect)>,
     pub hovered: Option<usize>,
     pub clicked: Option<usize>,
     pub double_clicked: Option<usize>,
@@ -376,7 +380,12 @@ impl Galaxy {
         }
         self.interrupt_motion();
         let before = self.zoom;
-        self.zoom = (self.zoom * ratio).clamp(0.16, 4.);
+        let min = if self.song_center {
+            0.73_f32.powi(13)
+        } else {
+            0.16
+        };
+        self.zoom = (self.zoom * ratio).clamp(min, 4.);
         self.pan = anchor + (self.pan - anchor) * (self.zoom / before);
         self.idle = 0.;
         self.velocity = Vec2::ZERO;
@@ -563,7 +572,16 @@ impl Galaxy {
         if animate && height != self.player_height {
             ui.ctx().request_repaint();
         }
-        let stage = geometry::stage(rect, height);
+        let mut stage = geometry::stage(rect, height);
+        // Keep the upper spiral arm clear of both rows of My Orbit controls.
+        if orbit
+            && stage.height() > 390.
+            && stage.width() >= 720.
+            && nodes.iter().any(|n| n.layer > 0)
+        {
+            let open = ((0.91 - self.zoom) / 0.17).clamp(0., 1.);
+            stage.min.y += 58. * open;
+        }
         let center = stage.center();
         let p = ui.painter_at(stage);
         let key = nodes.first().map(|n| (art::seed(n), orbit));
@@ -736,7 +754,7 @@ impl Galaxy {
                 .filter(|&i| i > 0)
                 .and_then(|i| bodies.get_mut(i))
             {
-                if !b.primary {
+                if b.ring.is_some() {
                     b.rect =
                         Rect::from_center_size(b.rect.center(), b.rect.size() / orbits::MOON_ART);
                 }
@@ -793,6 +811,7 @@ impl Galaxy {
                 };
                 cover
                     || (!orbit
+                        && cam.zoom >= 0.35
                         && nodes[index].score.is_some()
                         && body.rect.width() >= 39.
                         && Rect::from_center_size(body.rect.center_bottom(), vec2(48., 22.))
@@ -868,6 +887,16 @@ impl Galaxy {
                 }
             }
             self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, orbit);
+            self.fly(ui, stage, rect, nodes, &bodies, &visible);
+            return event;
+        }
+        if self.song_center && self.zoom < 0.64 {
+            self.pointer_node = event.hovered;
+            event.song_tip = event
+                .hovered
+                .filter(|&i| i > 0 && nodes[i].quick_action)
+                .map(|i| (i, bodies[i].rect, stage));
+            self.paint(&p, cam, nodes, &bodies, &visible, event.hovered, false);
             self.fly(ui, stage, rect, nodes, &bodies, &visible);
             return event;
         }
@@ -1205,6 +1234,11 @@ mod tests {
         assert_eq!(view.pan + point * view.zoom, anchor);
         view.zoom_by(10.);
         assert_eq!(view.zoom, 4.);
+        view.zoom_by(0.001);
+        assert_eq!(view.zoom, 0.16);
+        view.song_center = true;
+        view.zoom_by(0.001);
+        assert_eq!(view.zoom, 0.73_f32.powi(13));
         view.recenter();
         assert_eq!(view.pan, Vec2::ZERO);
     }

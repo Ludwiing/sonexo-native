@@ -104,6 +104,9 @@ struct Sonexo {
     last_save: Instant,
     view: View,
     graph: Vec<Vertex>,
+    // Index of the first exploratory vertex, then its and its successors' layers.
+    // Dropped with the graph so a different view can never reuse stale parent IDs.
+    layers: Option<(usize, Vec<u8>)>,
     page: usize,
     group_count: usize,
     orbit_lookup: migration::Lookup,
@@ -248,6 +251,7 @@ impl Sonexo {
             last_save: Instant::now(),
             view,
             graph: vec![],
+            layers: None,
             page: 0,
             group_count: 0,
             orbit_lookup: Default::default(),
@@ -371,6 +375,7 @@ impl Sonexo {
             .unwrap_or_else(|| self.center())
     }
     fn rebuild(&mut self) {
+        self.layers = None;
         if self.view == Orbit && self.orbit_mode != 0 {
             let groups = self.db.personal_groups(self.orbit_mode);
             self.group_count = groups.len();

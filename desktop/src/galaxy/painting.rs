@@ -72,6 +72,9 @@ fn orbit_guides(p: &Painter, nodes: &[Node], bodies: &[Body]) {
             .get(i)
             .and_then(|n| bodies.get(n.parent))
             .map_or(1., |planet| planet.opacity);
+        if fade < 0.01 {
+            continue;
+        }
         let points = (0..=48)
             .map(|s| track.point(TAU * s as f32 / 48.).at)
             .collect();
@@ -271,7 +274,7 @@ fn guides(p: &Painter, cam: Camera, nodes: &[Node], bodies: &[Body], orbit: bool
     );
     if orbit {
         orbit_guides(p, nodes, bodies);
-    } else if !cam.flat {
+    } else if !cam.flat && cam.zoom > 0.35 {
         for k in 0..=6 {
             let mut slots: Vec<_> = bodies
                 .iter()
@@ -400,7 +403,7 @@ impl Galaxy {
     ) {
         // A hovered moon inspects its planet.
         let focus = hovered.filter(|&i| i > 0 && i < nodes.len()).map(|i| {
-            if bodies[i].primary {
+            if bodies[i].primary || nodes[i].layer > 0 {
                 i
             } else {
                 nodes[i].parent
@@ -409,6 +412,30 @@ impl Galaxy {
         let alpha = line_alpha(bodies) * if focus.is_some() { 0.45 } else { 1. };
         let mut arms = Vec::new();
         for (i, b) in bodies.iter().enumerate().skip(1) {
+            if nodes[i].layer > 0 {
+                let parent = nodes[i].parent;
+                if b.opacity < 0.01 {
+                    continue;
+                }
+                if let (Some(a), Some(end)) = (
+                    bodies[parent].track.and_then(|t| t.spiral()),
+                    b.track.and_then(|t| t.spiral()),
+                ) {
+                    let [c1, c2] = orbits::handles(&a, &end, false);
+                    let (col, width) = if focus == Some(i) || focus == Some(parent) {
+                        (AQUA, 2.2_f32)
+                    } else if nodes[i].score.is_some_and(|s| s >= 50.) {
+                        (C::from_rgba_unmultiplied(244, 164, 213, 174), 1.35)
+                    } else {
+                        (C::from_rgba_unmultiplied(157, 202, 255, 148), 1.1)
+                    };
+                    p.add(Shape::line(
+                        orbits::cubic(a.at, c1, c2, end.at, 22),
+                        Stroke::new(width, tint(col, b.opacity)),
+                    ));
+                }
+                continue;
+            }
             let Some(points) = arm(b) else {
                 continue;
             };
@@ -480,6 +507,12 @@ impl Galaxy {
             pose.map(|pose| fusion::Liquid::new(pose, bodies[pose.index].rect, bodies[0].rect));
         // The other planets, their links and names stay visible while the
         // next album is swallowed.
+        let overview = orbit && cam.zoom < 0.91 && nodes.iter().any(|n| n.layer > 0);
+        if overview {
+            art::dust(p, cam, bodies.iter().skip(1).filter(|b| b.primary).count());
+        } else if !orbit && cam.zoom < 0.966 {
+            art::mist(p, cam.stage, self.flow, (0.966 - cam.zoom) * 0.12);
+        }
         let edges = p.clone();
         guides(&edges, cam, nodes, bodies, orbit);
         if orbit {
@@ -498,10 +531,17 @@ impl Galaxy {
             let b = bodies[i];
             let hot = hovered == Some(i);
             // Arms are drawn with the bonds; only a hovered moon shows here.
-            if orbit && (b.primary || !hot) {
+            if orbit && (b.primary || n.layer > 0 || !hot) {
                 continue;
             }
-            let parent = bodies[n.parent.min(i - 1)];
+            let far = !orbit && self.song_center && cam.zoom < 0.35;
+            if far && n.gold && b.primary && b.slot.is_none() {
+                continue;
+            }
+            let mut parent = bodies[n.parent.min(i - 1)];
+            if far && (parent.opacity < 0.03 || parent.primary && parent.slot.is_none()) {
+                parent = bodies[0];
+            }
             let points = routes(
                 cam,
                 parent,
@@ -513,6 +553,24 @@ impl Galaxy {
                     points,
                     Stroke::new(1.75_f32, C::from_rgb(140, 207, 255).gamma_multiply(0.92)),
                 ));
+                continue;
+            }
+            if far {
+                let line = if hot {
+                    AQUA
+                } else {
+                    C::from_rgb(149, 143, 205)
+                };
+                let alpha = if hot { 0.88 } else { 0.31 };
+                let stroke = Stroke::new(
+                    if hot { 1.8_f32 } else { 1.3 },
+                    tint(line, alpha * b.opacity * self.entry_wires()),
+                );
+                if hot {
+                    p.extend(Shape::dashed_line(&points, stroke, 5., 5.));
+                } else {
+                    p.add(Shape::line(points, stroke));
+                }
                 continue;
             }
             let score = n.score.unwrap_or(48.) / 100.;
@@ -584,13 +642,27 @@ impl Galaxy {
                 let round = liquid.as_ref().filter(|_| paired).map_or(0., |q| q.round);
                 rounding(r).max((r.width() * 0.5 * round).min(245.) as u8)
             };
-            let shadow = egui::epaint::RectShape::filled(
-                r.translate(vec2(0., 9.)),
-                corner,
-                tint(C::BLACK, 0.58),
-            )
-            .with_blur_width(24.);
-            p.add(shadow);
+            if overview && b.ring.is_some() && r.width() < 10. && !active && !playing {
+                p.circle_filled(
+                    r.center(),
+                    (r.width() * 0.36).clamp(1.6, 3.),
+                    if n.gold {
+                        GOLD
+                    } else {
+                        C::from_rgb(175, 211, 250)
+                    },
+                );
+                continue;
+            }
+            if r.width() >= 24. {
+                let shadow = egui::epaint::RectShape::filled(
+                    r.translate(vec2(0., 9.)),
+                    corner,
+                    tint(C::BLACK, 0.58),
+                )
+                .with_blur_width(24.);
+                p.add(shadow);
+            }
             if i == 0 && orbit {
                 super::sun::draw(&p, r, self.flow);
                 continue;
@@ -642,6 +714,19 @@ impl Galaxy {
                 );
             }
             art::draw_cover(&p, r, n, corner);
+            if overview && b.ring.is_none() && !playing {
+                let col = if n.liked {
+                    C::from_rgb(254, 106, 143)
+                } else {
+                    C::from_rgba_unmultiplied(201, 224, 255, 196)
+                };
+                p.rect_stroke(
+                    r.expand(0.7),
+                    corner.saturating_add(1),
+                    Stroke::new(if n.liked { 1.9_f32 } else { 1. }, col),
+                    StrokeKind::Middle,
+                );
+            }
             if orbit && self.round {
                 rim(&p, r, bodies[0].rect.center(), b.primary);
             }
@@ -666,16 +751,6 @@ impl Galaxy {
         if let Some(q) = liquid {
             q.draw(p, bodies[0].rect, nodes);
         }
-        if cam.zoom < 0.966 && !self.visitor.entering() {
-            let alpha = if cam.zoom < 0.44 {
-                0.70
-            } else if cam.zoom < 0.66 {
-                0.55
-            } else {
-                0.38
-            };
-            art::mist(p, cam.stage, self.flow, alpha)
-        }
         let mut label_layer = p.clone();
         if orbit {
             label_layer.multiply_opacity(self.visitor.label_opacity());
@@ -697,6 +772,14 @@ impl Galaxy {
     ) {
         let focus = bodies[0];
         let orbital = bodies.get(1).is_some_and(|b| b.track.is_some());
+        if !orbital && self.song_center && self.zoom < 0.35 {
+            return;
+        }
+        let overview = orbital
+            && cam.zoom <= 0.74
+            && cam.stage.width() >= 720.
+            && cam.stage.height() >= 390.
+            && nodes.iter().any(|n| n.layer > 0);
         let pose = if orbital {
             None
         } else {
@@ -787,6 +870,7 @@ impl Galaxy {
                 !bodies[i].primary,
             )
         });
+        let mut labels = 0;
         for i in order {
             if i == 0 {
                 continue;
@@ -808,20 +892,25 @@ impl Galaxy {
             if caption_alpha < 0.01 {
                 continue;
             }
-            if orbital && !body.primary && !active {
+            if overview && !active && (labels >= 12 || body.ring.is_some() || body.opacity < 0.5) {
                 continue;
             }
-            if orbital && body.primary && !active {
+            if !overview && orbital && !body.primary && !active {
+                continue;
+            }
+            if !overview && orbital && body.primary && !active {
                 let rank = bodies[1..i].iter().filter(|b| b.primary).count();
                 if quiet_title(cam.zoom, side, rank) {
                     continue;
                 }
             }
-            if !active && (side < 23. || (!body.primary && cam.zoom > 0.72)) {
+            if !overview && !active && (side < 23. || (!body.primary && cam.zoom > 0.72)) {
                 continue;
             }
             let size = if playing && !compact {
                 16.
+            } else if overview {
+                12.
             } else if far {
                 11.5
             } else if compact {
@@ -834,9 +923,12 @@ impl Galaxy {
             let font_id = font(p, size, true);
             let sub_size = if narrow { 11. } else { 12. };
             let measure = |t: &str, f: FontId| p.layout_no_wrap(t.to_owned(), f, C::WHITE).size().x;
-            let desired = measure(&n.title, font_id.clone())
-                .max(measure(&n.subtitle, FontId::proportional(sub_size)))
-                + 8.;
+            let subtitle_width = if far {
+                0.
+            } else {
+                measure(&n.subtitle, FontId::proportional(sub_size))
+            };
+            let desired = measure(&n.title, font_id.clone()).max(subtitle_width) + 8.;
             let at = body.rect.center();
             let max_width = (cam.stage.width() * 0.175).min(228.) * if far { 0.74 } else { 1. };
             let max = desired
@@ -849,7 +941,7 @@ impl Galaxy {
             let label_height = if subtitle { 38. } else { 17. };
             let delta = if selected {
                 side * 0.64 + if narrow { 51. } else { 65. }
-            } else if orbital && body.primary && (playing || !active) {
+            } else if orbital && (body.primary || n.layer > 0) && (playing || !active) {
                 // Below the moon ring, as sonexo.app's `--label-gap`: the
                 // title holds its place as the moons pass.
                 side * 0.5 + body.label_gap + 9.
@@ -890,6 +982,7 @@ impl Galaxy {
             let Some((pos, bounds)) = chosen else {
                 continue;
             };
+            labels += 1;
             reserved.push(bounds.expand(2.));
             let mut label = p.clone();
             // Titles behind the disk dim less than their covers.

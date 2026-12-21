@@ -34,6 +34,8 @@ The software license does not grant rights to third-party catalogs, audio, cover
 
 ## Interface artwork
 
+The My Orbit dust sheet is [orbit-dust-640.webp](https://github.com/sr3m/sonexo/blob/3b022acc54d4b077f9185775441b8ddc334913b8/src/assets/orbit-dust-640.webp) from sr3m/sonexo (MIT). Its orientation and scale follow the native camera.
+
 The header mark, its neon variant, the white wordmark, nebula-soft.webp and nebula-mist.webp are from the MIT-licensed sr3m/sonexo revision identified above. The three vector marks were rasterized to PNG for native texture loading. The artwork fallback palettes and the map projection are native adaptations of the same project's artwork, layout, motion and explore3d modules. Provider symbols identify third-party services. This build is independent of Sonexo and those providers.
 
 The additional Spiritbox pair used by both Rust clients is [Hurt You on Spiritbox - Topic](https://www.youtube.com/watch?v=WSxIJvWqXC0) and the [official Rise Records video](https://www.youtube.com/watch?v=ots5los164Q). The titles and uploaders were checked with YouTube oEmbed.

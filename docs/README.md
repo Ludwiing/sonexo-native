@@ -1,3 +1,5 @@
+> **Sonexo Native 0.5.18** · [Discovery layers and branch comparisons](../desktop/README.md#whats-new-in-0518)
+
 > **Sonexo Native 0.5.17** · [Song recognition and Affinity Loop](native-matching.md) · [Release notes](../desktop/RELEASE_NOTES.md)
 
 > **Sonexo Native 0.5.16** · [GitHub and sonexo.app in My profile](../desktop/README.md#whats-new-in-0516) · [Optional session renewal](../desktop/SESSION_PROTOCOL.md)

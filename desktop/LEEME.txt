@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.17
+SONEXO NATIVE 0.5.18
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.18
+• En Mi Órbita → Canciones, aleja el mapa al 33 % para ver la galaxia con sus brazos y satélites. Aparecen hasta cinco capas de sugerencias sin cambiar tus guardados.
+• En Canciones puedes alejarte hasta N 13 si hay suficientes coincidencias. La mejor coincidencia directa se mantiene cerca del centro.
+• Pasa el cursor sobre una canción para comparar su afinidad con el centro y con la canción anterior de la rama. Pulsa «Siguiente en Affinity Loop» para ponerla en la cola. Cambiar el zoom conserva el orden de reproducción.
 
 NOVEDADES DE LA 0.5.17
 • La búsqueda distingue intérpretes, invitados y ediciones. YouTube puede probar otros videos de la misma grabación si el primero se rechaza antes de sonar.

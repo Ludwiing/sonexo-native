@@ -226,8 +226,9 @@ impl Sonexo {
             return self.visit_match(seed, eligible);
         }
         let centers = self.db.group(self.view);
-        let moons = self
-            .graph
+        // Revealing more of the map must never change the playback queue.
+        let graph = self.playback_graph();
+        let moons = graph
             .iter()
             .filter(|n| n.parent != 0 && !visiting)
             .filter_map(|n| n.track);
@@ -240,18 +241,18 @@ impl Sonexo {
         }
         // Follow the visible bonds and moons in both directions. A heard
         // parent can bridge a moon to another planet without playing it twice.
-        let mut links = vec![Vec::new(); self.graph.len()];
+        let mut links = vec![Vec::new(); graph.len()];
         for &(i, j, score) in &self.galaxy.bonds {
             links[i].push((j, f64::from(score) * 100.));
             links[j].push((i, f64::from(score) * 100.));
         }
-        for (i, n) in self.graph.iter().enumerate().filter(|(_, n)| n.parent != 0) {
+        for (i, n) in graph.iter().enumerate().filter(|(_, n)| n.parent != 0) {
             if let Some(score) = n.score.filter(|&s| s > 0.) {
                 links[n.parent].push((i, score));
                 links[i].push((n.parent, score));
             }
         }
-        if let Some(start) = self.graph.iter().position(|n| n.track == Some(seed)) {
+        if let Some(start) = graph.iter().position(|n| n.track == Some(seed)) {
             let mut pending = VecDeque::from([start]);
             let mut seen = HashSet::from([start]);
             while let Some(i) = pending.pop_front() {

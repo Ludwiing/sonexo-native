@@ -128,7 +128,7 @@ impl Galaxy {
         let Some(id) = first.track_id else { return };
         if let Some(&(_, r)) = self.motion.previous.iter().find(|(i, _)| *i == id) {
             if self.root.is_some_and(|(_, was_orbit)| !was_orbit) {
-                self.zoom = self.motion.previous_zoom.clamp(0.16, 4.);
+                self.zoom = self.motion.previous_zoom.clamp(0.73_f32.powi(13), 4.);
             }
             if !self.reduced {
                 self.motion.arrival = Some(Arrival {
@@ -191,6 +191,10 @@ impl Galaxy {
             if i > 0 || (!orbit && returning) {
                 let goal = if i == 0 {
                     1.
+                } else if orbit && nodes[i].layer.max(nodes[nodes[i].parent].layer) > 0 {
+                    // Stay far enough out to see the selected discovery system.
+                    let band = nodes[i].layer.max(nodes[nodes[i].parent].layer);
+                    (0.91 - 0.09 * band as f32).min(0.74)
                 } else if nodes[i].parent != 0 && !orbit {
                     // Outer map records only appear at a distance.
                     self.zoom.min(0.73)

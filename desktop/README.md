@@ -1,10 +1,17 @@
-# Sonexo Native 0.5.17
+# Sonexo Native 0.5.18
 
 **Song recognition and affinity** · See the [matching guide](../docs/native-matching.md) for recording identity, limited data, temporary queues and shared orbits. Use `cargo run --locked --features isolated-preview` for a separate test library. Normal builds use the existing library.
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
+
+## What's new in 0.5.18
+
+- Open **My Orbit → Songs** and zoom out to 33%. Up to five more turns of linked songs and their moons appear around the original collection. The number of turns depends on the available recordings, the active affinity settings and the 120-song discovery budget. The collection count still refers to your own songs.
+- In **Songs**, zoom out past the first outer ring. With enough comparable recordings the map reaches level **N 13**. At most seven consecutive rings remain visible around the center at that distance. The gold shortcut keeps the best direct match within reach.
+- Hover over a distant song. The first percentage compares it with the center. The second compares it with its parent on the branch. A strong branch can have a weak match to the center. **Next in Affinity Loop** explicitly queues the song. Zoom alone leaves the queue, saved music and loop rankings alone.
+- The Rust layout adapts [orbit-layout.js](https://github.com/sr3m/sonexo/blob/3b022acc54d4b077f9185775441b8ddc334913b8/src/features/account/orbit-layout.js), the web song map and their projection rules. The installed catalog and available artwork can differ from the website.
 
 ## What's new in 0.5.17
 

@@ -101,7 +101,14 @@ impl Sonexo {
         let count = self.group_count;
         let songs = mode == 0 && count > 0;
         let title = modes.iter().find(|m| m.0 == mode).unwrap_or(&modes[1]).2;
-        let width = if songs {
+        // On wide windows the modes stay in the regular navigation row.
+        // The second row then has space for both affinity actions in full.
+        let wide = x >= 465.;
+        let tab_y = if wide { y } else { 88. };
+        let y = if wide { 88. } else { y };
+        let width = if songs && wide {
+            624.
+        } else if songs {
             bar
         } else if count > 0 {
             245.
@@ -201,7 +208,7 @@ impl Sonexo {
         if self.view != Orbit {
             return;
         }
-        strip(ctx, "my-orbit-tabs", area(x, 88., 416., 40.), |ui, r| {
+        strip(ctx, "my-orbit-tabs", area(x, tab_y, 416., 40.), |ui, r| {
             capsule(ui, r);
             for (i, (k, ic, label)) in modes.into_iter().enumerate() {
                 let rect = area(r.left() + 55. + 102. * i as f32, r.center().y, 100., 32.);

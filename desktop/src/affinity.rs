@@ -784,6 +784,44 @@ pub fn compare_with_words(a: &Track, b: &Track, w: &Weights, score: f64) -> Matc
     .for_playback()
 }
 
+/// A prepared recording for one pass of songScore over a discovery pool.
+/// Reuse the parsed tracks without building explanation strings or a matrix.
+pub(crate) struct OrbitSong<'a> {
+    track: &'a Track,
+    features: Rc<Profile>,
+}
+
+impl<'a> OrbitSong<'a> {
+    pub(crate) fn new(track: &'a Track) -> Self {
+        Self {
+            track,
+            features: profile(track),
+        }
+    }
+
+    pub(crate) fn allows(&self, other: &Self, w: &Weights, lang: u8) -> bool {
+        let (p, q) = (&self.features, &other.features);
+        p.title != q.title
+            && (w[1] < 70 || p.family == q.family)
+            && allows(self.track, other.track, lang, false)
+    }
+
+    /// Score in percent and whether it relies on limited evidence.
+    pub(crate) fn score(&self, other: &Self, w: &Weights, lang: u8) -> Option<(f64, bool)> {
+        if !self.allows(other, w, lang) {
+            return None;
+        }
+        let m = Pair {
+            a: self.track,
+            b: other.track,
+            p: &self.features,
+            q: &other.features,
+        }
+        .evaluate(w, None, false);
+        m.linked.then_some((m.score, m.limited))
+    }
+}
+
 pub fn compare(a: &Track, b: &Track, w: &Weights) -> Match {
     Pair {
         a,

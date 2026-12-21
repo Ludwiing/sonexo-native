@@ -261,7 +261,21 @@ fn desktop_controls_route_pointer_events_without_drilling_through_to_map() {
     }
     click(&mut app, 36., 88.);
     assert!(!app.galaxy.orbit_paused);
-    click(&mut app, 870., 29.);
+    // On wide displays the mode tabs precede the affinity controls.
+    let base = app.graph.len();
+    app.galaxy.zoom = 0.33;
+    step(&mut app, vec![]);
+    assert!(app.graph.len() > base);
+    let expanded = app.graph.len();
+    step(&mut app, vec![]);
+    assert_eq!(app.graph.len(), expanded);
+    click(&mut app, 529., 29.);
+    assert_eq!(app.orbit_mode, 1);
+    assert!(app.layers.is_none());
+    click(&mut app, 631., 29.);
+    assert_eq!(app.orbit_mode, 0);
+    assert_eq!(app.graph.len(), base);
+    click(&mut app, 969., 88.);
     assert_eq!(app.view, original);
 }
 

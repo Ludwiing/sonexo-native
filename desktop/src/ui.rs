@@ -8,6 +8,7 @@ mod controls;
 mod options;
 mod personal;
 mod profile;
+mod song_tip;
 mod transport;
 mod tv_remote;
 
@@ -624,7 +625,44 @@ impl Sonexo {
             }
         }
     }
+    fn reveal_layers(&mut self) {
+        if self.layers.is_some() {
+            return;
+        }
+        let mut zoom = self.galaxy.zoom.min(self.galaxy.shown_zoom());
+        if self.mirror {
+            zoom = zoom.min(self.second.zoom);
+        }
+        let extra = match self.view {
+            Song(_) if zoom < 0.72 => self.db.song_depth(&self.graph),
+            Orbit | DemoOrbit | Snapshot(_)
+                if zoom < 0.91 && (self.view != Orbit || self.orbit_mode == 0) =>
+            {
+                self.db.discovery(self.view, &self.graph)
+            }
+            _ => return,
+        };
+        let base = self.graph.len();
+        let mut layers = Vec::with_capacity(extra.len());
+        for (node, layer) in extra {
+            self.graph.push(node);
+            layers.push(layer);
+        }
+        self.layers = Some((base, layers));
+    }
     fn scene(&mut self, ctx: &egui::Context) {
+        self.reveal_layers();
+        // A small catalog can run out of comparable songs before N13.
+        // Keep the zoom readout and both cameras on the last available ring.
+        if let (Song(_), Some((_, layers))) = (self.view, &self.layers) {
+            let min = layers
+                .iter()
+                .max()
+                .map_or(0.16, |&depth| 0.73_f32.powi(i32::from(depth)));
+            self.galaxy.zoom = self.galaxy.zoom.max(min);
+            self.second.zoom = self.second.zoom.max(min);
+        }
+        let map_covers = self.map_covers();
         let orbit = self.is_orbit() || matches!(self.view, Tracks(_) | Top(_));
         let empty_orbit = self.view == Orbit && self.group_count == 0;
         let mut nodes = Vec::new();
@@ -642,7 +680,15 @@ impl Sonexo {
                     }
                 }
             }
+            let layer = self
+                .layers
+                .as_ref()
+                .and_then(|(base, layers)| layers.get(k.checked_sub(*base)?))
+                .copied()
+                .unwrap_or_default();
             let mut node = Node {
+                layer,
+                liked: orbit && v.track.is_some_and(|i| self.db.stat(i).liked),
                 track_id: v.track,
                 title,
                 release: v
@@ -672,10 +718,7 @@ impl Sonexo {
                 texture: None,
             };
             if let Some(i) = v.track {
-                node.texture = if v.parent == 0
-                    || (!orbit && self.galaxy.shown_zoom() < 0.97)
-                    || (orbit && k < 125 && !self.db.p.saver)
-                {
+                node.texture = if map_covers[k] {
                     self.art(i)
                 } else {
                     self.textures.get(&self.db.t[i].cover).map(|t| t.id())
@@ -824,7 +867,7 @@ impl Sonexo {
                 |ctx, _| self.mirror_screen(ctx, &nodes, orbit, progress),
             );
         }
-        if self.panel.is_some() {
+        if self.branch_tip(ctx, hit.song_tip) || self.panel.is_some() {
             return;
         }
         if let Some(k) = hit.pressed_action {

@@ -1,9 +1,8 @@
-## Sonexo Native 0.5.17
+## Sonexo Native 0.5.18
 
-- Search now checks artist credits, song editions and lyrics across providers. Curated YouTube choices include additional recordings and fallback videos. Manual choices keep priority.
-- Affinity Loop now ranks direct matches independently of visual order. Limited catalog data cannot award a star by repeating a store genre. Open Compare to inspect the estimate.
-- Shared galaxies preserve personal weights. Review your public My Orbit snapshot and display name before publishing. Prepare temporary YouTube queues and control a local TV mirror with the keyboard.
-- Existing animations, profiles and playback settings remain in place.
+- Zoom out in My Orbit to see up to five turns of related songs, small satellite groups and a spiral background that moves with the map.
+- Explore the Songs map as far as N 13 when the catalog has enough matches. The gold shortcut stays near the center.
+- Hover over a song to compare it with both the center and its immediate parent. You can put it next in Affinity Loop. Exploring the map keeps your collection and automatic queue unchanged.
 
 ### Update in the app
 

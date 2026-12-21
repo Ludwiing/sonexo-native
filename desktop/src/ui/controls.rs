@@ -667,10 +667,16 @@ impl Sonexo {
                     self.galaxy.zoom_by(0.82)
                 }
                 let reset = cell(66., 49.);
+                let level = self.galaxy.zoom.ln() / 0.73_f32.ln();
+                let zoom_label = if matches!(self.view, Song(_)) && level >= 7.5 {
+                    format!("N {level:.0}")
+                } else {
+                    format!("{:.0}%", self.galaxy.zoom * 100.)
+                };
                 draw_text(
                     ui,
                     reset,
-                    &format!("{:.0}%", self.galaxy.zoom * 100.),
+                    &zoom_label,
                     if compact { 12. } else { 14. },
                     ICON,
                 );

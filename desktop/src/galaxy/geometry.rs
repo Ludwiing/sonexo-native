@@ -2,6 +2,7 @@
 //! distance order is determined before rotation, never while dragging.
 //! Geometry adapted from sr3m/sonexo, map/{network,layout} and explore3d (MIT).
 use super::*;
+mod depth;
 
 pub(super) const PITCH: f32 = 0.24;
 /// sonexo.app's initialTilt: the opening inclination of the disk.
@@ -401,9 +402,14 @@ pub(super) fn planet_motion(time: f32, index: usize, depth: f32, count: usize) -
 /// sonexo.app's branchSlots for the first outer ring: 7 to 19, or 5 to 11
 /// on a narrow window.
 pub(super) fn ring_slots(stage: Rect) -> usize {
+    branch_slots(stage, true)
+}
+
+fn branch_slots(stage: Rect, first: bool) -> usize {
     let (w, h) = (stage.width(), stage.height());
     let (low, high) = if w < 681. { (5., 11.) } else { (7., 19.) };
-    ((((w + h) / 132.).round() - 3.).clamp(low, high)) as usize
+    let reserve = if first { 3. } else { 0. };
+    (((w + h) / 132.).round() - reserve).clamp(low, high) as usize
 }
 
 /// The outer ring's evenly spaced places. Records are taken around the ring
@@ -417,7 +423,7 @@ fn outer_ring(
     ranks: &[usize],
 ) -> (Vec<(usize, f32)>, usize) {
     let mut outer: Vec<usize> = (1..nodes.len())
-        .filter(|&i| nodes[i].parent != 0 && nodes[i].parent < i)
+        .filter(|&i| nodes[i].layer == 0 && nodes[i].parent != 0 && nodes[i].parent < i)
         .collect();
     outer.truncate(ring_slots(cam.stage));
     let count = outer.len();
@@ -467,14 +473,14 @@ fn apply(m: [f32; 4], v: Vec2) -> Vec2 {
     vec2(m[0] * v.x + m[2] * v.y, m[1] * v.x + m[3] * v.y)
 }
 
-pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
+pub(super) fn layout(mut cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
     let mut primary = vec![];
     let mut counts = vec![0usize; nodes.len()];
     let mut ranks = vec![0usize; nodes.len()];
     for (i, node) in nodes.iter().enumerate().skip(1) {
         if node.parent == 0 || node.parent >= i {
             primary.push(i)
-        } else {
+        } else if !orbit || node.layer == 0 {
             ranks[i] = counts[node.parent];
             counts[node.parent] += 1;
         }
@@ -490,6 +496,13 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
     if orbit {
         return orbits::system(cam, nodes, n, &ranks, &counts);
     }
+    let deepest = nodes.iter().map(|n| n.layer).max().unwrap_or(0);
+    if deepest >= 2 {
+        // A playing song can pull the camera farther out than the last
+        // available layer. Keep the final ring at the viewport edge.
+        cam.zoom = cam.zoom.max(0.73_f32.powi(deepest as i32));
+    }
+    let level = cam.zoom.ln() / 0.73_f32.ln();
     let min = primary.last().map(|&i| score(i)).unwrap_or(0.);
     let max = primary.first().map(|&i| score(i)).unwrap_or(0.);
     let angles = ranked_angles(cam, n.min(8));
@@ -510,6 +523,7 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
         angles.iter().map(|a| a.1).collect()
     };
     let (outer, outer_count) = outer_ring(cam, nodes, &homes, &ranks);
+    let branches = depth::places(cam, level, nodes, &outer);
     // Positions in 2D are turned by the flat orbit matrix around the center.
     let matrix = flat_matrix(w, h, cam.phase * TAU / 120.);
     let flat_at = |offset: Vec2| {
@@ -520,14 +534,16 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
     for (i, node) in nodes.iter().enumerate() {
         let parent = if node.parent < i { node.parent } else { 0 };
         let rank = ranks[i];
-        let depth = usize::from(parent != 0);
-        let primary = depth == 0;
+        let primary = parent == 0;
         let mut slot = None;
         let mut opacity = 1.;
-        let (world, q, side) = if i == 0 {
+        let (world, mut q, mut side) = if i == 0 {
             let size = cam.center_size * cam.zoom.clamp(0.32, 1.0);
             (Vec2::ZERO, cam.project(Vec2::ZERO, 0.), size)
         } else if primary {
+            if deepest >= 2 {
+                opacity = depth::retained(level, 0.);
+            }
             let strength = if max > min {
                 ((score(i) - min) / (max - min)).clamp(0., 1.)
             } else {
@@ -585,16 +601,29 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
                     * (1. - 0.28 * cam.edge());
                 (Vec2::angled(t) * reach, q, size)
             }
+        } else if node.layer >= 2 {
+            if let Some(place) = branches.get(i).copied().flatten() {
+                let band = node.layer as f32;
+                opacity = depth::retained(level, band) * smooth((level - band + 0.56) / 0.56);
+                let (world, q, side, site) = place.project(cam, band, i, flat_at);
+                slot = site;
+                (world, q, side)
+            } else {
+                opacity = 0.;
+                (Vec2::ZERO, cam.project(Vec2::ZERO, 0.), 0.)
+            }
         } else {
             // The outer ring: one evenly spaced ring of distinct songs.
             let band = 1.;
-            let level = cam.zoom.ln() / 0.73_f32.ln();
             let place = outer.iter().find(|(j, _)| *j == i).map(|&(_, t)| t);
             opacity = if place.is_none() || band > cam.reveal {
                 0.
             } else {
                 ((level - band + 1.) * 2.0).clamp(0., 1.)
             };
+            if deepest >= 2 {
+                opacity *= depth::retained(level, band);
+            }
             let rest = place.unwrap_or(homes.get(ranks[parent] % 8).copied().unwrap_or(0.));
             let (turn, radial, _) = planet_motion(cam.phase, i - 1, band, outer_count);
             let theta = rest + turn;
@@ -619,6 +648,19 @@ pub(super) fn layout(cam: Camera, nodes: &[Node], orbit: bool) -> Vec<Body> {
             };
             (world, q, side)
         };
+        // bestPin in render.js keeps the strongest first-ring match
+        // reachable after the first ring has left the visible window.
+        if i > 0 && primary && node.gold && deepest >= 2 && level > 6. {
+            let pin = (cam.center_size * 0.3).clamp(26., 46.);
+            let t = smooth(level - 6.);
+            q.at = q.at.lerp(cam.origin + vec2(pin * 0.92, -pin * 0.46), t);
+            q.depth *= 1. - t;
+            side += (pin - side) * t;
+            opacity = 1.;
+            if t >= 1. {
+                slot = None;
+            }
+        }
         // Every record stays on its orbit, as on sonexo.app: one passing below
         // the center song goes behind its buttons instead of being pushed
         // down off the orbit and back up.
@@ -780,6 +822,104 @@ mod tests {
     }
     fn wide() -> Rect {
         Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.))
+    }
+    fn deep_map() -> Vec<Node> {
+        let mut nodes = map(8, 19);
+        for layer in 2..=13 {
+            let previous = nodes.len() - 19;
+            for k in 0..19 {
+                nodes.push(Node {
+                    layer,
+                    parent: previous + k,
+                    ..Default::default()
+                });
+            }
+        }
+        nodes
+    }
+    #[test]
+    fn deep_songs_do_not_change_the_opening_map_or_the_first_outer_ring() {
+        let shallow = map(8, 19);
+        let deep = deep_map();
+        for zoom in [1., 0.73] {
+            let cam = Galaxy {
+                zoom,
+                phase: 5.,
+                ..Default::default()
+            }
+            .camera(wide());
+            let before = layout(cam, &shallow, false);
+            let after = layout(cam, &deep, false);
+            for (a, b) in before.iter().zip(&after) {
+                assert_eq!(a.rect, b.rect);
+                assert_eq!(a.opacity, b.opacity);
+            }
+            assert!(after[before.len()..].iter().all(|b| b.opacity == 0.));
+        }
+    }
+    #[test]
+    fn deep_zoom_keeps_seven_spread_rings_and_an_accessible_best_match() {
+        let stage = Rect::from_min_size(Pos2::ZERO, vec2(1920., 760.));
+        let mut nodes = deep_map();
+        nodes[1].gold = true;
+        for three_d in [true, false] {
+            for level in 7..=13 {
+                let cam = Galaxy {
+                    zoom: 0.73_f32.powi(level),
+                    three_d,
+                    ..Default::default()
+                }
+                .camera(stage);
+                let bodies = layout(cam, &nodes, false);
+                assert_eq!(bodies[0].rect.center(), cam.origin);
+                assert_eq!(bodies[1].opacity, 1.);
+                assert!(bodies[1].rect.center().distance(cam.origin) < 55.);
+                assert!(bodies[2..9].iter().all(|b| b.opacity < 1e-5));
+                let mut span = Rect::NOTHING;
+                for (k, ring) in bodies[9..].chunks_exact(19).enumerate() {
+                    let band = k as i32 + 1;
+                    for (rank, b) in ring.iter().enumerate() {
+                        assert!(b.rect.is_finite());
+                        let placed = band != 1 || rank < ring_slots(stage);
+                        if placed && (level - 6..=level).contains(&band) {
+                            assert!(b.opacity > 0.999, "N{level}, band {band}");
+                            if band == level {
+                                span.extend_with(b.rect.center());
+                            }
+                        } else {
+                            assert!(b.opacity < 1e-5, "N{level}, band {band}");
+                        }
+                    }
+                }
+                assert!(span.width() > stage.width() * 0.8);
+                assert!(span.height() > stage.height() * 0.6);
+            }
+        }
+    }
+    #[test]
+    fn consecutive_rings_form_logarithmic_arms_and_respect_auto_zoom() {
+        let mut nodes = deep_map();
+        let cam = Galaxy {
+            zoom: 0.73_f32.powi(13),
+            ..Default::default()
+        }
+        .camera(wide());
+        let bodies = layout(cam, &nodes, false);
+        let last = nodes.len() - 19;
+        let ring = &bodies[last..];
+        assert_eq!(ring.iter().filter(|b| b.opacity > 0.).count(), 15);
+        for (k, b) in ring.iter().enumerate().filter(|(_, b)| b.opacity > 0.) {
+            let home = bodies[nodes[last + k].parent].slot.unwrap();
+            let slot = b.slot.unwrap();
+            let sweep = (slot.theta - home.theta + PI).rem_euclid(TAU) - PI;
+            assert!((sweep - 0.52).abs() < 1e-4);
+            assert!((home.radius.x / slot.radius.x - 0.73).abs() < 1e-4);
+        }
+        nodes.truncate(last);
+        let pulled_back = layout(cam, &nodes, false);
+        assert!(pulled_back[last - 19].slot.unwrap().radius.x > wide().width() * 0.4);
+        let limited = layout(Camera { reveal: 11., ..cam }, &nodes, false);
+        assert!(limited[last - 19..].iter().all(|b| b.opacity == 0.));
     }
     #[test]
     fn one_or_two_first_ring_orbits_cross_the_center() {

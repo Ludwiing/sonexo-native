@@ -233,13 +233,11 @@ pub(super) fn draw_cover(p: &Painter, rect: Rect, node: &Node, round: u8) {
 
 // Same bundled background images and deterministic stellar distribution
 // as Sonexo's motion layer. Source: sr3m/sonexo, src/features/motion (MIT).
-fn cloud(p: &Painter, r: Rect, key: &str, bytes: &[u8], alpha: f32) {
+fn texture(p: &Painter, key: &str, bytes: &[u8]) -> Option<TextureHandle> {
     let id = egui::Id::new(key);
     let mut tex = p.ctx().data(|data| data.get_temp::<TextureHandle>(id));
     if tex.is_none() {
-        let Ok(decoded) = image::load_from_memory(bytes) else {
-            return;
-        };
+        let decoded = image::load_from_memory(bytes).ok()?;
         let rgba = decoded.to_rgba8();
         let pixels = ColorImage::from_rgba_unmultiplied(
             [rgba.width() as usize, rgba.height() as usize],
@@ -252,7 +250,56 @@ fn cloud(p: &Painter, r: Rect, key: &str, bytes: &[u8], alpha: f32) {
             .data_mut(|data| data.insert_temp(id, handle.clone()));
         tex = Some(handle);
     }
-    if let Some(handle) = tex {
+    tex
+}
+
+pub(super) fn dust(p: &Painter, cam: Camera, total: usize) {
+    let (size, angle, alpha) = orbits::dust_plane(cam, total);
+    if alpha < 0.01 {
+        return;
+    }
+    let Some(handle) = texture(
+        p,
+        "sonexo.orbit-dust",
+        include_bytes!("../../assets/orbit-dust-640.webp"),
+    ) else {
+        return;
+    };
+    // Feather the outer dust into the native sky with concentric rings.
+    let mut mesh = Mesh::with_texture(handle.id());
+    let vertex = |v: Vec2, fade: f32| {
+        let (sin, cos) = angle.sin_cos();
+        let pos = cam.origin + size * vec2(cos * v.x - sin * v.y, sin * v.x + cos * v.y);
+        egui::epaint::Vertex {
+            pos,
+            uv: pos2(0.5, 0.5) + v,
+            color: tint(C::WHITE, alpha * fade),
+        }
+    };
+    const N: u32 = 64;
+    mesh.vertices.push(vertex(Vec2::ZERO, 0.73));
+    for (radius, fade) in [(0.21, 0.67), (0.34, 0.55), (0.44, 0.36), (0.5, 0.)] {
+        let start = mesh.vertices.len() as u32;
+        for i in 0..N {
+            mesh.vertices.push(vertex(
+                Vec2::angled(TAU * i as f32 / N as f32) * radius,
+                fade,
+            ));
+            let a = start + i;
+            let b = start + (i + 1) % N;
+            if start == 1 {
+                mesh.add_triangle(0, a, b);
+            } else {
+                mesh.add_triangle(a - N, a, b);
+                mesh.add_triangle(a - N, b, b - N);
+            }
+        }
+    }
+    p.add(mesh);
+}
+
+fn cloud(p: &Painter, r: Rect, key: &str, bytes: &[u8], alpha: f32) {
+    if let Some(handle) = texture(p, key, bytes) {
         p.image(
             handle.id(),
             r,
