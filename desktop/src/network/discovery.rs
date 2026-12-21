@@ -51,7 +51,7 @@ impl Source {
             .iter()
             .enumerate()
             .filter_map(|(entry, row)| {
-                if !seen.available(row) {
+                if !seen.available(row) || (db.p.different && !from.different_artist(&row.song)) {
                     return None;
                 }
                 let (score, limited) = from.score(&row.song, &db.p.weights, db.p.lang)?;

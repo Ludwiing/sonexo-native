@@ -86,7 +86,9 @@ impl Library {
                     return None;
                 }
                 let song = affinity::OrbitSong::new(t);
-                if !root.allows(&song, &self.p.weights, self.p.lang) {
+                if !root.allows(&song, &self.p.weights, self.p.lang)
+                    || (self.p.different && !root.different_artist(&song))
+                {
                     return None;
                 }
                 let key = affinity::recording_key(t);
@@ -128,7 +130,9 @@ impl Library {
                 let mut options: Vec<_> = available
                     .iter()
                     .filter_map(|&(entry, row)| {
-                        if row.album == album {
+                        if row.album == album
+                            || (self.p.different && !from.different_artist(&row.song))
+                        {
                             return None;
                         }
                         let (score, limited) =

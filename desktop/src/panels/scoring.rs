@@ -1,5 +1,5 @@
-//! The editor owns drafts. Applying weights changes the map and next track,
-//! while manual lyric comparisons never change a recommendation.
+//! Weights and language are drafts. The artist switch updates the active
+//! recommendations immediately, without committing those drafts.
 use super::*;
 use egui::{vec2, Color32 as C, Frame, Stroke};
 use egui_phosphor::regular as ic;
@@ -52,8 +52,7 @@ fn left_label(ui: &mut Ui, width: f32, height: f32, text: R) -> egui::Response {
     .inner
 }
 
-// The two appearance choices update the map immediately. Musical preferences
-// remain an independent draft until the listener presses Apply.
+// The two appearance choices update the map immediately.
 fn appearance(ui: &mut Ui, name: &str, choices: [&str; 2], value: &mut bool, theme: bool) -> bool {
     let before = *value;
     ui.horizontal(|ui| {
@@ -356,7 +355,11 @@ impl Sonexo {
             .zip(w)
             .filter(|(v, weight)| v.is_some() && *weight > 0)
             .count();
-        let total = if report.limited { "—".to_owned() } else { report.label(self.en) };
+        let total = if report.limited {
+            "—".to_owned()
+        } else {
+            report.label(self.en)
+        };
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new(total)
@@ -394,16 +397,31 @@ impl Sonexo {
                 "Faltan datos independientes de la grabación. El estilo deducido del género y la época no bastan para otorgar una estrella.",
                 "There is too little independent recording data. Style inferred from genre and release dates cannot earn a star on their own."
             ));
-            ui.collapsing(self.tr("Ver cálculo del catálogo", "Show catalog calculation"), |ui| {
-                ui.label(format!("{:.2}% · {}", report.score, self.tr(
-                    "Promedio de los campos disponibles", "Average over available fields")));
-            });
+            ui.collapsing(
+                self.tr("Ver cálculo del catálogo", "Show catalog calculation"),
+                |ui| {
+                    ui.label(format!(
+                        "{:.2}% · {}",
+                        report.score,
+                        self.tr(
+                            "Promedio de los campos disponibles",
+                            "Average over available fields"
+                        )
+                    ));
+                },
+            );
         } else if songs && report.mass > 0 && !report.star {
-            ui::muted(ui, if report.linked {
-                self.tr("Coincidencia parcial. Faltan señales musicales para la estrella.", "Relative match. More musical evidence is needed for a star.")
-            } else {
-                self.tr("Los datos coinciden en parte, pero los filtros actuales excluyen esta conexión.", "The current filters exclude this connection even if some individual features match.")
-            });
+            ui::muted(
+                ui,
+                if report.linked {
+                    self.tr(
+                        "Coincidencia parcial. Faltan señales musicales para la estrella.",
+                        "Relative match. More musical evidence is needed for a star.",
+                    )
+                } else {
+                    self.tr("Los datos coinciden en parte, pero los filtros actuales excluyen esta conexión.", "The current filters exclude this connection even if some individual features match.")
+                },
+            );
         }
         if self.compare_mode == 2 {
             ui::muted(ui,self.tr("El total promedia los mejores vínculos en ambos sentidos. El desglose muestra la pareja más afín.","The overall score averages the best links in both directions. Details show the strongest pair."));
@@ -566,16 +584,18 @@ impl Sonexo {
             },
         );
         ui.add_space(4.);
+        let mut different = self.db.p.different;
         artist_toggle(
             ui,
             tr("Otro artista", "Different artist"),
             tr(
-                "El bucle elegirá la canción más afín de otro artista.",
-                "The loop will choose the closest match by a different artist.",
+                "Se aplica de inmediato al próximo salto del bucle.",
+                "Applies immediately to the next song in the loop.",
             ),
-            &mut self.different,
+            &mut different,
             accent,
         );
+        self.set_different_artist(different);
         ui.add_space(4.);
 
         // Manual can also start from an unmodified preset. Remember this
@@ -722,7 +742,6 @@ impl Sonexo {
             {
                 self.db.p.weights = self.weights;
                 self.db.p.lang = self.lang;
-                self.db.p.different = self.different;
                 self.commit_scoring();
             }
             if ui
@@ -731,7 +750,7 @@ impl Sonexo {
             {
                 self.weights = affinity::PRESETS[0];
                 self.lang = 0;
-                self.different = false;
+                self.set_different_artist(false);
                 manual = false;
             }
         });
@@ -757,12 +776,33 @@ impl Sonexo {
         }
     }
 
+    fn set_different_artist(&mut self, different: bool) {
+        if self.db.p.different == different {
+            return;
+        }
+        self.db.p.different = different;
+        self.dirty = true;
+        self.refresh_affinity();
+    }
+
+    pub(crate) fn refresh_affinity(&mut self) {
+        let selected = self.graph.get(self.picked).map(|node| node.view);
+        self.override_rows.clear();
+        self.rebuild();
+        if let Some(pos) = self
+            .graph
+            .iter()
+            .position(|node| Some(node.view) == selected)
+        {
+            self.picked = pos;
+        }
+        self.plan();
+    }
+
     fn commit_scoring(&mut self) {
         self.seen.clear();
-        self.override_rows.clear();
         self.dirty = true;
-        self.rebuild();
-        self.plan();
+        self.refresh_affinity();
         self.back();
     }
 

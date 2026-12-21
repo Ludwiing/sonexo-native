@@ -267,7 +267,9 @@ impl Library {
                     }
                 } else {
                     for &j in override_rows {
-                        push(Song(j), Some(self.measure(view, i, j)))
+                        if !self.p.different || affinity::allows(&self.t[i], &self.t[j], 0, true) {
+                            push(Song(j), Some(self.measure(view, i, j)))
+                        }
                     }
                 }
             }
@@ -406,10 +408,16 @@ impl Library {
                         if added >= OUTER_RING {
                             return true;
                         }
-                        let Some((j, m)) = ranks
-                            .by_ref()
-                            .find(|(j, _)| seen.insert(affinity::recording_key(&self.t[*j])))
-                        else {
+                        let Some((j, m)) = ranks.by_ref().find(|(j, _)| {
+                            if let Song(seed) = view {
+                                if self.p.different
+                                    && !affinity::allows(&self.t[seed], &self.t[*j], 0, true)
+                                {
+                                    return false;
+                                }
+                            }
+                            seen.insert(affinity::recording_key(&self.t[*j]))
+                        }) else {
                             return false;
                         };
                         result.push(Vertex {

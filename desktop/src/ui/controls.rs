@@ -962,7 +962,9 @@ impl Sonexo {
                 ));
             }
             if press.clicked() {
-                if main || playing {
+                if main {
+                    self.play_planet(0)
+                } else if playing {
                     self.manual(i)
                 } else {
                     self.ordered(self.db.group(self.view))

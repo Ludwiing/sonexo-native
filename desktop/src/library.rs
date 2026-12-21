@@ -588,7 +588,14 @@ impl Library {
         self.unique(v)
     }
     pub fn ranked(&self, i: usize, n: usize) -> Vec<(usize, affinity::Match)> {
-        affinity::recommend(&self.t, i, &self.p.weights, self.p.lang, false, n)
+        affinity::recommend(
+            &self.t,
+            i,
+            &self.p.weights,
+            self.p.lang,
+            self.p.different,
+            n,
+        )
     }
     pub fn mix(&self, i: usize) -> Vec<usize> {
         self.ranked(i, 120)

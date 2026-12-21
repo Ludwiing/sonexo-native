@@ -2,6 +2,13 @@
 use super::*;
 mod affinity_loop;
 
+#[derive(PartialEq)]
+enum PlayAction {
+    Start,
+    Resume,
+    Planet,
+}
+
 // Leave space for the player, search results and profile artwork.
 const COVER_LIMIT: usize = 150;
 const MAP_COVERS: usize = COVER_LIMIT - 25;
@@ -329,13 +336,40 @@ impl Sonexo {
     pub(super) fn play(&mut self, i: usize) {
         self.target_visit(i);
         if self.start_audio(i) {
-            self.select_route(i, false);
+            self.select_route(i, PlayAction::Start);
         }
     }
 
-    fn select_route(&mut self, i: usize, resuming: bool) {
-        let searched = self.search_target == Some(i) && self.panel != Some(Search);
-        if searched {
+    // A planet's Play button is a choice of song, unlike transport controls,
+    // navigating the map or listening to a representative track of an album.
+    pub(super) fn play_planet(&mut self, k: usize) {
+        let node = &self.graph[k];
+        let Some(i) = node.track else { return };
+        if node.view == Song(i) && self.audio.current != Some(i) && !self.preview_blocked(i) {
+            self.start_planet(i);
+        } else {
+            self.manual(i);
+        }
+    }
+
+    pub(super) fn start_planet(&mut self, i: usize) {
+        self.failures = 0;
+        if self.visiting_map().is_some() {
+            self.play(i);
+        } else if self.start_audio(i) {
+            if self.view != Song(i) {
+                self.go(Song(i));
+            } else if self.panel == Some(Details) {
+                self.close();
+            }
+            self.select_route(i, PlayAction::Planet);
+        }
+    }
+
+    fn select_route(&mut self, i: usize, action: PlayAction) {
+        let new_route = action == PlayAction::Planet
+            || (self.search_target == Some(i) && self.panel != Some(Search));
+        if new_route {
             self.search_target = None;
             // Keep explicit Play Next choices, even if they were promoted
             // from the previous list. The selected song is already starting.
@@ -346,14 +380,14 @@ impl Sonexo {
         // Single YouTube choices follow the listener's ∞ setting. Resuming
         // an existing list must leave its finite playback mode unchanged.
         let enable = !self.auto
-            && (searched || (!resuming && self.queue.is_empty()))
+            && (new_route || (action != PlayAction::Resume && self.queue.is_empty()))
             && self.video_service().is_some()
             && self.db.p.youtube_continue;
-        if enable || (searched && self.auto) {
+        if enable || (new_route && self.auto) {
             self.auto = true;
             self.begin_loop();
         }
-        if searched {
+        if new_route {
             // The candidate already points to the new center. Drop any old
             // preload immediately, without crediting a play before Started.
             self.song_ended = false;
@@ -426,7 +460,7 @@ impl Sonexo {
         {
             if self.audio.paused && !self.audio.loading {
                 self.target_visit(i);
-                self.select_route(i, true);
+                self.select_route(i, PlayAction::Resume);
             }
             self.audio.toggle()
         } else if self.preview_blocked(i) {
@@ -463,12 +497,36 @@ impl Sonexo {
         {
             self.clear_preview_hold();
         }
-        self.audio.set_next(None);
-        self.successor = self.queue.front().copied();
-        if self.successor.is_some() || !self.auto {
-            return;
+        let seed = self.current();
+        // An explicit Play Next always wins. With the filter on, defer an
+        // inherited album track until the singer changes, without deleting it.
+        let queued = self.queue.iter().copied().find(|&j| {
+            !self.auto
+                || !self.db.p.different
+                || !self.ordered_tracks.contains(&j)
+                || affinity::allows(&self.db.t[seed], &self.db.t[j], 0, true)
+        });
+        let next = queued.or_else(|| {
+            if self.auto {
+                self.next_in_loop(seed)
+            } else {
+                None
+            }
+        });
+        if self.successor != next {
+            self.audio.clear_preload();
         }
-        self.successor = self.next_in_loop(self.current());
+        self.successor = next;
+    }
+
+    fn consume_queued(&mut self, i: usize) {
+        if self.queue.front() == Some(&i) {
+            self.queue.pop_front();
+        } else if self.successor == Some(i) && self.ordered_tracks.contains(&i) {
+            if let Some(k) = self.queue.iter().position(|&j| j == i) {
+                self.queue.remove(k);
+            }
+        }
     }
     pub(super) fn toggle_auto(&mut self) {
         self.auto = !self.auto;
@@ -606,9 +664,7 @@ impl Sonexo {
         self.note(e);
         self.failures = self.failures.saturating_add(1);
         self.visited.insert(affinity::recording_key(&self.db.t[i]));
-        if self.queue.front() == Some(&i) {
-            self.queue.pop_front();
-        }
+        self.consume_queued(i);
         if self.failures >= 5 {
             self.auto = false;
             self.plan();
@@ -675,13 +731,6 @@ impl Sonexo {
                     let follow = if self.audio.embedded() || self.music_backup.is_some() {
                         // Never return to an old map after the listener navigated away.
                         self.video_follow.take() == Some((i, self.view))
-                            || (self.auto
-                                && matches!(self.view, Song(_))
-                                && self.view != Song(i)
-                                && self
-                                    .playback_graph()
-                                    .iter()
-                                    .any(|node| node.track == Some(i)))
                     } else {
                         self.successor == Some(i) && self.auto && !self.is_orbit()
                     };
@@ -692,9 +741,7 @@ impl Sonexo {
                             self.played.push(old)
                         }
                     }
-                    if self.queue.front() == Some(&i) {
-                        self.queue.pop_front();
-                    }
+                    self.consume_queued(i);
                     self.remember_play(i);
                     let a = self.db.stat_mut(i);
                     a.plays = a.plays.saturating_add(1);
@@ -1016,9 +1063,7 @@ impl Sonexo {
                                     self.hold_preview(i, &e);
                                 } else {
                                     self.visited.insert(affinity::recording_key(&self.db.t[i]));
-                                    if self.queue.front() == Some(&i) {
-                                        self.queue.pop_front();
-                                    }
+                                    self.consume_queued(i);
                                     self.plan()
                                 }
                             }

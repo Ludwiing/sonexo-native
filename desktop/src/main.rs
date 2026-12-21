@@ -144,7 +144,6 @@ struct Sonexo {
     edit_track: usize,
     weights: affinity::Weights,
     lang: u8,
-    different: bool,
     library_tab: usize,
     /// "Create from recently played": title and number of songs.
     journey: (String, usize),
@@ -246,7 +245,6 @@ impl Sonexo {
             related: HashMap::new(),
             weights: db.p.weights,
             lang: db.p.lang,
-            different: db.p.different,
             db,
             en,
             os_en,
@@ -409,8 +407,12 @@ impl Sonexo {
                 if let Some(items) = self.related.get(&i) {
                     let mut seen = HashSet::from([affinity::recording_key(&self.db.t[i])]);
                     for &j in items {
-                        if !affinity::allows(&self.db.t[i], &self.db.t[j], self.db.p.lang, false)
-                            || !seen.insert(affinity::recording_key(&self.db.t[j]))
+                        if !affinity::allows(
+                            &self.db.t[i],
+                            &self.db.t[j],
+                            self.db.p.lang,
+                            self.db.p.different,
+                        ) || !seen.insert(affinity::recording_key(&self.db.t[j]))
                         {
                             continue;
                         }
@@ -602,7 +604,6 @@ impl Sonexo {
             Affinity => {
                 self.weights = self.db.p.weights;
                 self.lang = self.db.p.lang;
-                self.different = self.db.p.different
             }
             Media => self.video_input = self.db.t[self.selected()].youtube.clone(),
             Lyrics => self.get_lyrics(self.edit_track),
@@ -875,7 +876,11 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        if cfg!(feature = "isolated-preview") { "Sonexo  ·  Native  ·  Preview" } else { "Sonexo  ·  Native" },
+        if cfg!(feature = "isolated-preview") {
+            "Sonexo  ·  Native  ·  Preview"
+        } else {
+            "Sonexo  ·  Native"
+        },
         native,
         Box::new(|cc| Ok(Box::new(Sonexo::new(&cc.egui_ctx)))),
     )?;

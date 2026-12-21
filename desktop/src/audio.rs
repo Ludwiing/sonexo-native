@@ -368,6 +368,14 @@ impl Audio {
         }
     }
 
+    pub fn clear_preload(&mut self) {
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        {
+            self.video_plan = None;
+        }
+        self.set_next(None);
+    }
+
     pub fn set_next(&mut self, next: Plan) {
         if self.is_spotify() || self.youtube.is_some() {
             return;

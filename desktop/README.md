@@ -1,10 +1,17 @@
-# Sonexo Native 0.5.20
+# Sonexo Native 0.5.21
 
 **Song recognition and affinity** · See the [matching guide](../docs/native-matching.md) for recording identity, limited data, temporary queues and shared orbits. Use `cargo run --locked --features isolated-preview` for a separate test library. Normal builds use the existing library.
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
+
+## What's new in 0.5.21
+
+- Press **Play** on a planet or open its song and press **Play** in the center. With **Affinity Loop** (∞) on, Sonexo immediately picks the next song using the new song’s connections.
+- Sonexo drops the remaining tracks from the previous album or playlist. Songs you added with **Play Next** still come first. Exploring the map or pausing playback keeps the queue intact. When you visit a shared orbit, recommendations stay within that orbit.
+- Switching **Different artist** on or off immediately updates the recommendation in **Next**. When enabled, it skips songs that share an artist with the current track, including collaborators Sonexo can identify. Changes to weights or language still require **Apply**.
+- The filter respects **Play** and **Play Next**. With ∞ off, albums and playlists keep their original order.
 
 ## What's new in 0.5.20
 

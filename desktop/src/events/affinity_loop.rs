@@ -472,4 +472,60 @@ mod tests {
         app.plan();
         assert_ne!(app.successor, Some(origin));
     }
+
+    #[test]
+    fn different_artist_defers_an_inherited_repeat_but_keeps_an_explicit_one() {
+        let (mut app, [seed, _, other, same]) = fixture();
+        app.db.t[same].artist = app.db.t[seed].artist.clone();
+        app.db.p.different = true;
+        app.queue = VecDeque::from([same, other]);
+        app.ordered_tracks = HashSet::from([same, other]);
+        app.plan();
+        assert_eq!(app.successor, Some(other));
+        app.toggle_auto();
+        assert_eq!(app.successor, Some(same));
+        app.toggle_auto();
+        assert_eq!(app.successor, Some(other));
+        app.consume_queued(other);
+        assert_eq!(app.queue, [same]);
+        app.enqueue(same);
+        assert_eq!(app.successor, Some(same));
+        assert_eq!(app.current(), seed);
+    }
+
+    #[test]
+    fn filtered_song_map_and_recommendation_exclude_the_previous_artist() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        let seed = app.db.search("The Scientist Coldplay")[0];
+        let repeat = app.db.search("Trouble Coldplay")[0];
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        app.go(Song(seed));
+        app.auto = true;
+        app.now = Some(seed);
+        app.plan();
+        assert_eq!(app.successor, Some(repeat));
+        app.db.p.different = true;
+        app.refresh_affinity();
+        let next = app.successor.unwrap();
+        assert_ne!(next, repeat);
+        assert_ne!(app.db.t[next].artist, app.db.t[seed].artist);
+        assert!(app
+            .graph
+            .iter()
+            .any(|v| v.track == Some(next) && v.parent == 0));
+        for v in app.graph.iter().skip(1) {
+            let t = &app.db.t[v.track.unwrap()];
+            assert!(affinity::allows(&app.db.t[seed], t, 0, true));
+            assert!(affinity::allows(
+                &app.db.t[app.graph[v.parent].track.unwrap()],
+                t,
+                0,
+                true
+            ));
+        }
+        app.db.p.different = false;
+        app.refresh_affinity();
+        assert_eq!(app.successor, Some(repeat));
+    }
 }

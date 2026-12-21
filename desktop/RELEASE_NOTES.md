@@ -1,8 +1,9 @@
-## Sonexo Native 0.5.20
+## Sonexo Native 0.5.21
 
-- Click **Play** on a song cover in Search to open its map and hear the song. With **Affinity Loop** enabled, Sonexo now chooses the next song from that new map's connections.
-- Opening the title and pressing **Play** in the center works the same way. The rest of the previous album or playlist drops out of the queue. Tracks you explicitly queued with **Play Next** keep their priority.
-- You can still explore a result by clicking its title without interrupting playback. Sonexo remembers if you turned off ∞.
+- Press **Play** on a planet or open its song and press **Play** in the center. With **Affinity Loop** (∞) on, Sonexo immediately picks the next song using the new song’s connections.
+- Sonexo drops the remaining tracks from the previous album or playlist. Songs you added with **Play Next** still come first. Exploring the map or pausing playback keeps the queue intact. When you visit a shared orbit, recommendations stay within that orbit.
+- Switching **Different artist** on or off immediately updates the recommendation in **Next**. When enabled, it skips songs that share an artist with the current track, including collaborators Sonexo can identify. Changes to weights or language still require **Apply**.
+- The filter respects **Play** and **Play Next**. With ∞ off, albums and playlists keep their original order.
 
 ### Update in the app
 

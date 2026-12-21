@@ -9,8 +9,8 @@ const SECTIONS: &[(&str, &str, &str, &str)] = &[
     (
         "Explora el mapa",
         "Explore the map",
-        "Pasa el cursor sobre una canción para ver su afinidad y haz clic para centrarla. La música sigue sonando. Haz doble clic en un álbum para desplegar sus pistas en el mapa. Arrastra el fondo para moverte y usa las flechas del historial para volver.",
-        "Hover a song to see its affinity and click to center it. The music keeps playing. Double-click an album to unfold its tracks on the map. Drag the background to move and use the history arrows to go back.",
+        "Pasa el cursor sobre una canción para ver su afinidad y haz clic para centrarla. La música sigue sonando. Si pulsas Reproducir en un planeta o en el centro, ∞ usa las afinidades de esa canción para elegir la siguiente. Haz doble clic en un álbum para desplegar sus pistas en el mapa. Arrastra el fondo para moverte y usa las flechas del historial para volver.",
+        "Hover a song to see its affinity and click to center it. The music keeps playing. When you press Play on a planet or in the center, ∞ uses that song’s connections to choose the next track. Double-click an album to unfold its tracks on the map. Drag the background to move and use the history arrows to go back.",
     ),
     (
         "Géneros y artistas",
@@ -51,8 +51,8 @@ const SECTIONS: &[(&str, &str, &str, &str)] = &[
     (
         "∞ Affinity Loop",
         "∞ Affinity Loop",
-        "Pulsa ∞ junto a una canción o en el reproductor. Sonexo da prioridad a las canciones que comparten varios criterios y evita repetir las que ya escuchaste. En Ajustar afinidad, activa Otro artista para que la siguiente canción sea de otro artista. Pulsa ∞ otra vez para terminar tras la canción actual.",
-        "Click ∞ next to a song or in the player. Sonexo prefers songs that share several criteria and avoids repeating what you already heard. In Adjust affinity, turn on Different artist so the next song comes from another artist. Click ∞ again to stop after the current song.",
+        "Pulsa ∞ junto a una canción o en el reproductor. Sonexo da prioridad a las canciones que comparten varios criterios y evita repetir las que ya escuchaste. En Ajustar afinidad, activa o desactiva Otro artista para actualizar Siguiente al instante. El filtro evita repetir artistas en recomendaciones automáticas, incluso en colaboraciones que Sonexo reconoce. Los pesos y el idioma requieren pulsar Aplicar. Puedes elegir canciones manualmente. Con ∞ desactivado, los álbumes y las listas conservan su orden.",
+        "Click ∞ next to a song or in the player. Sonexo prefers songs that share several criteria and avoids repeating what you already heard. In Adjust affinity, switch Different artist on or off to update Next immediately. The filter skips repeat artists in automatic recommendations, including collaborators Sonexo can identify. Changes to weights or language require Apply. You can still play any song manually. With ∞ off, albums and playlists keep their order.",
     ),
     (
         "Explorar en 3D",

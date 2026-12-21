@@ -195,8 +195,8 @@ impl Sonexo {
         } else if let Some(k) = hit.pressed_action.or(hit.double_clicked).or(hit.clicked) {
             if let Some(vertex) = self.graph.get(k) {
                 let (view, track) = (vertex.view, vertex.track);
-                if let Some(i) = track {
-                    self.manual(i);
+                if track.is_some() {
+                    self.play_planet(k);
                 } else if view != self.view {
                     self.go(view);
                 }

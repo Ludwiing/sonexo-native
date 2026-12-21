@@ -1,6 +1,6 @@
 # Sonexo Native · Rust desktop app
 
-**Sonexo Native 0.5.20** · [Play a search result and follow its connections](desktop/README.md#whats-new-in-0520) · [Continuous rotation, song transitions and YouTube playback](desktop/README.md#whats-new-in-0519) · [Explore My Orbit and song branches](desktop/README.md#whats-new-in-0518) · [Matching and Affinity Loop](docs/native-matching.md)
+**Sonexo Native 0.5.21** · [Play a planet and follow its connections](desktop/README.md#whats-new-in-0521) · [Play a search result and follow its connections](desktop/README.md#whats-new-in-0520) · [Continuous rotation, song transitions and YouTube playback](desktop/README.md#whats-new-in-0519) · [Explore My Orbit and song branches](desktop/README.md#whats-new-in-0518) · [Matching and Affinity Loop](docs/native-matching.md)
 
 [**Download the latest desktop release**](https://github.com/Ludwiing/sonexo-native/releases/latest) · [Linux and Windows packages](https://github.com/Ludwiing/sonexo-native/pkgs/container/sonexo-native) · [Rust source](desktop/) · [Guía en español](desktop/LEEME.txt) · [Mac builds](https://github.com/Ludwiing/sonexo-native/actions/workflows/macos.yml)
 

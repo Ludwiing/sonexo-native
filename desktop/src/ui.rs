@@ -274,6 +274,7 @@ impl Sonexo {
             });
     }
     fn inspector_inner(&mut self, ui: &mut Ui) {
+        let initial_view = self.view;
         let vertex = self.graph[self.picked].clone();
         let view = vertex.view;
         let (title, subtitle) = vertex.text(&self.db, self.en);
@@ -432,7 +433,7 @@ impl Sonexo {
                     },
                     true,
                 ) {
-                    self.manual(i)
+                    self.play_planet(self.picked);
                 }
                 let a = self.db.stat(i);
                 if glyph_color(
@@ -461,6 +462,9 @@ impl Sonexo {
                     self.enqueue(i)
                 }
             });
+            if self.view != initial_view {
+                return;
+            }
             if self.picked > 0
                 && action(
                     ui,
@@ -853,6 +857,7 @@ impl Sonexo {
             self.central_actions(ctx, center, hit.badge_center);
         }
         if self.mirror {
+            let initial_view = self.view;
             self.second.orbit_speed = self.galaxy.orbit_speed;
             self.second.orbit_paused = self.galaxy.orbit_paused;
             self.second.neon = self.db.p.neon;
@@ -866,6 +871,9 @@ impl Sonexo {
                     .with_inner_size([1100., 720.]),
                 |ctx, _| self.mirror_screen(ctx, &nodes, orbit, progress),
             );
+            if self.view != initial_view {
+                return; // The main window's hit indices belong to the old graph.
+            }
         }
         if self.branch_tip(ctx, hit.song_tip) || self.panel.is_some() {
             return;
@@ -875,7 +883,8 @@ impl Sonexo {
                 if k == 0 {
                     self.toggle_mark(i, true)
                 } else {
-                    self.manual(i)
+                    self.play_planet(k);
+                    return;
                 }
             }
         }
@@ -1009,3 +1018,9 @@ impl Sonexo {
         }
     }
 }
+
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+mod planet_tests;

@@ -1,4 +1,6 @@
-> **Sonexo Native 0.5.20** · [Search playback and queue priority](native-matching.md#playing-a-search-result) · [Release notes](../desktop/RELEASE_NOTES.md)
+> **Sonexo Native 0.5.21** · [Playing a planet and filtering by artist](native-matching.md#playing-a-planet) · [Release notes](../desktop/RELEASE_NOTES.md)
+
+> **Sonexo Native 0.5.20** · [Search playback and queue priority](native-matching.md#playing-a-search-result) · [Release notes](https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.20)
 
 > **Sonexo Native 0.5.19** · [Continuous rotation, song transitions and YouTube playback](../desktop/README.md#whats-new-in-0519) · [Release notes](https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.19)
 

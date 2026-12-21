@@ -1,13 +1,14 @@
 //! Sonexo affinity, reimplemented in Rust from sr3m/sonexo 1.1.3 (MIT).
 //! Scores are percentages internally. Never round before ordering a candidate,
 //! checking the star threshold, or combining scores across artists.
+mod artists;
 mod harmony;
 mod lyrics;
 
 use crate::model::Track;
 pub use lyrics::register_lyrics;
 use std::{
-    cell::RefCell,
+    cell::{OnceCell, RefCell},
     collections::{HashMap, HashSet},
     rc::Rc,
 };
@@ -370,7 +371,7 @@ fn family(label: &str) -> u8 {
 // so a manual change to tempo, chords or genre invalidates it immediately.
 struct Profile {
     artist: String,
-    lead: String,
+    credits: OnceCell<artists::Credits>,
     album_artist: String,
     album: String,
     title: String,
@@ -410,7 +411,7 @@ impl Profile {
                 words(&fold(&t.album_artist))
             },
             artist,
-            lead: lead(t),
+            credits: OnceCell::new(),
             album: words(&fold(&t.album)),
             title: if t.affinity_key.is_empty() {
                 title_key(&t.title)
@@ -456,11 +457,8 @@ fn profile(t: &Track) -> Rc<Profile> {
 /// 0 = any, 1 = same language, 2 = Spanish, 3 = English, 4 = either.
 /// This excludes unknowns and instrumental songs only when a filter is active.
 pub fn allows(a: &Track, b: &Track, lang: u8, other_artist: bool) -> bool {
-    if other_artist {
-        let (p, q) = (profile(a), profile(b));
-        if p.lead.is_empty() || q.lead.is_empty() || p.lead == q.lead {
-            return false;
-        }
+    if other_artist && !OrbitSong::new(a).different_artist(&OrbitSong::new(b)) {
+        return false;
     }
     if lang == 0 {
         return true;
@@ -797,6 +795,16 @@ impl<'a> OrbitSong<'a> {
             track,
             features: profile(track),
         }
+    }
+
+    fn credits(&self) -> &artists::Credits {
+        self.features
+            .credits
+            .get_or_init(|| artists::Credits::new(self.track))
+    }
+
+    pub(crate) fn different_artist(&self, other: &Self) -> bool {
+        self.credits().different(other.credits())
     }
 
     pub(crate) fn allows(&self, other: &Self, w: &Weights, lang: u8) -> bool {

@@ -14,24 +14,28 @@
 - **Important** Sonexo Native: My Orbit moves like sonexo.app's Songs orbit — each song on its own radius around a centered sun, one shared counter-clockwise turn with a sway per song, gold spiral arms, elliptical affinity bonds, travelling lights, tilted moon rings and the turning, rocking camera while a song plays
 - **Important** Sonexo Native's song map and My Orbit move like sonexo.app: round orbits with their own sway, song-long breathing with an outer ring, staggered entries, and in My Orbit each song on its own orbit with moons, gold arms and blue bonds
 - **Important** Sonexo Native shows synced lyrics like Apple Music, highlighting and following the sung line and seeking when a line is clicked
-- **Minor** Sonexo Native keeps the YouTube video playing beside the lyrics and lets Space play and pause with them open
-- **Minor** Sonexo Native keeps the embedded video shown and playing with the lyrics open and switches open lyrics to the next song
 - **Important** Sonexo Native 0.5.15 pairs with sonexo.app through Google, checks matching codes and imports music into My Orbit alongside the GitHub library.
-- **Minor** Sonexo Native confirms sync for new GitHub accounts with imported music, handles long playlist titles and avoids counting a shared web total twice.
 - **Important** Sonexo Native adds the Connections drawer with theme, artwork, language and affinity controls.
 - **Important** Sonexo Native restores YouTube Music with Art Track preference, video, local recording and preview fallbacks.
 - **Important** Sonexo Native 0.5.16 supports resuming read-only orbit sync across restarts when sonexo.app enables rotating refresh tokens and the user opts in.
-- **Minor** Sonexo Native keeps GitHub sign-in and library sync available while sonexo.app is connected.
 - **Important** Rank song and lyric searches across providers and keep artist, guest and edition identity when updating a recording.
 - **Important** Use the upstream YouTube catalog and compatible alternative videos for pre-playback failures.
 - **Important** Separate catalog estimates from supported matches and keep Affinity Loop, manual queues and shared stars consistent.
 - **Important** Share a reviewed public My Orbit snapshot with an optional display name and prepare temporary YouTube queues.
-- **Minor** Enable keyboard navigation and playback controls on a local mirrored TV view.
 - **Important** Expand My Orbit into connected discovery systems and show distant song branches with separate center and parent affinities in Sonexo Native 0.5.18.
+
+## 1.1.7 · 2026-12-21
+
+- **Minor** Sonexo Native keeps the YouTube video playing beside the lyrics and lets Space play and pause with them open
+- **Minor** Sonexo Native keeps the embedded video shown and playing with the lyrics open and switches open lyrics to the next song
+- **Minor** Sonexo Native confirms sync for new GitHub accounts with imported music, handles long playlist titles and avoids counting a shared web total twice.
+- **Minor** Sonexo Native keeps GitHub sign-in and library sync available while sonexo.app is connected.
+- **Minor** Enable keyboard navigation and playback controls on a local mirrored TV view.
 - **Minor** Keep neighboring covers and their connections visible when the center song changes in Sonexo Native 0.5.19.
 - **Minor** Keep the Songs map and My Orbit turning while listeners zoom, hover or pause playback in Sonexo Native 0.5.19.
 - **Minor** Try another matching video, linked audio or a labeled preview when YouTube blocks embedding in Sonexo Native 0.5.19.
 - **Minor** Play a search result on its own song map and continue Affinity Loop from there while keeping explicit Play Next choices in Sonexo Native 0.5.20.
+- **Minor** In Sonexo Native 0.5.21, follow the song played from a planet, keep manual queue choices and recalculate the next recommendation when Different artist changes.
 
 ## 1.1.6 · 2026-12-18
 

@@ -453,7 +453,7 @@ impl Sonexo {
         let stats = self.db.stat(i);
         ui.horizontal_wrapped(|ui| {
             if action(ui, ic::PLAY, self.tr("Escuchar", "Play"), true) {
-                self.manual(i)
+                self.play_planet(self.picked)
             }
             if action(
                 ui,
@@ -475,13 +475,18 @@ impl Sonexo {
                 self.toggle_mark(i, false)
             }
         });
+        if self.panel != Some(Details) {
+            return;
+        }
         let parent = self.graph[self.graph[self.picked].parent]
             .track
             .unwrap_or(self.center());
         let j = if parent != i {
             parent
         } else {
-            crate::network::direct_leader(&self.graph).and_then(|k| self.graph[k].track).unwrap_or(i)
+            crate::network::direct_leader(&self.graph)
+                .and_then(|k| self.graph[k].track)
+                .unwrap_or(i)
         };
         if i != j {
             let m = self.db.measure(self.view, i, j);
@@ -1284,15 +1289,50 @@ mod dialog_tests {
             }
             app.weights = affinity::PRESETS[1];
             app.lang = 3;
-            app.different = true;
             app.close();
             frame(&ctx, &mut app, size, vec![]);
             app.open(Affinity);
             assert_eq!(app.weights, affinity::PRESETS[0]);
             assert_eq!(app.lang, 0);
-            assert!(!app.different);
             app.close();
             frame(&ctx, &mut app, size, vec![]);
+        }
+    }
+
+    fn click_connection(ctx: &egui::Context, app: &mut Sonexo, name: &str) {
+        let size = vec2(1440., 1150.);
+        for _ in 0..3 {
+            frame(ctx, app, size, vec![]);
+        }
+        let screen = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            focused: true,
+            ..Default::default()
+        };
+        let out = ctx.run(screen, |ctx| app.dialog(ctx));
+        let pos = out
+            .shapes
+            .into_iter()
+            .find_map(|s| match s.shape {
+                egui::Shape::Text(t) if t.galley.text().trim() == name => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("Missing {name}"));
+        frame(ctx, app, size, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            frame(
+                ctx,
+                app,
+                size,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
         }
     }
 
@@ -1302,59 +1342,95 @@ mod dialog_tests {
         let mut app = Sonexo::new(&ctx);
         app.en = false;
         app.open(Affinity);
-        let size = vec2(1440., 1150.);
-        let click = |app: &mut Sonexo, name: &str| {
-            for _ in 0..3 {
-                frame(&ctx, app, size, vec![]);
-            }
-            let screen = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
-                focused: true,
-                ..Default::default()
-            };
-            let out = ctx.run(screen, |ctx| app.dialog(ctx));
-            let pos = out
-                .shapes
-                .into_iter()
-                .find_map(|s| match s.shape {
-                    egui::Shape::Text(t) if t.galley.text().trim() == name => {
-                        Some(t.pos + t.galley.size() * 0.5)
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| panic!("Missing {name}"));
-            frame(&ctx, app, size, vec![Event::PointerMoved(pos)]);
-            for pressed in [true, false] {
-                frame(
-                    &ctx,
-                    app,
-                    size,
-                    vec![Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed,
-                        modifiers: egui::Modifiers::NONE,
-                    }],
-                );
-            }
-        };
+        let click = |app: &mut Sonexo, name: &str| click_connection(&ctx, app, name);
         click(&mut app, "Neón");
         click(&mut app, "Cuadradas");
         assert!(app.db.p.neon && !app.db.p.round_covers);
         click(&mut app, "Ritmo");
         click(&mut app, "Otro artista");
-        assert!(app.different && !app.db.p.different);
+        assert!(app.db.p.different);
         assert_eq!(app.weights, affinity::PRESETS[1]);
         assert_eq!(app.db.p.weights, affinity::PRESETS[0]);
         click(&mut app, "Manual");
         assert_eq!(app.weights, affinity::PRESETS[1]);
         click(&mut app, "Restablecer");
         assert_eq!(app.weights, affinity::PRESETS[0]);
-        assert!(!app.different);
+        assert!(!app.db.p.different);
         click(&mut app, "Armonía");
+        // A sync can arrive while the user is still editing the weights.
+        app.db.p.different = true;
         click(&mut app, "Aplicar al mapa");
         assert!(app.panel.is_none());
+        assert!(app.db.p.different);
         assert_eq!(app.db.p.weights, affinity::PRESETS[2]);
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn different_artist_click_replans_the_active_loop_without_interrupting_music() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.en = false;
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        let weights = [0, 90, 60, 0, 0, 0, 0, 0];
+        app.db.p.weights = weights;
+        let [seed, same, other] = [
+            ("Dawn", "Polar", 120.),
+            ("Dusk", "Polar", 121.),
+            ("Noon", "Solar", 128.),
+        ]
+        .map(|(title, artist, bpm)| {
+            app.db.insert(Track {
+                id: format!("toggle-{title}"),
+                title: title.into(),
+                artist: artist.into(),
+                album_id: format!("toggle-{title}"),
+                genres: vec!["Toggle test genre".into()],
+                bpm,
+                ..Track::default()
+            })
+        });
+        app.view = Song(seed);
+        app.override_rows = vec![same, other];
+        app.rebuild();
+        app.picked = 2;
+        app.now = Some(seed);
+        app.choose_video(youtube::Source::Music);
+        let _player = app.audio.test_player(seed, youtube::Source::Music);
+        app.audio.elapsed = 42.;
+        app.toggle_auto();
+        assert_eq!(app.successor, Some(same));
+        let visited = app.visited.clone();
+
+        app.open(Affinity);
+        app.weights = affinity::PRESETS[2];
+        app.lang = 2;
+        app.dirty = false;
+        click_connection(&ctx, &mut app, "Otro artista");
+        assert!(app.dirty && app.db.p.different && app.auto);
+        assert_eq!(app.panel, Some(Affinity));
+        assert_eq!(app.successor, Some(other));
+        assert_eq!(app.selected(), other);
+        assert!(app.override_rows.is_empty());
+        assert_eq!(app.visited, visited);
+        assert_eq!((app.db.p.weights, app.db.p.lang), (weights, 0));
+        assert_eq!((app.weights, app.lang), (affinity::PRESETS[2], 2));
+        assert_eq!(app.audio.current, Some(seed));
+        assert!(!app.audio.paused && app.audio.elapsed == 42.);
+
+        app.close();
+        app.open(Affinity);
+        assert!(app.db.p.different);
+        app.dirty = false;
+        click_connection(&ctx, &mut app, "Restablecer");
+        assert!(app.dirty && !app.db.p.different && app.auto);
+        assert_eq!(app.panel, Some(Affinity));
+        assert_eq!(app.successor, Some(same));
+        assert_eq!(app.db.p.weights, weights);
+        assert_eq!(app.weights, affinity::PRESETS[0]);
+        assert_eq!(app.audio.current, Some(seed));
+        assert!(!app.audio.paused && app.audio.elapsed == 42.);
     }
 
     #[test]

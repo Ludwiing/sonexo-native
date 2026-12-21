@@ -30,7 +30,15 @@ impl Sonexo {
         self.choose_video(source);
         self.failures = 0;
         self.close();
-        self.play(i);
+        self.play_media_selection(i);
+    }
+
+    fn play_media_selection(&mut self, i: usize) {
+        if self.audio.current != Some(i) && self.graph[self.picked].view == Song(i) {
+            self.start_planet(i);
+        } else {
+            self.play(i);
+        }
     }
 
     fn media_heading(&mut self, ui: &mut egui::Ui, i: usize) {
@@ -149,7 +157,7 @@ impl Sonexo {
                     if self.video_service().is_some() {
                         self.close();
                     }
-                    self.play(i)
+                    self.play_media_selection(i)
                 }
             });
         });

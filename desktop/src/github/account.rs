@@ -796,11 +796,16 @@ impl crate::Sonexo {
     /// Runs every frame: finish GitHub work, resume a remembered session and
     /// keep the library in sync while online with a writable profile.
     pub(crate) fn github_tick(&mut self, ctx: &eframe::egui::Context) {
+        let different = self.db.p.different;
         if self.github.poll(&mut self.db) {
             self.dirty = true;
             // Synchronization can remove the playlist or galaxy on screen.
             self.collections_changed(None);
-            self.rebuild();
+            if self.db.p.different != different {
+                self.refresh_affinity();
+            } else {
+                self.rebuild();
+            }
         }
         if self.db.p.offline || self.protect {
             return;
