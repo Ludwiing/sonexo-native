@@ -196,7 +196,7 @@ type Pending = Rc<RefCell<Option<Result<Controller>>>>;
 // No nested message pump and no blocking wait. A late callback from a song
 // that has been replaced cannot attach to its successor's window or channel.
 fn start(parent: HWND, pending: &Pending, body: String, events: Events) -> Result<()> {
-    let dir = directories::ProjectDirs::from("app", "Sonexo", "SonexoNative").ok_or(E_FAIL)?;
+    let dir = directories::ProjectDirs::from("app", "Sonexo", crate::library::DATA_NAME).ok_or(E_FAIL)?;
     let cache = dir.cache_dir().join("WebView2");
     let path = HSTRING::from(cache.as_os_str());
     let weak = Rc::downgrade(pending);

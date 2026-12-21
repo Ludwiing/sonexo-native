@@ -1,6 +1,8 @@
 use super::*;
 use egui_phosphor::regular as ic;
 
+mod queue;
+
 #[derive(Clone)]
 struct Preview {
     key: egui::Id,
@@ -25,6 +27,17 @@ impl Sonexo {
             return;
         }
         let mut map = self.snapshot();
+        if self.view == Orbit
+            && (!map.tracks.is_empty()
+                || !self.db.p.albums.is_empty()
+                || self.orbit_share.preview.is_some())
+        {
+            self.public_orbit_panel(ui, &map.tracks);
+            ui.separator();
+            if map.tracks.is_empty() {
+                return;
+            }
+        }
         if map.tracks.is_empty() {
             ui::muted(
                 ui,
@@ -47,7 +60,14 @@ impl Sonexo {
                 ),
             );
         }
-        ui::section(ui, self.tr("Nombre de la galaxia", "Galaxy name"));
+        ui::section(
+            ui,
+            if self.view == Orbit {
+                self.tr("Nombre privado para la biblioteca", "Private library name")
+            } else {
+                self.tr("Nombre de la galaxia", "Galaxy name")
+            },
+        );
         ui.add(
             egui::TextEdit::singleline(&mut self.list_title)
                 .desired_width(f32::INFINITY)
@@ -101,6 +121,7 @@ impl Sonexo {
                 }
             }
         });
+        self.share_queue_panel(ui, &map);
         if !map.orbit {
             ui::section(ui, self.tr("Enlace público", "Public link"));
             ui::muted(ui,self.tr("Se publicarán la canción y hasta ocho conexiones en Sonexo. Cualquiera con el enlace podrá abrirlas. El nombre privado queda fuera.","The song and up to eight connections will be published on Sonexo. Anyone with the link can open them. Your private title stays local."));
@@ -237,6 +258,136 @@ impl Sonexo {
                 )
                 .pick_file();
             self.offset = 0.;
+        }
+    }
+
+    fn public_orbit_panel(&mut self, ui: &mut Ui, songs: &[Track]) {
+        let en = self.en;
+        let tr = |es: &'static str, en_text: &'static str| if en { en_text } else { es };
+        section(ui, tr("Compartir Mi Órbita", "Share My Orbit"));
+        let state = &mut self.orbit_share;
+        if let Some(result) = &state.result {
+            match result.get() {
+                None => {
+                    ui.spinner();
+                    muted(
+                        ui,
+                        tr("Publicando en sonexo.app…", "Publishing on sonexo.app…"),
+                    );
+                    return;
+                }
+                Some(Ok(url)) => {
+                    ui.label(url);
+                    if action(ui, ic::COPY, tr("Copiar enlace", "Copy link"), true) {
+                        ui.ctx().copy_text(url.clone());
+                        self.note(tr("Enlace copiado", "Link copied"));
+                    }
+                    return;
+                }
+                Some(Err(_)) => {
+                    muted(
+                        ui,
+                        tr(
+                            "Sonexo no confirmó la publicación. Puedes reintentarlo.",
+                            "Publication was not confirmed by Sonexo. You can try again.",
+                        ),
+                    );
+                }
+            }
+        }
+        if self.db.p.offline {
+            muted(
+                ui,
+                tr(
+                    "Desactiva el modo sin conexión para publicar.",
+                    "Turn off offline mode to publish.",
+                ),
+            );
+            return;
+        }
+        muted(ui, tr(
+            "Cualquiera con el enlace podrá ver y guardar tus canciones y álbumes, incluidas las más escuchadas. El alias, el orden y las portadas serán públicos. El enlace es permanente. Tu cuenta y los contadores quedan privados.",
+            "Anyone with the link can explore and save your songs and albums, including frequently played music. The alias, order and covers will be public. The link is permanent. Your account and counts stay private."
+        ));
+        if let Some(draft) = state.preview.clone() {
+            ui.strong(format!(
+                "{} · {} {} · {} {}",
+                draft.alias,
+                draft.songs.len(),
+                tr("canciones", "songs"),
+                draft.albums.len(),
+                tr("álbumes", "albums")
+            ));
+            egui::ScrollArea::vertical()
+                .id_salt("public-orbit-review")
+                .max_height(128.)
+                .show(ui, |ui| {
+                    for title in &draft.songs {
+                        ui.label(title);
+                    }
+                    for title in &draft.albums {
+                        ui.label(format!("{} · {title}", tr("Álbum", "Album")));
+                    }
+                });
+            ui.horizontal_wrapped(|ui| {
+                if action(ui, ic::X, tr("Volver", "Back"), false) {
+                    state.preview = None;
+                    state.result = None;
+                } else if action(
+                    ui,
+                    ic::SHARE,
+                    tr(
+                        "Confirmar y publicar en Sonexo",
+                        "Confirm and publish on Sonexo",
+                    ),
+                    true,
+                ) {
+                    let result = Arc::new(std::sync::OnceLock::new());
+                    state.result = Some(result.clone());
+                    let ctx = ui.ctx().clone();
+                    std::thread::spawn(move || {
+                        let _ = result.set(draft.publish());
+                        ctx.request_repaint();
+                    });
+                }
+            });
+            return;
+        }
+        ui.label(tr("Alias público opcional", "Optional public name"));
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut state.alias)
+                    .hint_text("Guest")
+                    .char_limit(32),
+            )
+            .changed()
+        {
+            state.error = None;
+        }
+        if action(
+            ui,
+            ic::EYE,
+            tr("Revisar antes de publicar", "Review before publishing"),
+            false,
+        ) {
+            let mut seen = HashSet::new();
+            let albums = self
+                .db
+                .ids_for(&self.db.p.albums)
+                .into_iter()
+                .map(|i| &self.db.t[i])
+                .filter(|t| seen.insert(album_key(t)))
+                .collect::<Vec<_>>();
+            match share::OrbitPreview::prepare(songs, &albums, self.orbit_mode, &state.alias) {
+                Ok(preview) => {
+                    state.error = None;
+                    state.preview = Some(Arc::new(preview));
+                }
+                Err(e) => state.error = Some(e),
+            }
+        }
+        if let Some(error) = state.error.as_ref() {
+            muted(ui, error);
         }
     }
 
@@ -467,6 +618,10 @@ impl Sonexo {
             false,
         ) {
             self.mirror = !self.mirror;
+            if self.mirror {
+                self.close();
+                return;
+            }
         }
         ui::section(ui, "Sonexo TV");
         ui::muted(ui,self.tr("Con ambos dispositivos en la misma red, abre sonexo.app/tv en el televisor. La TV recibirá el mapa de canciones o álbumes y el progreso de reproducción, sin audio.","On the same network, open sonexo.app/tv on your TV. Song or album maps and playback progress are sent without audio."));
@@ -499,5 +654,29 @@ impl Sonexo {
             }
             ui::muted(ui, self.tv.status(self.en));
         }
+    }
+}
+
+#[cfg(test)]
+mod orbit_tests {
+    use super::*;
+
+    #[test]
+    fn public_name_is_opt_in_and_draft_is_scoped_to_the_dialog() {
+        let mut app = Sonexo::new(&egui::Context::default());
+        app.db.p.name = "private-login".into();
+        app.db.stat_mut(0).saved = true;
+        app.go(Orbit);
+        app.open(Share);
+        assert!(app.orbit_share.alias.is_empty());
+        assert!(app.orbit_share.preview.is_none() && app.orbit_share.result.is_none());
+        let draft =
+            share::OrbitPreview::prepare(&app.snapshot().tracks, &[], 0, &app.orbit_share.alias)
+                .unwrap();
+        assert_eq!(draft.alias, "Guest");
+        app.orbit_share.preview = Some(Arc::new(draft));
+        app.orbit_share.alias = "Public".into();
+        app.close();
+        assert!(app.orbit_share.alias.is_empty() && app.orbit_share.preview.is_none());
     }
 }

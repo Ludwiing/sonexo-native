@@ -6,6 +6,7 @@ use std::{collections::HashMap, sync::LazyLock};
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 #[path = "catalog/search.rs"]
 mod search;
+pub(crate) use search::{featured, provider_query, ranked_search, search_score, song_identity};
 pub use search::{hits, search};
 
 pub const CHART_DATE: &str = "2026-12-15";

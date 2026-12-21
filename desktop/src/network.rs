@@ -83,6 +83,21 @@ impl Vertex {
         }
     }
 }
+/// Pick a qualified match before a relative best. Never use a moon, chart
+/// position, unrelated suggestion or the center itself as a song's winner.
+pub fn direct_leader(nodes: &[Vertex]) -> Option<usize> {
+    let mut best: Option<usize> = None;
+    for (i, v) in nodes.iter().enumerate().skip(1) {
+        if v.parent != 0 || v.track.is_none() || !v.score.is_some_and(|s| s.is_finite() && s > 0.) {
+            continue;
+        }
+        if best.is_none_or(|j| (v.gold, v.score) > (nodes[j].gold, nodes[j].score)) {
+            best = Some(i);
+        }
+    }
+    best
+}
+
 impl Library {
     /// Every pair of saved songs similar enough for a blue bond, strongest
     /// first. Hovering a planet shows all of its pairs, as sonexo.app's
@@ -104,7 +119,7 @@ impl Library {
             for &(b, j) in &saved[idx + 1..] {
                 let m = affinity::compare(&self.t[i], &self.t[j], &self.p.weights);
                 let score = m.score as f32 / 100.;
-                if m.linked && score >= 3.2 / 24. {
+                if m.linked && !m.limited && score >= 3.2 / 24. {
                     links.push((a, b, score));
                 }
             }
@@ -139,13 +154,6 @@ impl Library {
                 .filter_map(|t| self.identifier(t))
                 .collect(),
         }
-    }
-    pub fn identifier(&self, t: &Track) -> Option<usize> {
-        self.ids.get(&t.id).copied().or_else(|| {
-            self.t.iter().position(|s| {
-                s.title.eq_ignore_ascii_case(&t.title) && s.artist.eq_ignore_ascii_case(&t.artist)
-            })
-        })
     }
     fn refs(&self, rows: &[usize]) -> Vec<&Track> {
         rows.iter().map(|&i| &self.t[i]).collect()
@@ -241,13 +249,11 @@ impl Library {
     }
     pub fn graph(&self, view: View, override_rows: &[usize], page: usize) -> Vec<Vertex> {
         let mut result = vec![Vertex::new(self, view)];
-        let mut star = false;
         let mut push = |node: View, m: Option<Match>| {
             let mut v = Vertex::new(self, node);
             if let Some(m) = m {
-                v.score = Some(m.score);
-                v.gold = !star && m.star;
-                star |= v.gold;
+                v.score = (m.linked && !m.limited).then_some(m.score);
+                v.gold = m.star && m.linked;
             }
             result.push(v)
         };
@@ -349,21 +355,20 @@ impl Library {
                     if let Some(i) = self.identifier(t) {
                         let mut v = Vertex::new(self, Song(i));
                         if !map.orbit {
-                            v.score = Some(map.scores[idx]);
+                            let edge = map.edge(idx);
+                            v.score = (edge.linked && !edge.origin).then_some(map.scores[idx]);
+                            v.gold = edge.star;
                         }
                         result.push(v)
                     }
                 }
-                if !map.orbit {
-                    if let Some(v) = result
-                        .iter_mut()
-                        .skip(1)
-                        .max_by(|a, b| a.score.partial_cmp(&b.score).unwrap())
-                    {
-                        v.gold = v.score.unwrap_or_default() > 0.
-                    }
-                }
             }
+        }
+        // Diversification and shuffle change display order. Only a direct,
+        // qualified match can get a gold star. Keep the first tie, as on web.
+        let leader = direct_leader(&result).filter(|&i| result[i].gold);
+        for (i, v) in result.iter_mut().enumerate().skip(1) {
+            v.gold = Some(i) == leader;
         }
         if matches!(
             view,
@@ -409,7 +414,7 @@ impl Library {
                             view: Song(j),
                             track: Some(j),
                             parent: *parent,
-                            score: Some(m.score),
+                            score: (!m.limited).then_some(m.score),
                             gold: false,
                         });
                         added += 1;
@@ -427,7 +432,10 @@ impl Library {
                 let n = 5
                     + (plays >= 5) as usize
                     + (plays >= 21) as usize
-                    + ranks.first().is_some_and(|m| m.1.score >= 80.) as usize;
+                    + ranks
+                        .first()
+                        .is_some_and(|m| !m.1.limited && m.1.score >= 80.)
+                        as usize;
                 for (j, m) in ranks
                     .into_iter()
                     .filter(|(j, _)| seen.insert(affinity::recording_key(&self.t[*j])))
@@ -437,7 +445,7 @@ impl Library {
                         view: Song(j),
                         track: Some(j),
                         parent,
-                        score: Some(m.score),
+                        score: (!m.limited).then_some(m.score),
                         gold: false,
                     })
                 }
@@ -464,6 +472,70 @@ pub fn cap_bonds(mut links: Vec<(usize, usize, f32)>, nodes: usize) -> Vec<(usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relative_leader_only_uses_positive_direct_links_and_preserves_ties() {
+        let db = Library::new(Default::default());
+        let mut rows: Vec<_> = (0..6).map(|i| Vertex::new(&db, Song(i))).collect();
+        for (row, score) in rows.iter_mut().zip([100., 8., 75., 75., 99., f64::NAN]) {
+            row.score = Some(score);
+        }
+        rows[4].parent = 1;
+        assert_eq!(direct_leader(&rows), Some(2));
+        rows[1].gold = true;
+        rows[1].score = Some(61.);
+        assert_eq!(direct_leader(&rows), Some(1));
+        rows[3].gold = true;
+        assert_eq!(direct_leader(&rows), Some(3));
+        for row in &mut rows[1..=3] {
+            row.score = Some(0.);
+        }
+        assert_eq!(direct_leader(&rows), None);
+    }
+
+    #[test]
+    fn snapshot_leader_does_not_treat_any_positive_percentage_as_a_star() {
+        use crate::share::{Evidence, Map};
+        let mut db = Library::new(Default::default());
+        let link = Evidence {
+            star: true,
+            linked: true,
+            origin: false,
+            criteria: [true, true, false, false, false, false, false, false],
+        };
+        db.p.maps.push(Map {
+            evidence: vec![
+                link,
+                Evidence {
+                    linked: false,
+                    ..link
+                },
+                Evidence {
+                    origin: true,
+                    ..link
+                },
+                Evidence {
+                    star: false,
+                    ..link
+                },
+                link,
+                link,
+            ],
+            name: "Reference".into(),
+            tracks: db.t[..7].to_vec(),
+            orbit: false,
+            weights: affinity::PRESETS[0],
+            scores: vec![0., 1., 99., 98., 90., 52., 78.],
+        });
+        let graph = db.graph(Snapshot(0), &[], 0);
+        assert_eq!(direct_leader(&graph), Some(6));
+        assert_eq!(graph.iter().filter(|v| v.gold).count(), 1);
+        assert!(!graph[1].gold);
+        db.p.maps[0].scores[5..].fill(49.99);
+        let graph = db.graph(Snapshot(0), &[], 0);
+        assert_eq!(direct_leader(&graph), Some(4));
+        assert!(!graph.iter().any(|v| v.gold));
+    }
+
     #[test]
     fn outer_branches_do_not_repeat_recordings() {
         let db = Library::new(Default::default());

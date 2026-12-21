@@ -371,6 +371,7 @@ mod tests {
         // A saved song and a galaxy exercise the web-style cards.
         app.db.stat_mut(0).liked = true;
         app.db.p.maps.push(crate::share::Map {
+            evidence: Vec::new(),
             name: "Galaxia de Ana".into(),
             orbit: false,
             tracks: vec![

@@ -1,5 +1,6 @@
 //! Background work posts values only. Navigation and audio commits happen on the UI thread.
 use super::*;
+mod affinity_loop;
 
 /// Fallback state belongs to one selection, never to the preferred source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -259,7 +260,7 @@ impl Sonexo {
             && !self.auto
         {
             self.auto = true;
-            self.visited.clear();
+            self.begin_loop();
         }
         self.target_visit(i);
         self.start_audio(i);
@@ -366,53 +367,7 @@ impl Sonexo {
         if self.successor.is_some() || !self.auto {
             return;
         }
-        let i = self.current();
-        let unplayed = |j: usize| {
-            !self
-                .visited
-                .contains(&affinity::recording_key(&self.db.t[j]))
-                && (!self.db.p.offline || self.db.p.files.contains_key(&self.db.t[j].id))
-        };
-        if self.visiting_map().is_some() {
-            self.successor = self.visit_match(i, unplayed);
-            return;
-        }
-        let acceptable = |j: usize| {
-            j != i
-                && unplayed(j)
-                && affinity::allows(
-                    &self.db.t[i],
-                    &self.db.t[j],
-                    self.db.p.lang,
-                    self.db.p.different,
-                )
-        };
-        if self.is_orbit() || self.view == Song(i) {
-            let p = self.graph.iter().position(|n| n.track == Some(i));
-            self.successor = self
-                .graph
-                .iter()
-                .skip(1)
-                .filter(|n| Some(n.parent) == p)
-                .filter_map(|n| n.track)
-                .find(|&j| acceptable(j));
-            if self.is_orbit() && self.successor.is_none() {
-                self.successor = self
-                    .graph
-                    .iter()
-                    .skip(1)
-                    .filter_map(|n| n.track)
-                    .find(|&j| acceptable(j))
-            }
-        }
-        if self.successor.is_none() {
-            self.successor = self
-                .db
-                .ranked(i, 128)
-                .into_iter()
-                .find(|(j, m)| m.linked && acceptable(*j))
-                .map(|x| x.0)
-        }
+        self.successor = self.next_in_loop(self.current());
     }
     pub(super) fn toggle_auto(&mut self) {
         self.auto = !self.auto;
@@ -420,9 +375,12 @@ impl Sonexo {
             self.db.p.youtube_continue = self.auto;
             self.dirty = true;
         }
-        self.visited.clear();
         self.failures = 0;
         if self.auto {
+            if self.view == Orbit && self.orbit_mode != 0 {
+                self.select_orbit_mode(0);
+            }
+            self.begin_loop();
             if let Some(i) = self.now {
                 self.visited.insert(affinity::recording_key(&self.db.t[i]));
             }
@@ -453,6 +411,8 @@ impl Sonexo {
                 }
                 self.play(self.center());
             }
+        } else {
+            self.visited.clear();
         }
         self.plan()
     }
@@ -461,6 +421,7 @@ impl Sonexo {
             return;
         }
         if manual
+            && !self.auto
             && self.visiting_map().is_some()
             && self.successor.is_none()
             && (self.preview_hold.is_none() || self.audio.current.is_none())
@@ -472,7 +433,13 @@ impl Sonexo {
             if manual {
                 self.preview_hold
                     .filter(|_| self.audio.current.is_some())
-                    .or_else(|| self.db.ranked(self.current(), 8).first().map(|x| x.0))
+                    .or_else(|| {
+                        if self.auto {
+                            None
+                        } else {
+                            self.next_in_loop(self.current())
+                        }
+                    })
             } else {
                 None
             }
@@ -559,26 +526,7 @@ impl Sonexo {
         {
             return;
         }
-        let alternate = self
-            .graph
-            .iter()
-            .skip(1)
-            .filter(|v| v.parent == 0)
-            .filter_map(|v| v.track)
-            .find(|&i| {
-                let track = &self.db.t[i];
-                i != current
-                    && i != missing
-                    && !self.visited.contains(&affinity::recording_key(track))
-                    && affinity::allows(
-                        &self.db.t[current],
-                        track,
-                        self.db.p.lang,
-                        self.db.p.different,
-                    )
-                    && (services::video_id(&track.youtube).is_some()
-                        || services::local_video(track).is_some())
-            });
+        let alternate = self.known_video_alternate(current, missing);
         if let Some(i) = alternate {
             self.successor = Some(i);
             self.visited
@@ -639,10 +587,9 @@ impl Sonexo {
                     if self.queue.front() == Some(&i) {
                         self.queue.pop_front();
                     }
-                    self.visited.insert(affinity::recording_key(&self.db.t[i]));
+                    self.remember_play(i);
                     let a = self.db.stat_mut(i);
                     a.plays = a.plays.saturating_add(1);
-                    recent(&mut self.db.p.history, &self.db.t[i].id, 50);
                     self.dirty = true;
                     if follow && self.panel.is_none() {
                         self.go(Song(i))
@@ -881,15 +828,21 @@ impl Sonexo {
                     self.searching = false;
                     match r {
                         Ok(items) => {
-                            for t in items {
-                                let i = self.db.insert(t);
-                                if self.results.iter().all(|&j| match self.search_mode {
-                                    1 => album_key(&self.db.t[i]) != album_key(&self.db.t[j]),
-                                    2 => artist(&self.db.t[i]) != artist(&self.db.t[j]),
-                                    _ => i != j,
-                                }) {
-                                    self.results.push(i)
-                                }
+                            let ids: Vec<_> =
+                                items.into_iter().map(|t| self.db.insert(t)).collect();
+                            self.results = catalog::ranked_search(
+                                &self.db.t,
+                                &self.query,
+                                self.search_mode == 1,
+                                &ids,
+                            );
+                            if self.search_mode == 2 {
+                                let query = fold(&self.query);
+                                let mut seen = HashSet::new();
+                                self.results.retain(|&i| {
+                                    let credit = fold(artist(&self.db.t[i]));
+                                    credit.contains(&query) && seen.insert(credit)
+                                });
                             }
                         }
                         Err(e) => self.remote_error = provider_error(e, self.en),
@@ -916,7 +869,11 @@ impl Sonexo {
                             self.related.insert(i, ids);
                         }
                         if view == self.view {
-                            self.rebuild()
+                            self.rebuild();
+                            if self.auto && self.candidate.is_none() && view == Song(self.current())
+                            {
+                                self.plan();
+                            }
                         }
                     } else if view == self.view
                         || (self.panel == Some(Collection) && self.collection == view)

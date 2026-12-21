@@ -1,5 +1,12 @@
-SONEXO NATIVE 0.5.16
+SONEXO NATIVE 0.5.17
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.17
+• La búsqueda distingue intérpretes, invitados y ediciones. YouTube puede probar otros videos de la misma grabación si el primero se rechaza antes de sonar.
+• La afinidad muestra «Datos limitados» cuando falta información independiente. Puedes ver el cálculo en Comparar. El bucle da prioridad a la cola manual y evita repeticiones.
+• Las invitaciones conservan tus ajustes. Revisa el contenido y tu nombre antes de compartir Mi órbita. También puedes preparar colas temporales de YouTube y controlar la segunda pantalla con el teclado.
+
+Se conservan tus perfiles y las animaciones actuales.
 
 NOVEDADES DE LA 0.5.16
 En ⋯ → Mi perfil puedes pulsar Continuar con GitHub aunque ya tengas

@@ -51,8 +51,32 @@ pub struct Match {
     pub mass: u16,
     pub linked: bool,
     pub star: bool,
+    /// A store genre and the style inferred from it are only one source.
+    pub limited: bool,
     pub shared: Vec<String>,
     pub criteria: [bool; 8],
+}
+
+impl Match {
+    pub fn label(&self, en: bool) -> String {
+        if self.mass == 0 {
+            "—".into()
+        } else if self.limited {
+            if en {
+                "Limited data"
+            } else {
+                "Datos limitados"
+            }
+            .into()
+        } else {
+            format!("{}%", self.score.round() as u32)
+        }
+    }
+
+    fn for_playback(mut self) -> Self {
+        self.star &= !self.limited;
+        self
+    }
 }
 
 pub fn validate_composition(chords: &str, structure: &str) -> bool {
@@ -458,11 +482,23 @@ fn dice(a: &[String], b: &[String]) -> Option<f64> {
     if a.is_empty() || b.is_empty() {
         return None;
     }
-    let common = a.iter().filter(|v| b.contains(v)).count();
-    Some(2. * common as f64 / (a.len() + b.len()) as f64)
+    // Imported tags can repeat. Count each value once on both sides, even
+    // when the longer list is the left operand. Avoid allocations for small sets.
+    let unique = |xs: &[String]| {
+        xs.iter()
+            .enumerate()
+            .filter(|(i, x)| !xs[..*i].contains(x))
+            .count()
+    };
+    let common = a
+        .iter()
+        .enumerate()
+        .filter(|(i, x)| !a[..*i].contains(x) && b.contains(x))
+        .count();
+    Some(2. * common as f64 / (unique(a) + unique(b)) as f64)
 }
 
-fn count_musical(criteria: &[bool; 8]) -> usize {
+pub(crate) fn count_musical(criteria: &[bool; 8]) -> usize {
     criteria
         .iter()
         .enumerate()
@@ -617,6 +653,19 @@ impl Pair<'_> {
             && count_musical(&criteria) >= 2
             && strong
             && (!track_needed || signal || catalog);
+        // Do not count an inferred descriptor as a second observation of a
+        // recording. Keep the original, unrounded web value for inspection.
+        // Real track features (including a measured mismatch) provide data.
+        let observed_track = [2, 3, 5, 6, 7]
+            .iter()
+            .any(|&i| w[i] > 0 && values[i].is_some())
+            || (w[0] > 0 && instruments.is_some());
+        let independent_style = w[0] > 0 && styles.is_some() && !inferred;
+        let limited = album.is_none()
+            && mass > 0
+            && (a.external || b.external)
+            && !observed_track
+            && !(independent_style && w[1] > 0 && genre.is_some());
         let mut shared = Vec::new();
         if details {
             for (active, value, exact, similar) in [
@@ -687,6 +736,7 @@ impl Pair<'_> {
             mass,
             linked,
             star,
+            limited,
             criteria,
             shared,
         }
@@ -731,6 +781,7 @@ pub fn compare_with_words(a: &Track, b: &Track, w: &Weights, score: f64) -> Matc
         q: &profile(b),
     }
     .evaluate_with_words(w, None, true, Some(score))
+    .for_playback()
 }
 
 pub fn compare(a: &Track, b: &Track, w: &Weights) -> Match {
@@ -741,6 +792,7 @@ pub fn compare(a: &Track, b: &Track, w: &Weights) -> Match {
         q: &profile(b),
     }
     .evaluate(w, None, true)
+    .for_playback()
 }
 
 fn release(list: &[&Track]) -> Track {
@@ -877,6 +929,7 @@ pub fn compare_artists(a: &[&Track], b: &[&Track], w: &Weights) -> Match {
     let mut result = compare(x, y, w);
     result.score =
         (l.iter().sum::<f64>() / l.len() as f64 + r.iter().sum::<f64>() / r.len() as f64) / 2.;
+    result.limited = false;
     result.star = result.score >= 50. && count_musical(&result.criteria) >= 2;
     result
 }
@@ -887,16 +940,19 @@ struct Candidate {
     result: Match,
 }
 
-fn strongest(a: &Candidate, b: &Candidate) -> std::cmp::Ordering {
+fn strongest(a: &Candidate, b: &Candidate, prudent: bool) -> std::cmp::Ordering {
+    if prudent && a.result.limited != b.result.limited {
+        return a.result.limited.cmp(&b.result.limited);
+    }
     b.result
         .star
         .cmp(&a.result.star)
         .then_with(|| b.result.score.total_cmp(&a.result.score))
 }
 
-/// One leading choice per album, then artist diversity. For small catalogs
-/// fill remaining slots by taking the next best title per release in rounds.
-/// Requests beyond eight also get the reserve, for mixes and shuffling.
+/// Web reference order. Keep this independent regression path on the
+/// same scorer so we can distinguish data changes from recommendation policy.
+#[cfg(test)]
 pub fn rank(
     tracks: &[Track],
     seed: usize,
@@ -905,6 +961,33 @@ pub fn rank(
     other_artist: bool,
     max: usize,
 ) -> Vec<(usize, Match)> {
+    rank_by_evidence(tracks, seed, w, lang, other_artist, max, false)
+}
+
+/// Native prioritizes recordings with more than a single store category.
+pub fn recommend(
+    tracks: &[Track],
+    seed: usize,
+    w: &Weights,
+    lang: u8,
+    other_artist: bool,
+    max: usize,
+) -> Vec<(usize, Match)> {
+    rank_by_evidence(tracks, seed, w, lang, other_artist, max, true)
+}
+
+/// One leading choice per album, then artist diversity. For small catalogs
+/// fill remaining slots by taking the next best title per release in rounds.
+/// Requests beyond eight also get the reserve, for mixes and shuffling.
+fn rank_by_evidence(
+    tracks: &[Track],
+    seed: usize,
+    w: &Weights,
+    lang: u8,
+    other_artist: bool,
+    max: usize,
+    prudent: bool,
+) -> Vec<(usize, Match)> {
     let Some(a) = tracks.get(seed) else {
         return vec![];
     };
@@ -912,9 +995,11 @@ pub fn rank(
         return vec![];
     }
     let p = profile(a);
+    let strongest = |a: &Candidate, b: &Candidate| strongest(a, b, prudent);
     let mut albums = HashMap::new();
     let mut groups: Vec<Vec<Candidate>> = vec![];
     let mut same_album = Vec::new();
+    let mut sparse = Vec::new();
     for (i, b) in tracks.iter().enumerate() {
         if i == seed || !allows(a, b, lang, other_artist) {
             continue;
@@ -937,6 +1022,12 @@ pub fn rank(
             profile: q,
             result,
         };
+        // Defer store-only rows until after the next track on a supported
+        // album has had a chance. Otherwise a sparse leader can fill slot 8.
+        if prudent && row.result.limited && !same {
+            sparse.push(row);
+            continue;
+        }
         if same {
             same_album.push(row);
             continue;
@@ -1010,22 +1101,45 @@ pub fn rank(
     }
     extras.sort_by(|a, b| strongest(a, b));
     reserve.sort_by(|a, b| strongest(a, b));
-    chosen
+    let mut ordered = chosen
         .into_iter()
         .chain(extras)
         .chain(reserve)
+        .collect::<Vec<_>>();
+    if prudent {
+        sparse.sort_by(strongest);
+        let mut represented = ordered
+            .iter()
+            .map(|r| r.profile.album_artist.as_str())
+            .collect::<HashSet<_>>();
+        let mut rest = vec![];
+        for row in &sparse {
+            if !titles.insert(row.profile.title.as_str()) {
+                continue;
+            }
+            if represented.insert(row.profile.album_artist.as_str()) {
+                ordered.push(row)
+            } else {
+                rest.push(row)
+            }
+        }
+        ordered.extend(rest);
+        // Album diversity must not push a metadata-only suggestion ahead
+        // of a measured alternative from the same artist.
+        ordered.sort_by_key(|row| row.result.limited);
+    }
+    ordered
+        .into_iter()
         .take(max)
         .map(|c| {
-            (
-                c.index,
-                Pair {
-                    a,
-                    b: &tracks[c.index],
-                    p: &p,
-                    q: &c.profile,
-                }
-                .evaluate(w, None, true),
-            )
+            let m = Pair {
+                a,
+                b: &tracks[c.index],
+                p: &p,
+                q: &c.profile,
+            }
+            .evaluate(w, None, true);
+            (c.index, if prudent { m.for_playback() } else { m })
         })
         .collect()
 }
@@ -1056,19 +1170,27 @@ pub fn shuffle(
     if max == 0 || pool.is_empty() {
         return vec![];
     }
-    pool.sort_by(|a, b| b.1.score.total_cmp(&a.1.score));
+    pool.sort_by(|a, b| {
+        a.1.limited
+            .cmp(&b.1.limited)
+            .then_with(|| b.1.score.total_cmp(&a.1.score))
+    });
     let mut unique = HashSet::new();
     pool.retain(|(i, _)| unique.insert(profile(&tracks[*i]).title.clone()));
-    let floor = pool[max.min(pool.len()) - 1].1.score * 0.7;
+    let supported = pool.partition_point(|(_, m)| !m.limited);
+    let threshold = max
+        .min(supported)
+        .checked_sub(1)
+        .map_or(0., |k| pool[k].1.score * 0.7);
     pool.truncate(max.saturating_mul(8));
-    pool.retain(|(_, m)| m.score >= floor);
+    pool.retain(|(_, m)| m.limited || m.score >= threshold);
     let mut artists: HashMap<&str, u32> = HashMap::new();
     let mut selected = vec![];
-    for previous in [false, true] {
+    for (limited, previous) in [(false, false), (false, true), (true, false), (true, true)] {
         let mut available: Vec<_> = pool
             .iter()
             .copied()
-            .filter(|(i, _)| seen.contains(i) == previous)
+            .filter(|(i, m)| m.limited == limited && seen.contains(i) == previous)
             .collect();
         while selected.len() < max && !available.is_empty() {
             let mut best = f64::INFINITY;
@@ -1090,7 +1212,11 @@ pub fn shuffle(
             selected.push(choice);
         }
     }
-    selected.sort_by(|a, b| b.1.score.total_cmp(&a.1.score));
+    selected.sort_by(|a, b| {
+        a.1.limited
+            .cmp(&b.1.limited)
+            .then_with(|| b.1.score.total_cmp(&a.1.score))
+    });
     selected.into_iter().map(|(i, _)| *i).collect()
 }
 

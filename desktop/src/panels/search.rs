@@ -294,12 +294,39 @@ impl Sonexo {
                 r.request_focus();
             }
         }
-        if accept {
+        // A pending Enter belongs only to this query. Typing, navigating,
+        // selecting a row or marking a heart cancels the automatic choice.
+        let pending = selection.with("enter");
+        let waiting = ui.data(|d| d.get_temp::<bool>(pending)).unwrap_or(false);
+        let loading = self.searching || self.remote_after.is_some();
+        if moved || ui.input(|i| i.pointer.any_pressed()) {
+            ui.data_mut(|d| d.remove::<bool>(pending));
+        } else if accept || (waiting && !loading) {
+            ui.data_mut(|d| d.remove::<bool>(pending));
             if self.link_query() {
-                self.import_url(self.query.clone())
+                self.import_url(self.query.clone());
             } else {
-                let at = ui.data(|d| d.get_temp::<usize>(selection)).unwrap_or(0);
-                if let Some(&v) = rows.get(at) {
+                let selected = ui.data(|d| d.get_temp::<usize>(selection));
+                let target = rows.get(selected.unwrap_or(0)).copied();
+                let score = match target {
+                    Some(Song(i) | Album(i))
+                        if selected.is_none()
+                            && !self.query.trim().is_empty()
+                            && services::spotify_track(&self.query).is_none() =>
+                    {
+                        catalog::search_score(
+                            &self.db.t[i],
+                            &self.query,
+                            matches!(target, Some(Album(_))),
+                        )
+                    }
+                    None => 0.,
+                    _ => 650.,
+                };
+                if loading && score < 550. {
+                    ui.data_mut(|d| d.insert_temp(pending, true));
+                    r.request_focus();
+                } else if let Some(v) = target.filter(|_| score > 0.) {
                     self.choose(v)
                 } else {
                     r.request_focus()
@@ -716,6 +743,54 @@ mod tests {
             });
         });
     }
+    #[test]
+    fn enter_waits_for_the_exact_song_and_never_chooses_an_unrelated_response() {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.db.p.offline = true;
+        let press = || Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        for (query, response, accepted) in
+            [("Arkan", "Arkan", true), ("Eco de Siroco", "Eco", false)]
+        {
+            app.new_search(0, None);
+            frame(&ctx, &mut app, vec![]);
+            frame(&ctx, &mut app, vec![Event::Text(query.into())]);
+            if accepted {
+                assert_eq!(app.db.t[app.results[0]].title, "Arkangel");
+            }
+            app.searching = true;
+            frame(&ctx, &mut app, vec![press()]);
+            assert!(app.panel == Some(Search));
+            let row = Track {
+                id: format!("online-{response}"),
+                artist: "Otra banda".into(),
+                title: response.into(),
+                external: true,
+                ..Default::default()
+            };
+            app.tx
+                .send(Reply::Search(app.request, Ok(vec![row])))
+                .unwrap();
+            app.tick(&ctx);
+            assert_eq!(app.db.t[app.results[0]].title, response);
+            frame(&ctx, &mut app, vec![]);
+            if accepted {
+                assert!(app.panel.is_none());
+                assert_eq!(app.db.t[app.center()].title, "Arkan");
+            } else {
+                assert!(app.panel == Some(Search));
+                frame(&ctx, &mut app, vec![press()]);
+                assert!(app.panel == Some(Search));
+            }
+        }
+    }
+
     #[test]
     fn keyboard_respects_compare_slot() {
         let ctx = egui::Context::default();

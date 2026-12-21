@@ -356,11 +356,7 @@ impl Sonexo {
             .zip(w)
             .filter(|(v, weight)| v.is_some() && *weight > 0)
             .count();
-        let total = if report.mass == 0 {
-            "—".to_owned()
-        } else {
-            format!("{}%", report.score.round() as u32)
-        };
+        let total = if report.limited { "—".to_owned() } else { report.label(self.en) };
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new(total)
@@ -369,7 +365,11 @@ impl Sonexo {
                     .color(ui::AQUA),
             );
             ui.vertical(|ui| {
-                ui.strong(self.tr("Afinidad estimada", "Estimated affinity"));
+                ui.strong(if report.limited {
+                    self.tr("Datos limitados", "Limited data")
+                } else {
+                    self.tr("Afinidad estimada", "Estimated affinity")
+                });
                 ui::muted(
                     ui,
                     format!(
@@ -389,6 +389,22 @@ impl Sonexo {
                 }
             });
         });
+        if report.limited {
+            ui::muted(ui, self.tr(
+                "Faltan datos independientes de la grabación. El estilo deducido del género y la época no bastan para otorgar una estrella.",
+                "There is too little independent recording data. Style inferred from genre and release dates cannot earn a star on their own."
+            ));
+            ui.collapsing(self.tr("Ver cálculo del catálogo", "Show catalog calculation"), |ui| {
+                ui.label(format!("{:.2}% · {}", report.score, self.tr(
+                    "Promedio de los campos disponibles", "Average over available fields")));
+            });
+        } else if songs && report.mass > 0 && !report.star {
+            ui::muted(ui, if report.linked {
+                self.tr("Coincidencia parcial. Faltan señales musicales para la estrella.", "Relative match. More musical evidence is needed for a star.")
+            } else {
+                self.tr("Los datos coinciden en parte, pero los filtros actuales excluyen esta conexión.", "The current filters exclude this connection even if some individual features match.")
+            });
+        }
         if self.compare_mode == 2 {
             ui::muted(ui,self.tr("El total promedia los mejores vínculos en ambos sentidos. El desglose muestra la pareja más afín.","The overall score averages the best links in both directions. Details show the strongest pair."));
         }

@@ -246,7 +246,8 @@ pub(crate) fn open_video(address: &str) -> Result<(), String> {
             url.host_str(),
             Some("www.youtube.com" | "music.youtube.com")
         )
-        || !matches!(url.path(), "/watch" | "/results" | "/search" | "/")
+        || !(matches!(url.path(), "/watch" | "/results" | "/search" | "/")
+            || (url.host_str() == Some("www.youtube.com") && url.path() == "/watch_videos"))
         || url.port().is_some()
         || !url.username().is_empty()
         || url.password().is_some()

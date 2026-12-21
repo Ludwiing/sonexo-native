@@ -341,10 +341,7 @@ impl Scene {
         let lead = if map.orbit {
             None
         } else {
-            top.iter().copied().find(|&i| {
-                let m = affinity::compare(&map.tracks[0], &map.tracks[i], &map.weights);
-                m.star && m.linked
-            })
+            top.iter().copied().find(|&i| map.edge(i).star)
         };
 
         let mut used = map.tracks.iter().map(identity).collect::<HashSet<_>>();
@@ -355,7 +352,7 @@ impl Scene {
             let art = artwork(t, covers, &fonts, &palette);
             // Generate only musical neighbors. No random songs stand in for missing matches.
             bundled.push(t.clone());
-            let choices = affinity::rank(&bundled, bundled.len() - 1, &map.weights, 0, false, 128);
+            let choices = affinity::recommend(&bundled, bundled.len() - 1, &map.weights, 0, false, 128);
             bundled.pop();
             let mut moons = Vec::new();
             for (idx, _) in choices {
@@ -865,6 +862,7 @@ mod tests {
         let mut songs = catalog::load();
         songs.truncate(1);
         Map {
+            evidence: Vec::new(),
             name: "Test".into(),
             orbit: false,
             tracks: songs,

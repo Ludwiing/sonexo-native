@@ -1,3 +1,5 @@
+> **Sonexo Native 0.5.17** · [Song recognition and Affinity Loop](native-matching.md) · [Release notes](../desktop/RELEASE_NOTES.md)
+
 > **Sonexo Native 0.5.16** · [GitHub and sonexo.app in My profile](../desktop/README.md#whats-new-in-0516) · [Optional session renewal](../desktop/SESSION_PROTOCOL.md)
 
 > **Desktop edition** · [Rust source and features](../desktop/) · [Read-only orbit sync](../desktop/README.md#my-profile-and-private-orbit-sync) · [Use one GitHub account across computers](../desktop/README.md#sync-your-library-with-github) · [Linux video display and album artwork](../desktop/README.md#whats-new-in-0412) · [Windows and Linux updates](../desktop/PUBLICAR.md) · [Mac install without the Gatekeeper warning](../desktop/README.md#macos-development-build) · [Mac packaging](../desktop/packaging/macos/). The manual below covers the upstream web app.
@@ -5,6 +7,8 @@
 [Sonexo](../README.md) · **Documentation** · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
 
 # Inside Sonexo
+
+For the Rust clients see [Recording identity and affinity](native-matching.md). It describes how to reproduce the four comparisons, check which recording was selected and distinguish web scores from Native recommendations.
 
 Why can a 90% match miss the star? What survives a shared link? What happens when two devices edit the same playlist? This guide traces interface actions to the functions that determine their outcomes. Numbered source links preserve the historical [98f81b7 snapshot](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). For later changes, compare the same path on [main](https://github.com/sr3m/sonexo).
 

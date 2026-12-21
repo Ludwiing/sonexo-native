@@ -277,14 +277,15 @@ fn snapshot(
         return standby();
     };
     let mut rows = Vec::new();
-    for (t, &score) in map.tracks.iter().zip(&map.scores).skip(1).take(8) {
+    for (i, (t, &score)) in map.tracks.iter().zip(&map.scores).enumerate().skip(1).take(8) {
         if let Some(song) = entry(t, albums) {
             let weight = if score.is_finite() {
                 (score.clamp(0., 100.) * 2400.).round() / 10000.
             } else {
                 0.
             };
-            rows.push(json!([song, weight, false, weight > 0., weight > 0.]));
+            let edge = map.edge(i);
+            rows.push(json!([song, weight, edge.origin, edge.star, edge.linked]));
         }
     }
     let music = playback.and_then(|(t, running, fraction, looping)| {
@@ -336,6 +337,7 @@ mod tests {
             ..Default::default()
         };
         let mut map = Map {
+            evidence: Vec::new(),
             name: "private-name".into(),
             orbit: false,
             tracks: vec![t.clone(); 15],

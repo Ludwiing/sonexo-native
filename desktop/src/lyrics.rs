@@ -262,15 +262,14 @@ mod real {
                 title: title.into(),
                 ..Default::default()
             };
-            match crate::services::lyrics(&track) {
-                Ok(l) => println!(
-                    "{artist} - {title}: {} synced lines, first {:?}, instrumental {}",
-                    l.lines.len(),
-                    l.lines.first(),
-                    l.instrumental
-                ),
-                Err(e) => println!("{artist} - {title}: {e}"),
-            }
+            let l = crate::services::lyrics(&track)
+                .unwrap_or_else(|e| panic!("{artist} - {title}: {e}"));
+            assert!(l.instrumental || !l.lines.is_empty(), "{artist} - {title}");
+            println!(
+                "{artist} - {title}: {} synced lines, instrumental {}",
+                l.lines.len(),
+                l.instrumental
+            );
         }
     }
 }

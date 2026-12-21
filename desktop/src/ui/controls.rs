@@ -603,14 +603,12 @@ impl Sonexo {
         );
     }
 
-    fn best_pair(&self) -> Option<(usize, usize)> {
-        let link = self
-            .graph
-            .iter()
-            .skip(1)
-            .find(|v| v.gold)
-            .or_else(|| self.graph.iter().skip(1).find(|v| v.score.is_some()))?;
-        Some((self.graph.get(link.parent)?.track?, link.track?))
+    fn best_pair(&self) -> Option<(usize, usize, bool)> {
+        if !matches!(self.view, Song(_) | Album(_) | Artist(_) | Snapshot(_)) {
+            return None;
+        }
+        let link = &self.graph[crate::network::direct_leader(&self.graph)?];
+        Some((self.graph.first()?.track?, link.track?, link.gold))
     }
 
     pub(super) fn toolbar(&mut self, ctx: &egui::Context) {
@@ -828,7 +826,7 @@ impl Sonexo {
                     }
                 },
             );
-        } else if let Some((a, b)) = self.best_pair() {
+        } else if let Some((a, b, qualified)) = self.best_pair() {
             let tiny = w < 1050. && !self.player_closed;
             let width = if tiny {
                 42.
@@ -844,7 +842,12 @@ impl Sonexo {
                 centered(w - inset - distance - width * 0.5, y, width, 40.),
                 |ui, r| {
                     let hint = format!("{} · {}", self.db.t[b].title, self.db.t[b].artist);
-                    if best_match_button(ui, r, &hint, self.tr("Mayor afinidad", "Best match")) {
+                    let label = if qualified {
+                        self.tr("Mayor afinidad", "Best match")
+                    } else {
+                        self.tr("Más cercana", "Closest song")
+                    };
+                    if best_match_button(ui, r, &hint, label) {
                         self.compare(a, b);
                     }
                 },

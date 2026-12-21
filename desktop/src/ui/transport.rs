@@ -711,6 +711,7 @@ impl Sonexo {
             Rect::from_center_size(play, vec2(40., 40.)),
             tip,
         );
+        tv_remote::remember_play(&hit);
         let hot = hit.hovered() || hit.has_focus();
         p.circle_filled(
             play,

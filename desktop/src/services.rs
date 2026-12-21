@@ -32,7 +32,7 @@ mod credited;
 mod lists;
 mod transfer;
 pub use discovery::{chart, related};
-pub use lists::{local_video, playlist, video_id, youtube, youtube_music};
+pub use lists::{local_video, playlist, video_id, youtube, youtube_candidates, youtube_music};
 pub use transfer::{spotify_id, transfer};
 
 type Response<T> = Result<T, String>;
@@ -247,7 +247,6 @@ pub fn cover(url: &str) -> Response<image::RgbaImage> {
 fn aliases(label: &str) -> Vec<String> {
     let norm = clean(label);
     let styles = &[
-        ("christmas|holiday|navidad", "navidad,música navideña"),
         ("bachata", "bachata,guitarras,tropical,romántico"),
         ("merengue|salsa|tropical|caribe", "tropical,percusión"),
         (
@@ -255,7 +254,7 @@ fn aliases(label: &str) -> Vec<String> {
             "reguetón,urbano,pop latino",
         ),
         (
-            "rock latino|latin rock|rock en espanol|rock y alternativo",
+            "rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma",
             "rock latino,rock alternativo,guitarras",
         ),
         ("pop latino|latin pop|pop in spanish|pop en espanol", "pop"),
@@ -282,11 +281,18 @@ fn aliases(label: &str) -> Vec<String> {
         ("classical|piano|jazz|instrumental", "piano,acústico"),
         ("pop", "pop,synth pop,dance pop"),
     ];
-    let tags = styles
-        .iter()
-        .find(|(tokens, _)| tokens.split('|').any(|s| norm.contains(s)))
-        .map(|p| p.1)
-        .unwrap_or("");
+    let tags = if norm
+        .split_whitespace()
+        .any(|s| matches!(s, "christmas" | "holiday" | "navidad"))
+    {
+        "navidad,música navideña"
+    } else {
+        styles
+            .iter()
+            .find(|(tokens, _)| tokens.split('|').any(|s| norm.contains(s)))
+            .map(|p| p.1)
+            .unwrap_or("")
+    };
     let mut values = Vec::new();
     for text in std::iter::once(label).chain(tags.split(',')) {
         if !text.is_empty() && !values.iter().any(|t: &String| t.eq_ignore_ascii_case(text)) {
@@ -382,9 +388,7 @@ fn lookup_albums(query: &str) -> Response<Vec<Track>> {
     )?;
     let ids = rows(&data["results"])
         .iter()
-        .filter_map(|row| row["collectionId"].as_u64())
-        .map(|n| n.to_string())
-        .filter(|s| numeric(s))
+        .filter_map(|row| provider_id(&row["collectionId"]))
         .take(20)
         .collect::<Vec<_>>();
     if ids.is_empty() {
@@ -465,16 +469,30 @@ fn lookup_key(field: &str, value: &str, limit: &str) -> String {
 
 fn catalog_rows(data: &Value, field: &str, value: &str) -> Response<Vec<Track>> {
     let items = data["results"].as_array().ok_or("Catálogo no válido")?;
-    Ok(items
+    let mut tracks: Vec<_> = items
         .iter()
         .take(250)
-        .filter_map(parse_song)
-        .filter(|t| match field {
-            "track" => t.apple == value,
-            "id" => t.album_id == value || t.apple == value,
-            _ => true,
+        .filter_map(|row| {
+            let song = parse_song(row)?;
+            match field {
+                "track" if song.apple != value => return None,
+                "id" if song.album_id != value && song.apple != value => return None,
+                _ => {}
+            }
+            Some((row["discNumber"].as_u64().unwrap_or(1), song))
         })
-        .collect())
+        .collect();
+    // Track numbers restart on every disc. The library has one sequence
+    // per release, so flatten only multi-disc lookups, never search results.
+    if field == "id" {
+        tracks.sort_by_key(|(disc, track)| (*disc, track.number));
+        if tracks.iter().any(|(disc, _)| *disc > 1) {
+            for (i, (_, track)) in tracks.iter_mut().enumerate() {
+                track.number = (i + 1) as u16;
+            }
+        }
+    }
+    Ok(tracks.into_iter().map(|(_, t)| t).collect())
 }
 
 fn apple_query(field: &str, value: &str, limit: &str) -> Response<Vec<Track>> {
@@ -533,10 +551,35 @@ pub fn search(query: &str) -> Response<Vec<Track>> {
     if !(2..=220).contains(&query.chars().count()) {
         return Err("Escribe entre 2 y 220 caracteres".into());
     }
-    let mut result = match itunes("term", query, "40") {
-        Ok(songs) if !songs.is_empty() => songs,
-        _ => discovery::musicbrainz(query)?,
-    };
+    song_results(query, itunes("term", query, "40"), |terms| {
+        store().query(lookup_key("musicbrainz", terms, "18"), || {
+            discovery::musicbrainz(terms)
+        })
+    })
+}
+
+fn song_results(
+    query: &str,
+    apple: Response<Vec<Track>>,
+    fallback: impl FnOnce(&str) -> Response<Vec<Track>>,
+) -> Response<Vec<Track>> {
+    // A nonempty Apple response can match just the title, not the artist.
+    // Keep these suggestions available for an explicit click, but consult
+    // MusicBrainz when none match the complete query (web search.js).
+    let mut result = apple.unwrap_or_default();
+    if !result
+        .iter()
+        .any(|t| crate::catalog::search_score(t, query, false) > 0.)
+    {
+        let terms = crate::catalog::provider_query(query);
+        if !terms.is_empty() {
+            match fallback(&terms) {
+                Ok(more) => result.extend(more),
+                Err(e) if result.is_empty() => return Err(e),
+                Err(_) => {}
+            }
+        }
+    }
     let mut seen = HashSet::new();
     result.retain(|t| seen.insert(key(t)));
     Ok(result)
@@ -580,30 +623,96 @@ pub fn album(track: &Track) -> Response<Vec<Track>> {
     Ok(result)
 }
 
-pub fn lyrics(track: &Track) -> Response<crate::lyrics::Lyrics> {
-    let data = get(
-        "https://lrclib.net/api/get",
-        &[("artist_name", &track.artist), ("track_name", &track.title)],
-    )
-    .and_then(|row| {
-        if clean(&string(&row, "artistName")) == clean(&track.artist)
-            && clean(&string(&row, "trackName")) == clean(&track.title)
+fn lyric_album(name: &str) -> String {
+    let lower = name.trim_end().to_ascii_lowercase();
+    let base = [" - ", " – ", " — "].iter().find_map(|sep| {
+        let (base, suffix) = lower.rsplit_once(sep)?;
+        matches!(suffix, "single" | "ep").then_some(base)
+    });
+    clean(base.unwrap_or(&lower))
+}
+
+// The first LRCLIB result can be from a different edition, cover or artist.
+// Mirror api/lyrics.js, preserving the native player's timed lines.
+fn select_lyrics(track: &Track, results: &[Value]) -> Option<crate::lyrics::Lyrics> {
+    let identity = crate::catalog::song_identity(&track.title, &track.artist);
+    if identity.0.is_empty() || identity.1.is_empty() {
+        return None;
+    }
+    let release = lyric_album(&track.album);
+    let mut best = None;
+    let mut score = None;
+    for row in results.iter().take(20) {
+        if !matches!(row["id"].as_u64(), Some(1..=9_007_199_254_740_991))
+            || crate::catalog::song_identity(&string(row, "trackName"), &string(row, "artistName"))
+                != identity
         {
-            Ok(row)
-        } else {
-            Err("La letra pertenece a otra grabación".into())
+            continue;
         }
-    })
-    .or_else(|_| {
-        get(
-            "https://www.sonexo.app/api/lyrics",
-            &[
-                ("artist", &track.artist),
-                ("title", &track.title),
-                ("album", &track.album),
-            ],
-        )
-    })?;
+        let album = lyric_album(&string(row, "albumName"));
+        let exact = !release.is_empty() && album == release;
+        let label = format!(" {album} ");
+        if !exact
+            && (album.split_whitespace().any(|word| {
+                matches!(
+                    word,
+                    "live"
+                        | "unplugged"
+                        | "karaoke"
+                        | "acoustic"
+                        | "acustico"
+                        | "acustica"
+                        | "remix"
+                        | "remixes"
+                        | "instrumental"
+                        | "demo"
+                        | "tribute"
+                        | "cover"
+                )
+            }) || [" en vivo ", " en directo "]
+                .iter()
+                .any(|tag| label.contains(tag)))
+        {
+            continue;
+        }
+        let Ok(lyrics) = decode_lyrics(row) else {
+            continue;
+        };
+        let rank = (exact, !lyrics.instrumental, !lyrics.lines.is_empty());
+        if score.is_none_or(|prev| rank > prev) {
+            best = Some(lyrics);
+            score = Some(rank);
+        }
+    }
+    best
+}
+
+pub fn lyrics(track: &Track) -> Response<crate::lyrics::Lyrics> {
+    let title = crate::catalog::featured(&track.title).0;
+    match get(
+        "https://lrclib.net/api/search",
+        &[("artist_name", &track.artist), ("track_name", title)],
+    ) {
+        Ok(data) => {
+            if let Some(lyrics) = select_lyrics(track, rows(&data)) {
+                return Ok(lyrics);
+            }
+        }
+        Err(e) if is_limited(&e) => return Err(e),
+        Err(_) => {}
+    }
+    let data = get(
+        "https://www.sonexo.app/api/lyrics",
+        &[
+            ("artist", &track.artist),
+            ("title", &track.title),
+            ("album", &track.album),
+        ],
+    )?;
+    decode_lyrics(&data)
+}
+
+fn decode_lyrics(data: &Value) -> Response<crate::lyrics::Lyrics> {
     let source = data["id"]
         .as_u64()
         .map(|id| format!("https://lrclib.net/api/get/{id}"));
@@ -615,22 +724,59 @@ pub fn lyrics(track: &Track) -> Response<crate::lyrics::Lyrics> {
             ..Default::default()
         });
     }
+    let bounded = |s: &&str| s.encode_utf16().take(64_001).count() <= 64_000;
     let text = data["plainLyrics"]
         .as_str()
         .or(data["lyrics"].as_str())
+        .filter(bounded)
         .unwrap_or("")
         .trim();
+    let mut lines = data["syncedLyrics"]
+        .as_str()
+        .filter(bounded)
+        .map(crate::lyrics::parse_lrc)
+        .unwrap_or_default();
+    // Enhanced LRC embeds extra per-word timestamps in angle brackets.
+    for line in &mut lines {
+        if !line.text.contains('<') {
+            continue;
+        }
+        let mut text = String::new();
+        let mut remainder = line.text.as_str();
+        while let Some((left, rest)) = remainder.split_once('<') {
+            text.push_str(left);
+            if let Some((stamp, right)) = rest.split_once('>') {
+                if stamp.contains(':')
+                    && stamp
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || b == b'.' || b == b':')
+                {
+                    remainder = right;
+                    continue;
+                }
+            }
+            text.push('<');
+            remainder = rest;
+        }
+        text.push_str(remainder);
+        line.text = text.trim().into();
+    }
+    let text = if text.is_empty() {
+        let mut verses = lines
+            .iter()
+            .map(|line| line.text.as_str())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>();
+        verses.dedup();
+        verses.join("\n")
+    } else {
+        text.to_owned()
+    };
     if text.is_empty() || text.len() > 120000 {
         return Err("Letra no disponible".into());
     }
-    // The synced lyrics carry a start time for each line.
-    let lines = data["syncedLyrics"]
-        .as_str()
-        .filter(|s| s.len() <= 200_000)
-        .map(crate::lyrics::parse_lrc)
-        .unwrap_or_default();
     Ok(crate::lyrics::Lyrics {
-        text: text.to_owned(),
+        text,
         lines,
         instrumental: false,
         source,
@@ -751,6 +897,98 @@ mod tests {
             "https://audio-ssl.itunes.apple.com.example.com/a.m4a"
         ));
     }
+    #[test]
+    fn upstream_genre_aliases_use_holiday_word_boundaries() {
+        assert!(aliases("Rock en tu idioma").contains(&"rock latino".into()));
+        assert!(aliases("Holiday Pop").contains(&"navidad".into()));
+        assert!(!aliases("Postholiday Rock").contains(&"navidad".into()));
+        assert_eq!(aliases("Latino"), ["Latino"]);
+    }
+
+    #[test]
+    fn matching_only_the_title_must_not_block_the_second_catalog() {
+        let wrong = Track {
+            title: "Cobalto".into(),
+            artist: "Otra banda".into(),
+            ..Default::default()
+        };
+        let right = Track {
+            artist: "Siroco".into(),
+            ..wrong.clone()
+        };
+        let query = "Cobalto de Siroco";
+        let tracks = song_results(query, Ok(vec![wrong.clone()]), |terms| {
+            assert_eq!(terms, "cobalto siroco");
+            Ok(vec![right.clone(), wrong])
+        })
+        .unwrap();
+        assert_eq!(tracks.len(), 2);
+        let matches = crate::catalog::ranked_search(&tracks, query, false, &[0, 1]);
+        assert_eq!(matches, [1, 0]);
+        assert_eq!(crate::catalog::search_score(&tracks[0], query, false), 0.);
+        assert_eq!(
+            song_results(query, Ok(vec![right.clone()]), |_| panic!(
+                "unexpected fallback"
+            ))
+            .unwrap(),
+            [right]
+        );
+    }
+
+    #[test]
+    fn apple_disc_numbers_are_flattened_only_for_album_lookups() {
+        let song = |id, disc, number| {
+            serde_json::json!({
+                "kind":"song", "trackId":id, "trackName":"Tema", "artistName":"Banda",
+                "collectionId":100, "discNumber":disc,"trackNumber":number
+            })
+        };
+        let data = serde_json::json!({"results":[song(3,2,1),song(2,1,2),song(1,1,1)]});
+        let ordered = catalog_rows(&data, "id", "100").unwrap();
+        assert_eq!(
+            ordered
+                .iter()
+                .map(|t| (t.apple.as_str(), t.number))
+                .collect::<Vec<_>>(),
+            [("1", 1), ("2", 2), ("3", 3)]
+        );
+        assert_eq!(catalog_rows(&data, "term", "Tema").unwrap()[0].apple, "3");
+    }
+
+    #[test]
+    fn lyrics_match_the_guest_and_the_album_without_losing_line_timing() {
+        let track = Track {
+            artist: "Siroco".into(),
+            title: "Cóbáltó (feat. María)".into(),
+            album: "Bruma - Single".into(),
+            ..Default::default()
+        };
+        let song = |artist: &str, album: &str| {
+            serde_json::json!({
+                "id": 81, "artistName":artist, "trackName":"Cobalto", "albumName":album,
+                "syncedLyrics":"[ar:Prueba]\n[00:01.22][00:03.45] Line A\n[01:10] <01:10.34>Line B"
+            })
+        };
+        let mut rows = vec![
+            song("Siroco", "Bruma"),
+            song("Siroco & Maria", "Directo en vivo"),
+            song("Otra banda", "Bruma"),
+        ];
+        let mut oversized = song("Siroco & Maria", "Bruma");
+        oversized["plainLyrics"] = serde_json::json!("x".repeat(64_001));
+        oversized["syncedLyrics"] = Value::Null;
+        rows.push(oversized);
+        assert!(select_lyrics(&track, &rows).is_none());
+        let mut compilation = song("Siroco feat. María", "Recopilación");
+        compilation["plainLyrics"] = serde_json::json!("Compilation");
+        rows.extend([compilation, song("Siroco & Maria", "Bruma")]);
+        let lyrics = select_lyrics(&track, &rows).unwrap();
+        assert_eq!(lyrics.text, "Line A\nLine B");
+        assert_eq!(lyrics.lines.len(), 3);
+        assert_eq!(lyrics.lines[2].at, 70.);
+        assert_eq!(lyrics.lines[2].text, "Line B");
+    }
+
     #[test]
     fn metadata_does_not_invent_bpm_or_chords_and_preserves_the_edition() {
         let song = serde_json::json!({

@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, io::Read, path::Path, time::Duration};
 use unicode_normalization::char::is_combining_mark;
 
+mod orbit_export;
+pub(crate) use orbit_export::{OrbitPreview, OrbitShare};
+mod orbit_tracks;
+pub(crate) use orbit_tracks::RecordingIndex;
 mod poster;
 pub use poster::{image_with, preview_with, set_english, video_with};
 
@@ -18,6 +22,47 @@ pub struct Map {
     /// Percentages, indexed like tracks. The center's score is ignored.
     pub scores: Vec<f64>,
     pub weights: [u8; 8],
+    /// One record per web edge, excluding the center. Legacy maps have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<Evidence>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+pub struct Evidence {
+    pub origin: bool,
+    pub star: bool,
+    pub criteria: [bool; 8],
+    pub linked: bool,
+}
+
+impl Map {
+    /// Preserve the sender's decision even when an imported track has only a
+    /// title and artist. Re-evaluate legacy files using their own weights.
+    pub fn edge(&self, i: usize) -> Evidence {
+        let mut e = self.evidence.get(i - 1).copied().unwrap_or_else(|| {
+            let m = affinity::compare(&self.tracks[0], &self.tracks[i], &self.weights);
+            Evidence {
+                origin: false,
+                star: m.star,
+                criteria: m.criteria,
+                linked: m.linked,
+            }
+        });
+        let score = self.scores[i];
+        e.linked &= score.is_finite() && score > 0.;
+        // Web links omit most measurements. Honor explicit track evidence,
+        // but do not turn a known store-only pair back into a strong match.
+        let inferred = self.tracks[0].inferred || self.tracks[i].inferred;
+        if inferred
+            && ![2, 3, 5, 6, 7].iter().any(|&j| e.criteria[j])
+            && affinity::compare(&self.tracks[0], &self.tracks[i], &self.weights).limited
+        {
+            e.star = false;
+        }
+        e.star &=
+            e.linked && !e.origin && score >= 50. && affinity::count_musical(&e.criteria) >= 2;
+        e
+    }
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -45,6 +90,7 @@ pub fn validate(map: &Map) -> Result<()> {
         || map.tracks.len() > MAX_MAP_TRACKS
         || !valid_label(&map.name, 240)
         || map.scores.len() != map.tracks.len()
+        || (!map.evidence.is_empty() && (map.orbit || map.evidence.len() + 1 != map.tracks.len()))
         || map.scores.iter().any(|s| !(0.0..=100.000_001).contains(s))
         || map.weights.iter().any(|&w| w > 100)
         || map.tracks.iter().any(|t| {
@@ -286,34 +332,43 @@ impl PublicTrack {
     }
 
     pub(crate) fn decode(self, catalog: &[Track]) -> Result<Track> {
+        self.decode_indexed(catalog, &Default::default())
+    }
+
+    fn decode_indexed(
+        self,
+        catalog: &[Track],
+        index: &std::cell::OnceCell<RecordingIndex>,
+    ) -> Result<Track> {
         self.validate_fields(false)?;
-        let (id, title) = match &self {
-            Self::Seed(id, t) | Self::Full(id, t, ..) => (id, t),
-        };
-        if !id.is_empty() {
-            if let Some(t) = catalog
-                .iter()
-                .find(|t| t.album_id == *id && t.title == *title)
-            {
-                return Ok(t.clone());
+        let (id, title, artist, album, year, art, apple, genres) = match self {
+            Self::Seed(id, title) => {
+                return catalog
+                    .iter()
+                    .find(|t| !t.external && !id.is_empty() && t.album_id == id && t.title == title)
+                    .cloned()
+                    .ok_or_else(|| INVALID.into());
             }
-        }
-        let Self::Full(id, title, artist, album, year, art, apple, genres) = self else {
-            return Err(INVALID.into());
+            Self::Full(id, title, artist, album, year, art, apple, genres) => {
+                (id, title, artist, album, year, art, apple, genres)
+            }
         };
-        if let Some(t) = catalog
-            .iter()
-            .find(|t| t.artist == artist && t.title == title && t.album == album)
-        {
-            return Ok(t.clone());
-        }
+        let album_id = if numeric(&id) && !id.starts_with('0') {
+            id
+        } else {
+            String::new()
+        };
+        // Never accept arbitrary IDs from the link. A tuple keeps punctuation
+        // boundaries and distinct Apple editions even if display labels match.
+        let identity = serde_json::to_vec(&(&artist, &title, &album, &album_id, apple)).unwrap();
+        let digest = ring::digest::digest(&ring::digest::SHA256, &identity);
         let cover = if art.is_empty() {
             String::new()
         } else {
             format!("https://{art}")
         };
-        Ok(Track {
-            id: format!("shared:{artist}:{album}:{title}"),
+        let track = Track {
+            id: format!("shared:{}", URL_SAFE_NO_PAD.encode(digest.as_ref())),
             title,
             artist,
             album,
@@ -321,14 +376,23 @@ impl PublicTrack {
             cover,
             genres,
             external: true,
-            album_id: if numeric(&id) { id } else { String::new() },
+            album_id,
             apple: if apple == 0 {
                 String::new()
             } else {
                 apple.to_string()
             },
             ..Track::default()
-        })
+        };
+        if !catalog.is_empty() {
+            if let Some(known) = index
+                .get_or_init(|| RecordingIndex::new(catalog))
+                .find(catalog, &track)
+            {
+                return Ok(known.clone());
+            }
+        }
+        Ok(track)
     }
 }
 
@@ -342,8 +406,15 @@ fn selection(map: &Map) -> Result<Selection> {
     }
     let root = &map.tracks[0];
     let mut edges = Vec::new();
-    for (song, percent) in map.tracks.iter().zip(&map.scores).skip(1).take(8) {
-        let m = affinity::compare(root, song, &map.weights);
+    for (i, (song, percent)) in map
+        .tracks
+        .iter()
+        .zip(&map.scores)
+        .enumerate()
+        .skip(1)
+        .take(8)
+    {
+        let m = map.edge(i);
         let criteria = CRITERIA
             .iter()
             .zip(m.criteria)
@@ -353,7 +424,7 @@ fn selection(map: &Map) -> Result<Selection> {
         edges.push((
             PublicTrack::encode(song)?,
             (percent * 240.).round() as u32,
-            false,
+            m.origin,
             m.star,
             criteria,
             m.linked,
@@ -367,13 +438,14 @@ fn from_selection((center, edges): Selection, catalog: &[Track]) -> Result<Map> 
     }
     let root = center.decode(catalog)?;
     let mut map = Map {
+        evidence: Vec::new(),
         name: root.title.clone(),
         orbit: false,
         tracks: vec![root],
         scores: vec![100.],
         weights: affinity::PRESETS[0],
     };
-    for (track, score, _, _, criteria, _) in edges {
+    for (track, score, origin, star, criteria, linked) in edges {
         if score > 24000
             || criteria.len() > 8
             || criteria.iter().any(|c| !CRITERIA.contains(&c.as_str()))
@@ -382,6 +454,12 @@ fn from_selection((center, edges): Selection, catalog: &[Track]) -> Result<Map> 
         }
         map.tracks.push(track.decode(catalog)?);
         map.scores.push(score as f64 / 240.);
+        map.evidence.push(Evidence {
+            origin,
+            star,
+            linked,
+            criteria: CRITERIA.map(|key| criteria.iter().any(|c| c == key)),
+        });
     }
     validate(&map)?;
     Ok(map)
@@ -406,6 +484,10 @@ pub fn publish(map: &Map) -> Result<String> {
     if bytes.len() > 24576 {
         return Err(INVALID.into());
     }
+    post_public(bytes)
+}
+
+fn post_public(bytes: Vec<u8>) -> Result<String> {
     let response = client()?
         .post(ENDPOINT)
         .header("Content-Type", "application/json")
@@ -413,8 +495,14 @@ pub fn publish(map: &Map) -> Result<String> {
         .send()
         .and_then(|r| r.error_for_status())
         .map_err(|e| e.to_string())?;
-    let value: serde_json::Value =
-        serde_json::from_slice(&read_limited(response, 1024)?).map_err(|_| INVALID)?;
+    if !response.status().is_success() {
+        return Err(INVALID.into());
+    }
+    published_url(&read_limited(response, 1024)?)
+}
+
+fn published_url(bytes: &[u8]) -> Result<String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
     let id = value["id"]
         .as_str()
         .filter(|s| valid_code(s))
@@ -673,12 +761,14 @@ impl Shared {
             name.push_str(" · Pistas del catálogo");
             data.album_tracks(catalog)?
         } else {
+            let index = std::cell::OnceCell::new();
             data.orbit
                 .into_iter()
-                .map(|t| t.decode(catalog))
+                .map(|t| t.decode_indexed(catalog, &index))
                 .collect::<Result<Vec<_>>>()?
         };
         portable(Map {
+            evidence: Vec::new(),
             name,
             orbit: true,
             scores: vec![0.; tracks.len()],
@@ -791,6 +881,7 @@ mod tests {
             })
             .collect();
         Map {
+            evidence: Vec::new(),
             name: "private title".into(),
             orbit: false,
             tracks,
@@ -823,6 +914,41 @@ mod tests {
             .starts_with("https://is1-ssl.mzstatic.com/"));
         assert!(map.tracks.iter().all(|t| t.preview.is_empty()));
         assert_eq!(map.weights, [0; 8]);
+    }
+
+    #[test]
+    fn shared_orbit_uses_complete_recording_identity_across_compilations() {
+        let mut known = sample().tracks.remove(0);
+        known.album_id = "123".into();
+        known.apple = "987".into();
+        known.youtube = "Abc-def_456".into();
+        let other = Track {
+            id: "second".into(),
+            apple: "986".into(),
+            youtube: "Def-abc_456".into(),
+            ..known.clone()
+        };
+        let data = serde_json::json!({"view":"songs","orbit":[
+            ["123","Luz 0","Otro artista","The Night",2024,"",1234,[]],
+            ["123","Luz 0","Duo 0","The Night",2024,"",987,[]],
+            ["123","Luz 0","Dúo 0","The Night",2024,"",986,[]],
+            ["123","Luz 0","Dúo 0","The Night",2024,"",989,[]],
+            ["123","Luz 0","Dúo 0","The Night",2024,"",0,[]],
+            ["123","Luz 0 (Live)","Dúo 0","The Night",2024,"",0,[]]
+        ],"albums":[]});
+        let result = serde_json::from_value::<Shared>(data)
+            .unwrap()
+            .decode(&[known, other])
+            .unwrap();
+        let songs = result.tracks;
+        assert_eq!(songs[0].artist, "Otro artista");
+        assert_eq!(songs[1].youtube, "Abc-def_456");
+        assert_eq!(songs[2].youtube, "Def-abc_456");
+        assert_eq!(songs[3].apple, "989");
+        assert_ne!(songs[3].id, songs[4].id);
+        for i in [0, 3, 4, 5] {
+            assert!(songs[i].external && songs[i].youtube.is_empty());
+        }
     }
 
     #[test]
@@ -1039,6 +1165,51 @@ mod tests {
         map.orbit = true;
         assert!(selection(&map).is_err());
     }
+    #[test]
+    fn importing_a_known_inferred_pair_cannot_restore_a_store_only_star() {
+        let songs = crate::catalog::load();
+        let mut map = sample();
+        map.tracks = ["End of Beginning", "Earrings"]
+            .map(|name| songs.iter().find(|t| t.title == name).unwrap().clone())
+            .to_vec();
+        map.scores = vec![100., 95.08];
+        map.weights = affinity::PRESETS[0];
+        map.evidence = vec![Evidence {
+            origin: false,
+            linked: true,
+            star: true,
+            criteria: [true, true, false, false, true, false, false, false],
+        }];
+        assert!(!map.edge(1).star);
+        map.evidence[0].criteria[2] = true;
+        assert!(map.edge(1).star);
+    }
+
+    #[test]
+    fn selection_does_not_invent_or_duplicate_musical_evidence() {
+        let mut wire = selection(&sample()).unwrap();
+        for edge in &mut wire.1 {
+            edge.3 = true;
+            edge.4 = vec!["genre".into(), "tempo".into()];
+            edge.5 = true;
+        }
+        wire.1[0].1 = 240;
+        wire.1[1].4 = vec!["genre".into(), "genre".into(), "era".into()];
+        wire.1[2].2 = true;
+        wire.1[3].5 = false;
+        wire.1[4].3 = false;
+        let map = from_selection(wire, &[]).unwrap();
+        assert!((1..=5).all(|i| !map.edge(i).star));
+        assert!(map.edge(6).star);
+        let data = serde_json::to_vec(&map).unwrap();
+        let recovered: Map = serde_json::from_slice(&data).unwrap();
+        let edges = selection(&recovered).unwrap().1;
+        assert!(edges[2].2 && !edges[2].3 && !edges[3].5 && edges[5].3);
+        let mut broken = recovered;
+        broken.evidence.pop();
+        assert!(validate(&broken).is_err());
+    }
+
     #[test]
     fn portable_file_roundtrip_preserves_order_and_weights() {
         let map = sample();

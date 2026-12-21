@@ -8,7 +8,12 @@
 //! recording. Anything else (covers, remixes, live takes, reactions or an
 //! unknown subtitle) keeps the video out.
 
-use super::{clean, discovery, Track};
+use super::{discovery, Track};
+
+// The web's videoText removes apostrophes rather than splitting the word.
+pub(super) fn clean(s: &str) -> String {
+    super::clean(&s.replace(['’', '‘', '\''], ""))
+}
 
 /// Labels that only describe how the same recording is shown.
 const LABELS: &[&str] = &[
@@ -50,6 +55,7 @@ const LABELS: &[&str] = &[
     "1080p",
     "remastered",
     "remaster",
+    "single",
 ];
 
 /// Words that mean another recording or no song at all, unless the
@@ -98,6 +104,9 @@ const OTHER: &[&str] = &[
     "bass",
     "play along",
     "playthrough",
+    "play through",
+    "playalong",
+    "intro",
     "edit",
     "version",
     "rehearsal",
@@ -142,7 +151,8 @@ fn song(text: &str) -> (String, Vec<String>) {
     }
     rest.push_str(tail);
     // "Song feat. Guest" without brackets.
-    let lower = rest.to_lowercase();
+    // Byte offsets are reused on the original UTF-8 string.
+    let lower = rest.to_ascii_lowercase();
     if let Some(pos) = [" feat. ", " feat ", " ft. ", " ft ", " featuring "]
         .iter()
         .filter_map(|sep| lower.find(sep))
@@ -157,6 +167,7 @@ fn song(text: &str) -> (String, Vec<String>) {
     // "Song Official Music Video" without a separator.
     while let Some(cut) = LABELS
         .iter()
+        .filter(|&&l| l != "single")
         .filter_map(|l| name.strip_suffix(l).and_then(|s| s.strip_suffix(' ')))
         .map(str::len)
         .min()
@@ -171,13 +182,34 @@ fn credit(text: &str) -> Option<String> {
         .iter()
         .find_map(|p| text.strip_prefix(p))
         .map(str::trim)
-        .filter(|g| !g.is_empty())
+        .filter(|g| !g.is_empty() && !OTHER.iter().any(|word| has(g, word)))
         .map(str::to_owned)
 }
 
+/// Match a catalog credit moved between artist and title. Keep distinct guests
+/// and editions separate, even when a release ends in an upload label.
+pub(super) fn identity(artist: &str, title: &str) -> (String, String, String) {
+    let (title, mut guests) = song(title);
+    let lower = artist.to_ascii_lowercase();
+    let cut = [" feat. ", " feat ", " ft. ", " ft ", " featuring "]
+        .iter()
+        .filter_map(|sep| lower.find(sep))
+        .min();
+    let mut performer = artist;
+    if let Some(pos) = cut {
+        if let Some(guest) = credit(&clean(&artist[pos..])) {
+            if !guests.contains(&guest) {
+                guests.push(guest);
+            }
+            performer = &artist[..pos];
+        }
+    }
+    (clean(performer), title, guests.join(" "))
+}
+
 /// The first credited artist: "Drake" for "Drake, Future & Molly Santana".
-fn lead(artist: &str) -> String {
-    let lower = artist.to_lowercase();
+pub(super) fn lead(artist: &str) -> String {
+    let lower = artist.to_ascii_lowercase();
     let cut = [
         ", ",
         " feat. ",
@@ -192,7 +224,21 @@ fn lead(artist: &str) -> String {
     .filter_map(|sep| lower.find(sep))
     .min()
     .unwrap_or(lower.len());
-    clean(&artist[..cut.min(artist.len())])
+    clean(&artist[..cut])
+}
+
+pub(super) fn owned(track: &Track, channel: &str) -> bool {
+    let owner = clean(&discovery::unescape(channel)).replace(' ', "");
+    [lead(&track.artist), clean(&track.artist)]
+        .into_iter()
+        .any(|name| {
+            let name = name.replace(' ', "");
+            !name.is_empty()
+                && (owner == name
+                    || ["topic", "vevo", "official", "oficial", "music", "tv"]
+                        .into_iter()
+                        .any(|suffix| owner.strip_suffix(suffix) == Some(name.as_str())))
+        })
 }
 
 /// Whether a YouTube title and channel credit this track. Stricter checks
@@ -216,7 +262,7 @@ pub(super) fn loose(track: &Track, title: &str, channel: &str) -> bool {
         return false;
     }
     let first = lead(&track.artist);
-    let (wanted, _) = song(&track.title);
+    let (_, wanted, guest) = identity(&track.artist, &track.title);
     if first.is_empty() || wanted.is_empty() {
         return false;
     }
@@ -226,12 +272,31 @@ pub(super) fn loose(track: &Track, title: &str, channel: &str) -> bool {
         clean(&track.artist),
         clean(&track.album)
     );
-    let whole = clean(&discovery::unescape(title));
+    let title = discovery::unescape(title);
+    let whole = clean(&title);
     if OTHER.iter().any(|w| has(&whole, w) && !has(&known, w)) {
         return false;
     }
-    let owner = clean(&discovery::unescape(channel)).replace(' ', "");
-    has(&whole, &wanted) && (has(&whole, &first) || owner.contains(&first.replace(' ', "")))
+    if !owned(track, channel) && !has(&whole, &first) {
+        return false;
+    }
+    // Only allow extra context in a separate segment. "Another One" is
+    // not "Another One Bites the Dust", even on the same channel.
+    let mut parts = vec![title.as_str()];
+    for sep in SEPARATORS {
+        parts = parts.into_iter().flat_map(|p| p.split(sep)).collect();
+    }
+    let mut hit = false;
+    for part in parts {
+        let (name, guests) = song(part);
+        if !guest.is_empty() && !guests.is_empty() && guests.join(" ") != guest {
+            return false;
+        }
+        hit |= name == wanted
+            || name == format!("{first} {wanted}")
+            || name == format!("{wanted} {first}");
+    }
+    hit
 }
 
 fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
@@ -240,7 +305,7 @@ fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
     }
     let artist = clean(&track.artist);
     let first = lead(&track.artist);
-    let (wanted, wanted_guests) = song(&track.title);
+    let (_, wanted, wanted_guests) = identity(&track.artist, &track.title);
     if artist.is_empty() || first.is_empty() || wanted.is_empty() {
         return false;
     }
@@ -254,22 +319,14 @@ fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
         return false;
     }
     // Words the catalog credits: lead artist, other artists and guests.
-    let people = format!("{artist} {}", wanted_guests.join(" "));
+    let people = format!("{artist} {wanted_guests}");
     let is_people = |text: &str| {
         !text.is_empty()
             && text
                 .split(' ')
                 .all(|w| has(&people, w) || w == "and" || w == "y")
     };
-    let compact = |s: &str| s.replace(' ', "");
-    let owner = compact(&clean(&discovery::unescape(channel)));
-    let owned = [first.as_str(), artist.as_str()].into_iter().any(|name| {
-        let name = compact(name);
-        owner == name
-            || ["topic", "vevo", "official", "oficial", "music", "tv"]
-                .into_iter()
-                .any(|suffix| owner.strip_suffix(suffix) == Some(name.as_str()))
-    });
+    let owned = owned(track, channel);
     let mut parts = vec![title];
     for sep in SEPARATORS {
         parts = parts
@@ -282,7 +339,21 @@ fn matches(track: &Track, title: &str, channel: &str, live: bool) -> bool {
     let allowed: Vec<&str> = OTHER.iter().copied().filter(|w| has(&known, w)).collect();
     let (mut found, mut credited, mut guests) = (false, owned, vec![]);
     for part in parts {
-        let (mut name, mut names) = song(&part);
+        // Do not mistake "(Live)" after an unbracketed guest for part of
+        // the guest's name. Strip it only for the explicit live fallback.
+        let part = part.trim();
+        let mut part = part;
+        if live && part.ends_with([')', ']']) {
+            if let Some(start) = part.rfind(['(', '[']) {
+                if matches!(
+                    clean(&part[start..]).as_str(),
+                    "live" | "en vivo" | "en directo"
+                ) {
+                    part = part[..start].trim_end();
+                }
+            }
+        }
+        let (mut name, mut names) = song(part);
         guests.append(&mut names);
         if name != wanted {
             for w in &allowed {

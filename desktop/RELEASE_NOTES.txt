@@ -1,7 +1,7 @@
-Sonexo Native 0.5.16
+Sonexo Native 0.5.17
 
-• En ⋯ → Mi perfil puedes pulsar Continuar con GitHub aunque ya uses sonexo.app. Si ya entraste, verás tu usuario y Biblioteca en GitHub.
-• Puedes desconectar cada cuenta por separado. GitHub permite guardar tus galaxias nativas y la música importada. Si vinculas una cuenta nueva de GitHub después de importar, revisa el destino y activa Sincronizar automáticamente si quieres incluir esa música.
-• La app consulta los cambios de sonexo.app cada minuto con conexión y permiso de lectura. El permiso actual dura hasta 15 minutos. Cuando la web admita renovarlo, podrás marcar Mantener la sesión en este equipo al autorizar de nuevo. La app guardará la credencial en el llavero del sistema y reanudará la sincronización al abrir el mismo perfil.
+• La búsqueda distingue intérpretes, invitados y ediciones. YouTube puede probar otros videos de la misma grabación si el primero se rechaza antes de sonar.
+• La afinidad muestra «Datos limitados» cuando falta información independiente. Puedes ver el cálculo en Comparar. El bucle da prioridad a la cola manual y evita repeticiones.
+• Las invitaciones conservan tus ajustes. Revisa el contenido y tu nombre antes de compartir Mi órbita. También puedes preparar colas temporales de YouTube y controlar la segunda pantalla con el teclado.
 
-La música importada se conserva al desconectar.
+Se conservan tus perfiles y las animaciones actuales.

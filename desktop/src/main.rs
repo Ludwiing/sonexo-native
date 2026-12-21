@@ -117,6 +117,7 @@ struct Sonexo {
     google: google::Link,
     web_link: web_link::Link,
     orbit_import: migration::Preview,
+    orbit_share: share::OrbitShare,
     override_rows: Vec<usize>,
     seen: Vec<usize>,
     rng: u64,
@@ -260,6 +261,7 @@ impl Sonexo {
             google: Default::default(),
             web_link: Default::default(),
             orbit_import: Default::default(),
+            orbit_share: Default::default(),
             override_rows: vec![],
             seen: vec![],
             rng,
@@ -593,6 +595,7 @@ impl Sonexo {
             Media => self.video_input = self.db.t[self.selected()].youtube.clone(),
             Lyrics => self.get_lyrics(self.edit_track),
             Share => {
+                self.orbit_share = Default::default();
                 self.clip = None;
                 self.offset = 0.;
                 self.list_title = self.graph[0].text(&self.db, self.en).0;
@@ -607,6 +610,7 @@ impl Sonexo {
         self.web_link.cancel();
         self.google.cancel();
         self.orbit_import = Default::default();
+        self.orbit_share = Default::default();
         self.panel = None;
         self.passphrase.clear();
         self.back_panel.clear();
@@ -624,6 +628,9 @@ impl Sonexo {
         }
         if self.panel == Some(BringOrbit) {
             self.orbit_import = Default::default();
+        }
+        if self.panel == Some(Share) {
+            self.orbit_share = Default::default();
         }
         if self.panel == Some(Search) {
             self.compare_slot = None;
@@ -707,6 +714,13 @@ impl Sonexo {
         matches!(self.view, Orbit | DemoOrbit | Playlist(_)) || self.visiting_map().is_some()
     }
     fn snapshot(&self) -> share::Map {
+        if let Snapshot(k) = self.view {
+            if !self.db.p.maps[k].orbit {
+                let mut map = self.db.p.maps[k].clone();
+                map.name = self.list_title.clone();
+                return map;
+            }
+        }
         let orbit = self.is_orbit();
         let entries: Vec<_> = if orbit {
             self.db
@@ -731,6 +745,7 @@ impl Sonexo {
             })
             .unzip();
         share::Map {
+            evidence: Vec::new(),
             name: self.list_title.clone(),
             orbit,
             tracks,
@@ -743,12 +758,10 @@ impl Sonexo {
         for t in m.tracks {
             self.db.insert(t);
         }
-        if m.weights.iter().any(|&w| w > 0) {
-            self.db.p.weights = m.weights
-        }
+        // A map describes its creator's choices, not a change in our settings.
         self.dirty = true;
-        self.plan();
-        self.go(Snapshot(k))
+        self.go(Snapshot(k));
+        self.plan()
     }
     fn save(&mut self) {
         if self.dirty && !self.protect && !cfg!(test) {
@@ -847,7 +860,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "Sonexo  ·  Native",
+        if cfg!(feature = "isolated-preview") { "Sonexo  ·  Native  ·  Preview" } else { "Sonexo  ·  Native" },
         native,
         Box::new(|cc| Ok(Box::new(Sonexo::new(&cc.egui_ctx)))),
     )?;

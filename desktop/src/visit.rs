@@ -81,7 +81,10 @@ impl Sonexo {
                     && affinity::allows(a, b, self.db.p.lang, self.db.p.different)
             })
             .map(|j| (j, affinity::compare(a, &self.db.t[j], &self.db.p.weights)))
-            .max_by(|(_, x), (_, y)| x.linked.cmp(&y.linked).then(x.score.total_cmp(&y.score)))
+            .max_by(|(_, x), (_, y)| {
+                (x.linked, !x.limited, x.star).cmp(&(y.linked, !y.limited, y.star))
+                    .then(x.score.total_cmp(&y.score))
+            })
             .map(|(j, _)| j)
     }
 
@@ -135,6 +138,7 @@ mod tests {
             })
             .collect();
         app.db.p.maps.push(share::Map {
+            evidence: Vec::new(),
             orbit: true,
             name: "Invitación".into(),
             tracks,
@@ -144,6 +148,16 @@ mod tests {
         app.open_map(0);
         let ids = app.db.group(app.view);
         (app, ids)
+    }
+
+    #[test]
+    fn opening_an_invitation_keeps_my_own_affinity_preferences() {
+        let (mut app, _) = invitation(&egui::Context::default(), 4);
+        app.db.p.weights = affinity::PRESETS[3];
+        app.open_map(0);
+        assert_eq!(app.db.p.weights, affinity::PRESETS[3]);
+        app.return_to_my_orbit();
+        assert_eq!(app.db.p.weights, affinity::PRESETS[3]);
     }
 
     #[test]

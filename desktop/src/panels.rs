@@ -481,7 +481,7 @@ impl Sonexo {
         let j = if parent != i {
             parent
         } else {
-            self.graph.get(1).and_then(|n| n.track).unwrap_or(i)
+            crate::network::direct_leader(&self.graph).and_then(|k| self.graph[k].track).unwrap_or(i)
         };
         if i != j {
             let m = self.db.measure(self.view, i, j);
@@ -489,7 +489,7 @@ impl Sonexo {
                 section(ui, self.tr("Afinidad", "Affinity"));
                 ui.colored_label(
                     AQUA,
-                    format!("{:.1}%    ·    {}", m.score, self.db.t[j].title),
+                    format!("{}    ·    {}", m.label(self.en), self.db.t[j].title),
                 );
                 muted(
                     ui,
@@ -902,7 +902,7 @@ impl Sonexo {
                 if glyph(ui, ic::LIST_PLUS, self.tr("Siguiente", "Next"), false) {
                     self.enqueue(i)
                 }
-                ui.colored_label(LILAC, format!("{:.0}%", m.score));
+                ui.colored_label(LILAC, m.label(self.en));
                 if self.row(ui, Song(i), 0, false) {
                     self.go(Song(i))
                 }
@@ -1216,6 +1216,7 @@ mod dialog_tests {
         assert!(matches!(app.view, Song(_)));
         assert!(!app.prev.iter().any(|v| matches!(v, Playlist(_))));
         app.db.p.maps.push(share::Map {
+            evidence: Vec::new(),
             name: "g".into(),
             orbit: false,
             tracks: vec![app.db.t[0].clone()],

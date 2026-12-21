@@ -219,3 +219,95 @@ fn upstream_all_7140_artist_comparisons() {
         assert!(fields.next().is_none());
     }
 }
+
+#[test]
+fn same_store_label_is_not_independent_evidence_of_an_artists_sound() {
+    let all = catalog::load();
+    let song = |title: &str| all.iter().find(|t| t.title == title).unwrap();
+    for (left, right, expected) in [
+        ("End of Beginning", "Earrings", 95.07772020725389),
+        (
+            "Happy Xmas (War Is Over)",
+            "Wonderful Christmastime (Edited Version)",
+            93.52331606217616,
+        ),
+    ] {
+        let a = song(left);
+        let b = song(right);
+        let m = compare(a, b, &PRESETS[0]);
+        close(m.score, expected);
+        assert!(m.limited && m.linked && !m.star);
+        assert_eq!(m.label(false), "Datos limitados");
+        assert_eq!(m.label(true), "Limited data");
+        // Fresh recording-level evidence must clear the warning without a restart.
+        let (mut a, mut b) = (a.clone(), b.clone());
+        a.bpm = 120.;
+        b.bpm = 122.;
+        let measured = compare(&a, &b, &PRESETS[0]);
+        assert!(measured.star && !measured.limited);
+        let mut weights = PRESETS[0];
+        weights[2] = 0;
+        assert!(compare(&a, &b, &weights).limited);
+    }
+    let relative = compare(song("MERCURIO"), song("Moscow Mule"), &PRESETS[0]);
+    close(relative.score, 75.28620774734765);
+    assert!(!relative.star && !relative.limited);
+    let strong = compare(song("Yellow"), song("In My Place"), &PRESETS[0]);
+    close(strong.score, 68.41475332800339);
+    assert!(strong.star && !strong.limited);
+}
+
+#[test]
+fn native_rank_keeps_measured_alternatives_before_sparse_recordings() {
+    let tracks = catalog::load();
+    let mut limited = 0;
+    for (seed, _) in tracks.iter().enumerate() {
+        let rows = recommend(&tracks, seed, &PRESETS[0], 0, false, 8);
+        assert_eq!(rows.len(), 8);
+        let mut saw_limited = false;
+        for (j, m) in rows {
+            assert!(m.linked && (0.0..=100.).contains(&m.score));
+            assert!(!saw_limited || m.limited);
+            if m.limited {
+                saw_limited = true;
+                assert!(!m.star);
+                limited += 1;
+            }
+            assert_eq!(m, compare(&tracks[seed], &tracks[j], &PRESETS[0]));
+        }
+    }
+    assert!(limited > 0);
+}
+
+#[test]
+fn duplicate_tags_never_inflate_dice_or_make_it_directional() {
+    let a = vec!["voice".to_owned(); 4];
+    let b = vec!["voice".to_owned(), "guitar".to_owned()];
+    close(dice(&a, &b).unwrap(), 2. / 3.);
+    assert_eq!(dice(&a, &b), dice(&b, &a));
+    assert_eq!(dice(&a, &a), Some(1.));
+}
+
+#[test]
+fn a_large_store_only_percentage_cannot_win_the_shuffle() {
+    let tracks = catalog::load();
+    let idx = |title: &str| tracks.iter().position(|t| t.title == title).unwrap();
+    let pair = |a: &str, b: &str| {
+        (
+            idx(b),
+            compare(&tracks[idx(a)], &tracks[idx(b)], &PRESETS[0]),
+        )
+    };
+    let rows = [
+        pair("End of Beginning", "Earrings"),
+        pair("Yellow", "In My Place"),
+    ];
+    for n in 0..32 {
+        let mut state = n;
+        assert_eq!(shuffle(&tracks, &rows, &[], 1, &mut state), vec![rows[1].0]);
+        assert_eq!(
+            shuffle(&tracks, &rows, &[], 2, &mut state),
+            vec![rows[1].0, rows[0].0]
+        );
+    }
+}

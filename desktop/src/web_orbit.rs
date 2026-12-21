@@ -249,7 +249,7 @@ impl<'a> Input<'a> {
         Some(album)
     }
 
-    fn song(&mut self) -> Option<Row> {
+    fn song(&mut self) -> Option<Option<Row>> {
         if !self.take("div")?.class("libraryRow") {
             return None;
         }
@@ -263,19 +263,39 @@ impl<'a> Input<'a> {
         }
         let title = field(title)?;
         let artist = field(&self.label("small")?)?;
-        let (saved, plays, searches) = counts(&self.label("small")?)?;
+        let activity = self.label("small")?;
         self.take("/span")?;
         self.icon()?;
         self.take("/button")?;
-        let heart = self.take("button")?;
-        if number(heart.attr("data-orbit-like")?)? != index {
-            return None;
-        }
-        let liked = heart.attr("aria-pressed")?.parse().ok()?;
+        let action = self.take("button")?;
+        let pressed: bool = action.attr("aria-pressed")?.parse().ok()?;
+        let (saved, plays, searches, liked, include) = match (
+            action.attr("data-orbit-like"),
+            action.attr("data-visit-save"),
+        ) {
+            (Some(key), None) if number(key)? == index => {
+                let (saved, plays, searches) = counts(&activity)?;
+                (saved, plays, searches, pressed, true)
+            }
+            // A visit exposes the viewer's bookmark, never the host's
+            // activity. Unmarked items must stay out of the personal library.
+            (None, Some(key)) if number(key)? == index => {
+                let marked = match activity.as_str() {
+                    "Quitar marcador" | "Remove bookmark" => true,
+                    "Guardar en Mi Órbita" | "Save to My Orbit" => false,
+                    _ => return None,
+                };
+                if marked != pressed {
+                    return None;
+                }
+                (pressed, 0, 0, false, pressed)
+            }
+            _ => return None,
+        };
         self.icon()?;
         self.take("/button")?;
         self.take("/div")?;
-        Some(Row {
+        Some(include.then_some(Row {
             title,
             artist,
             album,
@@ -283,7 +303,7 @@ impl<'a> Input<'a> {
             searches,
             liked,
             saved,
-        })
+        }))
     }
 }
 
@@ -352,6 +372,7 @@ fn parse_html(text: &str) -> Option<Vec<Row>> {
         input = probe;
     };
     let mut rows = Vec::new();
+    let mut scanned = 0;
     loop {
         if wrapped && input.take("/div").is_some() {
             break;
@@ -359,9 +380,12 @@ fn parse_html(text: &str) -> Option<Vec<Row>> {
         if !wrapped && input.0.trim().is_empty() {
             break;
         }
-        rows.push(input.song()?);
-        if rows.len() > MAX_ROWS {
-            break;
+        scanned += 1;
+        if scanned > MAX_ROWS {
+            return None;
+        }
+        if let Some(row) = input.song()? {
+            rows.push(row);
         }
     }
     (document || input.0.trim().is_empty()).then_some(rows)
@@ -418,6 +442,26 @@ mod tests {
         assert!(!r.saved && !r.liked);
         let saved = EN.replace("23 plays", "Saved&nbsp;· 0 plays");
         assert!(parse(&saved).unwrap()[0].saved);
+    }
+
+    #[test]
+    fn visits_import_explicit_bookmarks_without_likes_or_counts() {
+        let saved = ES
+            .replace("Guardada · 1 escucha · 12 búsquedas", "Quitar marcador")
+            .replace("data-orbit-like", "data-visit-save");
+        let unsaved = EN
+            .replace("23 plays &middot; 1 search", "Save to My Orbit")
+            .replace("data-orbit-like", "data-visit-save");
+        let rows = parse(&list(&format!("{saved}{unsaved}"))).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].saved && !rows[0].liked);
+        assert_eq!((rows[0].plays, rows[0].searches), (0, 0));
+        assert!(parse(&list(
+            &saved.replace("Quitar marcador", "Guardar en Mi Órbita")
+        ))
+        .is_err());
+        assert!(parse(&list(&saved.replace("data-visit-save", "data-orbit-like"))).is_err());
+        assert!(parse(&list(&saved.replace("Quitar marcador", "Remove bookmark"))).is_ok());
     }
 
     #[test]

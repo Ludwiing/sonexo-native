@@ -9,6 +9,7 @@ mod options;
 mod personal;
 mod profile;
 mod transport;
+mod tv_remote;
 
 pub const AQUA: C = C::from_rgb(255, 43, 78);
 pub const LILAC: C = C::from_rgb(255, 126, 150);
@@ -500,8 +501,8 @@ impl Sonexo {
                     section(ui, self.tr("Conexión", "Connection"));
                     ui.label(
                         R::new(format!(
-                            "{:.0}%   ·   {}",
-                            comparison.score,
+                            "{}   ·   {}",
+                            comparison.label(self.en),
                             short(&self.db.t[j].title, 22)
                         ))
                         .color(AQUA),
@@ -523,8 +524,8 @@ impl Sonexo {
                         muted(
                             ui,
                             format!(
-                                "{:.0}%   ·   {}",
-                                c.score,
+                                "{}   ·   {}",
+                                c.label(self.en),
                                 self.tr("respecto al centro", "with center")
                             ),
                         )
@@ -751,6 +752,10 @@ impl Sonexo {
             // the viewport and the Sun remains centred in its available region.
             self.galaxy.player_height += personal::INVITE_SPACE;
         }
+        let tv = self.panel.is_none()
+            && !self.player_closed
+            && ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        let arrow = tv_remote::arrow(ctx);
         let hit = egui::CentralPanel::default()
             .frame(Frame::NONE)
             .show(ctx, |ui| {
@@ -798,6 +803,9 @@ impl Sonexo {
                 event
             })
             .inner;
+        if tv {
+            tv_remote::edge(ctx, arrow, hit.hovered);
+        }
         if let Some(center) = hit.action_center.filter(|_| self.panel.is_none()) {
             self.central_actions(ctx, center, hit.badge_center);
         }
@@ -813,17 +821,7 @@ impl Sonexo {
                 egui::ViewportBuilder::default()
                     .with_title("Sonexo · TV")
                     .with_inner_size([1100., 720.]),
-                |ctx, _| {
-                    egui::CentralPanel::default()
-                        .frame(Frame::NONE)
-                        .show(ctx, |ui| {
-                            self.second
-                                .show(ui, &nodes, orbit, progress, self.audio.paused)
-                        });
-                    if ctx.input(|i| i.viewport().close_requested()) {
-                        self.mirror = false
-                    }
-                },
+                |ctx, _| self.mirror_screen(ctx, &nodes, orbit, progress),
             );
         }
         if self.panel.is_some() {
@@ -934,6 +932,9 @@ impl Sonexo {
             self.audio.show_video(ctx, rect);
         }
         self.dialog(ctx);
+        if self.panel.is_none() && ctx.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+            tv_remote::focus_ring(ctx);
+        }
         self.update_banner(ctx);
         if let Some((s, t)) = &self.toast {
             if t.elapsed() < Duration::from_secs(5) {

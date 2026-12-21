@@ -173,12 +173,22 @@ fn apple(title: &str, tracks: &[&Track]) -> Response<(String, usize)> {
     Ok((url, ids.len()))
 }
 
-fn watch_queue(tracks: &[&Track]) -> Response<(String, usize)> {
-    // Resolve in small batches, preserving the original order. Late songs
-    // with a local ID are still included when the search budget runs out.
+fn watch_queue(tracks: &[&Track], limit: usize, require_center: bool) -> Response<(String, usize)> {
+    // Never replace the shared song with a recommendation when its video is missing.
+    // Resolve it first, then spend requests only on the slots we still need.
     let deadline = Instant::now() + Duration::from_secs(40);
     let mut ids = vec![];
-    for batch in tracks.chunks(3) {
+    let mut remaining = tracks;
+    if require_center {
+        let (center, rest) = tracks.split_first().ok_or("La lista está vacía")?;
+        ids.push(youtube(center).map_err(|e| format!("«{}» · {e}", center.title))?);
+        remaining = rest;
+    }
+    while !remaining.is_empty() && ids.len() < limit {
+        let (batch, rest) = remaining.split_at(remaining.len().min(3).min(limit - ids.len()));
+        remaining = rest;
+        // Keep the order even if network requests finish in a different order.
+        // After the search budget, local IDs remain available without more requests.
         std::thread::scope(|scope| {
             let jobs = batch
                 .iter()
@@ -186,6 +196,7 @@ fn watch_queue(tracks: &[&Track]) -> Response<(String, usize)> {
                     scope.spawn(move || {
                         if Instant::now() >= deadline {
                             video_id(&track.youtube)
+                                .or_else(|| local_video(track).map(str::to_owned))
                         } else {
                             youtube(track).ok()
                         }
@@ -202,13 +213,15 @@ fn watch_queue(tracks: &[&Track]) -> Response<(String, usize)> {
         });
     }
     no_match(&ids)?;
-    Ok((
+    let url = if ids.len() == 1 {
+        format!("https://www.youtube.com/watch?v={}", ids[0])
+    } else {
         format!(
             "https://www.youtube.com/watch_videos?video_ids={}",
             ids.join(",")
-        ),
-        ids.len(),
-    ))
+        )
+    };
+    Ok((url, ids.len()))
 }
 
 const YOUTUBE_SCOPE: &str = "https://www.googleapis.com/auth/youtube.force-ssl";
@@ -367,7 +380,9 @@ pub fn transfer(provider: &str, title: &str, tracks: &[Track]) -> Response<(Stri
     match provider {
         "spotify" => spotify(title, &tracks),
         "apple" => apple(title, &tracks),
-        "queue" => watch_queue(&tracks),
+        "queue" => watch_queue(&tracks, tracks.len(), false),
+        "galaxy-queue" => watch_queue(&tracks, 20, true),
+        "orbit-queue" => watch_queue(&tracks, 100, false),
         "youtube" | "ytmusic" => google(title, &tracks),
         _ => Err("Proveedor no reconocido".into()),
     }
@@ -397,6 +412,32 @@ mod tests {
             "https://www.youtube.com/watch_videos?video_ids=aaaaaaaaaaa,bbbbbbbbbbb"
         );
     }
+    #[test]
+    fn shared_queues_fill_missing_slots_without_promoting_a_missing_center() {
+        let mut tracks: Vec<_> = (0..105)
+            .map(|i| Track {
+                title: format!("Tema {i}"),
+                artist: "Sol".into(),
+                youtube: format!("{i:011}"),
+                ..Default::default()
+            })
+            .collect();
+        tracks[2].youtube = tracks[1].youtube.clone();
+        let (url, n) = transfer("galaxy-queue", "", &tracks).unwrap();
+        assert_eq!(n, 20);
+        assert!(url.ends_with("00000000020"));
+        assert_eq!(transfer("orbit-queue", "", &tracks).unwrap().1, 100);
+        assert_eq!(
+            transfer("galaxy-queue", "", &tracks[..1]).unwrap().0,
+            "https://www.youtube.com/watch?v=00000000000"
+        );
+        // Invalid input fails locally and must not trigger a fallback to track 1.
+        tracks[0].youtube.clear();
+        tracks[0].title = "a".repeat(201);
+        assert!(transfer("galaxy-queue", "", &tracks).is_err());
+        assert_eq!(transfer("orbit-queue", "", &tracks[..2]).unwrap().1, 1);
+    }
+
     #[test]
     fn avoid_ambiguous_spotify_titles_and_alternate_versions() {
         let mut t = Track {

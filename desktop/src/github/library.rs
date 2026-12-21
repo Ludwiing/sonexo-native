@@ -434,6 +434,7 @@ pub fn merge(db: &mut Library, backup: Backup) -> bool {
                 })
                 .collect();
             db.p.maps.push(Map {
+                evidence: Vec::new(),
                 name: map.name,
                 orbit: map.orbit,
                 scores: map.scores,
@@ -715,6 +716,7 @@ pub fn reconcile(
             })
             .collect();
         db.p.maps.push(Map {
+            evidence: Vec::new(),
             name: g.name.clone(),
             orbit: g.orbit,
             scores: g.scores.clone(),
@@ -781,6 +783,7 @@ mod tests {
             ids: db.ids_of(&[extra, 0]),
         });
         db.p.maps.push(Map {
+            evidence: Vec::new(),
             name: "Galaxia".into(),
             orbit: false,
             tracks: vec![custom(), db.t[0].clone()],

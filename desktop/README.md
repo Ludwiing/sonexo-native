@@ -1,8 +1,17 @@
-# Sonexo Native 0.5.16
+# Sonexo Native 0.5.17
+
+**Song recognition and affinity** · See the [matching guide](../docs/native-matching.md) for recording identity, limited data, temporary queues and shared orbits. Use `cargo run --locked --features isolated-preview` for a separate test library. Normal builds use the existing library.
 
 Independent desktop implementation of [sr3m/sonexo](https://github.com/sr3m/sonexo), targeting the 1.1.3 feature set. The interface, scene projection, application logic and service clients use Rust. Eframe and egui draw the desktop UI through OpenGL. Only the visible YouTube panel uses WebView2 or WebKit and a small JavaScript adapter for the official IFrame Player API. OAuth consent uses the system browser and a temporary loopback callback. Optional FFmpeg handles video encoding.
 
 See [LEEME.txt](LEEME.txt) for the Spanish quick start. This build is independent of the upstream maintainer. It contains no commercial recordings.
+
+## What's new in 0.5.17
+
+- Search combines local and provider results, checks artists, guests and recording editions, and keeps manual video choices. The embedded player can try compatible alternatives after a pre-playback rejection.
+- **Limited data** identifies estimates based on insufficient independent information. A repeated store category cannot earn a star by itself. Compare still exposes the catalog calculation.
+- Affinity Loop separates display order from match quality. Manual queue entries keep priority. Opening an invitation preserves personal weights.
+- Review a public My Orbit snapshot before sharing. Prepare temporary YouTube queues and use keyboard controls on the local TV mirror. Existing animation settings are unchanged.
 
 ## What's new in 0.5.16
 

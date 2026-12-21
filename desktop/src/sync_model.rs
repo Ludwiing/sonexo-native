@@ -2,9 +2,9 @@
 //! effects. After the first confirmed import, a linked session can merge
 //! additions without reapplying unchanged marks over later local edits.
 use crate::{
-    library::{album_key, Activity, Library, List},
+    library::{album_key, conflicting_edition, Activity, Library, List},
     model::Track,
-    share::PublicTrack,
+    share::{PublicTrack, RecordingIndex},
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
@@ -141,6 +141,7 @@ fn merge(local: &mut Activity, remote: Activity) {
 
 #[derive(Default)]
 struct Batch {
+    known: std::cell::OnceCell<RecordingIndex>,
     tracks: Vec<(Track, Activity)>,
     ids: HashMap<String, usize>,
     apple: HashMap<String, usize>,
@@ -170,19 +171,32 @@ impl Batch {
         // The decoder only accepts allowlisted Apple thumbnails. There is no
         // wire field for a playback URL, browser session or local file.
         let mut t = raw.decode(&[]).map_err(|_| INVALID)?;
-        if let Some(known) = db.t.iter().find(|s| {
-            (!t.apple.is_empty() && s.apple == t.apple)
-                || (s.title == t.title
-                    && ((!t.album_id.is_empty() && t.album_id == s.album_id)
-                        || (t.artist == s.artist && t.album == s.album)))
-        }) {
+        let edition = t.id.replacen("shared:", "orbit:", 1);
+        if let Some(known) = self
+            .known
+            .get_or_init(|| RecordingIndex::new(&db.t))
+            .find(&db.t, &t)
+        {
             t.id.clone_from(&known.id);
         } else {
-            // Use the same collision-resistant ID as HTML imports. Avoid
-            // deriving an ID from arbitrary colon-separated display names.
+            // Preserve established IDs across HTML imports and GitHub restores.
             let bytes = serde_json::to_vec(&[&t.artist, &t.title, &t.album]).unwrap();
             let hash = ring::digest::digest(&ring::digest::SHA256, &bytes);
-            t.id = format!("orbit:{}", URL_SAFE_NO_PAD.encode(hash.as_ref()));
+            let base = format!("orbit:{}", URL_SAFE_NO_PAD.encode(hash.as_ref()));
+            t.id = if db.ids.contains_key(&base) {
+                edition.clone()
+            } else {
+                base
+            };
+        }
+        // An earlier sparse entry in this snapshot can have gained store IDs
+        // from a bookmark. Keep a second, conflicting edition separate.
+        if self
+            .ids
+            .get(&t.id)
+            .is_some_and(|&i| conflicting_edition(&self.tracks[i].0, &t))
+        {
+            t.id = edition;
         }
         Ok(Some(t))
     }
@@ -200,7 +214,11 @@ impl Batch {
         let i = self
             .ids
             .get(&t.id)
-            .or_else(|| self.apple.get(&t.apple))
+            .or_else(|| {
+                self.apple
+                    .get(&t.apple)
+                    .filter(|&&i| !conflicting_edition(&self.tracks[i].0, &t))
+            })
             .copied()
             .unwrap_or(next);
         self.ids.insert(t.id.clone(), i);
@@ -696,6 +714,29 @@ mod tests {
         body["orbit"][2]["plays"] = json!(21);
         assert_eq!(preview(&body, &db).apply(&mut db).len(), 3);
         assert!(db.stat(base).member());
+    }
+
+    #[test]
+    fn sync_keeps_two_editions_with_the_same_name_separate_after_restart() {
+        let mut db = Library::new(Default::default());
+        let mut body = snapshot();
+        let mut second = song();
+        second[6] = json!(991124);
+        body["orbit"] = json!([{"track":song(),"plays":7,"searches":0,"liked":true}]);
+        body["saved"] = json!([second]);
+        let i = db.t.len();
+        for _ in 0..2 {
+            let preview = preview(&body, &db);
+            assert_eq!(preview.total, 2);
+            preview.apply(&mut db);
+            assert_eq!(db.t.len(), i + 2);
+            assert_eq!(db.t[i].apple, "991123");
+            assert_eq!(db.t[i + 1].apple, "991124");
+            assert!(db.stat(i).liked && !db.stat(i).saved);
+            assert!(db.stat(i + 1).saved && !db.stat(i + 1).liked);
+            assert_eq!(db.stat(i + 1).plays, 0);
+            db = restart(&db);
+        }
     }
 
     #[test]

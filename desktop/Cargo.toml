@@ -1,11 +1,15 @@
 [package]
 name = "sonexo-native"
 edition = "2021"
-version = "0.5.16"
+version = "0.5.17"
 default-run = "sonexo-native"
 rust-version = "1.89"
 license = "MIT"
 publish = false
+
+[features]
+# Keep QA libraries separate from installed editions. Off for normal builds.
+isolated-preview = []
 
 [dependencies]
 ring = "0.17"

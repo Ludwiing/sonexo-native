@@ -1,5 +1,6 @@
 //! Only resolve metadata ahead of time. A single visible player owns all media.
 use super::{services, Source, Track};
+use std::collections::VecDeque;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver},
@@ -10,7 +11,7 @@ use std::sync::{
 pub(crate) struct Recording {
     pub video: String,
     pub art: bool,
-    fallback: Option<String>,
+    fallback: VecDeque<String>,
 }
 
 impl Recording {
@@ -18,7 +19,7 @@ impl Recording {
         if !matches!(code, 100 | 101 | 150) {
             return false;
         }
-        let Some(id) = self.fallback.take() else {
+        let Some(id) = self.fallback.pop_front() else {
             return false;
         };
         self.video = id;
@@ -31,36 +32,39 @@ fn resolve(
     track: &Track,
     source: Source,
     music: impl FnOnce(&Track) -> Result<String, String>,
-    video: impl FnOnce(&Track) -> Result<String, String>,
+    video: impl FnOnce(&Track) -> Result<Vec<String>, String>,
 ) -> Option<Recording> {
     let saved = services::video_id(&track.youtube)
         .or_else(|| services::local_video(track).map(str::to_owned));
+    let mut art = None;
     if source == Source::Music {
         match music(track) {
-            Ok(value) => {
-                if let Some(id) = services::video_id(&value) {
-                    let fallback = saved.filter(|v| *v != id).or_else(|| {
-                        services::local_video(track)
-                            .filter(|v| *v != id)
-                            .map(str::to_owned)
-                    });
-                    return Some(Recording {
-                        video: id,
-                        art: true,
-                        fallback,
-                    });
-                }
-            }
+            Ok(value) => art = services::video_id(&value),
             // Never repeat a rate-limited request for the normal video.
             Err(e) if services::is_limited(&e) && saved.is_none() => return None,
             Err(_) => {}
         }
     }
-    let video = saved.or_else(|| video(track).ok().and_then(|s| services::video_id(&s)))?;
+    let mut ids = VecDeque::new();
+    if let Some(topic) = &art {
+        ids.push_back(topic.clone());
+    }
+    // An explicit or bundled choice resolves locally. Do not launch an
+    // extra network request just to find alternatives for an Art Track.
+    if saved.is_some() {
+        ids.extend(services::youtube_candidates(track).unwrap_or_default());
+        if let Some(clip) = services::local_video(track) {
+            ids.push_back(clip.to_owned());
+        }
+    } else if art.is_none() {
+        ids.extend(video(track).ok()?);
+    }
+    let mut seen = std::collections::HashSet::new();
+    ids.retain(|id| seen.insert(id.clone()));
     Some(Recording {
-        video,
-        art: false,
-        fallback: None,
+        video: ids.pop_front()?,
+        art: art.is_some(),
+        fallback: ids,
     })
 }
 
@@ -113,7 +117,7 @@ fn failed_lookup(music: Option<&str>, video: Option<&str>) -> Failure {
 fn lookup(
     track: &Track,
     source: Source,
-    mut video: impl FnMut(&Track) -> Result<String, String>,
+    mut video: impl FnMut(&Track) -> Result<Vec<String>, String>,
     mut wait: impl FnMut(std::time::Duration),
 ) -> Result<Recording, Failure> {
     for attempt in 0..2 {
@@ -153,7 +157,12 @@ impl Request {
         let unavailable = Arc::new(AtomicBool::new(false));
         let failed = unavailable.clone();
         std::thread::spawn(move || {
-            let result = lookup(&copy, source, services::youtube, std::thread::sleep);
+            let result = lookup(
+                &copy,
+                source,
+                services::youtube_candidates,
+                std::thread::sleep,
+            );
             failed.store(matches!(result, Err(Failure::Missing)), Ordering::Relaxed);
             let _ = tx.send(result);
         });
@@ -260,9 +269,55 @@ mod tests {
     }
 
     #[test]
+    fn next_credited_upload_only_on_preplay_rejection_and_no_duplicate_ids() {
+        let song = Track {
+            artist: "Unlisted Artist".into(),
+            title: "Unlisted Song".into(),
+            ..Default::default()
+        };
+        let mut recording = resolve(
+            &song,
+            Source::YouTube,
+            |_| panic!(),
+            |_| {
+                Ok(vec![
+                    "aaaaaaaaaaa".into(),
+                    "bbbbbbbbbbb".into(),
+                    "bbbbbbbbbbb".into(),
+                    "ccccccccccc".into(),
+                ])
+            },
+        )
+        .unwrap();
+        assert_eq!(recording.video, "aaaaaaaaaaa");
+        assert!(!recording.alternative(153));
+        assert!(recording.alternative(100));
+        assert_eq!(recording.video, "bbbbbbbbbbb");
+        assert!(recording.alternative(101));
+        assert_eq!(recording.video, "ccccccccccc");
+        assert!(!recording.alternative(150));
+
+        let mut song = Track {
+            artist: "Drake".into(),
+            title: "Laugh Now Cry Later".into(),
+            ..Default::default()
+        };
+        let mut recording = resolve(&song, Source::YouTube, |_| panic!(), |_| panic!()).unwrap();
+        assert_eq!(recording.video, "JFm7YDVlqnI");
+        assert!(recording.alternative(150));
+        assert_eq!(recording.video, "zbWpjizpJfI");
+        assert!(!recording.alternative(150));
+        song.youtube = "aaaaaaaaaaa".into();
+        let mut manual = resolve(&song, Source::YouTube, |_| panic!(), |_| panic!()).unwrap();
+        assert_eq!(manual.video, song.youtube);
+        assert!(!manual.alternative(150));
+    }
+
+    #[test]
     fn music_uses_verified_topics_then_clips_then_only_preplay_rejections() {
         for (artist, title, topic, clip) in [
             ("Favorite Weapon", "Thorn", "_RQ5jS_Lr6E", "efuUry7MY0w"),
+            ("Spiritbox", "Hurt You", "WSxIJvWqXC0", "ots5los164Q"),
             ("Thornhill", "Leather Wings", "B3JOUQ_vSEc", "pvW1_cgwgw0"),
         ] {
             let song = Track {
@@ -344,7 +399,7 @@ mod tests {
                 if calls == 1 {
                     Err("timeout".into())
                 } else {
-                    Ok("Abc-123_456".into())
+                    Ok(vec!["Abc-123_456".into()])
                 }
             },
             |_| {},
@@ -413,7 +468,12 @@ mod tests {
                 resolve(&song, Source::Music, services::youtube_music, |_| panic!()).unwrap();
             assert_eq!(rec.video, topic);
             assert!(rec.art && rec.alternative(101));
-            assert_eq!(rec, plain);
+            assert_eq!(rec.video, plain.video);
+            assert_eq!(rec.art, plain.art);
+            assert!(
+                !rec.alternative(100),
+                "must not retry the rejected Topic ID"
+            );
         }
     }
 

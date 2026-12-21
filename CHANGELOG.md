@@ -22,6 +22,11 @@
 - **Important** Sonexo Native restores YouTube Music with Art Track preference, video, local recording and preview fallbacks.
 - **Important** Sonexo Native 0.5.16 supports resuming read-only orbit sync across restarts when sonexo.app enables rotating refresh tokens and the user opts in.
 - **Minor** Sonexo Native keeps GitHub sign-in and library sync available while sonexo.app is connected.
+- **Important** Rank song and lyric searches across providers and keep artist, guest and edition identity when updating a recording.
+- **Important** Use the upstream YouTube catalog and compatible alternative videos for pre-playback failures.
+- **Important** Separate catalog estimates from supported matches and keep Affinity Loop, manual queues and shared stars consistent.
+- **Important** Share a reviewed public My Orbit snapshot with an optional display name and prepare temporary YouTube queues.
+- **Minor** Enable keyboard navigation and playback controls on a local mirrored TV view.
 
 ## 1.1.6 · 2026-12-18
 

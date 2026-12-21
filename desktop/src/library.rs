@@ -105,6 +105,9 @@ pub struct Profile {
     pub stats: HashMap<String, Activity>,
     pub searches: Vec<String>,
     pub history: Vec<String>,
+    /// Local-only recording identities for Affinity Loop; the visible history stays at 50.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub heard_keys: Vec<String>,
     pub albums: Vec<String>,
     pub records: Vec<Track>,
     pub lists: Vec<List>,
@@ -149,6 +152,7 @@ impl Default for Profile {
             stats: HashMap::new(),
             searches: vec![],
             history: vec![],
+            heard_keys: vec![],
             albums: vec![],
             records: vec![],
             lists: vec![],
@@ -163,11 +167,23 @@ impl Default for Profile {
         }
     }
 }
+pub const DATA_NAME: &str = if cfg!(feature = "isolated-preview") {
+    "SonexoNativePreview"
+} else {
+    "SonexoNative"
+};
+
 impl Profile {
     pub fn file() -> PathBuf {
-        directories::ProjectDirs::from("app", "Sonexo", "SonexoNative")
+        directories::ProjectDirs::from("app", "Sonexo", DATA_NAME)
             .map(|p| p.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| PathBuf::from(".sonexo-native"))
+            .unwrap_or_else(|| {
+                PathBuf::from(if cfg!(feature = "isolated-preview") {
+                    ".sonexo-native-preview"
+                } else {
+                    ".sonexo-native"
+                })
+            })
             .join("library.json")
     }
     pub fn load() -> Result<Self, String> {
@@ -210,6 +226,7 @@ impl Profile {
         });
         self.searches.clear();
         self.history.clear();
+        self.heard_keys.clear();
     }
 }
 pub fn recent(items: &mut Vec<String>, id: &str, limit: usize) {
@@ -217,6 +234,18 @@ pub fn recent(items: &mut Vec<String>, id: &str, limit: usize) {
     items.insert(0, id.into());
     items.truncate(limit)
 }
+/// Text equality cannot resolve two distinct, known provider identities.
+/// Synthetic IDs (e.g. a Kworb row) are not Apple collection IDs.
+pub(crate) fn conflicting_edition(a: &Track, b: &Track) -> bool {
+    let distinct = |x: &str, y: &str| !x.is_empty() && !y.is_empty() && x != y;
+    distinct(&a.apple, &b.apple)
+        || distinct(&a.spotify, &b.spotify)
+        || (distinct(&a.album_id, &b.album_id)
+            && [&a.album_id, &b.album_id]
+                .iter()
+                .all(|s| s.bytes().all(|b| b.is_ascii_digit())))
+}
+
 pub fn album_key(t: &Track) -> String {
     if !t.album_id.is_empty() {
         return t.album_id.clone();
@@ -287,20 +316,110 @@ impl Library {
         }
         db
     }
+    /// Shared maps and live search must use the same edition when resolving
+    /// a song. A missing album cannot break a tie between multiple releases.
+    pub fn identifier(&self, t: &Track) -> Option<usize> {
+        if let Some(&i) = self.ids.get(&t.id) {
+            return Some(i);
+        }
+        let mut best = None;
+        let mut tied = false;
+        for (i, s) in self.t.iter().enumerate() {
+            if conflicting_edition(s, t) {
+                continue;
+            }
+            if (!t.apple.is_empty() && t.apple == s.apple)
+                || (!t.spotify.is_empty() && t.spotify == s.spotify)
+            {
+                return Some(i);
+            }
+            if !s.title.eq_ignore_ascii_case(&t.title) || !s.artist.eq_ignore_ascii_case(&t.artist)
+            {
+                continue;
+            }
+            let same_release = !t.album_id.is_empty() && s.album_id == t.album_id;
+            let named = !t.album.is_empty() && !s.album.is_empty();
+            if !same_release && named && !s.album.eq_ignore_ascii_case(&t.album) {
+                continue;
+            }
+            let rank = (same_release, named);
+            match best {
+                Some((_, prev)) if rank < prev => continue,
+                Some((_, prev)) if rank == prev => tied = true,
+                _ => {
+                    best = Some((i, rank));
+                    tied = false;
+                }
+            }
+        }
+        best.filter(|_| !tied).map(|(i, _)| i)
+    }
+
     pub fn insert(&mut self, mut t: Track) -> usize {
         if t.id.is_empty() {
             t.id = format!("online:{}:{}:{}", t.artist, t.album, t.title);
         }
-        if let Some(i) = self.ids.get(&t.id).copied().or_else(|| {
-            self.t.iter().position(|s| {
-                (!t.apple.is_empty() && s.apple == t.apple)
-                    || (!t.spotify.is_empty() && s.spotify == t.spotify)
-                    || (s.title.eq_ignore_ascii_case(&t.title)
-                        && s.artist.eq_ignore_ascii_case(&t.artist)
-                        && (t.album.is_empty() || s.album.eq_ignore_ascii_case(&t.album)))
-            })
-        }) {
+        if let Some(i) = self.identifier(&t) {
             let s = &mut self.t[i];
+            // A sparse import may be the first record we see. Let a later
+            // provider lookup fill missing features only for that same edition.
+            // Personal edits, editorial data and manual video choices win.
+            if s.external
+                && t.external
+                && !conflicting_edition(s, &t)
+                && (s.id == t.id
+                    || (!s.apple.is_empty() && s.apple == t.apple)
+                    || (!s.spotify.is_empty() && s.spotify == t.spotify))
+            {
+                if s.year == 0 {
+                    s.year = t.year;
+                }
+                if s.duration == 0 {
+                    s.duration = t.duration;
+                }
+                if s.bpm == 0. && (1.0..=999.0).contains(&t.bpm) {
+                    s.bpm = t.bpm;
+                }
+                if s.language.is_empty() {
+                    s.language = t.language;
+                }
+                if s.profile.is_empty() {
+                    s.profile = t.profile;
+                }
+                if s.themes.is_empty() {
+                    s.themes = t.themes;
+                }
+                if s.album_genres.is_empty() {
+                    s.album_genres = t.album_genres;
+                }
+                if s.tags.is_empty() && !t.tags.is_empty() {
+                    s.tags = t.tags;
+                    s.inferred |= t.inferred;
+                }
+                if s.genres.is_empty() && !t.genres.is_empty() {
+                    s.genres = t.genres;
+                    s.inferred |= t.inferred;
+                }
+                if !self.p.composition.contains_key(&s.id) {
+                    if s.chords.is_empty() {
+                        s.chords = t.chords;
+                    }
+                    if s.structure.is_empty() {
+                        s.structure = t.structure;
+                    }
+                }
+                self.members[i] = catalog::memberships(s, &self.genres);
+            }
+            // A complete multi-disc lookup replaces the per-disc number
+            // from a prior search. Keep the flattened order on later searches.
+            if s.external
+                && t.external
+                && s.album_id == t.album_id
+                && s.id == t.id
+                && (s.id.starts_with("itunes:") || s.id.starts_with("mb:"))
+            {
+                s.number = s.number.max(t.number);
+            }
             if s.preview.is_empty() {
                 s.preview = t.preview
             }
@@ -469,7 +588,7 @@ impl Library {
         self.unique(v)
     }
     pub fn ranked(&self, i: usize, n: usize) -> Vec<(usize, affinity::Match)> {
-        affinity::rank(&self.t, i, &self.p.weights, self.p.lang, false, n)
+        affinity::recommend(&self.t, i, &self.p.weights, self.p.lang, false, n)
     }
     pub fn mix(&self, i: usize) -> Vec<usize> {
         self.ranked(i, 120)
@@ -514,7 +633,7 @@ impl Library {
                     let score = if affinity_path {
                         path.last().map_or(0., |&i| {
                             let a = affinity::compare(&self.t[i], &self.t[j], &self.p.weights);
-                            if a.linked {
+                            if a.linked && !a.limited {
                                 a.score
                             } else {
                                 0.
@@ -586,6 +705,91 @@ mod tests {
         assert!(p.stats["track"].liked);
         assert_eq!(p.stats["track"].plays, 0)
     }
+    #[test]
+    fn identical_labels_do_not_overwrite_a_pinned_edition() {
+        let mut db = Library::new(Profile::default());
+        let original = Track {
+            id: "itunes:42".into(),
+            apple: "42".into(),
+            album_id: "51".into(),
+            title: "Cobalto".into(),
+            artist: "Siroco".into(),
+            album: "Bruma".into(),
+            external: true,
+            number: 1,
+            ..Default::default()
+        };
+        let i = db.insert(original.clone());
+        db.insert(Track {
+            number: 12,
+            ..original.clone()
+        });
+        assert_eq!(db.insert(original.clone()), i);
+        assert_eq!(db.t[i].number, 12);
+        let other = Track {
+            id: "itunes:43".into(),
+            apple: "43".into(),
+            preview: "different".into(),
+            ..original.clone()
+        };
+        assert_ne!(db.insert(other), i);
+        assert!(db.t[i].preview.is_empty());
+        assert_ne!(
+            db.insert(Track {
+                id: "other-edition".into(),
+                album_id: "52".into(),
+                apple: String::new(),
+                ..original
+            }),
+            i
+        );
+    }
+
+    #[test]
+    fn later_lookup_enriches_a_sparse_entry_without_moving_its_bookmark() {
+        let mut db = Library::new(Default::default());
+        let t = Track {
+            title: "Original title".into(),
+            artist: "Small band".into(),
+            apple: "771234".into(),
+            id: "shared:test".into(),
+            external: true,
+            youtube: "ManualId123".into(),
+            ..Default::default()
+        };
+        let i = db.insert(t.clone());
+        db.stat_mut(i).saved = true;
+        let updated = Track {
+            id: "itunes:771234".into(),
+            bpm: 118.,
+            genres: vec!["Bachata".into()],
+            tags: vec!["guitarras".into()],
+            inferred: true,
+            year: 1999,
+            youtube: "SecondId123".into(),
+            ..t.clone()
+        };
+        assert_eq!(db.insert(updated.clone()), i);
+        assert!(db.stat(i).saved && db.t[i].inferred);
+        assert_eq!(db.t[i].bpm, 118.);
+        assert_eq!(db.t[i].genres, updated.genres);
+        assert_eq!(db.t[i].youtube, t.youtube);
+        let alternate = Track {
+            id: "itunes:771235".into(),
+            apple: "771235".into(),
+            ..updated
+        };
+        let j = db.insert(alternate);
+        assert_ne!(i, j);
+        let unknown = Track {
+            id: "unresolved".into(),
+            apple: String::new(),
+            ..t
+        };
+        assert_eq!(db.identifier(&unknown), None);
+        assert!(!db.stat(j).saved);
+    }
+
     #[test]
     fn normalize_search_and_history() {
         assert_eq!(fold("BACHÁTA + Tú"), "bachata tu");

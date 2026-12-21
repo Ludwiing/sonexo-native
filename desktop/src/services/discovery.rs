@@ -37,11 +37,13 @@ fn credit(record: &Value) -> String {
     rows(&record["artist-credit"])
         .iter()
         .map(|a| {
-            format!(
-                "{}{}",
-                string(a, "name"),
-                a["joinphrase"].as_str().unwrap_or("")
-            )
+            let name = string(a, "name");
+            let name = if name.is_empty() {
+                string(&a["artist"], "name")
+            } else {
+                name
+            };
+            format!("{name}{}", a["joinphrase"].as_str().unwrap_or(""))
         })
         .collect::<String>()
         .trim()
@@ -66,10 +68,13 @@ fn mb_track(record: &Value, release: &Value, artist: String, title: String) -> O
         .flat_map(|tag| aliases(&string(tag, "name")))
         .take(9)
         .collect::<Vec<_>>();
-    let year = string(release, "date")
-        .get(..4)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+    let year = [
+        string(release, "date"),
+        string(record, "first-release-date"),
+    ]
+    .iter()
+    .find_map(|date| date.get(..4)?.parse().ok())
+    .unwrap_or(0);
     Some(Track {
         id: format!("mb:{album_id}:{uuid}"),
         external: true,
@@ -102,16 +107,23 @@ pub(super) fn musicbrainz(query: &str) -> Response<Vec<Track>> {
     let data = mb("recording", &[("query", &terms), ("limit", "18")])?;
     Ok(rows(&data["recordings"])
         .iter()
-        .filter_map(|r| {
-            let releases = rows(&r["releases"]);
-            let rel = releases
-                .iter()
-                .find(|a| a["release-group"]["primary-type"] == "Album")
-                .or_else(|| releases.iter().find(|a| a["status"] == "Official"))
-                .or_else(|| releases.first())?;
-            mb_track(r, rel, credit(r), string(r, "title"))
-        })
+        .filter_map(mb_result)
         .collect())
+}
+
+fn mb_result(record: &Value) -> Option<Track> {
+    // MusicBrainz can list a compilation or a deluxe reissue first.
+    // Prefer the original album, then an official, valid release.
+    let rel = rows(&record["releases"])
+        .iter()
+        .filter(|r| is_uuid(&string(r, "id")) && !string(r, "title").is_empty())
+        .min_by_key(|r| {
+            let group = &r["release-group"];
+            let album =
+                group["primary-type"] == "Album" && rows(&group["secondary-types"]).is_empty();
+            (!album, r["status"] != "Official")
+        })?;
+    mb_track(record, rel, credit(record), string(record, "title"))
 }
 
 pub(super) fn mb_album(track: &Track) -> Response<Vec<Track>> {
@@ -119,20 +131,41 @@ pub(super) fn mb_album(track: &Track) -> Response<Vec<Track>> {
         &format!("release/{}", &track.album_id),
         &[("inc", "recordings+artist-credits")],
     )?;
-    let mut result = vec![];
-    for item in rows(&data["media"])
+    album_rows(&data)
+}
+
+fn album_rows(data: &Value) -> Response<Vec<Track>> {
+    let mut ordered: Vec<_> = rows(&data["media"])
         .iter()
-        .flat_map(|m| rows(&m["tracks"]))
+        .flat_map(|disc| {
+            rows(&disc["tracks"]).iter().map(move |item| {
+                (
+                    disc["position"].as_u64().unwrap_or(1),
+                    item["position"].as_u64().unwrap_or(0),
+                    item,
+                )
+            })
+        })
         .take(500)
-    {
-        let artist = credit(item);
-        let artist = if artist.is_empty() {
-            credit(&data)
-        } else {
-            artist
-        };
-        if let Some(mut song) = mb_track(&item["recording"], &data, artist, string(item, "title")) {
+        .collect();
+    ordered.sort_by_key(|&(disc, pos, _)| (disc, pos));
+    let mut result = vec![];
+    for (_, _, item) in ordered {
+        let rec = &item["recording"];
+        let artist = [item, rec, data]
+            .into_iter()
+            .map(credit)
+            .find(|s| !s.is_empty())
+            .unwrap_or_default();
+        let mut title = string(item, "title");
+        if title.is_empty() {
+            title = string(rec, "title");
+        }
+        if let Some(mut song) = mb_track(rec, data, artist, title) {
             song.number = (result.len() + 1) as u16;
+            if let Some(length) = item["length"].as_u64() {
+                song.duration = (length / 1000).min(86400) as u32;
+            }
             result.push(song);
         }
     }
@@ -460,6 +493,36 @@ pub fn chart() -> Response<(Vec<Track>, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn musicbrainz_prefers_the_original_album_and_nested_credits() {
+        let recording = serde_json::json!({
+            "id":"30000000-0000-0000-0000-000000000000","title":"Cobalto",
+            "first-release-date":"1997-06","artist-credit":[{"artist":{"name":"Siroco"}}],
+            "releases":[
+                {"title":"Incomplete","release-group":{"primary-type":"Album"}},
+                {"id":"30000000-0000-0000-0000-000000000001","title":"Hits","release-group":{"primary-type":"Album","secondary-types":["Compilation"]}},
+                {"id":"30000000-0000-0000-0000-000000000002","title":"Bruma","release-group":{"primary-type":"Album"}}
+            ]
+        });
+        let t = mb_result(&recording).unwrap();
+        assert_eq!(t.artist, "Siroco");
+        assert_eq!(t.album, "Bruma");
+        assert_eq!(t.year, 1997);
+        let release = serde_json::json!({
+            "id": t.album_id, "title":"Bruma", "artist-credit":[{"name":"Varios"}],
+            "media":[
+                {"position":2,"tracks":[{"title":"Otra","recording":recording}]},
+                {"position":1,"tracks":[{"recording":recording,"length":180000}]}
+            ]
+        });
+        let album = album_rows(&release).unwrap();
+        assert_eq!(album[0].title, "Cobalto");
+        assert_eq!(album[0].duration, 180);
+        assert_eq!(album[0].artist, "Siroco");
+        assert_eq!(album[1].number, 2);
+        assert_eq!(album[1].title, "Otra");
+    }
+
     #[test]
     fn partial_acoustic_data_is_kept_separate_from_musical_affinity() {
         let data = serde_json::json!({
