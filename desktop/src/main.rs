@@ -129,6 +129,8 @@ struct Sonexo {
     back_panel: Vec<Panel>,
     query: String,
     search_mode: usize,
+    // Opening a result is navigation. Only Play commits its playback route.
+    search_target: Option<usize>,
     focus: bool,
     compare_slot: Option<usize>,
     remote_after: Option<Instant>,
@@ -187,6 +189,8 @@ struct Sonexo {
     preview_error: String,
     now: Option<usize>,
     queue: VecDeque<usize>,
+    // Entries inherited from Play All, excluding explicit Play Next choices.
+    ordered_tracks: HashSet<usize>,
     played: Vec<usize>,
     visited: HashSet<String>,
     auto: bool,
@@ -274,6 +278,7 @@ impl Sonexo {
             back_panel: vec![],
             query: String::new(),
             search_mode: 0,
+            search_target: None,
             focus: false,
             compare_slot: None,
             remote_after: None,
@@ -326,6 +331,7 @@ impl Sonexo {
             preview_error: String::new(),
             now: None,
             queue: VecDeque::new(),
+            ordered_tracks: HashSet::new(),
             played: vec![],
             visited: HashSet::new(),
             auto: false,
@@ -428,6 +434,7 @@ impl Sonexo {
         self.picked = 0;
     }
     fn change(&mut self, v: View) {
+        self.search_target = None;
         self.inspect = false;
         self.close();
         self.view = v;
@@ -670,7 +677,10 @@ impl Sonexo {
         if v != self.view && matches!(v, Song(_) | Album(_)) {
             self.galaxy.jump(galaxy::Trip::Song);
         }
-        self.go(v)
+        self.go(v);
+        if let Song(i) = v {
+            self.search_target = Some(i);
+        }
     }
     fn compare(&mut self, i: usize, j: usize) {
         self.pair = [i, j];

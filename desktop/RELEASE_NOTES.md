@@ -1,8 +1,8 @@
-## Sonexo Native 0.5.19
+## Sonexo Native 0.5.20
 
-- The surrounding covers and their connections stay visible as the next song reaches the center of the map.
-- **Songs** and **My Orbit** keep turning when you hover, zoom or pause the music. To stop the motion, use the pause button in My Orbit or turn on **Reduce motion** in Settings.
-- If YouTube blocks a video before playback, Sonexo tries other uploads of the same recording when available. Both YouTube modes can then use a linked local file or a labeled Apple preview. Your saved video link stays unchanged.
+- Click **Play** on a song cover in Search to open its map and hear the song. With **Affinity Loop** enabled, Sonexo now chooses the next song from that new map's connections.
+- Opening the title and pressing **Play** in the center works the same way. The rest of the previous album or playlist drops out of the queue. Tracks you explicitly queued with **Play Next** keep their priority.
+- You can still explore a result by clicking its title without interrupting playback. Sonexo remembers if you turned off ∞.
 
 ### Update in the app
 

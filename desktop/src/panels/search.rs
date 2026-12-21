@@ -602,7 +602,17 @@ impl Sonexo {
                 );
             }
             if play.clicked() {
-                self.manual(i)
+                let pause = self.audio.current == Some(i) && !self.audio.paused;
+                if matches!(view, Song(_))
+                    && self.compare_slot.is_none()
+                    && !pause
+                    && !self.preview_blocked(i)
+                    && (!self.db.p.offline || self.db.p.files.contains_key(&self.db.t[i].id))
+                {
+                    self.choose(view);
+                }
+                self.manual(i);
+                return false;
             }
             let stat = self.db.stat(i);
             if matches!(view, Song(_)) && (hot || stat.liked || stat.saved) {
@@ -819,6 +829,164 @@ mod tests {
         assert_eq!(app.compare_slot, None);
     }
 
+    fn click(ctx: &egui::Context, app: &mut Sonexo, pos: egui::Pos2) {
+        frame(ctx, app, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            frame(
+                ctx,
+                app,
+                vec![Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn search_over_orbit(ctx: &egui::Context) -> (Sonexo, usize, usize, usize) {
+        let mut app = Sonexo::new(ctx);
+        app.db.p.offline = false;
+        app.db.p.saver = true;
+        app.choose_video(youtube::Source::Music);
+        let target = app.center();
+        let mut outside =
+            (0..app.db.t.len()).filter(|&i| !app.graph.iter().any(|v| v.track == Some(i)));
+        let old = outside.next().unwrap();
+        let stale = outside.next().unwrap();
+        for t in &mut app.db.t {
+            t.cover.clear();
+            t.youtube = "Abc-123_456".into();
+        }
+        app.db.stat_mut(old).saved = true;
+        app.db.stat_mut(stale).saved = true;
+        app.go(Orbit);
+        app.now = Some(old);
+        app.auto = true;
+        app.plan();
+        app.new_search(0, None);
+        frame(ctx, &mut app, vec![]);
+        frame(ctx, &mut app, vec![Event::Text("The Scientist".into())]);
+        assert_eq!(app.results[0], target);
+        (app, target, old, stale)
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn search_cover_play_moves_to_the_new_map_and_follows_its_next_song() {
+        let ctx = egui::Context::default();
+        let (mut app, target, old, stale) = search_over_orbit(&ctx);
+        let request = app.request;
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert_eq!(app.candidate, Some(target));
+        assert_eq!(app.view, Song(target));
+        assert_eq!(app.panel, None);
+        assert_eq!(app.now, Some(old));
+        assert_eq!(app.db.stat(target).searches, 1);
+        assert_eq!(app.db.stat(target).plays, 0);
+        let next = app.successor.unwrap();
+        assert!(![old, stale, target].contains(&next));
+        assert!(app.graph.iter().any(|node| node.track == Some(next)));
+        let tx = app.audio.test_player(target, youtube::Source::Music);
+        app.tx.send(Reply::Search(request, Ok(vec![]))).unwrap();
+        tx.send((audio::Event::Started(target), 200.)).unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.successor, Some(next));
+        assert_eq!(app.db.stat(target).plays, 1);
+        tx.send((audio::Event::Ended(target), 0.)).unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.candidate, Some(next));
+        assert_eq!(app.view, Song(target));
+        tx.send((audio::Event::Started(next), 205.)).unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.now, Some(next));
+        assert_eq!(app.view, Song(next));
+        assert_eq!(app.prev.last(), Some(&Song(target)));
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn search_then_center_play_replaces_the_list_only_when_play_is_pressed() {
+        let ctx = egui::Context::default();
+        let (mut app, target, old, stale) = search_over_orbit(&ctx);
+        app.ordered(vec![old, stale]);
+        click(&ctx, &mut app, pos2(500., 135.));
+        assert_eq!(app.view, Song(target));
+        assert_eq!(app.current(), old);
+        assert_eq!(app.successor, Some(stale));
+        app.manual(target);
+        assert!(app.queue.is_empty());
+        assert!(app.auto);
+        assert_ne!(app.successor.unwrap(), stale);
+        assert_eq!(app.db.stat(target).searches, 1);
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn search_play_preserves_explicit_queue_choices_and_disabled_loop() {
+        let ctx = egui::Context::default();
+        let (mut app, target, old, stale) = search_over_orbit(&ctx);
+        let picked = (0..app.db.t.len())
+            .find(|j| ![target, old, stale].contains(j))
+            .unwrap();
+        app.ordered(vec![old, stale, picked]);
+        app.enqueue(picked);
+        app.db.p.youtube_continue = false;
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert_eq!(app.view, Song(target));
+        assert_eq!(app.queue, [picked]);
+        assert_eq!(app.successor, Some(picked));
+        assert!(!app.auto);
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn search_pause_does_not_navigate_and_resume_does_not_restart_the_track() {
+        let ctx = egui::Context::default();
+        let (mut app, target, _, stale) = search_over_orbit(&ctx);
+        let tx = app.audio.test_player(target, youtube::Source::Music);
+        tx.send((audio::Event::Started(target), 200.)).unwrap();
+        app.tick(&ctx);
+        app.enqueue(stale);
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert!(app.audio.paused);
+        assert_eq!(app.view, Orbit);
+        assert_eq!(app.panel, Some(Search));
+        assert_eq!(app.db.stat(target).searches, 0);
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert!(!app.audio.paused);
+        assert_eq!(app.view, Song(target));
+        assert_eq!(app.successor, Some(stale));
+        assert_eq!(app.db.stat(target).plays, 1);
+        assert_eq!(app.candidate, None);
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    fn comparison_and_unavailable_search_results_leave_the_previous_route_intact() {
+        let ctx = egui::Context::default();
+        let (mut app, target, old, stale) = search_over_orbit(&ctx);
+        app.ordered(vec![old, stale]);
+        app.db.p.offline = true;
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert_eq!(app.view, Orbit);
+        assert_eq!(app.panel, Some(Search));
+        assert_eq!(app.current(), old);
+        assert_eq!(app.queue, [stale]);
+        app.db.p.offline = false;
+        let pair = app.pair;
+        app.compare_slot = Some(1);
+        click(&ctx, &mut app, pos2(411., 135.));
+        assert_eq!(app.current(), target);
+        assert_eq!(app.view, Orbit);
+        assert_eq!(app.queue, [stale]);
+        assert_eq!(app.pair, pair);
+        assert_eq!(app.compare_slot, Some(1));
+        assert_eq!(app.panel, Some(Search));
+    }
+
     #[test]
     fn like_on_hover_keeps_search_open_then_row_navigates() {
         let ctx = egui::Context::default();
@@ -828,25 +996,10 @@ mod tests {
         let i = app.results[0];
         let liked = app.db.stat(i).liked;
         frame(&ctx, &mut app, vec![]);
-        let click = |app: &mut Sonexo, pos| {
-            frame(&ctx, app, vec![Event::PointerMoved(pos)]);
-            for pressed in [true, false] {
-                frame(
-                    &ctx,
-                    app,
-                    vec![Event::PointerButton {
-                        pos,
-                        button: PointerButton::Primary,
-                        pressed,
-                        modifiers: Modifiers::NONE,
-                    }],
-                );
-            }
-        };
-        click(&mut app, pos2(961., 135.));
+        click(&ctx, &mut app, pos2(961., 135.));
         assert!(app.panel == Some(Search));
         assert_ne!(app.db.stat(i).liked, liked);
-        click(&mut app, pos2(480., 135.));
+        click(&ctx, &mut app, pos2(480., 135.));
         assert!(app.panel.is_none());
         assert!(app.view == Song(i));
     }

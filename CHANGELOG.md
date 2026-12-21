@@ -31,6 +31,7 @@
 - **Minor** Keep neighboring covers and their connections visible when the center song changes in Sonexo Native 0.5.19.
 - **Minor** Keep the Songs map and My Orbit turning while listeners zoom, hover or pause playback in Sonexo Native 0.5.19.
 - **Minor** Try another matching video, linked audio or a labeled preview when YouTube blocks embedding in Sonexo Native 0.5.19.
+- **Minor** Play a search result on its own song map and continue Affinity Loop from there while keeping explicit Play Next choices in Sonexo Native 0.5.20.
 
 ## 1.1.6 · 2026-12-18
 

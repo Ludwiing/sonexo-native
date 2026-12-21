@@ -40,3 +40,11 @@ Use the arrow keys on a local mirrored display. Enter plays a selection and Shif
 From the desktop directory, run `cargo test --locked` for the full deterministic suite. The `upstream_` tests compare the reference mode against the [frozen regression tables](../desktop/tests/fixtures/README.md). The Native tests exercise the shipping recommendation path separately. `cargo run --locked --features isolated-preview -- --self-test` checks that the bundled catalog and a known pair load. Run without `--self-test` to open the separate preview library. A normal build keeps the original data directory.
 
 Use real devices to verify embedded video, keychain access, display mirroring and account permissions before publishing. A successful metadata lookup does not test the player.
+
+## Playing a search result
+
+In Sonexo Native 0.5.20, click **Play** on a song cover in Search, or open the title and press **Play** in the center. Both actions start the song on its own map. Opening the title alone lets you explore while the previous music continues.
+
+When playback starts from Search, Sonexo drops the remaining tracks from the previous album, playlist or mix. It keeps tracks you explicitly queued with **Play Next**. With ∞ enabled and no manual queue, the next recommendation uses the new song's connections, your filters and listening history. With ∞ disabled, playback stops after any manual choices. A later recommendation may still belong to an earlier playlist if it independently matches the new song.
+
+To check the handoff, start an album, search for a song outside that album and play its cover. Check the new center and the **Next** row. When the song ends, the next cover takes the center once the player confirms playback. Repeat with a manual queue entry to check that it takes priority.

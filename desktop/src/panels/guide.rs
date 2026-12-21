@@ -75,8 +75,8 @@ const SECTIONS: &[(&str, &str, &str, &str)] = &[
     (
         "Busca por título y artista",
         "Search by title and artist",
-        "Prueba con Burbujas de Amor Juan Luis Guerra o Get Lucky Daft Punk. Puedes omitir las tildes. La tecla / abre el buscador y Esc lo cierra. También puedes pegar un enlace de canción de Spotify.",
-        "Try Burbujas de Amor Juan Luis Guerra or Get Lucky Daft Punk. Accents are optional. The / key opens search and Esc closes it. You can also paste a Spotify song link.",
+        "Prueba con Burbujas de Amor Juan Luis Guerra o Get Lucky Daft Punk. Puedes omitir las tildes. La tecla / abre el buscador y Esc lo cierra. También puedes pegar un enlace de canción de Spotify. Pulsa el título para explorar el mapa o el botón de reproducción de la portada para escuchar la canción y seguir sus afinidades con ∞. Las canciones que pusiste en cola manualmente tienen prioridad.",
+        "Try Burbujas de Amor Juan Luis Guerra or Get Lucky Daft Punk. Accents are optional. The / key opens search and Esc closes it. You can also paste a Spotify song link. Click the title to explore the map or play the song from its cover to follow its connections with ∞. Songs you queued manually still come first.",
     ),
     (
         "¿Por qué están conectados?",

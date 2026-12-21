@@ -1,5 +1,5 @@
-Sonexo Native 0.5.19
+Sonexo Native 0.5.20
 
-• Al cambiar de canción, las demás portadas y sus conexiones permanecen visibles.
-• Canciones y Mi Órbita siguen girando al pasar el cursor, cambiar el zoom o pausar la música. Puedes pausar el giro desde Mi Órbita o activar Reducir movimiento en Ajustes.
-• Si YouTube bloquea un video antes de que empiece a sonar, Sonexo puede probar otro de la misma grabación. Si no hay uno disponible, intenta reproducir el archivo local vinculado o una muestra de Apple. El reproductor identifica la muestra y conserva tu enlace guardado.
+• Al pulsar Reproducir en la portada de una canción del buscador, se abre su mapa. Con ∞ activo, Sonexo elige la siguiente canción según las afinidades de la que buscaste.
+• También puedes abrir el título y pulsar Reproducir en el centro. Sonexo deja atrás el resto de la lista anterior y respeta las canciones que añadiste manualmente a la cola.
+• Abrir solo el título te permite explorar sin interrumpir la música. Si desactivaste ∞, Sonexo conserva tu elección.

@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.19
+SONEXO NATIVE 0.5.20
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.20
+• Al pulsar Reproducir en la portada de una canción del buscador, se abre su mapa. Con ∞ activo, Sonexo elige la siguiente canción según las afinidades de la que buscaste.
+• También puedes abrir el título y pulsar Reproducir en el centro. Sonexo deja atrás el resto de la lista anterior y respeta las canciones que añadiste manualmente a la cola.
+• Abrir solo el título te permite explorar sin interrumpir la música. Si desactivaste ∞, Sonexo conserva tu elección.
 
 NOVEDADES DE LA 0.5.19
 • Al cambiar de canción, las demás portadas y sus conexiones permanecen visibles.

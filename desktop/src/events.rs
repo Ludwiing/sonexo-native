@@ -327,18 +327,38 @@ impl Sonexo {
                 || !t.preview.starts_with("https://"))
     }
     pub(super) fn play(&mut self, i: usize) {
-        // A single YouTube choice continues by affinity unless the listener
-        // opted out with ∞. Explicit finite playlists retain their own order.
-        if self.video_service().is_some()
-            && self.db.p.youtube_continue
-            && self.queue.is_empty()
-            && !self.auto
-        {
+        self.target_visit(i);
+        if self.start_audio(i) {
+            self.select_route(i, false);
+        }
+    }
+
+    fn select_route(&mut self, i: usize, resuming: bool) {
+        let searched = self.search_target == Some(i) && self.panel != Some(Search);
+        if searched {
+            self.search_target = None;
+            // Keep explicit Play Next choices, even if they were promoted
+            // from the previous list. The selected song is already starting.
+            self.queue
+                .retain(|j| *j != i && !self.ordered_tracks.contains(j));
+            self.ordered_tracks.clear();
+        }
+        // Single YouTube choices follow the listener's ∞ setting. Resuming
+        // an existing list must leave its finite playback mode unchanged.
+        let enable = !self.auto
+            && (searched || (!resuming && self.queue.is_empty()))
+            && self.video_service().is_some()
+            && self.db.p.youtube_continue;
+        if enable || (searched && self.auto) {
             self.auto = true;
             self.begin_loop();
         }
-        self.target_visit(i);
-        self.start_audio(i);
+        if searched {
+            // The candidate already points to the new center. Drop any old
+            // preload immediately, without crediting a play before Started.
+            self.song_ended = false;
+            self.plan();
+        }
     }
     // Embedded YouTube may have a dedicated clip for the catalog's Topic
     // ID. An explicit link supplied by the listener always takes precedence.
@@ -357,18 +377,18 @@ impl Sonexo {
         }
         std::borrow::Cow::Borrowed(t)
     }
-    fn start_audio(&mut self, i: usize) {
+    fn start_audio(&mut self, i: usize) -> bool {
         self.player_closed = false;
         if self.preview_blocked(i) {
             self.note(self.preview_notice());
-            return;
+            return false;
         }
         if self.db.p.offline && !self.db.p.files.contains_key(&self.db.t[i].id) {
             self.note(self.tr(
                 "Sin conexión. Vincula un archivo en Audio.",
                 "Offline. Attach a file in Audio.",
             ));
-            return;
+            return false;
         }
         self.clear_preview_hold();
         self.music_backup = None;
@@ -394,6 +414,7 @@ impl Sonexo {
             self.audio.stop();
             self.resolve(i)
         }
+        true
     }
     pub(super) fn manual(&mut self, i: usize) {
         self.failures = 0;
@@ -405,6 +426,7 @@ impl Sonexo {
         {
             if self.audio.paused && !self.audio.loading {
                 self.target_visit(i);
+                self.select_route(i, true);
             }
             self.audio.toggle()
         } else if self.preview_blocked(i) {
@@ -416,7 +438,9 @@ impl Sonexo {
     pub(super) fn ordered(&mut self, items: Vec<usize>) {
         if let Some((&i, list)) = items.split_first() {
             self.auto = false;
+            self.search_target = None;
             self.queue = list.iter().copied().collect();
+            self.ordered_tracks = list.iter().copied().collect();
             self.failures = 0;
             self.target_visit(i);
             self.start_audio(i);
@@ -424,6 +448,7 @@ impl Sonexo {
         }
     }
     pub(super) fn enqueue(&mut self, i: usize) {
+        self.ordered_tracks.remove(&i);
         self.queue.retain(|&x| x != i);
         self.queue.push_front(i);
         self.plan();

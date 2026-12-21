@@ -3695,7 +3695,7 @@ dependencies = [
 
 [[package]]
 name = "sonexo-native"
-version = "0.5.19"
+version = "0.5.20"
 dependencies = [
  "ab_glyph",
  "apple-native-keyring-store",
