@@ -1,9 +1,8 @@
-## Sonexo Native 0.5.21
+## Sonexo Native 0.5.22
 
-- Press **Play** on a planet or open its song and press **Play** in the center. With **Affinity Loop** (∞) on, Sonexo immediately picks the next song using the new song’s connections.
-- Sonexo drops the remaining tracks from the previous album or playlist. Songs you added with **Play Next** still come first. Exploring the map or pausing playback keeps the queue intact. When you visit a shared orbit, recommendations stay within that orbit.
-- Switching **Different artist** on or off immediately updates the recommendation in **Next**. When enabled, it skips songs that share an artist with the current track, including collaborators Sonexo can identify. Changes to weights or language still require **Apply**.
-- The filter respects **Play** and **Play Next**. With ∞ off, albums and playlists keep their original order.
+- When you search for “The Summoning” by Sleep Token, the store may list only **Metal**. Sonexo now connects it to songs in related subgenres such as metalcore and progressive metal.
+- With **Affinity Loop** (∞) and **Different artist** on, Sonexo can continue from the new map. It checks your language filter and skips recently played recordings. Songs you add with **Play Next** still come first.
+- A shared genre alone counts as **Limited data** and cannot earn a star.
 
 ### Update in the app
 

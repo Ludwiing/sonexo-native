@@ -1,5 +1,10 @@
-SONEXO NATIVE 0.5.21
+SONEXO NATIVE 0.5.22
 Guía de inicio · Windows y Linux x64 · macOS con Apple silicon
+
+NOVEDADES DE LA 0.5.22
+• Si buscas «The Summoning» de Sleep Token, Sonexo reconoce que el metalcore y el metal progresivo pertenecen al metal, aunque la tienda solo indique «Metal». Así aparecen planetas de otros artistas.
+• Con ∞ y Otro artista activos, Sonexo elige la siguiente canción del nuevo mapa si hay opciones que cumplen tus filtros. Respeta el idioma y el historial de reproducción. Las canciones que añadas con Reproducir después tienen prioridad.
+• Si el género es la única pista disponible, Sonexo muestra Datos limitados y deja la canción sin estrella.
 
 NOVEDADES DE LA 0.5.21
 • Pulsa Reproducir en un planeta o abre su canción y pulsa Reproducir en el centro. Con ∞ activo, Sonexo recalcula de inmediato la siguiente canción según las afinidades del nuevo centro.

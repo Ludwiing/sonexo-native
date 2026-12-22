@@ -311,3 +311,46 @@ fn a_large_store_only_percentage_cannot_win_the_shuffle() {
         );
     }
 }
+
+#[test]
+fn metal_parent_requires_explicit_genres_and_cannot_create_a_star() {
+    let store = Track {
+        id: "store-metal".into(),
+        external: true,
+        inferred: true,
+        artist: "A".into(),
+        title: "Alpha".into(),
+        genres: vec!["Metal".into()],
+        tags: vec!["guitarras".into()],
+        ..Track::default()
+    };
+    let mut candidate = Track {
+        id: "other".into(),
+        artist: "B".into(),
+        title: "Beta".into(),
+        genres: vec![
+            "rock".into(),
+            "metal alternativo".into(),
+            "metalcore".into(),
+        ],
+        tags: vec!["guitarras".into()],
+        ..Track::default()
+    };
+    let genre_only = [0, 100, 0, 0, 0, 0, 0, 0];
+    for (a, b) in [(&store, &candidate), (&candidate, &store)] {
+        let m = compare(a, b, &genre_only);
+        close(m.score, 40.);
+        assert!(m.linked && m.limited && !m.star);
+        assert_eq!(m.shared, ["metal"]);
+        let m = compare(a, b, &PRESETS[0]);
+        assert!(m.linked && m.limited && !m.star && !m.criteria[0]);
+        assert!(!compare(a, b, &[0, 0, 100, 0, 0, 0, 0, 0]).linked);
+    }
+    candidate.genres = vec!["metal".into()];
+    close(compare(&store, &candidate, &genre_only).score, 100.);
+    candidate.tags.push("metal".into());
+    for g in ["hardcore punk", "rock", "metales", ""] {
+        candidate.genres = vec![g.into()];
+        assert!(!compare(&store, &candidate, &genre_only).linked);
+    }
+}

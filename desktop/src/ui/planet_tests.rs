@@ -165,3 +165,94 @@ fn pausing_a_planet_and_trying_an_unavailable_one_leave_the_album_intact() {
     assert_eq!(app.queue, [stale]);
     assert_eq!(app.successor, Some(stale));
 }
+
+// A search result from outside the bundled catalog. The store identifies the
+// broad genre only, with no BPM, chord analysis or independent style tags.
+fn summoning() -> Track {
+    services::parse_song(&serde_json::json!({
+        "kind":"song", "artistName":"Sleep Token", "trackName":"The Summoning",
+        "collectionName":"Take Me Back To Eden", "trackId":1669568232_u64,
+        "collectionId":1669567703_u64, "trackTimeMillis":395716,
+        "releaseDate":"2023-01-06T12:00:00Z", "primaryGenreName":"Metal"
+    }))
+    .unwrap()
+}
+
+#[test]
+fn imported_metal_keeps_its_planets_and_advances_on_both_youtube_players() {
+    for source in [youtube::Source::YouTube, youtube::Source::Music] {
+        let ctx = egui::Context::default();
+        let mut app = Sonexo::new(&ctx);
+        app.db.p.saver = true;
+        app.db.p.offline = false;
+        app.db.p.youtube_continue = true;
+        app.db.p.different = true;
+        app.choose_video(source);
+        for track in &mut app.db.t {
+            track.cover.clear();
+        }
+        let i = app.db.insert(summoning());
+        app.choose(Song(i));
+        app.manual(i);
+        let tx = app.audio.test_player(i, source);
+        tx.send((audio::Event::Started(i), 396.)).unwrap();
+        app.tick(&ctx);
+        assert!(app.auto && app.view == Song(i));
+        let direct: Vec<_> = app.graph.iter().skip(1).filter(|n| n.parent == 0).collect();
+        assert!(!direct.is_empty(), "no planets, next = {:?}", app.successor);
+        let next = app
+            .successor
+            .expect("must have a successor before playback ends");
+        assert!(direct.iter().any(|n| n.track == Some(next)));
+        for node in direct {
+            let b = &app.db.t[node.track.unwrap()];
+            assert_ne!(b.artist, "Sleep Token");
+            assert!(b.genres.iter().any(|g| g.contains("metal")));
+            assert!(node.score.is_none() && !node.gold);
+        }
+        tx.send((audio::Event::Ended(i), 0.)).unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.candidate, Some(next));
+        let tx = app.audio.test_player(next, source);
+        tx.send((audio::Event::Started(next), 240.)).unwrap();
+        app.tick(&ctx);
+        assert_eq!(app.now, Some(next));
+        assert_eq!(app.view, Song(next));
+        assert!(app.auto && app.successor.is_some());
+    }
+}
+
+#[test]
+fn imported_metal_respects_language_history_and_manual_play_next() {
+    let ctx = egui::Context::default();
+    let mut app = Sonexo::new(&ctx);
+    app.db.p.saver = true;
+    app.db.p.offline = false;
+    let i = app.db.insert(summoning());
+    let same = app.db.insert(Track {
+        id: "same-band".into(),
+        apple: Default::default(),
+        title: "Another track".into(),
+        ..summoning()
+    });
+    app.go(Song(i));
+    app.now = Some(i);
+    app.audio.current = Some(i);
+    app.auto = true;
+    app.db.p.different = false;
+    app.refresh_affinity();
+    assert!(app.graph.iter().any(|n| n.track == Some(same)));
+    app.db.p.different = true;
+    app.refresh_affinity();
+    assert!(app.graph.iter().all(|n| n.track != Some(same)));
+    let next = app.successor.unwrap();
+    app.visited.insert(affinity::recording_key(&app.db.t[next]));
+    app.plan();
+    assert_ne!(app.successor.unwrap(), next);
+    // Same-language mode excludes candidates when the seed language is unknown.
+    app.db.p.lang = 1;
+    app.refresh_affinity();
+    assert_eq!(app.successor, None);
+    app.enqueue(same);
+    assert_eq!(app.successor, Some(same));
+}

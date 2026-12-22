@@ -1,6 +1,6 @@
 # Recording identity and affinity in the Rust clients
 
-This guide covers song matching in Sonexo Native 0.5.17, playback recovery in 0.5.19 and how Affinity Loop follows selections in 0.5.20 and 0.5.21. The upstream comparison uses [the web app at 3b022ac](https://github.com/sr3m/sonexo/tree/3b022acc54d4b077f9185775441b8ddc334913b8) and the [original desktop snapshot](https://github.com/Ludwiing/sonexo-native/tree/11cab49b37f8a8c5c349b25e0a26a3347f179fa4/desktop).
+This guide covers song matching in Sonexo Native 0.5.17, playback recovery in 0.5.19, how Affinity Loop follows selections in 0.5.20 and 0.5.21, and how version 0.5.22 handles imported metal songs. The upstream comparison uses [the web app at 3b022ac](https://github.com/sr3m/sonexo/tree/3b022acc54d4b077f9185775441b8ddc334913b8) and the [original desktop snapshot](https://github.com/Ludwiing/sonexo-native/tree/11cab49b37f8a8c5c349b25e0a26a3347f179fa4/desktop).
 
 ## Find the right recording
 
@@ -58,3 +58,9 @@ With **Affinity Loop** (∞) enabled, the **Next** row updates as soon as you pl
 With **Different artist** on, automatic recommendations exclude any track that shares a recognizable artist credit with the current song. For example, if Sonexo identifies both artists on a duet, it skips solo tracks by either artist for the next recommendation. You can still choose those tracks with **Play** or **Play Next**. With ∞ off, the filter preserves the order of an album or playlist.
 
 To check this behavior, start an album, turn on ∞ and note the next track. Play a different song from a planet. Check the new center and **Next** row, then let the song end and check which recording starts. Repeat with **Different artist** on and with a manually queued track to verify the filter and queue priority separately.
+
+## Imported metal songs
+
+In 0.5.22, a store result such as “The Summoning” by Sleep Token can find neighbors even if its only genre is **Metal** and the catalog uses more specific labels. When the genre labels do not overlap, Sonexo checks for a shared metal parent using explicit genres such as metalcore, alternative metal or progressive metal. It counts that parent once in the genre comparison. A generic instrument tag such as guitar cannot establish this relationship on its own.
+
+With **Different artist** enabled, the map can show other performers even if the store suggests only songs by the original artist. **Affinity Loop** honors the language setting, skips recently played recordings and gives **Play Next** priority. If the only evidence is the genre and descriptors inferred from it, the match has **Limited data** and earns no star.

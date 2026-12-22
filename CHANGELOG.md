@@ -23,6 +23,7 @@
 - **Important** Separate catalog estimates from supported matches and keep Affinity Loop, manual queues and shared stars consistent.
 - **Important** Share a reviewed public My Orbit snapshot with an optional display name and prepare temporary YouTube queues.
 - **Important** Expand My Orbit into connected discovery systems and show distant song branches with separate center and parent affinities in Sonexo Native 0.5.18.
+- **Minor** Sonexo Native 0.5.22 connects imported Metal songs to related subgenres so Affinity Loop can continue with Different artist enabled.
 
 ## 1.1.7 · 2026-12-21
 

@@ -1,6 +1,5 @@
-Sonexo Native 0.5.21
+Sonexo Native 0.5.22
 
-• Pulsa Reproducir en un planeta o abre su canción y pulsa Reproducir en el centro. Con ∞ activo, Sonexo recalcula de inmediato la siguiente canción según las afinidades del nuevo centro.
-• Sonexo descarta el resto del álbum o la lista anterior y da prioridad a las canciones que añadiste con Reproducir después. Explorar o pausar conserva la cola. Si visitas una órbita compartida, Sonexo sigue recomendando canciones de esa órbita.
-• Al activar o desactivar Otro artista, la recomendación de Siguiente se actualiza al instante. Con el filtro activo, Sonexo evita repetir artistas de la canción actual, incluso en las colaboraciones que reconoce. Los cambios de peso o idioma sí requieren pulsar Aplicar.
-• El filtro respeta lo que elijas con Reproducir y Reproducir después. Con ∞ desactivado, los álbumes y las listas conservan su orden.
+• Si buscas «The Summoning» de Sleep Token, Sonexo reconoce que el metalcore y el metal progresivo pertenecen al metal, aunque la tienda solo indique «Metal». Así aparecen planetas de otros artistas.
+• Con ∞ y Otro artista activos, Sonexo elige la siguiente canción del nuevo mapa si hay opciones que cumplen tus filtros. Respeta el idioma y el historial de reproducción. Las canciones que añadas con Reproducir después tienen prioridad.
+• Si el género es la única pista disponible, Sonexo muestra Datos limitados y deja la canción sin estrella.

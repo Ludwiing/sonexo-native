@@ -105,8 +105,7 @@ impl Sonexo {
         for node in self.graph.iter().skip(1).filter(|n| n.parent == 0) {
             let Some(j) = node.track else { continue };
             let b = &self.db.t[j];
-            if !node.score.is_some_and(|s| s > 0.)
-                || !include(j)
+            if !include(j)
                 || !self.available(j)
                 || title(b) == key
                 || !affinity::allows(a, b, p.lang, p.different)
@@ -114,6 +113,9 @@ impl Sonexo {
                 continue;
             }
             if let Some(map) = snapshot {
+                if !node.score.is_some_and(|s| s > 0.) {
+                    continue;
+                }
                 let Some((k, _)) = map
                     .tracks
                     .iter()
@@ -128,7 +130,13 @@ impl Sonexo {
                     choices.offer(j, map.scores[k], edge.star || p.different);
                 }
             } else {
-                choices.consider(j, &affinity::compare(a, b, &p.weights), p.different);
+                // The map hides percentages for limited evidence. Keep those
+                // linked neighbors eligible as a last resort, including when
+                // a video is missing. A provider suggestion alone isn't a link.
+                let m = affinity::compare(a, b, &p.weights);
+                if m.limited || node.score.is_some_and(|s| s > 0.) {
+                    choices.consider(j, &m, p.different);
+                }
             }
         }
         choices
@@ -317,6 +325,18 @@ mod tests {
             .collect();
         app.auto = true;
         (app, ids.try_into().unwrap())
+    }
+
+    #[test]
+    fn missing_video_can_use_a_limited_neighbor_but_not_an_unlinked_suggestion() {
+        let (mut app, [seed, sparse, _, missing]) = fixture();
+        app.db.t[sparse].external = true;
+        app.db.t[sparse].youtube = "Abc-123_456".into();
+        app.graph.truncate(2);
+        app.graph[1].score = None;
+        assert_eq!(app.known_video_alternate(seed, missing), Some(sparse));
+        app.db.t[sparse].genres.clear();
+        assert_eq!(app.known_video_alternate(seed, missing), None);
     }
 
     #[test]

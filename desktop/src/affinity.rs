@@ -427,6 +427,22 @@ impl Profile {
     fn regional(&self) -> bool {
         self.genres.len() == 1 && self.genres[0] == "musica latina"
     }
+
+    /// A store may only give the parent genre. Count that parent once on
+    /// each side, only when an explicit subgenre supports it. Family 2 by
+    /// itself also includes hardcore punk and inferred tags.
+    fn metal_parent(&self) -> Option<usize> {
+        if self.genres.iter().any(|g| g == "metal") {
+            return Some(self.genres.len());
+        }
+        self.genres
+            .iter()
+            .any(|g| {
+                g.split_whitespace()
+                    .any(|word| matches!(word, "metal" | "metalcore" | "deathmetal" | "blackmetal"))
+            })
+            .then_some(self.genres.len() + 1)
+    }
 }
 
 type ProfileCache = HashMap<String, (Track, Rc<Profile>)>;
@@ -534,10 +550,26 @@ impl Pair<'_> {
             (x, y) => x.or(y),
         }
         .map(|x| 0.9 * x + if same { 0.1 } else { 0. });
-        let genre = dice(&p.genres, &q.genres);
+        let exact_genre = dice(&p.genres, &q.genres);
+        // Preserve exact matches and the reference catalog. For imported
+        // recordings with disjoint labels, compare their shared parent using
+        // the same Dice coefficient. This is still just one genre signal.
+        let parent = if (a.external || b.external)
+            && w[1] > 0
+            && exact_genre == Some(0.)
+            && p.family == 2
+            && q.family == 2
+        {
+            p.metal_parent()
+                .zip(q.metal_parent())
+                .map(|(x, y)| 2. / (x + y) as f64)
+        } else {
+            None
+        };
+        let genre = parent.or(exact_genre);
         let inferred = a.inferred || b.inferred;
         let generic = w[1] >= 70
-            && genre == Some(0.)
+            && exact_genre == Some(0.)
             && styles > Some(0.)
             && instruments <= Some(0.)
             && !same
@@ -647,6 +679,7 @@ impl Pair<'_> {
             && genre >= Some(0.75)
             && score >= 80.;
         let star = linked
+            && parent.is_none()
             && score >= 50.
             && count_musical(&criteria) >= 2
             && strong
@@ -698,6 +731,9 @@ impl Pair<'_> {
                 }
             }
             if w[1] > 0 {
+                if parent.is_some() {
+                    add("metal");
+                }
                 for g in &a.genres {
                     if q.genres.contains(&canonical(g)) {
                         add(g)

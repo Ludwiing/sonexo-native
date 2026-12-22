@@ -1,4 +1,6 @@
-> **Sonexo Native 0.5.21** · [Playing a planet and filtering by artist](native-matching.md#playing-a-planet) · [Release notes](../desktop/RELEASE_NOTES.md)
+> **Sonexo Native 0.5.22** · [Imported metal songs and related subgenres](native-matching.md#imported-metal-songs) · [Release notes](../desktop/RELEASE_NOTES.md)
+
+> **Sonexo Native 0.5.21** · [Playing a planet and filtering by artist](native-matching.md#playing-a-planet) · [Release notes](https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.21)
 
 > **Sonexo Native 0.5.20** · [Search playback and queue priority](native-matching.md#playing-a-search-result) · [Release notes](https://github.com/Ludwiing/sonexo-native/releases/tag/v0.5.20)
 
